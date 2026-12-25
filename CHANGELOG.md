@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.2.1 (2026-12-25)
+
+- A command whose output is cut, as in `levare find sax | head`, ends in silence and not with a trace.
+- `levare setup` builds the sampler again when an update changes how it is made. Nothing has to be deleted by hand any more: run it once to have the lighter sampler of 0.2.0.
+
 ## 0.2.0 (2026-12-25)
 
 The same sound, from a fraction of the machine. Every stem of both example pieces is the one of 0.1.1, give or take the last of its 16 bits.
