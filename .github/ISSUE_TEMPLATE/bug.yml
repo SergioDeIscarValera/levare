@@ -1,0 +1,30 @@
+name: Bug
+description: Something does not do what the documentation says, or sounds wrong.
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened
+      description: What you ran, what you expected and what you got. If it is a sound, at which second.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: The song
+      description: The shortest song file that shows it. No samples and no audio of others.
+      render: python
+  - type: textarea
+    attributes:
+      label: Output
+      description: All that `levare` printed. Remove anything private.
+      render: text
+  - type: input
+    attributes:
+      label: Version
+      description: What `levare --version` says, or the commit.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: System
+      placeholder: Ubuntu 24.04, Python 3.12

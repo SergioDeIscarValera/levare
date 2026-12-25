@@ -5,7 +5,7 @@ The command line and the skill are both installed from the default branch, `main
 ## A release
 
 1. On `develop`, set the version in `pyproject.toml` and in `plugin/.claude-plugin/plugin.json` (a test checks that they agree), and turn `Unreleased` in [CHANGELOG.md](../CHANGELOG.md) into the version and its date.
-2. Run the three lanes of [the checks](architecture.md#checks).
+2. Run every lane of [the checks](architecture.md#checks), and render both examples for a person to hear.
 3. Merge `develop` into `main` by pull request, with a merge commit.
 4. Tag and publish:
 
@@ -27,5 +27,5 @@ The command line and the skill are both installed from the default branch, `main
    ```
 
 4. `gh repo edit --visibility public --accept-visibility-change-consequences`
-5. In the settings, protect `main` and `develop`: a pull request and a green CI. On a free plan this exists only once the repository is public.
+5. In the settings, protect `main` and `develop`: a pull request, a merge commit and a green CI, with no force push. Make the tags `v*` immutable, and turn on private vulnerability reporting, which [SECURITY.md](../SECURITY.md) points to. On a free plan this exists only once the repository is public.
 6. From another computer, or an empty home folder, follow the README to the letter.
