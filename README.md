@@ -32,6 +32,7 @@ https://github.com/user-attachments/assets/70e4a8f9-fd05-4ad9-86a4-8e1299870b3c
 - **Melodies with holes in them.** Write the rhythm, the chords and the laws, `"E4:1.5 _:.5 _ _ | _:3"`, and an exact solver finds the notes: one line out of every line that obeys, with how many there were. It writes canons, answers and mirrors, finds chords under a tune, leads four voices without a parallel fifth, and when something cannot be it says which two of your wishes clash. Its taste was learnt from 550,000 notes of real tunes.
 - **Music that can be felt as text.** `levare feel` reads a score in under a second and gives each bar a digit for its tension, its roughness, its surprise. An agent sees the shape of a piece before a note is played, and changes it.
 - **Real players.** 15 libraries of recorded instruments: a grand piano with 16 strengths, a Rhodes, drum kits, basses, guitars, a sax, an orchestra, percussion of the world. And 3,000 patches of the Surge XT synth.
+- **Chosen by ear.** Each of the 3,300 sounds was played and measured: how bright, how quick, how wide, how it moves. An agent asks for `"dark slow wide"`, or for what is nearest to a note you recorded, and gets the best first.
 - **Tuned before it plays.** Free libraries disagree about octaves, and slow attacks come in late. Levare auditions each instrument once, measures both and corrects them. In the reference piece every note that can be heard alone, 733 of them in six parts, is at its written pitch.
 - **Lines that breathe.** `breathe(song, "lead")` plays a flat line as people do: where the phrase grows, which notes lean, what is let go, how late it falls, when it starts to shake. It was measured on 500,000 notes that somebody played, and it finds the phrases by itself.
 - **Human drummers who play your pattern.** Write the kick and the snare: `drums.play(at["verse"], 8, kick="X..x..x...x.....", fill=True)` finds, among 500 performances of the Groove MIDI Dataset, the bars where somebody played nearly that, and lays yours with their strength, their time, their ghost notes and their fill, on any kit.
@@ -114,6 +115,7 @@ Three complete pieces are in [the examples of the skill](plugin/skills/levare/ex
 | `levare setup [SET...]` | installs the players and the sounds; run it again after a cut |
 | `levare sounds [NAME...]` | lists the libraries with their licences, or downloads some |
 | `levare find WORDS` | instruments and synth patches by name |
+| `levare find --sounds "dark slow wide"` | by how they sound, or `--like` another one or a recorded note |
 | `levare show NAME` | keys, keyswitches and controls of an instrument |
 | `levare audition NAME` | plays it alone: tuning, attack, strength |
 | `levare feel SONG.py` | reads the score bar by bar, without playing it |

@@ -49,6 +49,9 @@ def _main() -> int:
     read.add_argument("song", type=Path)
     look = act.add_parser("find", help="instruments and patches whose path holds every word")
     look.add_argument("words", nargs="*")
+    look.add_argument("--sounds", nargs="+", metavar="WORD", help="dark slow wide: best first")
+    look.add_argument("--like", metavar="NAME", help="nearest to this one, or to a note in a file")
+    look.add_argument("--many", type=int, default=20, help="how many of those, 20 unless told")
     show = act.add_parser("show", help="keys, keyswitches and controls of an SFZ")
     show.add_argument("name")
     hear = act.add_parser("audition", help="play an instrument alone and measure it")
@@ -102,6 +105,16 @@ def _feel(said: argparse.Namespace) -> None:
 def _find(said: argparse.Namespace) -> None:
     from levare.engine import PATCHES, SOUNDS, instruments
 
+    if said.sounds or said.like:
+        from levare import atlas
+
+        some = (
+            atlas.like(said.like, said.words)
+            if said.like
+            else atlas.search(said.words, " ".join(said.sounds))
+        )
+        print(atlas.table(some[: said.many]))
+        return
     words = [word.lower() for word in said.words]
     for root, suffix, mark in ((SOUNDS, ".sfz", ""), (PATCHES, ".fxp", "surge:")):
         for name in instruments(root, suffix).values():

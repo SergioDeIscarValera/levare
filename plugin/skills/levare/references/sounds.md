@@ -21,7 +21,22 @@
 | Hand percussion | `Sfz("Conga.sfz", tuned=False)`, Bongos, Cajon, Darbuka, Guiro, Claves, Cabasa, Shaker | `levare show` for the keys |
 | World | harmonicas, recorders, saxello, Dan Tranh, harpsichords, two harps, mbiras, didgeridoo | `levare find world` |
 | Electronic drums | `Surge("Percussion/Kick 909ish")`, `levare find clap`, `levare find 808` | as tracks of their own, one pitch |
-| Synths | `Surge("Basses/...")`, `Leads`, `Pads`, `Plucks`, `Polysynths` | 3,000 patches; audition the one you pick |
+| Synths | `Surge("Basses/...")`, `Leads`, `Pads`, `Plucks`, `Polysynths` | 3,000 patches: ask by sound, below, and audition the one you pick |
+
+## By how it sounds
+
+Every one of them was played and measured, so ask for the sound and not for the name:
+
+```
+$ levare find pad --sounds "dark slow wide" --many 2
+bright quick held tail noise bell rough moves wide touch
+  1      0    8    9     2    3     1     4    9     0    surge:patches_3rdparty/...
+```
+
+- `--sounds WORDS`: best first. bright dark, quick slow, held short plucked, ringing dry, noisy breathy pure, metallic glassy, rough smooth, moving still, wide narrow, expressive even, and warm, soft, lush, thin, aggressive, percussive. Any other word filters by name.
+- `--like NAME`: what sounds nearest to an instrument, for a double, or for a second choice when one is out of range. `--like note.wav`: nearest to one note that somebody recorded.
+- A digit is a place among all: 9 is the tenth that has most of it. `touch` is how much a stronger hand changes it: a lead wants it, a pad does not.
+- `levare feel SONG.py` ends with these digits for the parts of the piece. Pick parts that differ in `bright` and in `quick`: two that are alike in both, in the same octave, hide each other.
 
 Real spaces for `fx.space()`: Voxengo ("Musikvereinsaal", "Masonic Lodge", "Nice Drum Room", "Scala Milan Opera Hall", "French 18th Century Salon", "St Nicolaes Church") and EchoThief, plus `"spring"`. Cabinets: "Direct Cabinet N1" to "N4"; N3 is the all-rounder, N4 is bright and full.
 

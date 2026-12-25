@@ -26,6 +26,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `engine.py` | names to instruments, and tracks to takes: which player, in parallel, and the cache |
 | `surge.py` | the process that hosts the Surge XT plugin |
 | `audition.py` | what an instrument does when it plays alone |
+| `atlas.py`, `data/atlas.npz` | how each instrument sounds, in ten digits, and the search by them |
 | `dsp.py` | the arithmetic under the desk, by blocks: filters, convolution, oversampling, peaks, spectra |
 | `loudness.py` | LUFS, as BS.1770 and EBU R 128 define it |
 | `fx.py`, `dynamics.py` | the effects, all functions of `(audio, song)` |
@@ -58,6 +59,8 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 **The code is MIT, so nothing GPL is imported.** The effects are written here with numpy and scipy, from published formulas. Surge XT needs a plugin host, `pedalboard`, which is GPL-3: it is an optional extra, only `surge.py` loads it, and only when run as a separate program. A test fails if any module imports it.
 
 **Instruments are measured, not trusted.** The first time one plays, `audition` hears it at four pitches and three strengths, and keeps its octave and its attack in `catalogue.json`. The engine shifts the notes by both. A kit is `tuned=False`, because its keys are pieces and not notes.
+
+**An instrument is chosen by its sound.** A name like `Slewing Glass` tells a model little, and it cannot try three thousand of them. `tools/learn/atlas.py` plays them all, two notes at two strengths, and keeps ten measurements of each as a place among the rest, which is what a word like *dark* means. It takes six minutes once, and 78 KB for everybody.
 
 **Levels are loudness.** A channel at -8 is 8 LU under the reference while it plays, whatever its samples were recorded at. A return is as loud as what is sent to it. So the numbers in a desk mean the same in every piece.
 
