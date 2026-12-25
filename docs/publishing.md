@@ -1,6 +1,6 @@
 # Publishing
 
-Levare is installed from this repository, by its tags. The skill comes from the default branch, `main`.
+The command line and the skill are both installed from the default branch, `main`, so what is merged there is what people get. Somebody who wants a fixed version adds its tag to the address: `...SergioDeIscarValera/levare@v0.1.0`.
 
 ## A release
 
