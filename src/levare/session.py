@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import soundfile
 
-from levare import ear, feel
+from levare import atlas, ear, feel
 from levare.dsp import BLOCK, Audio
 from levare.engine import RATE, Sfz, facts, render, unplayable
 from levare.mix import Desk, mixdown
@@ -99,6 +99,8 @@ def read(
                 found.append(ear.Finding("fail", "range", f"{name}: {missing}"))
     _say(found)
     print(feel.told(song, feel.strips(song, lead, desk=desk)))
+    if some := atlas.cast(song):
+        print(f"\n{atlas.table(some)}")
     return all(f.level != "fail" for f in found)
 
 
