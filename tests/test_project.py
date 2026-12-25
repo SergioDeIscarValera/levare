@@ -31,6 +31,20 @@ def test_to_look_for_an_instrument_loads_no_arithmetic():
     assert {"numpy", "scipy", "matplotlib", "soundfile"} & set(run.stdout.split()) == set()
 
 
+def test_the_sampler_is_built_from_commits_and_not_from_names_that_move():
+    assert all(re.fullmatch("[0-9a-f]{40}", commit) for _, commit in install.PARTS.values())
+
+
+def test_the_sampler_is_told_to_load_little_and_a_change_in_it_is_noticed(tmp_path):
+    renderer = tmp_path / "sfizz_render.cpp"
+    renderer.write_text(f"setup {{ {install.HURRY} }}")
+    install._at_ease(renderer)
+    assert renderer.read_text() == f"setup {{ {install.AT_EASE} }}"
+    renderer.write_text("setup {}")
+    with pytest.raises(install.SetupError, match="sfizz has changed"):
+        install._at_ease(renderer)
+
+
 def test_every_library_is_pinned_by_its_hash_and_says_its_licence():
     manifest, lock = json.loads(sounds.MANIFEST.read_text()), json.loads(sounds.LOCK.read_text())
     assert set(manifest) == set(lock)
