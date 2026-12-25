@@ -1,6 +1,8 @@
 """Write music in code, hear it played by real instruments, and measure what came out."""
 
 import argparse
+import os
+import signal
 import sys
 from importlib import import_module
 from io import TextIOWrapper
@@ -19,10 +21,18 @@ class Version(argparse.Action):
 
 def main() -> int:
     try:
-        return _main()
+        try:
+            return _main()
+        finally:
+            sys.stdout.flush()
     except LevareError as error:
         print(f"levare: {error}", file=sys.stderr)
         return 1
+    except BrokenPipeError:
+        # Whoever was reading had enough, as `head` does. It ends as any program does then, and
+        # what is still to be written goes nowhere.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 128 + signal.SIGPIPE
 
 
 def _main() -> int:

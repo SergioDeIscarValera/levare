@@ -2,6 +2,7 @@
 
 import inspect
 import json
+import os
 import re
 import subprocess
 import sys
@@ -43,6 +44,34 @@ def test_the_sampler_is_told_to_load_little_and_a_change_in_it_is_noticed(tmp_pa
     renderer.write_text("setup {}")
     with pytest.raises(install.SetupError, match="sfizz has changed"):
         install._at_ease(renderer)
+
+
+def test_a_sampler_made_in_another_way_is_built_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(install, "SFIZZ", tmp_path / "sfizz_render")
+    assert not install.sampler_is_ready()
+    install.SFIZZ.touch()
+    assert not install.sampler_is_ready()
+    install._recipe().write_text(install.RECIPE)
+    assert install.sampler_is_ready()
+    monkeypatch.setattr(install, "RECIPE", "another")
+    assert not install.sampler_is_ready()
+
+
+@pytest.mark.parametrize("asked", [["find"], ["sounds"], ["--version"], ["--help"]])
+def test_a_reader_that_had_enough_gets_no_trace(asked, tmp_path):
+    (tmp_path / "sounds").mkdir()
+    (tmp_path / "sounds" / "sine.sfz").touch()
+    reader, writer = os.pipe()
+    os.close(reader)
+    done = subprocess.run(
+        [sys.executable, "-m", "levare.cli", *asked],
+        env={**os.environ, "LEVARE_HOME": str(tmp_path)},
+        stdout=writer,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    os.close(writer)
+    assert (done.returncode, done.stderr) == (141, "")
 
 
 def test_every_library_is_pinned_by_its_hash_and_says_its_licence():
