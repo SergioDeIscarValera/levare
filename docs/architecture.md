@@ -21,6 +21,8 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `pianist.py`, `data/pianists.npz` | passages of real pianists, and the way from their chords to others |
 | `breath.py` | what a player does to a flat line: strength, joins, lateness, vibrato |
 | `feel.py` | tension, distance, roughness, surprise: a digit for each bar |
+| `tones.py` | from a recording to what begins in each moment and which notes sound |
+| `hear.py`, `data/hearing.npz` | the beat, the key, the chords, the tune and the form of a recording, as the solver finds them |
 | `drums.py` | the kits by the name of each piece |
 | `drummer.py` | the human performance that comes nearest to a pattern, and what its hands do there |
 | `sfz.py` | what an SFZ can play: keys, keyswitches, controls |
@@ -57,6 +59,12 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 
 **A swell is on the desk, not in the notes.** A note that is already sounding cannot be struck harder, and most free samples have no control for it. `fx.swell` turns the level, and the highs a little more: 1.1 times in strings and 1.3 in brass, which is what the samples do from their soft layers to their loud ones.
 
+**Hearing is composing backwards.** To write a tune the solver adds up what each note costs after the ones before it. To hear one it does the same, and the cost of a note is how little it is there. So the tempo, the chords and the melody of a recording come out of the same `lattice.py`, each as the one best path, and what people usually play, `taste.py`, helps to hear a chord through the noise. First the spectrum is explained as a sum of notes, each with its overtones and none below zero: what is left over is nobody's note.
+
+**The ear went to school.** What a beat, a downbeat, a chord or a tune looks like is not written by hand. Levare's own band plays pop songs of POP909, folk tunes of the Nottingham collection and solos of the Weimar Jazz Database, some of them as house, with other instruments, drummers, keys and balances each time, so the answer is known to the note, and `tools/learn/hearing.py` finds the weights that make the right answers likely: a conditional logit, along the whole chain where there is one. The problem has one best answer, takes seven minutes for 464 recordings, and leaves 3 KB.
+
+A pulse can be counted in six ways, each with seven places for the bar, and since the choice is a logit it comes with its chance. On 55 recordings that it never heard, the chance of what it chose is 75 % on average and it is right in 73 %: under 60 % it is right in 7 of 16, from 60 to 90 % in 15 of 21, over that in 18 of 18. So `levare hear` prints the ways that have more than 5 %, with the options that choose them: the right one is among them in 87 %. In a swing the second half of a beat is not in the middle, and it is found before anything is counted. Told where a bar begins and the tempo, it goes from 83 to 93 % of the beats and from 78 to 92 % of the bars.
+
 **Each player is a process of its own.** sfizz and Surge XT are called as programs, with a MIDI file in and a WAV out. A plugin that crashes loses its take and nothing else.
 
 **The code is MIT, so nothing GPL is imported.** The effects are written here with numpy and scipy, from published formulas. Surge XT needs a plugin host, `pedalboard`, which is GPL-3: it is an optional extra, only `surge.py` loads it, and only when run as a separate program. A test fails if any module imports it.
@@ -87,6 +95,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `uv run mypy` and `uv run ruff check .` | types in strict mode, and the lint | every commit, and in CI |
 | `levare run evals/from_nothing.py` | a small piece with both players: every note of the piano is heard back, and the master has no fault | in CI, after an install in an empty Ubuntu: when the installer or the engine changes, and every month |
 | `uv run python evals/written_is_heard.py` | plays the reference piece and hears each note back: pitch and time | after a change to the engine, the audition or a library |
+| `uv run python evals/heard_is_written.py` | plays the examples and listens to them as if they came from anybody | after a change to the hearing |
 | `uv run python evals/named_can_play.py` | every instrument the skill names exists, sounds and is in tune | after a change to `sounds.md` or a library |
 
 ## Where it breaks

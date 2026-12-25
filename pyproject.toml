@@ -1,6 +1,6 @@
 [project]
 name = "levare"
-version = "0.7.0"
+version = "0.8.0"
 description = "Music written in code, played by real instruments, mixed, mastered and measured"
 readme = "README.md"
 license = "MIT"
@@ -53,6 +53,8 @@ ignore = ["S101", "S603", "S607"]
 [tool.ruff.lint.per-file-ignores]
 # A desk reads as a table, a channel to a line.
 "plugin/skills/levare/examples/*" = ["E501"]
+# Chance that picks a drummer guards nothing.
+"tools/*" = ["S311"]
 
 [tool.mypy]
 files = ["src", "evals", "tools"]

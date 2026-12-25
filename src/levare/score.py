@@ -37,11 +37,19 @@ def pitch(name: int | str) -> int:
     return STEPS[step.lower()] + marks.count("#") - marks.count("b") + 12 * (int(octave) + 1)
 
 
+def parted(name: str) -> tuple[str, str]:
+    """The root of a chord and its kind: 'F#m7' is F# and m7."""
+    found = re.fullmatch(r"([A-Ga-g](?:#+|b+)?)([^/]*)(/.*)?", name)
+    if not found or found[2] not in CHORDS:
+        raise ValueError(f"not a chord: {name!r}. The kinds are {', '.join(CHORDS)}")
+    return found[1], found[2]
+
+
 def chord(name: str, octave: int = 3) -> list[int]:
     """'F#m7' or 'C/E', from its root in that octave. A slash bass goes an octave below."""
-    body, _, bass = name.partition("/")
-    root, quality = re.fullmatch(r"([A-G][#b]?)(.*)", body).groups()  # type: ignore[union-attr]
-    notes = [pitch(f"{root}{octave}") + step for step in CHORDS[quality]]
+    root, kind = parted(name)
+    bass = name.partition("/")[2]
+    notes = [pitch(f"{root}{octave}") + step for step in CHORDS[kind]]
     return ([pitch(f"{bass}{octave - 1}")] if bass else []) + notes
 
 
@@ -99,6 +107,8 @@ class Track:
         velocity: float = 90,
         shift: float = 0.0,
     ) -> "Track":
+        if start < -0.1:
+            raise ValueError(f"{self.name}: beat {start:g} is before the piece begins")
         for each in [what] if isinstance(what, int | str) else what:
             level = max(1, min(127, round(velocity)))
             self.notes.append(Note(start, length, pitch(each), level, shift))

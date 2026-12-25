@@ -1,0 +1,181 @@
+from pathlib import Path
+
+import numpy as np
+import pytest
+import soundfile
+
+from levare import hear
+from levare.cli import main
+from levare.engine import RATE
+from levare.errors import LevareError
+from levare.score import Song, chord, pitch
+from levare.tones import FRAMES, between
+
+CHORDS = ["Em", "C", "G", "D"] * 4 + ["Am", "Bm", "C", "D"] * 2 + ["Em", "C", "G", "D"] * 2
+TUNE = [
+    "B4",
+    "G4",
+    "E4",
+    "E4",
+    "C5",
+    "G4",
+    "E4",
+    "G4",
+    "B4",
+    "D5",
+    "B4",
+    "G4",
+    "A4",
+    "F#4",
+    "D4",
+    "D4",
+]
+
+
+def sung() -> list[int]:
+    """The tune, a note for each beat."""
+    out = []
+    for bar, name in enumerate(CHORDS):
+        known = CHORDS[bar % 4] == name
+        out += [pitch(TUNE[bar % 4 * 4 + i]) if known else chord(name, 4)[i % 3] for i in range(4)]
+    return out
+
+
+def tone(note: int, seconds: float, loud: float = 0.1) -> np.ndarray:
+    """A plucked string, more or less: overtones that fade."""
+    t = np.arange(int(seconds * RATE)) / RATE
+    wave = sum(
+        0.6**k * np.sin(2 * np.pi * 440 * 2 ** ((note - 69) / 12) * k * t) for k in range(1, 7)
+    )
+    return np.asarray(loud * wave * np.exp(-1.5 * t) * np.minimum(1, t * 200))
+
+
+@pytest.fixture(scope="module")
+def piece() -> np.ndarray:
+    """Thirty-two bars at 100: chords, a bass, a tune on every beat and a click that keeps time."""
+    beat = 0.6
+    out = np.zeros(int((len(CHORDS) * 4 * beat + 2) * RATE))
+
+    def put(at: float, wave: np.ndarray) -> None:
+        start = int(at * beat * RATE)
+        out[start : start + len(wave)] += wave
+
+    noise = np.random.default_rng(1).normal(size=2400) * np.exp(-np.arange(2400) / 400)
+    for bar, name in enumerate(CHORDS):
+        for note in chord(name):
+            put(bar * 4, tone(note, 4 * beat, 0.05))
+        put(bar * 4, tone(chord(name)[0] - 12, 4 * beat, 0.15))
+        for i in range(4):
+            put(bar * 4 + i, 0.05 * noise)
+            note = (
+                pitch(TUNE[(bar % 4) * 4 + i]) if CHORDS[bar % 4] == name else chord(name, 4)[i % 3]
+            )
+            put(bar * 4 + i, tone(note, beat, 0.2))
+    return np.stack([out, out]).astype(np.float32)
+
+
+@pytest.fixture(scope="module")
+def heard(piece: np.ndarray) -> hear.Heard:
+    return hear.hear(Path("piece.wav"), piece)
+
+
+def test_hears_the_beat_and_the_bars(heard: hear.Heard) -> None:
+    assert heard.bpm == pytest.approx(100, rel=0.01)
+    assert (heard.meter, heard.bars) == (4, 32)
+    assert heard.beats[heard.first] == pytest.approx(0, abs=0.05)
+
+
+def test_who_knows_where_a_bar_begins_can_say_it(piece: np.ndarray) -> None:
+    told = hear.hear(Path("piece.wav"), piece, one=1.2)
+    assert np.abs(told.beats[told.first :: told.meter] - 1.2).min() < 0.05
+    assert told.bpm == pytest.approx(100, rel=0.01)
+
+
+def test_says_how_sure_it_is_and_what_else_it_could_be(piece: np.ndarray) -> None:
+    told = hear.hear(Path("piece.wav"), piece)
+    assert 0 < told.sure <= 1
+    assert told.sure + sum(other.chance for other in told.others) <= 1.001
+    told.others = (hear.Count(0.2, 50, 4, 1.21),)
+    assert "20%  50 bpm, 4/4, bar 1 at 1.21 s: --bpm 50 --one 1.21" in told.told()
+
+
+def test_who_knows_the_tempo_can_say_it(piece: np.ndarray) -> None:
+    assert hear.hear(Path("piece.wav"), piece, bpm=51).bpm == pytest.approx(50, rel=0.01)
+    assert hear.hear(Path("piece.wav"), piece, bpm=98).bpm == pytest.approx(100, rel=0.01)
+
+
+def test_hears_a_swing() -> None:
+    beats = np.arange(0.5, 20, 0.5)
+    begins = np.zeros((4, int(25 * FRAMES)), np.float32)
+    for half, there in ((0.6, 0.6), (0.5, 0.5), (0.4, 0.4), (None, 0.5)):
+        begins[:] = 0.1
+        for beat in beats:
+            begins[:, round(beat * FRAMES)] = 3
+            if half:
+                begins[:, round((beat + 0.5 * half) * FRAMES)] = 2
+        assert hear.halved(begins, beats) == pytest.approx(there, abs=0.025)
+    edges = between(beats, 4, 0.6)[:5] - 0.5
+    assert edges == pytest.approx([0, 0.15, 0.3, 0.4, 0.5])
+
+
+def test_hears_the_key_and_the_chords(heard: hear.Heard) -> None:
+    assert (heard.key.tonic, bool(heard.key.minor)) in ((4, True), (7, False))
+    said = heard.harmony(1, 32).split(" | ")
+    assert np.mean([a.startswith(b) for a, b in zip(said, CHORDS, strict=True)]) > 0.9
+
+
+def test_hears_the_tune_and_writes_it_as_a_line(heard: hear.Heard) -> None:
+    said = heard.melody(1, 4)
+    assert said.count("|") == 3
+    assert said.startswith("B4:1 G4:1 E4:2 |")
+
+
+def test_hears_what_comes_back(heard: hear.Heard) -> None:
+    letters = {bar: letter for letter, bar in heard.sections}
+    assert 17 in letters
+    assert 25 in letters
+    assert letters[17] != letters[25] == letters[1]
+
+
+def test_what_goes_over_a_bar_line_is_tied(heard: hear.Heard) -> None:
+    chords, tune = [(0, "Em"), (6, "B7")], [(1.0, 4.5, 64)]
+    long = hear.Heard(10, np.arange(9) / 2, 4, 0, 0.5, heard.key, 0, chords, tune, [("A", 1)], {})
+    assert long.melody(1, 2) == "-:1 E4:3~ | E4:1.5 -:2.5"
+    assert long.harmony(1, 2) == "Em | Em B7"
+
+
+def test_a_tune_is_followed_where_it_is_there(piece: np.ndarray) -> None:
+    song = Song("piece", 100)
+    song.end = len(CHORDS) * 4
+    track = song.track("lead", None)
+    for beat, note in enumerate(sung()):
+        if not 32 <= beat < 48:
+            track.note(beat, note, 0.95)
+    clear = hear.followed(song, track.notes, piece)
+    assert clear[8:12] == [-1] * 4
+    assert np.mean([digit for digit in clear if digit >= 0]) > 7
+    # Another tune than the one that sounds is not there to be followed.
+    for note_ in track.notes:
+        note_.pitch += 6
+    assert np.mean([digit for digit in hear.followed(song, track.notes, piece) if digit >= 0]) < 2
+
+
+def test_the_command_tells_it(piece: np.ndarray, tmp_path: Path, monkeypatch, capsys) -> None:
+    soundfile.write(tmp_path / "piece.wav", piece.T, RATE)
+    monkeypatch.setattr("sys.argv", ["levare", "hear", str(tmp_path / "piece.wav")])
+    assert main() == 0
+    said = capsys.readouterr().out
+    assert "100.0 bpm, 4/4" in said
+    assert "chords  Em | C | G | D" in said
+
+
+def test_silence_has_nothing_to_tell(tmp_path: Path, monkeypatch, capsys) -> None:
+    soundfile.write(tmp_path / "none.wav", np.zeros((RATE * 8, 2)), RATE)
+    monkeypatch.setattr("sys.argv", ["levare", "hear", str(tmp_path / "none.wav")])
+    assert main() == 1
+    assert "nothing sounds" in capsys.readouterr().err
+
+
+def test_a_moment_is_too_little(tmp_path: Path) -> None:
+    with pytest.raises(LevareError, match="less than 6 seconds"):
+        hear.hear(tmp_path / "x.wav", np.ones((2, RATE), np.float32) * 0.1)

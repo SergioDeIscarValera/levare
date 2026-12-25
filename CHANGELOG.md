@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.8.0 (2026-12-25)
+
+- **`levare hear`** listens to any recording and writes down its tempo, bars, key, chords, tune and form, in the words that `mould`, `progression` and `track.line` read. It says how sure it is of the beat and what else it could be, and `--one SECOND` and `--bpm N` tell it. In a score, `hear("song.mp3")`.
+- **`levare run` says how much of the tune can be followed in the mix**: a digit for each bar in the row `clear`.
+- A note before the start of a piece, and a chord with a kind that does not exist, say so.
+
 ## 0.7.0 (2026-12-25)
 
 - **`accompany(piano, beat, "Am7 | D9 | Gmaj7 | Cmaj7", busy=3, broken=8)`**: a human accompaniment for the chords that you write. Levare takes one of 360 passages that pianists played, and carries each finger to your chords by the shortest way, with its rhythm, its voicing and its strength.

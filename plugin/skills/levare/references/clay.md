@@ -56,6 +56,28 @@ When nothing obeys, the error names the fewest things that cannot live together.
 - `voices(chords, ranges=("E2 C4", "C3 G4", "G3 D5", "C4 A5"), top="")`: a line for each voice from the bass up, that move as little as can be, with no parallels. For strings, choirs and brass.
 - A walking bass: `mould("1 _ _ _ | 1 _ _ _", chords, key, "jazz", low="E1", high="A2", laws=[Leaps(9), Repeats(1), OnChord(1, 3)])`
 
+## From a recording
+`levare hear FILE` takes two seconds for each two minutes and any format that ffmpeg reads:
+
+```
+2:01, 151.9 bpm, 4/4, E minor. Bar 1 begins at 0.00 s.
+
+        A 1   B 5   B 9
+loud    6666  8788  8888 8888 ...
+
+B, bars 9 to 24
+  chords  Em | Em | C | B7 | Em | G | Am | B7 ...
+  tune    E5:1.5 G5:.5 F#5:1 E5:1 | ...
+```
+
+The chords go as they are into `mould`, `progression` and `voices`, and the tune into `track.line`, `mould` and `fit`. In a score: `ref = hear("ref.mp3")`, from `levare.hear`; then `ref.bpm`, `ref.key.letter`, `ref.harmony(9, 16)`, `ref.melody(9, 16)`, `ref.sections`, `ref.rows`.
+
+When it doubts the beat it says how much, and what else it could be, each with the options that choose it: `--one 0.24` is a second where some bar begins, `--bpm 122` the tempo. All that follows hangs from the bars, so settle this first: the title, the person, or a cut that has to fall on bar 1, 9 or 17 tell you which. Without a doubt printed, trust it.
+
+It is an ear and not a score. Of ten chords it gets eight; of ten notes of a tune, six, and it may take a loud second voice for the tune. Say so when you hand it over, and check what matters: play the chords back.
+
+A melody that somebody wrote is theirs. Take the tempo, the shape, how busy it is, how often the chords change. Use the tune itself only when it belongs to the person or to everybody.
+
 ## Feeling it
 `levare feel song.py` reads the whole score in a second, without playing it: rows, clashes, notes out of range. `levare run` ends with the same rows, where `loud` and so `tension` come from the master and not from the desk:
 
@@ -65,4 +87,4 @@ tension 3445 4454  5455 5555 4344 4445  6544 6565
 away    0323 0033  0133 0233 0133 0232  3300 2232
 ```
 
-A digit for each bar: `away` from home, `rough` in the ear, `new` in the lead, `high` in its range, `busy`, `loud`, and `tension`, all together. Look for the shape: a piece climbs, falls and climbs higher. A flat row is a flat piece. `new` at 0 for eight bars is a loop; over 6 for eight is a stranger. `rough` over 6 down low is mud.
+A digit for each bar: `away` from home, `rough` in the ear, `new` in the lead, `high` in its range, `busy`, `loud`, and `tension`, all together. Look for the shape: a piece climbs, falls and climbs higher. A flat row is a flat piece. `new` at 0 for eight bars is a loop; over 6 for eight is a stranger. `rough` over 6 down low is mud. `levare run` adds `clear`: how much of the tune an ear that does not know the piece can follow in the mix, 9 for all, `-` where there is none. Under 4 for some bars, the tune is lost there: thin out what plays at its height, or bring it up. A chordal or a doubled lead reads low by itself.

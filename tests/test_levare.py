@@ -29,6 +29,15 @@ def test_names_become_pitches():
     assert [pitch(n) for n in ("C4", "A4", "F#3", "Bb2", "C-1")] == [60, 69, 54, 46, 0]
     assert chord("F#m7") == [54, 57, 61, 64]
     assert chord("C/E")[0] == 40
+    assert chord("F##7") == chord("G7")
+    assert chord("Bbb") == chord("A")
+    assert chord("Eb5") == [51, 58]
+
+
+@pytest.mark.parametrize("name", ["H", "Cmaj8", "", "C#b"])
+def test_what_is_no_chord_says_which_there_are(name):
+    with pytest.raises(ValueError, match=r"not a chord.*The kinds are"):
+        chord(name)
 
 
 def test_a_voicing_moves_little_and_keeps_the_chord():
@@ -53,6 +62,12 @@ def test_swing_moves_the_offbeat_and_leaves_the_beat():
     song = Song("t", 60)
     track = song.track("a", None, swing=2.0).note(1, 60, 0.4).note(1.5, 62, 0.4)
     assert [round(on, 3) for on, *_ in song.played(track)] == [1.0, 1.667]
+
+
+def test_nothing_begins_before_the_piece():
+    track = Song("t", 60).track("a", None)
+    with pytest.raises(ValueError, match="a: beat -1 is before the piece"):
+        track.line(-1, "C4:1")
 
 
 def test_a_repeated_pitch_never_overlaps_itself():

@@ -13,6 +13,7 @@ import soundfile
 from levare import atlas, ear, feel
 from levare.dsp import BLOCK, Audio
 from levare.engine import RATE, Sfz, facts, render, unplayable
+from levare.hear import followed
 from levare.mix import Desk, mixdown
 from levare.picture import picture
 from levare.score import Song
@@ -145,7 +146,10 @@ def produce(
             work.result()
         found = ear.score_findings(song) + measured.result()
     _say(found)
-    print(feel.told(song, feel.strips(song, lead, master)))
+    rows = feel.strips(song, lead, master)
+    if tune := [note for part in feel.leads(lead) for note in song.tracks[part].notes]:
+        rows["clear"] = followed(song, tune, master)
+    print(feel.told(song, rows))
     print("[form]", "  ".join(f"{n} {level}" for n, level in ear.compare_sections(master, song)))
     for part in feel.leads(lead):
         covers = [f"{n} {share}%" for n, share in ear.masking(heard, part)[:5]]

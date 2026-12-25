@@ -18,6 +18,7 @@ You cannot hear. Say what you measured, never that it sounds good: the person is
 | They want | Do |
 | --- | --- |
 | An instrumental, a theme, a score, a beat, stems, MIDI | compose it: below. A few seconds of work for each minute of music, every time you run it |
+| What a recording holds: tempo, key, chords, tune, form | `levare hear FILE`: [clay.md](references/clay.md), `From a recording` |
 | A judgement on an audio file | `levare check FILE --genre G --picture P.png`, then open the picture |
 | A master of their mix | [api.md](references/api.md), `Mastering a file` |
 | Somebody singing | Levare has no voice. Say so, and offer the instrumental |
@@ -26,7 +27,7 @@ Ask at most one question, and only if the genre or the use cannot be guessed. Ot
 
 ## Compose
 
-1. **Brief.** Genre, BPM, key, length, where the loudest moment is, two or three real pieces it should sit beside. Take the idiom from them, never a melody.
+1. **Brief.** Genre, BPM, key, length, where the loudest moment is, two or three real pieces it should sit beside. If they give you one as a file, `levare hear` writes down its tempo, its chords and its form. Take the idiom from them, never a melody.
 2. **Read** [craft.md](references/craft.md). It is short and has the numbers.
 3. **Cast.** `levare find WORDS`, or by sound, `levare find pad --sounds "dark slow wide"`, `levare find --like NAME`, `levare show NAME` for range and keyswitches, `levare audition NAME` for tuning, attack and strength. `surge:` before a name marks a synth patch: `surge:Pads/X` is `Surge("Pads/X")` in the score. Pick 6 to 14 parts. [sounds.md](references/sounds.md) says what is good at what.
 4. **Write** `NAME.py` in the folder of the person. Start from [thirty_minutes_away.py](examples/thirty_minutes_away.py), a band with an orchestra, or [after_the_job.py](examples/after_the_job.py), electronic with filters, echoes and a human drummer. [api.md](references/api.md) is the reference. Form first, then one motif, then everything out of that motif. Do not guess notes one by one: write the rhythm, the chords and what the tune has to do, and let `mould` find it, as [clay.md](references/clay.md) says. [one_thread.py](examples/one_thread.py) is made that way, from its canon to its bass.
