@@ -78,6 +78,7 @@ class Drums:
 
     def groove(self, path: str | Path, at: float, beats: float, start: float = 0.0, gain=1.0):
         """Lays `beats` of a human performance at a beat, from `start` in the recording."""
+        self.song.sources.add("grooves")
         for beat, piece, velocity in performance(str(path)):
             if start <= beat < start + beats:
                 self.hit(piece, at + beat - start, max(1, min(127, velocity * gain)))

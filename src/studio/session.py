@@ -23,6 +23,7 @@ def credits(song: Song) -> list[str]:
         for t in song.tracks.values()
         if isinstance(t.instrument, Sfz)
     }
+    used |= song.sources
     return sorted(
         f"{manifest[n]['credit']} ({manifest[n]['licence']})"
         for n in used

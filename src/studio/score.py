@@ -151,6 +151,7 @@ class Song:
     tempo: list[tuple[float, float]] = field(default_factory=list)  # (beat, bpm) steps
     sections: list[tuple[str, float]] = field(default_factory=list)  # (name, first beat)
     tracks: dict[str, Track] = field(default_factory=dict)
+    sources: set[str] = field(default_factory=set)  # libraries used besides the instruments
     end: float = 0.0  # the beat the music ends on, before its tail
 
     def track(self, name: str, instrument: object, **feel) -> Track:
