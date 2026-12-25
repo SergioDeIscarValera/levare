@@ -18,11 +18,11 @@ The command line and the skill are both installed from the default branch, `main
 ## Making the repository public, once
 
 1. Read [THIRD_PARTY.md](../THIRD_PARTY.md) again: no sample, impulse, patch or model may be in the history. `git log --all --name-only --format= | sort -u` lists every file there has ever been.
-2. Give the README a piece to listen to. GitHub plays a video, not an MP3: put the master under a still or its picture with ffmpeg, drag the file into a comment of an issue, post the comment, and paste its link in the README.
+2. The film of the README lives on GitHub and not in the repository. To change it, attach the new file to a comment, under 10 MB, and put its link in the README. A link that no published text holds answers 404 to visitors. `docs/readme/social-preview.png` goes in the settings, under Social preview.
 3. Description and topics:
 
    ```bash
-   gh repo edit --description "Music written in Python, played by real instruments, mixed, mastered and measured. A Claude Code skill and a command line." \
+   gh repo edit --description "Music written in code, played by real instruments, mixed, mastered and measured. A Claude Code skill and a command line." \
      --add-topic music,midi,composition,mixing,mastering,sfz,surge-xt,claude-code,claude-code-skills,ai-agents,python,generative-music
    ```
 
