@@ -32,18 +32,25 @@
 - Slow, solo or romantic: `song.sway` for the phrases and `song.ritard` for the end. A band with drums keeps its tempo until the last bar.
 - Bends into a note from a semitone below are what makes a guitar or a sax speak: `bend()`.
 
-## Mixing: `level` is LU under the reference while the part plays (R for pop and rock)
-| Part | Level | Notes |
-| --- | --- | --- |
-| Lead or voice | -3 to -5 | centre |
-| Bass | -7 to -10 | mono, ducked 2 to 4 dB by the kick |
-| Kick | -9 to -13 | mono |
-| Snare | -9 to -14 | a little room |
-| Hats, cymbals | -16 to -22 | off centre |
-| Second leads | -8 to -11 | opposite sides |
-| Pads, strings, organ | -12 to -16 | wide, low cut 200 |
-| Rhythm guitars, keys | -12 to -15 | 0.4 to 0.7 to a side, in pairs |
+## Mixing: say how much each part is heard
+`Channel(heard=9)`. The digits are what matters, not the decibels, and Levare finds the faders:
 
+| Part | Rock, pop, film | House, techno | Jazz, chamber |
+| --- | --- | --- | --- |
+| Lead or solo | 9 | 7 | 9 |
+| Bass | 7 | 8 | 7 to 8 |
+| Kick | 7 | 9 | 5 |
+| Snare, clap | 6 | 7 | 5 to 6 |
+| Hats, cymbals | 3 | 6, 4 | 4 to 5 |
+| Second voice, answers | 4 to 6 | 6 to 7 | 8 |
+| Chords: keys, guitars, organ | 4 | 6 | 6 |
+| Brass, percussion, toms | 4 to 5 | 6 | 4 |
+| Pads, strings behind | 2 to 3 | 6 | 4 |
+
+- `levare run` ends with a table, `heard`: the digit of each part in each section, as it came out, and its fader. Read it as you would listen: who is in front, who is lost, who never lets the lead through.
+- Few things in front. When five parts ask for an 8 nobody gets it, and the run says by how much. Take a part out of that section before you turn it down.
+- `clear` low where the lead has its 9: it is the register or the rhythm, not the level. Move the others out of its octave.
+- With `level` in place of `heard`, by hand: lead -4, bass -7, kick and snare -10, chords -13, pads -14, hats -19.
 - Low cut everything but kick and bass. Cut before you boost; boosts under 4 dB.
 - Two or three spaces for the whole piece, not one for each part. Pre-delay 5 to 10 ms small, 25 to 60 large. Low cut the reverb at 200.
 - Drum bus 2 to 3:1, attack 15 to 30 ms, 2 to 4 dB. Voice 3:1 fast.

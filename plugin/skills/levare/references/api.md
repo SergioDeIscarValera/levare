@@ -38,7 +38,9 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 - One line to a track: a left hand in the same track as the tune hides its phrases
 
 ## Desk (`levare.mix`)
-- `Channel(level, pan, [fx], {"return": dB}, bus, ride=[(beat, dB), ...])`
+- `Channel(heard=7, pan=0, fx=[fx], sends={"return": dB}, bus="", ride=[(beat, dB), ...])`
+- `heard` is how much the part is heard among the others, to the ear and not to the meter: 9 in front, 1 behind, two digits less half as loud. Levare finds the fader, and moves it 3 dB at most from section to section to keep it there. `heard={"": 4, "solo": 9}` asks for more in one section. In every channel or in none; the table of [craft.md](craft.md) has the digits of each genre
+- `Channel(level, ...)`, with a number in place of `heard`, is a fader set by hand: LU under the reference while the part plays
 - `Desk(channels, returns={"hall": [fx.space(...)]}, buses={"drums": Bus([fx])}, ducks={"bass": Duck("kick", 3)}, scenes={"verse": -2, "build": (-8, -1)}, master=Master(lufs, genre=, match=, drive=, fade=(beat, beat)))`
 - Channels and tracks must have the same names. A return is as loud as what is sent to it, so a send of -10 is 10 dB under the dry part.
 
