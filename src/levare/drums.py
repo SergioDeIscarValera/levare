@@ -39,6 +39,14 @@ GROUPS = {
 }
 
 
+def kit(track: Track) -> dict[int, str]:
+    """The piece that each key plays, if it is a part of a drum kit."""
+    for sound, keys in KITS.values():
+        if track.instrument == sound:
+            return {key: piece for piece, key in reversed(keys.items())}
+    return {}
+
+
 class Drums:
     """A kit spread over one track for each part, so that the mix can treat them apart."""
 

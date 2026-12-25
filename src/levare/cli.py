@@ -47,6 +47,10 @@ def _main() -> int:
     play.add_argument("song", type=Path)
     read = act.add_parser("feel", help="read the score of a song file bar by bar, without playing")
     read.add_argument("song", type=Path)
+    look_ = act.add_parser("see", help="write down what each part of a song plays")
+    look_.add_argument("song", type=Path, help="a song file, or any MIDI file")
+    look_.add_argument("where", nargs="*", help="a bar, the first and the last, or a section")
+    look_.add_argument("--parts", nargs="+", default=[], metavar="NAME", help="only these")
     tell = act.add_parser("hear", help="write down the beat, chords, tune and form of a recording")
     tell.add_argument("file", type=Path)
     tell.add_argument("--one", type=float, metavar="SECOND", help="where some bar begins")
@@ -101,6 +105,8 @@ def _run(said: argparse.Namespace) -> None:
 
     if not said.song.is_file():
         raise LevareError(f"there is no {said.song}")
+    if said.song.suffix != ".py":
+        raise LevareError(f"{said.song} is not a song file, which is written in Python")
     # As python does it, so that a song can import what lies beside it.
     sys.path.insert(0, str(said.song.resolve().parent))
     runpy.run_path(str(said.song), run_name="__main__")
@@ -110,6 +116,24 @@ def _feel(said: argparse.Namespace) -> None:
     from levare import session
 
     session.produce = session.read
+    _run(said)
+
+
+def _see(said: argparse.Namespace) -> None:
+    from levare import midi, page, session
+
+    if said.song.suffix.lower() in (".mid", ".midi"):
+        song = midi.read(said.song)
+        if midi.loose(song):
+            print("played with no click: its bars and its beats are not those of the music")
+        print(page.page(song, *page.place(song, said.where), said.parts))
+        return
+
+    def show(song: Any, *_: Any, **__: Any) -> bool:
+        print(page.page(song, *page.place(song, said.where), said.parts))
+        return True
+
+    session.produce = show
     _run(said)
 
 
