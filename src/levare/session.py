@@ -13,6 +13,7 @@ from levare import ear
 from levare.dsp import BLOCK, Audio
 from levare.engine import RATE, Sfz, render
 from levare.mix import Desk, mixdown
+from levare.picture import picture
 from levare.score import Song
 from levare.sounds import HOME, MANIFEST
 
@@ -107,7 +108,7 @@ def produce(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems: b
     with ThreadPoolExecutor(3) as pool:
         waiting = [
             pool.submit(export_mp3, path, song.title, how.ceiling),
-            pool.submit(ear.picture, path, folder / f"{name}.png", song, master),
+            pool.submit(picture, path, folder / f"{name}.png", song, master),
         ]
         measured = pool.submit(ear.measure, path, how.genre, how.lufs, how.ceiling, master)
         if shelf:

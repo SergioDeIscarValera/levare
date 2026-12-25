@@ -20,7 +20,8 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `loudness.py` | LUFS, as BS.1770 and EBU R 128 define it |
 | `fx.py`, `dynamics.py` | the effects, all functions of `(audio, song)` |
 | `mix.py` | channels, sends, buses, ducks, scenes and the master |
-| `ear.py` | the measurements, the picture and the checks on the score |
+| `ear.py` | the measurements and the checks on the score |
+| `picture.py`, `sheet.py` | the picture, and the sheet it is drawn on |
 | `session.py` | `produce`: all of it, in order |
 | `sounds.py`, `install.py`, `data/` | the pinned downloads, and `levare setup` |
 
@@ -43,6 +44,8 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 **Nothing waits in memory.** `mixdown` hands each stem over as soon as the desk is done with it, and lets it go. Three parts are mixed at once and five are played at once, because more of them wait for the memory and not for the processor: they cost gigabytes and save half a second.
 
 **No compiled code of ours.** One line of sfizz is changed as it is built, so that it does not read the start of thousands of samples that nobody plays. The rest stays as it is: the loops that matter already run in C, in numpy, scipy, libsndfile and the players. The filters written in C++ were three times faster and a whole piece only 8 % faster, which does not pay for a second engine that has to say the same as the first.
+
+**Few things to trust.** Each library that is installed is one more to watch for faults, so what a few lines can do is done here: loudness, and the picture, which would bring nine libraries for one PNG.
 
 **Pinned.** Every library, Surge XT, and the commits of sfizz and of what it is made of are fixed, and each download is checked against its SHA-256. An archive cannot write outside its folder.
 
