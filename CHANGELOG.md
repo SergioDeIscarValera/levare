@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.1.1 (2026-12-25)
+
+- The MP3 stays under the true-peak ceiling of the master. The codec used to lift some peaks over it, by up to half a decibel in the example pieces.
+
 ## 0.1.0 (2026-12-25)
 
 The first release: music written in code, played by real instruments, mixed, mastered and measured.
