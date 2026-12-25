@@ -52,6 +52,7 @@ def _bands() -> tuple[Table, Table]:
 
 
 CUTS, WEIGHT = _bands()
+CENTRES = np.sqrt(CUTS[:-1] * CUTS[1:]) * RATE / SIZE  # hertz
 
 
 def _spreads() -> Table:
@@ -193,12 +194,23 @@ def complaints(song: Song, parts: Mapping[str, Table], how: Balance | None = Non
             if over < -CROWDED
         ]
         out += [
-            f"{name} needs {level:+.0f} LU to be where you want it: it is thin or it dies away, "
-            "so give it more notes, more body, or a lower digit"
+            f"{name} gets to its digit, and it takes a fader at {level:+.0f} LU: it is thin or it"
+            " dies away, and the rest pays for it. More notes, more body, or a lower digit"
             for name, level in how.levels.items()
             if level > LOUDEST
         ]
     return out
+
+
+def living(parts: Mapping[str, Table], low: float, high: float) -> str:
+    """Who sounds most between two frequencies: one or two names, or nobody."""
+    half = 2 ** (1 / 6)
+    near = np.abs(np.log(CENTRES / np.sqrt(low * high)))
+    near = near <= max(near.min(), np.log(half * np.sqrt(high / low)))
+    much = {name: float(stirred[near].sum()) for name, stirred in parts.items()}
+    whole = sum(much.values())
+    order = sorted(much, key=lambda name: -much[name])[:2]
+    return " and ".join(n for n in order if much[n] > 0.25 * whole) or "nobody"
 
 
 def told(song: Song, parts: Mapping[str, Table], how: Balance | None = None) -> str:

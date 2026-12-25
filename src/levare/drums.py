@@ -7,7 +7,7 @@ from pathlib import Path
 from levare import drummer
 from levare.drummer import LEVELS, performance, root
 from levare.engine import Sfz
-from levare.score import Song
+from levare.score import Song, Track
 
 GM = {
     "kick": 36, "snare": 38, "rimshot": 40, "sidestick": 37, "hat": 42, "hat_open": 46,
@@ -53,6 +53,14 @@ class Drums:
         """`swap` takes a part from another kit: Drums(song, "vintage", {"kick": "rock"})."""
         self.song, self.prefix, self.feel = song, prefix, feel
         self.kits = {part: KITS[(swap or {}).get(part, kit)] for part in [*GROUPS, "percussion"]}
+
+    def __getattr__(self, name: str) -> Track:
+        """`drums.kick` is the track of the kick, once something is played on it."""
+        if name not in (*GROUPS, "percussion"):
+            raise AttributeError(f"a kit has no {name}: there are {', '.join(GROUPS)}, percussion")
+        if self.prefix + name not in self.song.tracks:
+            raise AttributeError(f"nobody has played the {name} yet")
+        return self.song.tracks[self.prefix + name]
 
     def hit(self, piece: str, beat: float, velocity: float = 90, shift: float = 0.0) -> None:
         part = next((g for g, pieces in GROUPS.items() if piece in pieces), "percussion")

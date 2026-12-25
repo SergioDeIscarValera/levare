@@ -20,9 +20,9 @@ from typing import Any
 
 import numpy as np
 
-from levare import taste
+from levare import balance, taste
 from levare.dsp import Audio
-from levare.mix import Desk
+from levare.mix import Channel, Desk
 from levare.score import NAMES, Note, Song
 from levare.taste import Key
 
@@ -288,7 +288,7 @@ def _planned(song: Song, desk: Desk | None, bars: int) -> Table:
             ]
         )
         if part.any():
-            level = desk.channels[name].level if desk else -10
+            level = _level(desk.channels[name]) if desk else -10
             parts.append(10 ** (level / 10) * part / part[part > 0].mean())
     planned = 10 * np.log10(np.sum(parts, axis=0))
     if desk:
@@ -298,6 +298,15 @@ def _planned(song: Song, desk: Desk | None, bars: int) -> Table:
             scene = desk.scenes.get(name, 0.0)
             planned[a:b] += np.linspace(*scene, b - a) if isinstance(scene, tuple) else scene
     return _digit(planned, planned.max() - 24, planned.max())
+
+
+def _level(channel: Channel) -> float:
+    """Where a fader will be, more or less, when it is a digit that asks for it."""
+    wish = channel.heard
+    if wish is None:
+        return channel.level
+    digit = max(wish.values(), default=9) if isinstance(wish, dict) else wish
+    return balance.TOP - balance.STEP * (9 - digit)
 
 
 def _loud(song: Song, bars: int, master: Audio) -> Table:

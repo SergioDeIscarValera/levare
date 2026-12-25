@@ -35,7 +35,7 @@ Ask at most one question, and only if the genre or the use cannot be guessed. Ot
 5. **Breathe.** `breathe(song, "lead")` on every part that sings: it leans on the notes as a player does. `fx.swell` where strings or brass hold, `song.ritard` at the end if there is no drummer.
 6. **Feel.** `levare feel NAME.py` reads the score in a second and gives each bar a digit for its tension, surprise, height. Shape the piece here, where a change costs nothing.
 7. **Produce.** `levare run NAME.py` plays, mixes, masters, measures and draws. Takes are kept: only the parts you change are played again. It takes up to 1.5 GB of memory with 20 parts; where other work shares the machine, put `systemd-run --user --scope -q -p MemoryMax=3G` before it.
-8. **Listen the way you can.** Read every `warn` and `fail`, the rows of digits and the table `heard`, which says who is in front in each section, then open the PNG. Fix **one** family of faults and run again: notes, then arrangement, then who is heard, then tone, then master. Four or five rounds. If a round is worse, go back.
+8. **Listen the way you can.** Read every `warn` and `fail`, the rows of digits and the table `heard`, which says who is in front in each section, then open the PNG. Once it is nearly done, `levare hear` your own MP3: if it does not write down your tune, a listener may not find it either. Fix **one** family of faults and run again: notes, then arrangement, then who is heard, then tone, then master. Four or five rounds. If a round is worse, go back.
 9. **Hand over** the MP3, and offer the WAV, the stems and the MIDI, which are beside it. Name whoever `credits.txt` names. Ask for one thing: what bothers them, and at which second.
 
 ## Reading the picture
@@ -48,7 +48,7 @@ Ask at most one question, and only if the genre or the use cannot be guessed. Ot
 ## Faults that numbers do not catch, and you make them
 
 - Everybody plays all the time. Take parts out; the entrance is the event.
-- Block chords, or the same arpeggio for two minutes. `accompany` has a pianist play your chords.
+- Block chords, or the same arpeggio for two minutes. `accompany` has a pianist play your chords, and `comp` and `walk` are the piano and the bass of a jazz trio.
 - Drums out of a machine in a piece that has none. `drums.play` has a person play your pattern.
 - Every bar the same strength. `breathe` the lines, `swell` what is held.
 - Melody that runs up and down a scale. Leave rests; repeat the motif; one highest note in each section.

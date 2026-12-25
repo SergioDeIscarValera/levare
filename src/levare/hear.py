@@ -53,6 +53,7 @@ HEARD = ("", "m", "7", "maj7", "m7", "m7b5", "dim", "sus4")  # the chords that c
 CHOICES = [(root, kind) for root in range(12) for kind in HEARD]
 SUNG = np.arange(52, 89)  # the pitches that a tune is looked for in
 NEAR = 0.06  # octaves of tempo: what somebody taps and what it is
+TOLD = 1.5  # beats of tune in a bar: with less, nobody can say if it is followed
 SHORTEST = 6  # seconds that there have to be
 DOUBT = 0.05  # the chance from which another way to count is worth a word
 FAR = 0.15  # how much two sections part for each step that their sounds are apart
@@ -548,7 +549,7 @@ def _tune(notes: Table) -> list[tuple[float, float, int]]:
 
 def followed(song: Song, lead: list[Note], audio: Audio) -> list[int]:
     """How much of its tune somebody who has never heard the piece would follow in the mix: a
-    digit for each bar, 9 for all of it, and -1 where there is no tune."""
+    digit for each bar, 9 for all of it, and -1 where there is no tune, or too little to tell."""
     mono = signal.resample_poly(middle(audio), 1, SLOW).astype(np.float32)
     quarter = np.arange(round(song.end * 4) + 1) / 4
     _, spectrum, times = pitches(mono, SHORT, 240)
@@ -569,7 +570,8 @@ def followed(song: Song, lead: list[Note], audio: Audio) -> list[int]:
                 near = sung[max(0, i - 1) : i + 2]
                 found[i // size] += bool(((near > 0) & ((near - note.pitch) % 12 == 0)).any())
     share = found / np.maximum(there, 1)
-    return [round(9 * float(s)) if t else -1 for s, t in zip(share, there, strict=True)]
+    enough = 4 * TOLD
+    return [round(9 * float(s)) if t >= enough else -1 for s, t in zip(share, there, strict=True)]
 
 
 # Form, and how it feels.

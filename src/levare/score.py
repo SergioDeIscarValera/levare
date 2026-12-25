@@ -5,7 +5,7 @@ import io
 import itertools
 import re
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import mido
 
@@ -85,6 +85,7 @@ class Note:
     pitch: int
     velocity: int
     shift: float = 0.0  # milliseconds, on top of the feel of the track
+    mark: int = 0  # 1 is an accent and -1 a ghost, as they were written
 
 
 @dataclass
@@ -124,7 +125,10 @@ class Track:
             beats = float(rest.rstrip("!?~") or 1)
             if name != "-":
                 level = velocity + accent * rest.count("!") - 35 * rest.count("?")
-                self.note(at, name.split("+"), beats * (1.02 if "~" in rest else gate), level)
+                keys = name.split("+")
+                self.note(at, keys, beats * (1.02 if "~" in rest else gate), level)
+                for note in self.notes[-len(keys) :]:
+                    note.mark = ("!" in rest) - ("?" in rest)
             at += beats
         return self
 
@@ -141,6 +145,14 @@ class Track:
         for index, each in enumerate(sorted(map(pitch, notes), reverse=up)):
             self.note(start, each, length, velocity - 2 * index, shift=index * ms / len(notes) * 2)
         return self
+
+    def swung(self, beat: float) -> float:
+        """Where a beat that is written falls."""
+        pair, inside = divmod(beat, self.grid)
+        half, long = self.grid / 2, self.grid * self.swing / (self.swing + 1)
+        if inside <= half:
+            return pair * self.grid + inside * long / half
+        return pair * self.grid + long + (inside - half) * (self.grid - long) / half
 
     def control(self, number: int, *points: tuple[float, float]) -> "Track":
         """A curve through (beat, value) points, a step every sixteenth of a beat."""
@@ -165,9 +177,7 @@ class Track:
         for at in [to] if isinstance(to, int | float) else to:
             move = at - start
             self.notes += [
-                Note(n.start + move, n.length, n.pitch, n.velocity, n.shift)
-                for n in list(self.notes)
-                if start <= n.start < end
+                replace(n, start=n.start + move) for n in list(self.notes) if start <= n.start < end
             ]
             self.controls += [
                 (b + move, c, v) for b, c, v in list(self.controls) if start <= b < end
@@ -263,14 +273,7 @@ class Song:
 
     def played(self, track: Track) -> list[tuple[float, float, int, int]]:
         """(on, off, pitch, velocity) in seconds, with the feel applied and no pitch over itself."""
-
-        def swung(beat: float) -> float:
-            pair, inside = divmod(beat, track.grid)
-            half, long = track.grid / 2, track.grid * track.swing / (track.swing + 1)
-            if inside <= half:
-                return pair * track.grid + inside * long / half
-            return pair * track.grid + long + (inside - half) * (track.grid - long) / half
-
+        swung = track.swung
         out: dict[int, list[list[float]]] = {}
         for note in sorted(track.notes, key=lambda n: (n.start, n.shift)):
             wait = (track.late + note.shift) / 1000

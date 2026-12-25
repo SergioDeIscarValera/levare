@@ -106,6 +106,11 @@ def learn(instrument: Instrument) -> dict[str, Any]:
     }
 
 
+def _lasts(seconds: float) -> str:
+    """How long a note goes on while the key is held."""
+    return "holds as long as you want" if seconds >= 3.5 else f"dies away in {seconds} s"
+
+
 def report(instrument: Instrument) -> str:
     found = facts(instrument)
     said = f"{instrument.path.name}: attack {found['attack']} ms, octave moved by {found['octave']}"
@@ -116,5 +121,5 @@ def report(instrument: Instrument) -> str:
         off = "no clear pitch" if cents is None else f"{cents:+d} cents"
         flag = "  <-- OUT OF TUNE" if cents is not None and abs(cents) > 25 else ""
         name = f"{NAMES[key % 12]}{key // 12 - 1} ({key})"
-        lines.append(f"  key {name:10} {off:15} {loud}  lasts {lasts} s{flag}")
+        lines.append(f"  key {name:10} {off:15} {loud}  {_lasts(lasts)}{flag}")
     return "\n".join(lines)

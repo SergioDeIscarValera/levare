@@ -20,7 +20,13 @@ type Table = NDArray[Any]
 
 DATA = Path(__file__).parent / "data" / "taste.npz"
 STYLES = ("folk", "pop", "jazz")
-USUAL = {"folk": 2.2, "pop": 2.4, "jazz": 3.3}  # bits for each note of tunes it never saw
+LINES = (*STYLES, "walk")  # and a bass that walks, which has no chords of its own to propose
+USUAL = {
+    "folk": 2.2,
+    "pop": 2.4,
+    "jazz": 3.3,
+    "walk": 2.7,
+}  # bits for each note of tunes it never saw
 SCALES = {
     "major": (0, 2, 4, 5, 7, 9, 11), "minor": (0, 2, 3, 5, 7, 8, 10, 11),
     "dorian": (0, 2, 3, 5, 7, 9, 10), "phrygian": (0, 1, 3, 5, 7, 8, 10),
@@ -44,6 +50,10 @@ SHAPES = {
     "land": (3, 2, 2),  # what a leap lands on, and on which beat
     "turn": (7, 7),  # one interval after another
     "back": (2,),  # a return to the one before the last
+}
+WALKS = {
+    "under": (4, 3, 12),  # how many notes into its chord, which third that has, and what over it
+    "ahead": (3, 12),  # the last three before a chord, and what they are over its root
 }
 
 
@@ -143,6 +153,15 @@ def after(where: Any, last: Any, last_role: Any, note: Any) -> dict[str, tuple[A
     }
 
 
+def walking(where: Any, note: Any) -> dict[str, tuple[Any, ...]]:
+    """A bass knows which chord it is under, for how long, and which one comes. Where none does,
+    `left` is -1."""
+    return {
+        "under": (np.minimum(where.since, 3), where.third, (note - where.root) % 12),
+        "ahead": (where.left, (note - where.then) % 12),
+    }
+
+
 def turning(before: Any, last: Any, note: Any) -> dict[str, tuple[Any, ...]]:
     return {
         "turn": (_turn(last - before), _turn(note - last)),
@@ -182,6 +201,15 @@ def _kept() -> dict[str, Table]:
 
 
 def weights(style: str) -> dict[str, Table]:
-    if style not in STYLES:
-        raise ValueError(f"no such style: {style!r}. There are {', '.join(STYLES)}")
-    return {name: _kept()[f"{style}/{name}"] for name in (*SHAPES, *MOVES)}
+    if style not in LINES:
+        raise ValueError(f"no such style: {style!r}. There are {', '.join(LINES)}")
+    return {
+        name: _kept()[f"{style}/{name}"]
+        for name in (*SHAPES, *(WALKS if style == "walk" else MOVES))
+    }
+
+
+def third(kind: str) -> int:
+    """Which third a chord has: 0 a major one or none, 1 a minor one, 2 a minor one with a low
+    fifth."""
+    return 0 if 3 not in CHORDS[kind] else 1 + (6 in CHORDS[kind])

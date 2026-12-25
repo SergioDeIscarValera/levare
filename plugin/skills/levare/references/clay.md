@@ -27,7 +27,7 @@ In 3/4, `beats=3` in each of these functions; in 6/8, `beats=3` with eighths of 
 ## Holes
 `_` any note, `*` one of the chord, `1 3 5 7` that one of the chord, `E` any E, `E4/G4` one of them, `^` higher than the last, `v` lower, `^^ vv` by a leap, `=` the same. Lengths, marks and rests as in `Track.line`.
 
-`style`: `folk` sings, `pop` stays close, `jazz` wanders. `heat`: 0 is the likeliest line, and the dullest; 0.5 to 0.8 is a tune; over 1 is a surprise. `seed` for another one.
+`style`: `folk` sings, `pop` stays close, `jazz` wanders, and `walk` is a double bass. `heat`: 0 is the likeliest line, and the dullest; 0.5 to 0.8 is a tune; over 1 is a surprise. `seed` for another one.
 
 ## Laws
 | Law | Says |
@@ -37,6 +37,7 @@ In 3/4, `beats=3` in each of these functions; in 6/8, `beats=3` with eighths of 
 | `Leaps(most=12, back=7)` | no wider jump, and after one over `back` a step the other way |
 | `OnChord(1, 3)` | notes of the chord on those beats |
 | `Repeats(2)`, `InKey()` | no longer runs of a note; no stranger |
+| `Resolves()` | what is not of the chord nor of the key is short, and goes on by a step to what is. For solos |
 | `Against(line, crossing=, strict=)` | goes with another line: no clash, no parallels, its own side |
 | `Canon(8, steps=0)` | goes with itself 8 beats later: `moved(tune, key, steps, later=8)` is the second voice, 7 steps for an octave |
 | `Row()` | twelve notes, none twice |
@@ -54,7 +55,7 @@ When nothing obeys, the error names the fewest things that cannot live together.
 - `progression("Em | _ | A_ _7 | B7", key, style)`: `_` any chord, `A_` any on A, `_7` any seventh. `style="jazz"` finds its own two-five-ones.
 - `progression("_ _ | _ _", key, style, melody=tune)`: new chords under a tune that you have. Print six seeds and choose.
 - `voices(chords, ranges=("E2 C4", "C3 G4", "G3 D5", "C4 A5"), top="")`: a line for each voice from the bass up, that move as little as can be, with no parallels. For strings, choirs and brass.
-- A walking bass: `mould("1 _ _ _ | 1 _ _ _", chords, key, "jazz", low="E1", high="A2", laws=[Leaps(9), Repeats(1), OnChord(1, 3)])`
+- A walking bass: `walk(chords, key)`, in [api.md](api.md). It is `mould` with `style="walk"`, for when you want holes in it: `mould("1 _ _ _ | _ _ 5 _", chords, key, "walk", low="E1", high="G3")`
 
 ## From a recording
 `levare hear FILE` takes two seconds for each two minutes and any format that ffmpeg reads:
