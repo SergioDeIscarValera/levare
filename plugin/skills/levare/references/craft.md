@@ -24,7 +24,7 @@
 - Swing falls as tempo rises: about 3:1 in a slow jazz, 2:1 around 120 to 150, near 1:1 over 250 (R). `swing=2.0`; for hip hop sixteenths `grid=0.5, swing=1.15 to 1.35`.
 - Ghost notes 25 to 45, body 70 to 95, accents 100 to 118. Hats alternate strong and weak.
 - Strum in 10 to 30 ms, down on the beat and up off it. A last chord may take 60.
-- For drums that must feel human, lay a real performance: `drums.groove()`.
+- For drums that must feel human, write the kick and the snare, which belong to the piece, and have them played: `drums.play(beat, 8, kick=..., snare=..., fill=True)`. `steps` is for machines: house, techno, trap.
 - A line at one strength is a machine. `breathe(song, "lead")` gives it what players do, measured on 500,000 notes of theirs: more on the high notes, less on the last of a phrase, repeated notes let go, air between phrases (R). For every tune, and `style="jazz"` for a solo.
 - Bowed and blown parts also need hairpins over what they hold: `fx.swell((beat, -6), (beat + 8, 3))`, and notes that touch (`~`).
 - A soloist in jazz comes 25 ms late on the beat and in time off it, and swings less than the ride: 1.6 to 1 where the drums do 2 (R). `breathe(style="jazz")` and `swing=swinging(bpm)`.

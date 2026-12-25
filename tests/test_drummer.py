@@ -1,0 +1,148 @@
+"""A human drummer who plays what is written, from performances made up here."""
+
+import mido
+import pytest
+
+from levare import drummer
+from levare.drums import Drums, grooves
+from levare.errors import LevareError
+from levare.score import Song
+
+KICK, SNARE, HAT, TOM, RIDE = 36, 38, 42, 45, 51
+ROCK = {KICK: "X.......X.......", SNARE: "....X.......X..g", HAT: "x.o.x.o.x.o.x.o."}
+FUNK = {KICK: "X..x..x...x.....", SNARE: ".g..X..g.g..X...", HAT: "xoxoxoxoxoxoxoxo"}
+JAZZ = {KICK: "o...............", SNARE: "..........g.....", RIDE: "X...x..xX...x..x"}
+FILL = {KICK: "X...............", SNARE: "....X...XXXX....", TOM: "............XXXX"}
+HARD = {"X": 120, "x": 90, "o": 60, "g": 20}
+
+
+def recorded(folder, name, style, bpm, bars, late=0):
+    """A performance: the kick on the grid, and the snare behind it."""
+    file = mido.MidiFile(ticks_per_beat=480)
+    track = mido.MidiTrack()
+    file.tracks.append(track)
+    found = []
+    for bar, lanes in enumerate(bars):
+        for note, text in lanes.items():
+            for step, mark in enumerate(text):
+                if mark in HARD:
+                    at = 480 * 4 * bar + 120 * step + (late if note == SNARE else 0)
+                    found += [(at, note, HARD[mark]), (at + 40, note, 0)]
+    now = 0
+    for at, note, hard in sorted(found):
+        track.append(mido.Message("note_on", note=note, velocity=hard, time=at - now))
+        now = at
+    file.save(folder / f"{name}.mid")
+    return f"{name},{style},{bpm},beat,4-4,{name}.mid"
+
+
+@pytest.fixture(autouse=True)
+def drummers(tmp_path, monkeypatch):
+    folder = tmp_path / "grooves" / "groove"
+    folder.mkdir(parents=True)
+    rows = [
+        recorded(folder, "ann", "rock/groove1", 120, [ROCK] * 7 + [FILL], late=20),
+        recorded(folder, "bob", "funk/groove1", 100, [FUNK] * 8, late=10),
+        recorded(folder, "cat", "jazz/swing", 130, [JAZZ] * 8),
+    ]
+    head = "drummer,style,bpm,beat_type,time_signature,midi_filename"
+    (folder / "info.csv").write_text("\n".join([head, *rows]))
+    monkeypatch.setattr(drummer, "HOME", tmp_path)
+
+    def forget():
+        for each in (drummer.performance, drummer.everybody, drummer.gridded):
+            each.cache_clear()
+
+    forget()
+    yield folder
+    forget()
+
+
+def heard(song, part):
+    return {
+        (round(4 * n.start), n.velocity > 50) for n in song.tracks[part].notes if n.start < 4
+    } if part in song.tracks else set()  # fmt: skip
+
+
+def test_the_nearest_performance_is_found_and_the_rest_is_up_to_the_drummer():
+    song = Song("t", 118)
+    found = Drums(song).play(0, 4, kick=ROCK[KICK], snare="....X.......X...")
+    assert (found.drummer, found.style, found.fit) == ("ann", "rock/groove1", 1)
+    assert heard(song, "kick") == {(0, True), (8, True)}
+    assert heard(song, "snare") == {(4, True), (12, True), (15, False)}  # with the ghost note
+    assert len(heard(song, "hats")) == 8  # nobody asked for them
+    assert "toms" not in song.tracks
+    assert "grooves" in song.sources
+
+
+def test_what_is_written_sounds_where_it_is_written():
+    song = Song("t", 100)
+    found = Drums(song).play(0, 4, kick="X..x..x...x..x..", snare="....X...........", hat="-")
+    assert found.drummer == "bob"
+    assert found.fit == 0.83
+    assert {at for at, _ in heard(song, "kick")} == {0, 3, 6, 10, 13}
+    assert heard(song, "snare") == {(4, True), (1, False), (7, False), (9, False)}
+    assert "hats" not in song.tracks
+
+
+def test_the_hands_are_those_of_the_drummer():
+    song = Song("t", 120)
+    Drums(song).play(0, 4, kick=ROCK[KICK], snare="....X.......X...", hat="xxxxxxxxxxxxxxxx")
+    hats = {round(4 * n.start): n.velocity for n in song.tracks["hats"].notes if n.start < 4}
+    assert hats[0] > hats[2]  # written the same, and played one hard and one soft
+    # 20 ticks of 480 are 21 ms at this speed, and what is late is drawn a little nearer.
+    assert {round(n.shift) for n in song.tracks["snare"].notes} == {19}
+    assert {round(n.shift) for n in song.tracks["kick"].notes} == {0}
+
+
+def test_a_fill_is_the_drummers_own():
+    song = Song("t", 120)
+    lanes = {"kick": ROCK[KICK], "snare": "....X.......X...", "hat": ROCK[HAT]}
+    Drums(song).play(0, 4, fill=True, **lanes)
+    assert {n.start for n in song.tracks["toms"].notes} == {15, 15.25, 15.5, 15.75}
+    assert [n.start for n in song.tracks["snare"].notes if n.start >= 14] == [
+        14,
+        14.25,
+        14.5,
+        14.75,
+    ]
+
+
+def test_somebody_else_and_a_style():
+    song = Song("t", 120)
+    drums = Drums(song)
+    takes = [drums.play(0, 2, kick=ROCK[KICK], take=i).drummer for i in range(4)]
+    assert takes[0] == "ann"
+    assert set(takes[:3]) == {"ann", "bob", "cat"}
+    assert takes[3] == takes[0]
+    assert drums.play(0, 2, "jazz", kick=ROCK[KICK]).drummer == "cat"
+    assert "hits=" not in repr(drums.play(0, 2))
+
+
+def test_what_cannot_be_played():
+    drums = Drums(Song("t", 120))
+    for asked, said in (
+        ({"kick": "x..."}, "kick has 4 steps, and a bar has 16"),
+        ({"triangle": "x" * 16}, "a drummer has no triangle: there are kick, snare"),
+        ({"style": "polka"}, "no drummer called polka plays 2 bars of 4 in a row"),
+    ):
+        with pytest.raises(LevareError, match=said):
+            drums.play(0, 2, **asked)
+    with pytest.raises(LevareError, match="no drummer plays 40 bars"):
+        drums.play(0, 40)
+
+
+def test_the_hits_are_read_once(drummers):
+    _, hits = drummer.everybody()
+    drummer.everybody.cache_clear()
+    for file in drummers.glob("*.mid"):
+        file.unlink()
+    assert (drummer.everybody()[1] == hits).all()
+    assert len(grooves("funk")) == 1
+
+
+def test_nobody_is_here(tmp_path, monkeypatch):
+    monkeypatch.setattr(drummer, "HOME", tmp_path / "empty")
+    drummer.everybody.cache_clear()
+    with pytest.raises(LevareError, match="levare sounds grooves"):
+        Drums(Song("t", 120)).play(0, 2)

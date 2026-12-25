@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **`drums.play(beat, 8, kick="X..x..x...x.....", fill=True)`**: a human drummer plays the pattern that you write. Levare looks for the bars that come nearest to it among 500 performances, and lays yours with that person's strength, time, ghost notes and fill. What you do not write is up to them.
+
 ## 0.4.0 (2026-12-25)
 
 - **`breathe(song, "lead")`** plays a flat line as people do. It finds the phrases and moves the strength of each note, how long it is held, how late it falls in jazz and, with `shakes=True`, its vibrato. The numbers were measured on 500,000 notes of jazz soloists and pop melodies.
