@@ -1,0 +1,217 @@
+"""How much each part is heard among the others, and the faders that make it so.
+
+The ear hears by bands, and in each band what is loud covers what is not. The loudness that a part
+adds to the rest, over the loudness of all of it, is its share, and a digit says it: 9 is in front,
+and two digits less is half as loud.
+
+Turning a part up covers the others, so the faders cannot be found one by one. They come from the
+same mathematics that share out power among telephones in one cell: a share only grows with its own
+fader, only falls with the others, and does not move when all go together. So each round of asking
+every part for what it lacks is an average, no fader can run away, and there is one balance: the one
+where every wish is met or missed by the same amount.
+"""
+
+import itertools
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+from scipy import signal
+
+from levare.dsp import Audio, spectra
+from levare.engine import RATE
+from levare.loudness import WEIGHTING
+from levare.score import Song
+
+type Table = Any
+type Wish = float | dict[str, float]  # a digit, or one for each section and "" for the rest
+
+SIZE = 4096  # samples of each look, half of them new
+GROWS = 0.3  # loudness against energy: ten decibels more are twice as loud
+FRONT = 0.28  # the share of what gets a 9
+UP, DOWN = 10.0, 25.0  # decibels that a sound loses, from one band to the next, as it covers them
+ROUNDS = 200
+NEAR = 0.05  # digits: near enough
+EVERY = 4  # looks: one of so many is enough to find the faders
+TOP, STEP = -4.0, 2.0  # LU of a 9 when it plays alone, and how much less each digit under it is
+RIDES = 3.0  # dB that a fader moves by itself from one section to another
+OWN = 12.0  # and when it was asked to
+LOST = 1  # the digit of what might as well not be there
+CROWDED = 1.8  # digits short, all together
+LOUDEST = 2.0  # LU: from here on it is not the fader that is wrong
+HERE = 0.08  # of its loudness: from here on a part plays in a section
+
+
+def _bands() -> tuple[Table, Table]:
+    """Where each band of the ear begins, one ERB each, and how the head and the ear weigh them."""
+    hertz = np.fft.rfftfreq(SIZE, 1 / RATE)
+    edges = (10 ** (np.arange(1, 40) / 21.4) - 1) / 0.00437
+    cuts = np.unique(np.searchsorted(hertz, edges))
+    return cuts[cuts > 0], np.abs(signal.sosfreqz(WEIGHTING, hertz, fs=RATE)[1]) ** 2
+
+
+CUTS, WEIGHT = _bands()
+
+
+def _spreads() -> Table:
+    far = np.subtract.outer(np.arange(len(CUTS) - 1), np.arange(len(CUTS) - 1))
+    return 10 ** (np.where(far >= 0, -UP * far, DOWN * far) / 10)
+
+
+SPREADS = _spreads()
+
+
+def excites(audio: Audio) -> Table:
+    """What a part stirs in each band of the ear, look by look. (bands, looks)"""
+    total: Table = 0.0
+    for channel in audio:
+        rows = [
+            np.add.reduceat(np.abs(some) ** 2 * WEIGHT, CUTS[:-1], axis=1)[:, : len(SPREADS)]
+            for some in spectra(channel, SIZE, around=True)
+        ]
+        total = total + np.concatenate(rows)
+    return (SPREADS @ total.T).astype(np.float32)
+
+
+def shares(parts: Table, gains: Table | None = None) -> tuple[Table, Table]:
+    """For each part, the share of the loudness that is its own while it plays, and how much of
+    what it would be alone comes through. (parts, bands, looks)"""
+    if gains is not None:
+        parts = parts * gains[:, None, None].astype(np.float32)
+    whole = parts.sum(0) + 1e-20
+    alone = (parts**GROWS).sum(1)
+    loud = whole**GROWS
+    adds = (loud - np.maximum(whole - parts, 0) ** GROWS).sum(1)
+    there = alone.sum(1) + 1e-20
+    return (alone * adds / loud.sum(0)).sum(1) / there, adds.sum(1) / there
+
+
+def digits(share: Table) -> Table:
+    return 9 + 2 * np.log2(np.maximum(share, 1e-6) / FRONT)
+
+
+def solved(parts: Table, wishes: Table) -> tuple[Table, float]:
+    """The decibels that give each part its digit, more or less all the same amount, and that
+    amount. What goes for all of them together is left at none."""
+    level, over = np.zeros(len(parts)), 0.0
+    for _ in range(ROUNDS):
+        miss = wishes - digits(shares(parts, 10 ** (level / 10))[0])
+        over = -float(miss.mean())
+        miss += over
+        if np.abs(miss).max() < NEAR:
+            break
+        # Two digits are a factor of two in the share, and the share grows at most as the energy.
+        level += miss * (10 * np.log10(2) / 2)
+    return level - level.mean(), over
+
+
+def looks(song: Song, many: int) -> list[slice]:
+    """The looks that fall in each section."""
+    starts = [start for _, start in song.sections] or [0.0]
+    edges = [round(song.seconds(beat) * RATE * 2 / SIZE) for beat in [*starts, song.end]]
+    return [slice(min(a, many - 1), max(min(b, many), min(a, many - 1) + 1))
+            for a, b in itertools.pairwise(edges)]  # fmt: skip
+
+
+def playing(parts: Table, where: list[slice]) -> Table:
+    """How loud each part is alone in each section, against its mean, and nothing where it is not
+    there. (parts, sections)"""
+    alone = (parts**GROWS).sum(1)
+    found = np.stack([alone[:, here].mean(1) for here in where], 1)
+    found /= found.max(1, keepdims=True) + 1e-20
+    return np.where(found < HERE, 0, found)
+
+
+def heard(song: Song, parts: Mapping[str, Table]) -> dict[str, list[int]]:
+    """A digit for each part in each section, and -1 where it does not play."""
+    stirred = np.stack(list(parts.values()))
+    where = looks(song, stirred.shape[2])
+    there = playing(stirred, where) > 0
+    found = np.stack([digits(shares(stirred[:, :, here])[0]) for here in where], 1)
+    kept = np.where(there, np.clip(np.rint(found), 0, 9), -1).astype(int)
+    return {name: row.tolist() for name, row in zip(parts, kept, strict=True)}
+
+
+@dataclass
+class Balance:
+    levels: dict[str, float]  # LU, as in a channel
+    rides: dict[str, list[float]]  # dB more or less in each section
+    over: list[float]  # digits that everybody gets over the wishes in each section, or under
+
+
+def balanced(song: Song, parts: Mapping[str, Table], wishes: Mapping[str, Wish]) -> Balance:
+    """The faders and what they move from section to section.
+
+    Each section has its best balance. The faders stand in the middle of all of them, and go
+    towards the one that sounds: `RIDES` dB at most, unless that part has a wish of its own there.
+    """
+    stirred = np.stack([parts[name][:, ::EVERY] for name in wishes])
+    where = looks(song, parts[next(iter(wishes))].shape[1])
+    where = [slice(here.start // EVERY, max(here.stop // EVERY, here.start // EVERY + 1))
+             for here in where]  # fmt: skip
+    there = playing(stirred, where)
+    names = [name for name, _ in song.sections] or [""]
+    asked = np.array([[_wish(wish, name) for name in names] for wish in wishes.values()])
+    best, over = np.zeros(there.shape), []
+    for i, here in enumerate(where):
+        on = there[:, i] > 0
+        some = 0.0
+        if on.any():
+            best[on, i], some = solved(stirred[on][:, :, here], asked[on, i])
+        over.append(some)
+    # The balance leaves free how loud a section is as a whole. It is as loud as its parts would be
+    # if a digit were a level: more of them make more sound, and `scenes` has the last word.
+    alone = np.array([[TOP - STEP * (9 - wish) for wish in row] for row in asked])
+    best += ((alone - best) * there).sum(0) / np.maximum(there.sum(0), 1e-9)
+    faders = (best * there).sum(1) / there.sum(1)
+    most = np.array([OWN if isinstance(wish, dict) else RIDES for wish in wishes.values()])
+    rides = np.where(there > 0, best - faders[:, None], 0)
+    rides = np.clip(rides, -most[:, None], most[:, None])
+    return Balance(
+        dict(zip(wishes, faders.tolist(), strict=True)),
+        dict(zip(wishes, rides.tolist(), strict=True)),
+        over,
+    )
+
+
+def _wish(wish: Wish, section: str) -> float:
+    if not isinstance(wish, dict):
+        return wish
+    return wish.get(section, wish.get("", 5))
+
+
+def complaints(song: Song, parts: Mapping[str, Table], how: Balance | None = None) -> list[str]:
+    """What is wrong with a balance: who is there and is not heard, and wishes that cannot be."""
+    out = [f"nobody hears {name}: {max(row)} at most"
+           for name, row in heard(song, parts).items() if max(row) <= LOST]  # fmt: skip
+    if how:
+        names = [name for name, _ in song.sections] or ["the piece"]
+        out += [
+            f"in {name} all are {-over:.0f} digits under their wish: too much is in front"
+            for name, over in zip(names, how.over, strict=True)
+            if over < -CROWDED
+        ]
+        out += [
+            f"{name} needs {level:+.0f} LU to be where you want it: it is thin or it dies away, "
+            "so give it more notes, more body, or a lower digit"
+            for name, level in how.levels.items()
+            if level > LOUDEST
+        ]
+    return out
+
+
+def told(song: Song, parts: Mapping[str, Table], how: Balance | None = None) -> str:
+    """A row for each part, the ones in front first, and a digit for each section."""
+    rows = heard(song, parts)
+    names = [name for name, _ in song.sections] or ["all"]
+    order = sorted(
+        rows, key=lambda name: -sum(rows[name]) / max(1, sum(d >= 0 for d in rows[name]))
+    )
+    wide = max(len(name) for name in [*rows, "heard"])
+    out = [f"{'heard':{wide}}  {'  '.join(names)}"]
+    for name in order:
+        cells = [f"{'-' if d < 0 else d:<{len(s)}}" for d, s in zip(rows[name], names, strict=True)]
+        fader = f"  {how.levels[name]:5.1f} LU" if how else ""
+        out.append(f"{name:{wide}}  {'  '.join(cells)}{fader}".rstrip())
+    return "\n".join(out)

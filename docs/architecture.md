@@ -23,6 +23,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `feel.py` | tension, distance, roughness, surprise: a digit for each bar |
 | `tones.py` | from a recording to what begins in each moment and which notes sound |
 | `hear.py`, `data/hearing.npz` | the beat, the key, the chords, the tune and the form of a recording, as the solver finds them |
+| `balance.py` | how much each part is heard among the others, and the faders that make it so |
 | `drums.py` | the kits by the name of each piece |
 | `drummer.py` | the human performance that comes nearest to a pattern, and what its hands do there |
 | `sfz.py` | what an SFZ can play: keys, keyswitches, controls |
@@ -73,6 +74,8 @@ A pulse can be counted in six ways, each with seven places for the bar, and sinc
 
 **An instrument is chosen by its sound.** A name like `Slewing Glass` tells a model little, and it cannot try three thousand of them. `tools/learn/atlas.py` plays them all, two notes at two strengths, and keeps ten measurements of each as a place among the rest, which is what a word like *dark* means. It takes six minutes once, and 78 KB for everybody.
 
+**A balance is a fixed point.** To turn one part up covers the others, so an agent that moves faders by hand goes round in circles. In `balance.py` each part stirs the bands of the ear, 38 of them, and its share is the loudness that it adds to the rest, over the loudness of all: loudness grows with the energy to the power of 0.3, as in the models of partial loudness of Moore and Glasberg. That share grows with the fader of the part, falls with those of the others, and does not change when all move together. So asking every part at once for what it lacks is a step by a matrix whose rows are positive and add up to one, an average, and averages settle: the same reason why telephones that share a cell can agree on their power without anybody in charge. It takes 0.1 s, gives back within 0.4 dB the faders of a piece that were moved at random by up to 8 dB, and when the wishes are too much for the place, it leaves everybody the same amount short and says how much. How loud a section is as a whole stays free, so it comes from how many play and from `scenes`.
+
 **Levels are loudness.** A channel at -8 is 8 LU under the reference while it plays, whatever its samples were recorded at. A return is as loud as what is sent to it. So the numbers in a desk mean the same in every piece.
 
 **A take is kept by what made it**: the instrument, its settings, the date of its file and the MIDI. A silent take is an error and is never kept.
@@ -96,6 +99,7 @@ A pulse can be counted in six ways, each with seven places for the bar, and sinc
 | `levare run evals/from_nothing.py` | a small piece with both players: every note of the piano is heard back, and the master has no fault | in CI, after an install in an empty Ubuntu: when the installer or the engine changes, and every month |
 | `uv run python evals/written_is_heard.py` | plays the reference piece and hears each note back: pitch and time | after a change to the engine, the audition or a library |
 | `uv run python evals/heard_is_written.py` | plays the examples and listens to them as if they came from anybody | after a change to the hearing |
+| `uv run python evals/digits_make_a_mix.py` | mixes the examples flat, by hand and from digits: how much of the tune is followed in each | after a change to the balance or to the desk |
 | `uv run python evals/named_can_play.py` | every instrument the skill names exists, sounds and is in tune | after a change to `sounds.md` or a library |
 
 ## Where it breaks

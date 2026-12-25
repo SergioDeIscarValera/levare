@@ -1,13 +1,18 @@
 """The desk: levels in LU, sends, buses, ducking and a master that lands on its loudness."""
 
+import tempfile
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import ExitStack
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 from scipy import signal
 
+from levare import engine
+from levare.balance import Balance, Wish, balanced, excites
 from levare.dsp import (
     HANDS,
     Audio,
@@ -39,6 +44,9 @@ class Channel:
     sends: dict[str, float] = field(default_factory=dict)  # return: dB
     bus: str = ""
     ride: list[tuple[float, float]] = field(default_factory=list)  # (beat, dB) automation
+    # In place of a level: how much it is heard among the rest, 9 in front and 1 behind. One digit,
+    # or one for some sections and "" for the others. In all the channels or in none.
+    heard: Wish | None = None
 
 
 @dataclass
@@ -108,6 +116,14 @@ def _scenes(desk: Desk, song: Song) -> Curve:
         first, last = level if isinstance(level, tuple) else (level, level)
         points += [(start - 0.05 if start else 0, first), (end - 0.1, last)]
     return _curve(points, song)
+
+
+def _steps(rides: list[float], song: Song) -> Curve:
+    """A fader that gets to its place in each section during the last beat of the one before."""
+    starts = [start for _, start in song.sections] or [0.0]
+    ends = [start - 1 for start in starts[1:]] + [song.end]
+    places = zip(starts, ends, rides, strict=True)
+    return _curve([(b, ride) for a, z, ride in places for b in (a, max(a, z))], song)
 
 
 def _ducking(key: Audio, duck: Duck) -> Curve:
@@ -228,6 +244,29 @@ class Mixed:
     master: Audio
     stems: dict[str, Audio]  # as they sit in the mix, effects in and master out
     returns: dict[str, Audio]
+    balance: Balance | None = None  # what the faders came to, when they were asked for
+
+
+class _Shelf:
+    """Where the parts wait, on the disk, until all of them have been heard: a balance needs them
+    all, and they would not fit in memory together."""
+
+    def __enter__(self) -> "_Shelf":
+        engine.CACHE.mkdir(parents=True, exist_ok=True)
+        self.folder = tempfile.TemporaryDirectory(dir=engine.CACHE)
+        self.stirs: dict[str, Audio] = {}
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.folder.cleanup()
+
+    def put(self, name: str, audio: Audio) -> Audio:
+        self.stirs[name] = excites(audio)
+        np.save(Path(self.folder.name) / f"{name}.npy", audio)
+        return self.stirs[name]
+
+    def get(self, name: str) -> Audio:
+        return np.asarray(np.load(Path(self.folder.name) / f"{name}.npy", mmap_mode="r"))
 
 
 def _in_turn(
@@ -257,6 +296,9 @@ def mixdown(
     size = getattr(takes, "size", 0) or next(iter(takes.values())).shape[1]
     if unknown := set(desk.scenes) - {name for name, _ in song.sections}:
         raise ValueError(f"no such sections: {unknown}")
+    wishes = {name: c.heard for name, c in desk.channels.items() if c.heard is not None}
+    if wishes and (left := set(desk.channels) - set(wishes)):
+        raise ValueError(f"`heard` goes in every channel or in none: it is missing in {left}")
     scenes = [_scenes(desk, song)] if desk.scenes else []
     push: dict[str, Curve] = {}
     done: dict[str, Audio] = {}
@@ -268,6 +310,8 @@ def mixdown(
         heard = loudness(audio)
         if not np.isfinite(heard):
             raise ValueError(f"channel {name} came out of its effects silent")
+        if wishes:  # its level and what moves it come later, over what is solved
+            return _ridden(audio, db(REFERENCE - heard), *scenes)
         rides = [_curve(channel.ride, song)] if channel.ride else []
         return _ridden(audio, db(REFERENCE + channel.level - heard), *scenes, *rides)
 
@@ -280,7 +324,8 @@ def mixdown(
 
     def finish(name: str) -> Audio:
         audio = done.pop(name) if name in done else strip(name)
-        return give(name, _ridden(audio, 1, push[name]) if name in push else audio)
+        audio = _ridden(audio, 1, push[name]) if name in push else audio
+        return audio if wishes else give(name, audio)
 
     sent = {name: np.zeros((2, size), np.float32) for name in desk.returns}
     groups = {c.bus: np.zeros((2, size), np.float32) for c in desk.channels.values()}
@@ -295,7 +340,7 @@ def mixdown(
         level = db(dry - heard) if np.isfinite(heard) else 1.0
         return give(f"return-{name}", _ridden(out, level))
 
-    with ThreadPoolExecutor(HANDS) as pool:
+    with ThreadPoolExecutor(HANDS) as pool, ExitStack() as held_back:
         # The ones that push others down come first, and a push is worked out in its order.
         keys = {duck.by for duck in desk.ducks.values()}
         done.update(_in_turn(pool, strip, [name for name in desk.channels if name in keys]))
@@ -304,7 +349,22 @@ def mixdown(
             if name in done:
                 done[name] = _ridden(done[name], 1, push.pop(name))
         order = sorted(desk.channels, key=lambda name: name not in keys)
-        for name, audio in _in_turn(pool, finish, order):
+        parts = _in_turn(pool, finish, order)
+        balance = None
+        if wishes:
+            shelf = held_back.enter_context(_Shelf())
+            for _ in _in_turn(pool, lambda name: shelf.put(name, finish(name)), order):
+                pass
+            found = balance = balanced(song, shelf.stirs, wishes)
+
+            def placed(name: str) -> Audio:
+                rides = [_steps(found.rides[name], song)]
+                if desk.channels[name].ride:
+                    rides.append(_curve(desk.channels[name].ride, song))
+                return give(name, _ridden(shelf.get(name), db(found.levels[name]), *rides))
+
+            parts = _in_turn(pool, placed, order)
+        for name, audio in parts:
             channel = desk.channels[name]
             _add(groups[channel.bus] if channel.bus else total, audio)
             for where, level in channel.sends.items():
@@ -319,7 +379,7 @@ def mixdown(
     end = _last_sound(made)
     stems = {name: kept[name][:, :end] for name in desk.channels if name in kept}
     returns = {n: kept[f"return-{n}"][:, :end] for n in desk.returns if f"return-{n}" in kept}
-    return Mixed(made[:, :end], stems, returns)
+    return Mixed(made[:, :end], stems, returns, balance)
 
 
 def _last_sound(audio: Audio, floor: float = -66.0, rest: float = 0.4) -> int:

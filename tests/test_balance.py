@@ -1,0 +1,134 @@
+from dataclasses import replace
+
+import numpy as np
+import pytest
+from scipy import signal
+
+from levare import balance, engine
+from levare.engine import RATE
+from levare.loudness import loudness
+from levare.mix import Channel, Desk, Duck, Master, mixdown
+from levare.score import Song
+
+type Table = np.ndarray
+
+
+def hiss(low: float, high: float, seconds: float = 16, seed: int = 0) -> Table:
+    """Noise between two pitches: a part that lives there."""
+    noise = np.random.default_rng(seed).normal(size=(2, round(seconds * RATE)))
+    cut = signal.butter(4, (low, high), "band", fs=RATE, output="sos")
+    return np.asarray(0.1 * signal.sosfilt(cut, noise), np.float32)
+
+
+@pytest.fixture(scope="module")
+def band() -> dict[str, Table]:
+    """Two that share a register, one under them, and one that rests in the first section."""
+    late = hiss(2000, 5000, seed=3)
+    late[:, : 8 * RATE] = 0
+    return {
+        "lead": hiss(500, 1500, seed=1),
+        "pad": hiss(300, 2000, seed=2),
+        "bass": hiss(50, 150, seed=4),
+        "hats": late,
+    }
+
+
+@pytest.fixture
+def song() -> Song:
+    out = Song("t", 60)
+    out.sections, out.end = [("verse", 0), ("chorus", 8)], 16
+    return out
+
+
+@pytest.fixture(autouse=True)
+def shelf(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(engine, "CACHE", tmp_path)
+
+
+@pytest.fixture(scope="module")
+def stirs(band: dict[str, Table]) -> dict[str, Table]:
+    return {name: balance.excites(audio) for name, audio in band.items()}
+
+
+def test_a_share_is_among_the_others(stirs: dict[str, Table]) -> None:
+    parts = np.stack(list(stirs.values()))
+    own, through = balance.shares(parts)
+    assert ((own > 0) & (own < 1) & (through > 0) & (through < 1)).all()
+    assert balance.shares(parts, np.full(4, 7.0))[0] == pytest.approx(own, rel=1e-3)
+    more, _ = balance.shares(parts, np.array([4.0, 1, 1, 1]))
+    assert more[0] > own[0]
+    assert (more[1:] < own[1:]).all()
+    assert balance.shares(parts[:1])[0] == pytest.approx(1, abs=1e-3)
+
+
+def test_finds_faders_that_somebody_moved(stirs: dict[str, Table]) -> None:
+    parts = np.stack(list(stirs.values()))
+    wishes = balance.digits(balance.shares(parts)[0])
+    moved = np.array([9.0, -7, 4, -6])
+    level, over = balance.solved(parts * 10 ** (moved / 10)[:, None, None], wishes)
+    assert level == pytest.approx(-moved, abs=0.4)
+    assert over == pytest.approx(0, abs=0.1)
+
+
+def test_wishes_that_are_too_much_fall_short_together(stirs: dict[str, Table]) -> None:
+    parts = np.stack(list(stirs.values()))
+    level, over = balance.solved(parts, np.full(4, 9.0))
+    assert over < -1
+    got = balance.digits(balance.shares(parts, 10 ** (level / 10))[0])
+    assert got == pytest.approx(np.full(4, 9 + over), abs=0.1)
+
+
+def test_a_fader_moves_a_little_by_itself_and_much_when_asked(
+    song: Song, stirs: dict[str, Table]
+) -> None:
+    plain = balance.balanced(song, stirs, {"lead": 8, "pad": 4, "bass": 6, "hats": 4})
+    assert np.abs(list(plain.rides.values())).max() <= balance.RIDES
+    assert plain.rides["hats"][0] == 0
+    assert plain.levels["lead"] > plain.levels["pad"]
+    asked = balance.balanced(
+        song, stirs, {"lead": 8, "pad": {"": 3, "chorus": 8}, "bass": 6, "hats": 4}
+    )
+    assert asked.rides["pad"][1] - asked.rides["pad"][0] > 5
+
+
+def test_the_desk_gives_each_part_its_digit(song: Song, band: dict[str, Table]) -> None:
+    wishes = {"lead": 9, "pad": 5, "bass": 7, "hats": 4}
+    desk = Desk({name: Channel(heard=w) for name, w in wishes.items()}, master=Master(lufs=-16))
+    # What comes out of the instruments does not matter.
+    loud = {name: audio * (0.1 + 3 * i) for i, (name, audio) in enumerate(band.items())}
+    made = mixdown(song, desk, loud)
+    assert made.balance
+    rows = balance.heard(song, {n: balance.excites(a) for n, a in made.stems.items()})
+    assert rows["hats"][0] == -1
+    assert [rows[name][1] for name in ("lead", "bass", "pad", "hats")] == sorted(
+        (rows[name][1] for name in wishes), reverse=True
+    )
+    gaps = [rows[name][1] - wish for name, wish in wishes.items()]
+    assert max(gaps) - min(gaps) <= 1
+    told = balance.told(song, {n: balance.excites(a) for n, a in made.stems.items()}, made.balance)
+    assert told.splitlines()[0].split() == ["heard", "verse", "chorus"]
+    assert told.splitlines()[1].startswith("lead")
+    assert not list(engine.CACHE.iterdir())
+
+
+def test_says_what_is_wrong(song: Song, stirs: dict[str, Table]) -> None:
+    asked = balance.balanced(song, stirs, dict.fromkeys(stirs, 9))
+    said = " ".join(balance.complaints(song, stirs, asked))
+    assert "in chorus all are" in said
+    quiet = stirs | {"pad": stirs["pad"] * 1e-4}
+    assert balance.complaints(song, quiet) == ["nobody hears pad: 0 at most"]
+
+
+def test_a_ride_goes_on_top_of_the_balance(song: Song, band: dict[str, Table]) -> None:
+    channels = {name: Channel(heard=6) for name in band}
+    still = mixdown(song, Desk(channels), band).stems["pad"]
+    channels["pad"] = replace(channels["pad"], ride=[(0, 0), (8, 0), (8.01, 6), (16, 6)])
+    moved = mixdown(song, Desk(channels, ducks={"pad": Duck("bass", 0)}), band).stems["pad"]
+    for cut, more in ((slice(0, 8 * RATE), 0), (slice(9 * RATE, 15 * RATE), 6)):
+        assert loudness(moved[:, cut]) - loudness(still[:, cut]) == pytest.approx(more, abs=0.2)
+
+
+def test_a_digit_for_all_or_for_nobody(song: Song, band: dict[str, Table]) -> None:
+    desk = Desk({name: Channel(-9) for name in band} | {"lead": Channel(heard=9)})
+    with pytest.raises(ValueError, match="every channel or in none"):
+        mixdown(song, desk, band)
