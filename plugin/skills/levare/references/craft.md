@@ -23,6 +23,7 @@
 - No random jitter: listeners rate it no better than the grid, often worse (R). Feel is steady: a snare 10 to 20 ms late is laid back, a part 5 to 10 ms late sits behind.
 - Swing falls as tempo rises: about 3:1 in a slow jazz, 2:1 around 120 to 150, near 1:1 over 250 (R). `swing=2.0`; for hip hop sixteenths `grid=0.5, swing=1.15 to 1.35`.
 - Ghost notes 25 to 45, body 70 to 95, accents 100 to 118. Hats alternate strong and weak.
+- Chords in blocks on the one are an exercise, not a part. `accompany(piano, beat, CHORDS, busy=3, broken=8)` plays them as a pianist did, and `busy` and `broken` are what changes from verse to chorus.
 - Strum in 10 to 30 ms, down on the beat and up off it. A last chord may take 60.
 - For drums that must feel human, write the kick and the snare, which belong to the piece, and have them played: `drums.play(beat, 8, kick=..., snare=..., fill=True)`. `steps` is for machines: house, techno, trap.
 - A line at one strength is a machine. `breathe(song, "lead")` gives it what players do, measured on 500,000 notes of theirs: more on the high notes, less on the last of a phrase, repeated notes let go, air between phrases (R). For every tune, and `style="jazz"` for a solo.
