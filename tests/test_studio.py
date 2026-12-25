@@ -182,3 +182,12 @@ def test_lyrics_are_scored_by_what_came_through():
     assert understood(asked, "cuelgo la taza cojo el abrigo") == 1
     assert understood(asked, "Puelvo la taza, cojo el abrigo.") == pytest.approx(5.5 / 6)
     assert understood(asked, "la la la") < 0.3
+
+
+def test_a_loud_master_is_reached_under_a_kick_with_high_peaks():
+    audio = noise(level=0.03)
+    for start in range(0, audio.shape[1], RATE // 2):
+        audio[:, start : start + 200] += 0.9
+    done = mix.master(audio, mix.Master(lufs=-10, genre="electronic"), Song("t", 60))
+    assert mix.loudness(done) == pytest.approx(-10, abs=0.5)
+    assert np.abs(done).max() <= 10 ** (-1 / 20)

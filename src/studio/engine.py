@@ -187,7 +187,8 @@ def render(song: Song, say=print, raw=False) -> dict[str, np.ndarray]:
                 first.append(mido.Message("note_off", note=kind.switch, time=20))
         midi = song.midi(track, first, events)
         last = max(at for at, _ in events)
-        said = json.dumps([VERSION, type(kind).__name__, asdict(kind)], sort_keys=True)
+        changed = kind.path.stat().st_mtime_ns
+        said = json.dumps([VERSION, type(kind).__name__, asdict(kind), changed], sort_keys=True)
         digest = hashlib.sha256(said.encode() + str(kind.path).encode() + midi).hexdigest()[:32]
         jobs[name] = (kind, midi, last + 6.0, CACHE / f"{digest}.wav")
     fresh = {name: job for name, job in jobs.items() if not job[3].exists()}
@@ -221,6 +222,7 @@ def render(song: Song, say=print, raw=False) -> dict[str, np.ndarray]:
         audio = audio[round(LEAD_IN * RATE) :]
         audio = audio.T if audio.shape[1] == 2 else np.repeat(audio.T, 2, axis=0)
         if np.abs(audio).max(initial=0) < 1e-4:
+            job[3].unlink()
             raise RenderError(f"track {name} is silent: {job[0].name}")
         takes[name] = audio
     size = max(a.shape[1] for a in takes.values())

@@ -11,13 +11,16 @@
 | Upright bass | `Sfz("d_smolken_rubner_bass_pizz")`, `..._arco` | up to C4 |
 | Twang guitar | `Sfz("EGuitarFSBS-clean bridge 20260807")` | into `amp()` |
 | Clean and low guitar | `Sfz("emily_clean")` | goes down to A1, so it does the baritone lines |
-| Archtop | `Sfz("Shinyguitar/Programs/main.sfz")` | jazz |
+| Archtop | `Sfz("Shinyguitar/Programs/main.sfz")` | jazz; CC 101 is the tone, CC 110 mutes |
 | Second electric | `Sfz("07-black_twang")` | E2 to D6; `08-black_staccato` for muted parts. The green one is 26 cents sharp at the bottom |
 | Distorted guitar | `Sfz("EGuitarFSBS-dist1")` | fifths, twice, hard to each side |
 | Nylon | `Sfz("SpanishClassicalGuitar")` | small, fine in a mix |
 | Tenor sax | `Sfz("Weresax/Programs/Sax.sfz")` | C#3 to G#5; bend into notes |
 | Orchestra | `ViolinEnsSusVib`, `CelloEnsSpic`, `FHornSus`, `TrumpetStac`, `Harp`, `Timpani`... | winds, brass and percussion are strong; layer the strings with a Surge pad and a big hall |
-| World, mallets | `studio find world vibraphone` and so on | congas, vibraphone, kalimba, bells |
+| Mallets, bells | `Sfz("Vibraphone - Soft Mallets")`, `Sfz("Struck Idiophones/Marimba.sfz")`, `Sfz("Kalimba, Kenya")` | the orchestra has some of the same names, so give the folder too. A glockenspiel sounds an octave over what is written: `transpose=-12` |
+| Hand percussion | `Sfz("Conga.sfz", tuned=False)`, Bongos, Cajon, Darbuka, Guiro, Claves, Cabasa, Shaker | `studio show` for the keys |
+| World | harmonicas, recorders, saxello, Dan Tranh, harpsichords, two harps, mbiras, didgeridoo | `studio find world` |
+| Electronic drums | `Surge("Percussion/Kick 909ish")`, `studio find clap`, `studio find 808` | as tracks of their own, one pitch |
 | Synths | `Surge("Basses/...")`, `Leads`, `Pads`, `Plucks`, `Polysynths` | 3,300 patches; audition the one you pick |
 | Sketch of anything | GeneralUser GS (SF2) | not wired: no player for SF2 is installed |
 

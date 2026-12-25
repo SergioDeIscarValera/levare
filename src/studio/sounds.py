@@ -6,7 +6,9 @@ import json
 import os
 import shutil
 import stat
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 import zipfile
@@ -73,6 +75,30 @@ def download(url: str, target: Path, say) -> str:
     return digest.hexdigest()
 
 
+def add_maps(folder: Path, maps: dict) -> None:
+    """The SFZ files of a library whose maps live in another commit than its samples."""
+    mark = folder / ".maps"
+    if mark.exists() and mark.read_text() == maps["commit"]:
+        return
+    root = next(p for p in folder.iterdir() if p.is_dir())
+    with tempfile.TemporaryDirectory(dir=HOME) as work:
+        for step in (
+            ["init", "-q"],
+            ["fetch", "-q", "--depth=1", "--filter=blob:none", maps["repository"], maps["commit"]],
+            ["remote", "add", "origin", maps["repository"]],
+            ["config", "remote.origin.promisor", "true"],
+            # Sparse, so that the checkout asks for all the maps at once and for no sample.
+            ["sparse-checkout", "set", "--no-cone", "*.sfz"],
+            ["checkout", "-q", maps["commit"]],
+        ):
+            subprocess.run(["git", "-C", work, *step], check=True, capture_output=True)
+        for path in Path(work).rglob("*.sfz"):
+            target = _inside(root, str(path.relative_to(work)))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
+    mark.write_text(maps["commit"])
+
+
 def fetch(name: str, entry: dict, locked: str | None, say=print) -> str:
     """Leaves the library in its folder and returns its hash. A hash that moved is refused."""
     folder = HOME / name
@@ -109,9 +135,18 @@ def main() -> int:
 
     def one(name: str) -> str:
         mark = HOME / name / ".sha256"
-        if mark.exists() and mark.read_text() == lock.get(name):
-            return lock[name]
-        return fetch(name, manifest[name], lock.get(name), lambda m: print(f"[sounds] {name}: {m}"))
+        found = lock.get(name)
+        if not (mark.exists() and mark.read_text() == found):
+            say = lambda m: print(f"[sounds] {name}: {m}")
+            found = fetch(name, manifest[name], found, say)
+        for path, line in manifest[name].get("first_line", {}).items():
+            # What the bank file of a commercial player would have defined.
+            target = HOME / name / path
+            if not (text := target.read_text()).startswith(line):
+                target.write_text(f"{line}\n{text}")
+        if maps := manifest[name].get("maps"):
+            add_maps(HOME / name, maps)
+        return found
 
     with ThreadPoolExecutor(4) as pool:
         for task in as_completed(tasks := {pool.submit(one, name): name for name in chosen}):

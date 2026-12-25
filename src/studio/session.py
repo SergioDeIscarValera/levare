@@ -38,6 +38,8 @@ def produce(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems=Tr
     """Writes the piece in the folder and says what it measures. True when nothing failed."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
+    if odd := set(desk.channels) ^ set(song.tracks):
+        raise ValueError(f"a track without a channel, or a channel without a track: {odd}")
     begun = time.monotonic()
     takes = render(song)
     played = time.monotonic()

@@ -40,11 +40,10 @@ def fundamental(audio: np.ndarray) -> float | None:
 
 def audition(instrument: Sfz | Surge, keys: list[int] | None = None) -> list[Heard]:
     if keys is None:
-        range_ = (
-            sorted(inspect(instrument.path)["keys"])
-            if isinstance(instrument, Sfz)
-            else [36, 52, 68, 84]
-        )
+        # The longest run of keys is the instrument; what lies apart is noises and extras.
+        every = sorted(inspect(instrument.path)["keys"]) if isinstance(instrument, Sfz) else []
+        runs = np.split(every, np.flatnonzero(np.diff(every) > 1) + 1) if every else []
+        range_ = [int(k) for k in max(runs, key=len)] if runs else [36, 52, 68, 84]
         middle = [k for k in range_ if 28 <= k <= 96] or range_
         keys = sorted(
             {int(np.quantile(middle, q, method="nearest")) for q in (0.05, 0.35, 0.65, 0.95)}

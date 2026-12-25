@@ -24,7 +24,7 @@ Ask at most one question, and only if the genre or the use cannot be guessed. Ot
 1. **Brief.** Genre, BPM, key, length, where the loudest moment is, two or three real pieces it should sit beside. Take the idiom from them, never a melody.
 2. **Read** [craft.md](references/craft.md). It is short and has the numbers.
 3. **Cast.** `studio find WORDS`, `studio show NAME` for range and keyswitches, `studio audition NAME` for tuning, attack and strength. Pick 6 to 14 parts. [sounds.md](references/sounds.md) says what is good at what.
-4. **Write** `songs/<name>.py`. Start from `songs/thirty_minutes_away.py`, which uses every idea of the studio; [api.md](references/api.md) is the reference. Form first, then one motif, then everything out of that motif.
+4. **Write** `songs/<name>.py`. Start from `songs/thirty_minutes_away.py` (a band and an orchestra) or `songs/after_the_job.py` (electronic, with filters, echoes and a human drummer); [api.md](references/api.md) is the reference. Form first, then one motif, then everything out of that motif.
 5. **Produce.** `systemd-run --user --scope -q -p MemoryMax=5G .venv/bin/python songs/<name>.py`. It renders, mixes, masters, measures and draws. Takes are cached: only the parts you change are played again.
 6. **Listen the way you can.** Read every `warn` and `fail`, then open the PNG with Read. Then fix **one** family of faults and run again: notes, then arrangement, then levels, then tone, then master. Four or five rounds. If a round is worse, go back.
 7. **Hand over** the MP3 with the send_file tool, and offer the WAV, the stems and the MIDI, which are beside it. Name whoever `credits.txt` names. Ask for one thing: what bothers them, and at which second.

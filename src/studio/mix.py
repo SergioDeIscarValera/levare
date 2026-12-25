@@ -163,14 +163,24 @@ def master(audio: np.ndarray, how: Master, song) -> np.ndarray:
         push = db(how.drive)
         glued = np.tanh(glued * push) / push
     gain = how.lufs - loudness(glued)
-    for _ in range(5):
-        limiter = pb.BrickwallLimiter(ceiling_db=how.ceiling - 0.1, true_peak=True)
-        out = limiter((glued * db(gain)).astype(np.float32), RATE)
+    limiter = pb.BrickwallLimiter(ceiling_db=how.ceiling - 0.1, true_peak=True)
+    for _ in range(12):
+        out = limiter(_rounded(glued * db(gain), db(how.ceiling)).astype(np.float32), RATE)
         miss = how.lufs - loudness(out)
-        if abs(miss) < 0.1:
+        if abs(miss) < 0.1 or gain > 30:
             break
-        gain += miss
+        # What the limiter takes back has to be asked for again, and then some.
+        gain += miss * 1.3
     return out
+
+
+def _rounded(audio: np.ndarray, ceiling: float, knee=0.65) -> np.ndarray:
+    """Bends the tips over the knee, so that one drum does not make the limiter duck the band."""
+    high = signal.resample_poly(audio.astype(np.float32), 2, 1, axis=1) / ceiling
+    size = np.abs(high)
+    bent = knee + (1 - knee) * np.tanh((size - knee) / (1 - knee))
+    high = np.where(size > knee, np.sign(high) * bent, high)
+    return signal.resample_poly(high, 1, 2, axis=1)[:, : audio.shape[1]] * ceiling
 
 
 @dataclass
