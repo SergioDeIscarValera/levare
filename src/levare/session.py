@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import soundfile
 
-from levare import ear
+from levare import ear, feel
 from levare.dsp import BLOCK, Audio
 from levare.engine import RATE, Sfz, render
 from levare.mix import Desk, mixdown
@@ -81,6 +81,18 @@ def export_mp3(master: Path, title: str, ceiling: float) -> Path:
     return out
 
 
+def _say(found: list[ear.Finding]) -> None:
+    for finding in found:
+        print(f"[{finding.level:4}] {finding.check}: {finding.said}")
+
+
+def read(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems: bool = True) -> bool:
+    """What `produce` can say without playing anything: `levare feel` puts it in its place."""
+    _say(ear.score_findings(song))
+    print(feel.told(song, feel.strips(song, lead)))
+    return True
+
+
 def produce(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems: bool = True) -> bool:
     """Writes the piece in the folder and says what it measures. True when nothing failed."""
     folder = Path(folder)
@@ -119,8 +131,8 @@ def produce(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems: b
         for work in waiting:
             work.result()
         found = ear.score_findings(song) + measured.result()
-    for finding in found:
-        print(f"[{finding.level:4}] {finding.check}: {finding.said}")
+    _say(found)
+    print(feel.told(song, feel.strips(song, lead, master)))
     print("[form]", "  ".join(f"{n} {level}" for n, level in ear.compare_sections(master, song)))
     if lead:
         covers = [f"{n} {share}%" for n, share in ear.masking(heard, lead)[:5]]
