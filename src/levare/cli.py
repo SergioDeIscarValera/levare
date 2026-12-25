@@ -51,6 +51,13 @@ def _main() -> int:
     tell.add_argument("file", type=Path)
     tell.add_argument("--one", type=float, metavar="SECOND", help="where some bar begins")
     tell.add_argument("--bpm", type=float, help="its tempo, more or less")
+    sung = act.add_parser("hum", help="write down a tune that somebody hums, sings or whistles")
+    sung.add_argument("file", type=Path)
+    sung.add_argument("--bpm", type=float, help="its tempo, more or less")
+    sung.add_argument("--beats", type=int, choices=(3, 4), help="in a bar: a waltz has 3")
+    sung.add_argument("--one", type=float, metavar="SECOND", help="where some bar begins")
+    sung.add_argument("--key", default="", help="as 'D minor'")
+    sung.add_argument("--song", type=Path, metavar="NAME.py", help="write a first arrangement")
     look = act.add_parser("find", help="instruments and patches whose path holds every word")
     look.add_argument("words", nargs="*")
     look.add_argument("--sounds", nargs="+", metavar="WORD", help="dark slow wide: best first")
@@ -110,6 +117,19 @@ def _hear(said: argparse.Namespace) -> None:
     from levare.hear import hear
 
     print(hear(said.file, one=said.one, bpm=said.bpm).told())
+
+
+def _hum(said: argparse.Namespace) -> None:
+    from levare.hum import hum
+
+    found = hum(said.file, bpm=said.bpm, beats=said.beats, one=said.one, key=said.key)
+    print(found.told())
+    if said.song:
+        from levare.sketch import sketch
+
+        key = f"{found.key.letter} {found.key.name}"
+        sketch(said.song, said.file.name, found.bpm, found.beats, key, found.line, found.chords)
+        print(f"\n{said.song} plays it: levare run {said.song}")
 
 
 def _find(said: argparse.Namespace) -> None:
