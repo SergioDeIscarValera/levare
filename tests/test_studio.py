@@ -1,0 +1,168 @@
+import io
+import zipfile
+
+import mido
+import numpy as np
+import pytest
+import soundfile
+
+from studio import ear, mix, sounds
+from studio.audition import fundamental
+from studio.engine import RATE, juce64
+from studio.score import Song, chord, pitch, voiced
+from studio.sfz import inspect
+
+
+def tone(hz, seconds=4.0, level=0.2):
+    t = np.arange(round(seconds * RATE)) / RATE
+    return np.repeat((level * np.sin(2 * np.pi * hz * t))[None], 2, axis=0)
+
+
+def noise(seconds=6.0, level=0.1, seed=1):
+    return np.random.default_rng(seed).normal(0, level, (2, round(seconds * RATE)))
+
+
+def test_names_become_pitches():
+    assert [pitch(n) for n in ("C4", "A4", "F#3", "Bb2", "C-1")] == [60, 69, 54, 46, 0]
+    assert chord("F#m7") == [54, 57, 61, 64]
+    assert chord("C/E")[0] == 40
+
+
+def test_a_voicing_moves_little_and_keeps_the_chord():
+    first = voiced("Am", [])
+    second = voiced("F", first)
+    assert {n % 12 for n in second} == {5, 9, 0}
+    assert sum(min(abs(a - b) for b in first) for a in second) <= 2
+
+
+def test_a_tempo_change_moves_what_follows():
+    song = Song("t", 120, tempo=[(0, 120), (4, 60)])
+    assert song.seconds(4) == pytest.approx(2.0)
+    assert song.seconds(6) == pytest.approx(4.0)
+
+
+def test_swing_moves_the_offbeat_and_leaves_the_beat():
+    song = Song("t", 60)
+    track = song.track("a", None, swing=2.0).note(1, 60, 0.4).note(1.5, 62, 0.4)
+    assert [round(on, 3) for on, *_ in song.played(track)] == [1.0, 1.667]
+
+
+def test_a_repeated_pitch_never_overlaps_itself():
+    song = Song("t", 60)
+    track = song.track("a", None).note(0, 60, 4).note(1, 60, 1)
+    (_, off, *_), (on, *_) = song.played(track)
+    assert off < on
+
+
+def test_the_midi_keeps_its_times():
+    song = Song("t", 90)
+    data = song.midi(song.track("a", None).note(3, 60, 1, 77))
+    times, now = [], 0.0
+    for message in mido.MidiFile(file=io.BytesIO(data)):
+        now += message.time
+        if message.type == "note_on":
+            times.append((round(now, 3), message.velocity))
+    assert times == [(2.0, 77)]
+
+
+def test_a_motif_comes_back_whole():
+    song = Song("t", 60)
+    track = song.track("a", None).line(0, "C4:1 E4:1! -:1 G4:1").copy(0, 4, [8, 16])
+    assert [n.start for n in track.notes] == [0, 1, 3, 8, 9, 11, 16, 17, 19]
+
+
+def test_an_sfz_says_its_keys_through_includes_and_defines(tmp_path):
+    (tmp_path / "part.txt").write_text("<region> sample=a.wav lokey=c4 hikey=e4\n")
+    (tmp_path / "i.sfz").write_text(
+        "#define $SW 24\n<control> label_cc1=Bow\n"
+        '<group> sw_last=$SW sw_label=Long #include "part.txt"\n'
+        "<group> trigger=release <region> sample=r.wav key=90\n"
+    )
+    facts = inspect(tmp_path / "i.sfz")
+    assert facts["keys"] == set(range(60, 65))
+    assert facts["switches"] == {24: "Long"}
+    assert facts["controls"] == {1: "Bow"}
+
+
+def test_an_archive_cannot_write_outside_its_library(tmp_path):
+    with zipfile.ZipFile(tmp_path / "a.zip", "w") as bundle:
+        bundle.writestr("../out.txt", "x")
+    with pytest.raises(sounds.SoundError):
+        sounds.unzip(tmp_path / "a.zip", tmp_path / "lib")
+    assert not (tmp_path / "out.txt").exists()
+
+
+def test_a_download_that_changed_is_refused_and_leaves_the_old_one(tmp_path, monkeypatch):
+    monkeypatch.setattr(sounds, "HOME", tmp_path / "home")
+    source = tmp_path / "s.sf2"
+    entry = {"url": source.as_uri(), "kind": "file"}
+    source.write_bytes(b"good")
+    locked = sounds.fetch("s", entry, None)
+    source.write_bytes(b"evil")
+    with pytest.raises(sounds.SoundError, match="expected"):
+        sounds.fetch("s", entry, locked)
+    assert (tmp_path / "home/s/s.sf2").read_bytes() == b"good"
+
+
+def test_a_plugin_state_is_in_the_alphabet_of_juce():
+    # Read back from a state that Surge XT wrote itself.
+    assert juce64(b"sub3\x86\xc4\x00\x00").startswith("8.yUmXyXH")
+
+
+def test_the_pitch_of_a_tone_is_heard_and_noise_has_none():
+    assert fundamental(tone(110)[0][:24000]) == pytest.approx(110, rel=0.002)
+    assert fundamental(noise()[0][:24000]) is None
+
+
+def desk_of(channels, **more):
+    return mix.Desk(channels, master=mix.Master(lufs=-14, genre="pop"), **more)
+
+
+def test_the_desk_puts_each_part_at_its_level_and_the_master_at_its_loudness():
+    song = Song("t", 60)
+    takes = {"a": noise(level=0.3), "b": noise(level=0.001, seed=2)}
+    done = mix.mixdown(song, desk_of({"a": mix.Channel(-4), "b": mix.Channel(-10)}), takes)
+    apart = mix.loudness(done.stems["a"]) - mix.loudness(done.stems["b"])
+    assert apart == pytest.approx(6, abs=0.1)
+    assert mix.loudness(done.master) == pytest.approx(-14, abs=0.3)
+
+
+def test_a_duck_lowers_the_part_only_while_the_other_plays():
+    key = noise()
+    key[:, 3 * RATE :] = 0
+    takes = {"kick": key, "bass": noise(seed=2)}
+    desk = desk_of(
+        {"kick": mix.Channel(-10), "bass": mix.Channel(-10)},
+        ducks={"bass": mix.Duck("kick", depth=6)},
+    )
+    bass = mix.mixdown(Song("t", 60), desk, takes).stems["bass"]
+    assert 20 * np.log10(bass[:, : 2 * RATE].std() / bass[:, 4 * RATE :].std()) < -4
+
+
+def test_a_pan_keeps_what_was_on_the_far_side():
+    audio = np.stack([np.ones(10), np.zeros(10)])
+    assert mix._panned(audio, 1.0)[1].min() > 0.5
+
+
+@pytest.fixture
+def heard(tmp_path):
+    def listen(audio, **asked):
+        path = tmp_path / "x.wav"
+        soundfile.write(path, audio.T, RATE, subtype="FLOAT")
+        return {f.check: f.level for f in ear.measure(path, **asked)}
+
+    return listen
+
+
+def test_the_ear_catches_what_is_wrong(heard):
+    fine = noise() * np.linspace(1, 0, 6 * RATE) ** 2
+    assert heard(fine)["ending"] == "ok"
+    assert heard(noise())["ending"] == "fail"
+    assert heard(tone(200, level=1.3))["true peak"] == "fail"
+    assert heard(fine, lufs=-5)["loudness"] == "fail"
+    assert heard(np.stack([fine[0], -fine[0]]))["phase"] == "warn"
+    assert heard(np.stack([tone(60)[0], -tone(60)[0]]))["bass"] == "warn"
+    cut = tone(200, level=0.5)
+    cut[:, 2 * RATE + 60 :] *= -1
+    assert heard(cut)["clicks"] == "fail"
+    assert heard(tone(200, level=0.5))["clicks"] == "ok"

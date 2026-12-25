@@ -1,0 +1,84 @@
+"""Reads SFZ files enough to say what an instrument can play: keys, switches and controls."""
+
+import re
+from functools import lru_cache
+from pathlib import Path
+
+from studio.score import pitch
+
+HEADER = re.compile(r"<(\w+)>")
+OPCODE = re.compile(r"(\w+)=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
+
+
+def _lines(path: Path, root: Path, defines: dict[str, str], depth=0):
+    if depth > 12 or not path.is_file():
+        return
+    text = re.sub(r"/\*.*?\*/", "", path.read_text(errors="replace"), flags=re.DOTALL)
+    for line in text.splitlines():
+        line = line.split("//")[0].strip()
+        while found := re.search(r"#define\s+(\$\w+)\s+(\S+)", line):
+            defines[found[1]] = found[2]
+            line = line[: found.start()] + line[found.end() :]
+        for name in sorted(defines, key=len, reverse=True):
+            line = line.replace(name, defines[name])
+        for index, part in enumerate(re.split(r'#include\s+"([^"]+)"', line)):
+            if index % 2:
+                yield from _lines(root / part.replace("\\", "/"), root, defines, depth + 1)
+            elif part.strip():
+                yield part.strip()
+
+
+def _key(value: str) -> int | None:
+    try:
+        return int(value)
+    except ValueError:
+        try:
+            return pitch(value.strip())
+        except ValueError:
+            return None
+
+
+@lru_cache(maxsize=64)
+def inspect(path: Path) -> dict:
+    """{'keys': set, 'switches': {key: label}, 'controls': {cc: label}, 'regions': n}"""
+    levels: dict[str, dict[str, str]] = {}
+    order = ["global", "master", "group", "region"]
+    keys: set[int] = set()
+    switches: dict[int, str] = {}
+    controls: dict[int, str] = {}
+    regions = 0
+    here = "global"
+
+    def close() -> None:
+        nonlocal regions
+        if here != "region":
+            return
+        own: dict[str, str] = {}
+        for level in order:
+            own |= levels.get(level, {})
+        if own.get("sample") in (None, "*silence") or own.get("trigger", "attack") == "release":
+            return
+        regions += 1
+        low = _key(own.get("lokey", own.get("key", "0")))
+        high = _key(own.get("hikey", own.get("key", "127")))
+        if low is not None and high is not None and low >= 0:
+            keys.update(range(low, high + 1))
+        if (last := _key(own.get("sw_last", ""))) is not None:
+            switches.setdefault(last, own.get("sw_label", ""))
+
+    for line in _lines(path, path.parent, {}):
+        at = 0
+        for part in [*HEADER.finditer(line), None]:
+            chunk = line[at : part.start() if part else len(line)]
+            for name, value in OPCODE.findall(chunk):
+                levels.setdefault(here, {})[name] = value.strip()
+                if found := re.fullmatch(r"label_cc(\d+)", name):
+                    controls[int(found[1])] = value.strip()
+            if part:
+                close()
+                here = part[1]
+                for level in order[order.index(here) :] if here in order else [here]:
+                    levels[level] = {}
+                at = part.end()
+    close()
+    return {"keys": keys, "switches": switches, "controls": controls, "regions": regions}

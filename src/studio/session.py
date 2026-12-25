@@ -1,0 +1,82 @@
+"""From a song file to a finished piece: render, mix, master, measure, export."""
+
+import json
+import subprocess
+import time
+from pathlib import Path
+
+import soundfile
+
+from studio import ear
+from studio.engine import RATE, Sfz, render
+from studio.mix import Desk, mixdown
+from studio.score import Song
+from studio.sounds import HOME, MANIFEST
+
+
+def credits(song: Song) -> list[str]:
+    """Who has to be named when the piece is published, by the licences of its samples."""
+    manifest = json.loads(MANIFEST.read_text())
+    used = {
+        str(t.instrument.path.relative_to(HOME)).split("/")[0]
+        for t in song.tracks.values()
+        if isinstance(t.instrument, Sfz)
+    }
+    return sorted(
+        f"{manifest[n]['credit']} ({manifest[n]['licence']})"
+        for n in used
+        if "credit" in manifest.get(n, {})
+    )
+
+
+def produce(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems=True) -> bool:
+    """Writes the piece in the folder and says what it measures. True when nothing failed."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    begun = time.monotonic()
+    takes = render(song)
+    mixed = mixdown(song, desk, takes)
+    name = "".join(c if c.isalnum() else "-" for c in song.title.lower()).strip("-")
+    path = folder / f"{name}.wav"
+    soundfile.write(path, mixed.master.T, RATE, subtype="PCM_24")
+    meta = ["-metadata", f"title={song.title}"]
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            path,
+            *meta,
+            "-b:a",
+            "320k",
+            path.with_suffix(".mp3"),
+        ],
+        check=True,
+    )
+    if stems:
+        (folder / "stems").mkdir(exist_ok=True)
+        for part, audio in {
+            **mixed.stems,
+            **{f"return-{n}": a for n, a in mixed.returns.items()},
+        }.items():
+            soundfile.write(folder / "stems" / f"{part}.flac", (audio.T * 0.5).clip(-1, 1), RATE)
+        (folder / "midi").mkdir(exist_ok=True)
+        for part, track in song.tracks.items():
+            (folder / "midi" / f"{part}.mid").write_bytes(song.midi(track))
+    found = ear.score_findings(song)
+    found += ear.measure(path, desk.master.genre, desk.master.lufs, desk.master.ceiling)
+    ear.picture(path, folder / f"{name}.png", song)
+    for finding in found:
+        print(f"[{finding.level:4}] {finding.check}: {finding.said}")
+    print(
+        "[form]", "  ".join(f"{n} {level}" for n, level in ear.compare_sections(mixed.master, song))
+    )
+    if lead:
+        covers = [f"{n} {share}%" for n, share in ear.masking(mixed.stems, lead)[:5]]
+        print(f"[mask] over {lead} in its own bands: {'  '.join(covers)}")
+    named = credits(song)
+    (folder / "credits.txt").write_text("\n".join(named) + "\n" if named else "Nobody to credit.\n")
+    print(f"[done] {path} in {time.monotonic() - begun:.0f} s")
+    return all(f.level != "fail" for f in found)

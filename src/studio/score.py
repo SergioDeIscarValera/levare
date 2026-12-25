@@ -1,0 +1,230 @@
+"""The score: tracks of notes in beats, written out as MIDI in real time."""
+
+import bisect
+import io
+import itertools
+import re
+from dataclasses import dataclass, field
+
+import mido
+
+STEPS = {"c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11}
+NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "G#", "A", "Bb", "B"]
+CHORDS = {
+    "": (0, 4, 7), "m": (0, 3, 7), "5": (0, 7), "6": (0, 4, 7, 9), "m6": (0, 3, 7, 9),
+    "7": (0, 4, 7, 10), "maj7": (0, 4, 7, 11), "m7": (0, 3, 7, 10), "mmaj7": (0, 3, 7, 11),
+    "dim": (0, 3, 6), "dim7": (0, 3, 6, 9), "m7b5": (0, 3, 6, 10), "aug": (0, 4, 8),
+    "sus2": (0, 2, 7), "sus4": (0, 5, 7), "7sus4": (0, 5, 7, 10), "add9": (0, 4, 7, 14),
+    "madd9": (0, 3, 7, 14), "9": (0, 4, 7, 10, 14), "maj9": (0, 4, 7, 11, 14),
+    "m9": (0, 3, 7, 10, 14), "7b9": (0, 4, 7, 10, 13), "7#9": (0, 4, 7, 10, 15),
+    "13": (0, 4, 7, 10, 14, 21), "m11": (0, 3, 7, 10, 14, 17),
+}  # fmt: skip
+TICKS = 9600  # to the second: MIDI is written at 60 bpm, so a tick is a tenth of a millisecond
+
+
+def pitch(name: int | str) -> int:
+    """'C4' is 60. A number passes as it is."""
+    if isinstance(name, int):
+        return name
+    found = re.fullmatch(r"([A-Ga-g])([#b]*)(-?\d)", name)
+    if not found:
+        raise ValueError(f"not a note: {name}")
+    step, marks, octave = found.groups()
+    return STEPS[step.lower()] + marks.count("#") - marks.count("b") + 12 * (int(octave) + 1)
+
+
+def chord(name: str, octave: int = 3) -> list[int]:
+    """'F#m7' or 'C/E', from its root in that octave. A slash bass goes an octave below."""
+    body, _, bass = name.partition("/")
+    root, quality = re.fullmatch(r"([A-G][#b]?)(.*)", body).groups()  # type: ignore[union-attr]
+    notes = [pitch(f"{root}{octave}") + step for step in CHORDS[quality]]
+    return ([pitch(f"{bass}{octave - 1}")] if bass else []) + notes
+
+
+def voiced(name: str, near: list[int], low: int = 48, high: int = 76) -> list[int]:
+    """The inversion of the chord that moves least from the one before."""
+    classes = sorted({note % 12 for note in chord(name.partition("/")[0])})
+    options = []
+    for start in range(low, low + 12):
+        notes, at = [], start
+        while len(notes) < len(classes):
+            if at % 12 in classes and at % 12 not in {n % 12 for n in notes}:
+                notes.append(at)
+            at += 1
+        if notes[-1] <= high:
+            options.append(notes)
+    target = sorted(near) or [(low + high) // 2]
+    return min(
+        options,
+        key=lambda o: (
+            sum(min(abs(n - t) for t in target) for n in o)
+            + abs(sum(o) / len(o) - sum(target) / len(target))
+        ),
+    )
+
+
+@dataclass
+class Note:
+    start: float
+    length: float
+    pitch: int
+    velocity: int
+    shift: float = 0.0  # milliseconds, on top of the feel of the track
+
+
+@dataclass
+class Track:
+    name: str
+    instrument: object
+    late: float = 0.0  # milliseconds behind the beat, all of it: a feel, not a jitter
+    swing: float = 1.0  # long to short of a pair of eighths: 1 straight, 2 a triplet
+    grid: float = 1.0  # beats a swung pair lasts: 1 swings eighths, 0.5 sixteenths
+    notes: list[Note] = field(default_factory=list)
+    controls: list[tuple[float, int, float]] = field(default_factory=list)
+    bends: list[tuple[float, float]] = field(default_factory=list)
+    bend_range: float = 2.0
+
+    def note(self, start, what, length, velocity=90, shift=0.0) -> "Track":
+        for each in what if isinstance(what, list | tuple) else [what]:
+            level = max(1, min(127, round(velocity)))
+            self.notes.append(Note(start, length, pitch(each), level, shift))
+        return self
+
+    def line(self, start, text: str, velocity=90, gate=0.95, accent=8) -> "Track":
+        """'E4:1 G4:.5 -:.5 A4:1!' : note:beats, '-' rests, '!' accents, '?' ghosts, '~' ties on."""
+        at = start
+        for word in text.replace("|", " ").split():
+            name, _, rest = word.partition(":")
+            beats = float(rest.rstrip("!?~") or 1)
+            if name != "-":
+                level = velocity + accent * rest.count("!") - 35 * rest.count("?")
+                self.note(at, name.split("+"), beats * (1.02 if "~" in rest else gate), level)
+            at += beats
+        return self
+
+    def strum(self, start, notes, length, velocity=85, ms=16.0, up=False) -> "Track":
+        """Strings one after another; the later ones a little softer."""
+        for index, each in enumerate(sorted(map(pitch, notes), reverse=up)):
+            self.note(start, each, length, velocity - 2 * index, shift=index * ms / len(notes) * 2)
+        return self
+
+    def control(self, number: int, *points: tuple[float, float]) -> "Track":
+        """A curve through (beat, value) points, a step every sixteenth of a beat."""
+        for (a, x), (b, y) in itertools.pairwise(points):
+            steps = max(1, round((b - a) * 16))
+            self.controls += [
+                (a + (b - a) * i / steps, number, x + (y - x) * i / steps) for i in range(steps)
+            ]
+        self.controls.append((points[-1][0], number, points[-1][1]))
+        return self
+
+    def bend(self, *points: tuple[float, float]) -> "Track":
+        """A curve of (beat, semitones)."""
+        for (a, x), (b, y) in itertools.pairwise(points):
+            steps = max(1, round((b - a) * 48))
+            self.bends += [(a + (b - a) * i / steps, x + (y - x) * i / steps) for i in range(steps)]
+        self.bends.append(points[-1])
+        return self
+
+    def copy(self, start, end, to) -> "Track":
+        """What sounds from start to end, again at each beat of `to`: how a motif comes back."""
+        for at in to if isinstance(to, list | tuple) else [to]:
+            move = at - start
+            self.notes += [
+                Note(n.start + move, n.length, n.pitch, n.velocity, n.shift)
+                for n in list(self.notes)
+                if start <= n.start < end
+            ]
+            self.controls += [
+                (b + move, c, v) for b, c, v in list(self.controls) if start <= b < end
+            ]
+            self.bends += [(b + move, v) for b, v in list(self.bends) if start <= b < end]
+        return self
+
+
+@dataclass
+class Song:
+    title: str
+    bpm: float
+    key: str = ""
+    beats_per_bar: int = 4
+    tempo: list[tuple[float, float]] = field(default_factory=list)  # (beat, bpm) steps
+    sections: list[tuple[str, float]] = field(default_factory=list)  # (name, first beat)
+    tracks: dict[str, Track] = field(default_factory=dict)
+    end: float = 0.0  # the beat the music ends on, before its tail
+
+    def track(self, name: str, instrument: object, **feel) -> Track:
+        self.tracks[name] = Track(name, instrument, **feel)
+        return self.tracks[name]
+
+    def bar(self, number: float) -> float:
+        """The first beat of a bar, counted from 1."""
+        return (number - 1) * self.beats_per_bar
+
+    def form(self, *sections: tuple[str, int]) -> dict[str, float]:
+        """Lays the sections out by their bars and returns the first beat of each."""
+        at = 0.0
+        for name, bars in sections:
+            self.sections.append((name, at))
+            at += bars * self.beats_per_bar
+        self.end = at
+        return dict(self.sections)
+
+    def seconds(self, beat: float) -> float:
+        steps = self.tempo or [(0.0, self.bpm)]
+        starts = [s for s, _ in steps]
+        last = max(0, bisect.bisect_right(starts, beat) - 1)
+        done = sum((steps[i + 1][0] - steps[i][0]) * 60 / steps[i][1] for i in range(last))
+        return done + (beat - steps[last][0]) * 60 / steps[last][1]
+
+    def played(self, track: Track) -> list[tuple[float, float, int, int]]:
+        """(on, off, pitch, velocity) in seconds, with the feel applied and no pitch over itself."""
+
+        def swung(beat: float) -> float:
+            pair, inside = divmod(beat, track.grid)
+            half, long = track.grid / 2, track.grid * track.swing / (track.swing + 1)
+            if inside <= half:
+                return pair * track.grid + inside * long / half
+            return pair * track.grid + long + (inside - half) * (track.grid - long) / half
+
+        out: dict[int, list[list[float]]] = {}
+        for note in sorted(track.notes, key=lambda n: (n.start, n.shift)):
+            wait = (track.late + note.shift) / 1000
+            on = max(0.0, self.seconds(swung(note.start)) + wait)
+            off = max(on + 0.02, self.seconds(swung(note.start + note.length)) + wait)
+            same = out.setdefault(note.pitch, [])
+            if same and same[-1][1] > on - 0.002:
+                same[-1][1] = max(same[-1][0] + 0.005, on - 0.002)
+            same.append([on, off, note.velocity])
+        return sorted((a, b, key, int(v)) for key, all_ in out.items() for a, b, v in all_)
+
+    def events(self, track: Track) -> list[tuple[float, mido.Message]]:
+        found = []
+        for on, off, key, velocity in self.played(track):
+            found.append((on, 2, mido.Message("note_on", note=key, velocity=velocity)))
+            found.append((off, 0, mido.Message("note_off", note=key)))
+        late = track.late / 1000
+        for beat, number, value in track.controls:
+            level = max(0, min(127, round(value)))
+            message = mido.Message("control_change", control=number, value=level)
+            found.append((max(0, self.seconds(beat) + late), 1, message))
+        for beat, semitones in track.bends:
+            wheel = max(-8192, min(8191, round(semitones / track.bend_range * 8192)))
+            found.append(
+                (max(0, self.seconds(beat) + late), 1, mido.Message("pitchwheel", pitch=wheel))
+            )
+        return [(at, message) for at, _, message in sorted(found, key=lambda e: e[:2])]
+
+    def midi(self, track: Track, first: list[mido.Message] = []) -> bytes:  # noqa: B006
+        file = mido.MidiFile(type=0, ticks_per_beat=TICKS)
+        lane = mido.MidiTrack([mido.MetaMessage("set_tempo", tempo=1_000_000)])
+        file.tracks.append(lane)
+        lane.extend(first)
+        now = 0
+        for at, message in self.events(track):
+            tick = round(at * TICKS)
+            lane.append(message.copy(time=tick - now))
+            now = tick
+        out = io.BytesIO()
+        file.save(file=out)
+        return out.getvalue()
