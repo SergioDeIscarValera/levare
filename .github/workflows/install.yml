@@ -1,0 +1,42 @@
+name: Install
+
+# The README, to the letter, on a computer with nothing on it: the sampler is built, the synth and
+# a library are downloaded, and a piece is played. Every month too, because addresses die alone.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/install.yml
+      - evals/from_nothing.py
+      - pyproject.toml
+      - src/levare/data/**
+      - src/levare/engine.py
+      - src/levare/install.py
+      - src/levare/sounds.py
+      - src/levare/surge.py
+  schedule:
+    - cron: "17 5 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  from-nothing:
+    name: From nothing to a piece
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+    timeout-minutes: 30
+    steps:
+      - run: apt-get update -q && apt-get install -qy --no-install-recommends ca-certificates ffmpeg g++ git
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv tool install ".[synths]"
+      - run: levare setup salamander
+      - run: levare run evals/from_nothing.py
