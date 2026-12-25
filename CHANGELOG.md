@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+The same sound, from a fraction of the machine. Every stem of both example pieces is the one of 0.1.1, give or take the last of its 16 bits.
+
+- A piece of two minutes and 19 parts is mixed, mastered and exported in 8 s in place of 42, and played from nothing in 11 s in place of 55, with less than a third of the memory.
+- `find`, `show` and the other commands that only look answer in a fraction of a second.
+- `levare setup` downloads 34 MB to build the sampler in place of 836, builds and downloads at once, leaves nothing behind, and does not start more compilers than fit in memory.
+- The sampler loads less of each instrument: a drum kit takes 300 MB in place of 540. To have it where Levare is already installed, delete `~/.local/share/levare/bin/sfizz_render` and run `levare setup`.
+- Surge XT plays from a home of its own: it leaves no folder among your documents, and a synth part starts in a tenth of a second.
+- Takes keep their silences as holes, and the cache stops at 3 GB in place of 6.
+- `render` hands over a mapping that reads each take when it is asked for, and `mixdown` can hand over each stem when it is done.
+- pyloudnorm is no longer needed.
+
 ## 0.1.1 (2026-12-25)
 
 - The MP3 stays under the true-peak ceiling of the master. The codec used to lift some peaks over it, by up to half a decibel in the example pieces.

@@ -6,7 +6,7 @@ This repository holds code, text and two scores. It holds no sample, no impulse 
 
 | Program | Licence | How it is used |
 | --- | --- | --- |
-| [sfizz](https://github.com/sfztools/sfizz) | BSD-2-Clause | built from its source, run as a program |
+| [sfizz](https://github.com/sfztools/sfizz) | BSD-2-Clause | built from its source with one line changed, run as a program |
 | [Surge XT](https://surge-synthesizer.github.io/) | GPL-3.0 | downloaded from its release, optional |
 | [pedalboard](https://github.com/spotify/pedalboard) | GPL-3.0 | the host of Surge XT, optional: installed by you with the `synths` extra, and run as a program of its own |
 | [FFmpeg](https://ffmpeg.org/) | LGPL or GPL, by its build | the one of your system, run as a program |

@@ -16,6 +16,8 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `engine.py` | names to instruments, and tracks to takes: which player, in parallel, and the cache |
 | `surge.py` | the process that hosts the Surge XT plugin |
 | `audition.py` | what an instrument does when it plays alone |
+| `dsp.py` | the arithmetic under the desk, by blocks: filters, convolution, oversampling, peaks, spectra |
+| `loudness.py` | LUFS, as BS.1770 and EBU R 128 define it |
 | `fx.py`, `dynamics.py` | the effects, all functions of `(audio, song)` |
 | `mix.py` | channels, sends, buses, ducks, scenes and the master |
 | `ear.py` | the measurements, the picture and the checks on the score |
@@ -36,13 +38,19 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 
 **A take is kept by what made it**: the instrument, its settings, the date of its file and the MIDI. A silent take is an error and is never kept.
 
-**Pinned.** Every library, Surge XT and the commit of sfizz are fixed, and each download is checked against its SHA-256. An archive cannot write outside its folder.
+**Silence is free.** Most of a part is silence, and silence is exact zeros. Everything in `dsp.py` goes a block at a time and leaves a silent block as it was born: memory that is never written is never taken, and a take keeps its silences as holes in the file. An effect of your own is welcome to do the same, with `sounding` and `silence`.
+
+**Nothing waits in memory.** `mixdown` hands each stem over as soon as the desk is done with it, and lets it go. Three parts are mixed at once and five are played at once, because more of them wait for the memory and not for the processor: they cost gigabytes and save half a second.
+
+**No compiled code of ours.** One line of sfizz is changed as it is built, so that it does not read the start of thousands of samples that nobody plays. The rest stays as it is: the loops that matter already run in C, in numpy, scipy, libsndfile and the players. The filters written in C++ were three times faster and a whole piece only 8 % faster, which does not pay for a second engine that has to say the same as the first.
+
+**Pinned.** Every library, Surge XT, and the commits of sfizz and of what it is made of are fixed, and each download is checked against its SHA-256. An archive cannot write outside its folder.
 
 ## Checks
 
 | Lane | What | When |
 | --- | --- | --- |
-| `uv run pytest` | the rules of the score, the effects at each frequency, the desk, a whole piece with a stand-in player, the ear on faults made on purpose, the installer, the licence, the documents. No sounds needed, a few seconds | every commit, and in CI |
+| `uv run pytest` | the rules of the score, the arithmetic against the plain way to do it, the effects at each frequency, the desk, a whole piece with a stand-in player, the ear on faults made on purpose, the installer, the licence, the documents. No sounds needed, a few seconds | every commit, and in CI |
 | `uv run mypy` and `uv run ruff check .` | types in strict mode, and the lint | every commit, and in CI |
 | `levare run evals/from_nothing.py` | a small piece with both players: every note of the piano is heard back, and the master has no fault | in CI, after an install in an empty Ubuntu: when the installer or the engine changes, and every month |
 | `uv run python evals/written_is_heard.py` | plays the reference piece and hears each note back: pitch and time | after a change to the engine, the audition or a library |

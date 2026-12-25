@@ -17,7 +17,7 @@ You cannot hear. Say what you measured, never that it sounds good: the person is
 
 | They want | Do |
 | --- | --- |
-| An instrumental, a theme, a score, a beat, stems, MIDI | compose it: below. About a minute of work for each two of music, every time you run it |
+| An instrumental, a theme, a score, a beat, stems, MIDI | compose it: below. A few seconds of work for each minute of music, every time you run it |
 | A judgement on an audio file | `levare check FILE --genre G --picture P.png`, then open the picture |
 | A master of their mix | [api.md](references/api.md), `Mastering a file` |
 | Somebody singing | Levare has no voice. Say so, and offer the instrumental |
@@ -30,7 +30,7 @@ Ask at most one question, and only if the genre or the use cannot be guessed. Ot
 2. **Read** [craft.md](references/craft.md). It is short and has the numbers.
 3. **Cast.** `levare find WORDS`, `levare show NAME` for range and keyswitches, `levare audition NAME` for tuning, attack and strength. `surge:` before a name marks a synth patch: `surge:Pads/X` is `Surge("Pads/X")` in the score. Pick 6 to 14 parts. [sounds.md](references/sounds.md) says what is good at what.
 4. **Write** `NAME.py` in the folder of the person. Start from [thirty_minutes_away.py](examples/thirty_minutes_away.py), a band with an orchestra, or [after_the_job.py](examples/after_the_job.py), electronic with filters, echoes and a human drummer. [api.md](references/api.md) is the reference. Form first, then one motif, then everything out of that motif.
-5. **Produce.** `levare run NAME.py` plays, mixes, masters, measures and draws. Takes are kept: only the parts you change are played again. It takes up to 4 GB of memory with 20 parts; where other work shares the machine, put `systemd-run --user --scope -q -p MemoryMax=5G` before it.
+5. **Produce.** `levare run NAME.py` plays, mixes, masters, measures and draws. Takes are kept: only the parts you change are played again. It takes up to 1.5 GB of memory with 20 parts; where other work shares the machine, put `systemd-run --user --scope -q -p MemoryMax=3G` before it.
 6. **Listen the way you can.** Read every `warn` and `fail`, then open the PNG. Fix **one** family of faults and run again: notes, then arrangement, then levels, then tone, then master. Four or five rounds. If a round is worse, go back.
 7. **Hand over** the MP3, and offer the WAV, the stems and the MIDI, which are beside it. Name whoever `credits.txt` names. Ask for one thing: what bothers them, and at which second.
 

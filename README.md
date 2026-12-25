@@ -34,10 +34,10 @@ https://github.com/user-attachments/assets/70e4a8f9-fd05-4ad9-86a4-8e1299870b3c
 - **Human drummers.** 1,150 performances of the Groove MIDI Dataset, laid on any kit.
 - **A desk, not a pile of files.** Levels in loudness units, sends, buses, ducking, a dynamic for each section, a guitar amplifier, tape, echoes in time, real rooms and a spring tank worked out from its physics. The master reaches its loudness under a true-peak ceiling.
 - **An ear.** `levare check` measures loudness, true peak, dynamics, tone against its genre, phase, mono, clicks and the ending of any audio file, and draws a picture an agent can read.
-- **Quick to change.** The two-minute reference piece, 19 parts, takes 45 s from nothing on 16 threads. Takes are kept, so after a change only that part plays again.
+- **Quick to change.** The two-minute reference piece, 19 parts, takes 11 s from nothing on 16 threads. Takes are kept, so after a change only that part plays again.
 
 <div align="center">
-<img src="docs/readme/session.svg" width="100%" alt="The session of Thirty Minutes Away, surf noir: nineteen parts as lanes, from the lead guitar to the cymbals, each with the instrument that played it, its waveform and its level on the desk. 2:01, -12.5 LUFS, -1.5 dBTP, 45 seconds from nothing on 16 threads.">
+<img src="docs/readme/session.svg" width="100%" alt="The session of Thirty Minutes Away, surf noir: nineteen parts as lanes, from the lead guitar to the cymbals, each with the instrument that played it, its waveform and its level on the desk. 2:01, -12.5 LUFS, -1.5 dBTP, 11 seconds from nothing on 16 threads.">
 </div>
 
 ## Start it
@@ -129,7 +129,7 @@ Taste, form and melody belong to the agent. Pitch, time, loudness and every chec
 - **It cannot judge taste.** The checks catch faults. Only a listener can say that a piece is good.
 - **It does not sing.** There is no voice yet; it was tried, and waits on [its own branch](docs/architecture.md#the-voice).
 - **Slow bows still speak late.** Attacks are corrected up to 60 ms. Write a slower one earlier, with `late=-30`.
-- **Memory.** 20 parts of two minutes take up to 4 GB.
+- **Memory.** 20 parts of two minutes take up to 1.5 GB.
 
 ## Questions
 
