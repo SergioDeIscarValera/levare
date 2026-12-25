@@ -11,18 +11,20 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import mido
 import numpy as np
 import soundfile
 
+from levare.dynamics import Audio
 from levare.errors import LevareError
 from levare.score import Song, Track
 from levare.sfz import inspect, ranges
-from levare.sounds import HOME as SOUNDS
-from levare.sounds import ROOT
+from levare.sounds import HOME, ROOT, Say
 
 RATE = 48_000
+SOUNDS = HOME
 SFIZZ = ROOT / "bin" / "sfizz_render"
 SURGE = ROOT / "surge" / "lib" / "vst3" / "Surge XT.vst3"
 PATCHES = ROOT / "surge" / "share" / "surge-xt"
@@ -66,9 +68,12 @@ class Surge:
         return find(self.name, PATCHES, ".fxp")
 
 
+type Instrument = Sfz | Surge
+
+
 @lru_cache(maxsize=4)
 def instruments(root: Path, suffix: str) -> dict[Path, str]:
-    """What can be played, by path. An SFZ that another one includes is a part, not an instrument."""
+    """What can be played, by path. An SFZ that another includes is a part, not an instrument."""
     paths = {p: str(p.relative_to(root)) for p in sorted(root.rglob(f"*{suffix}"))}
     if suffix != ".sfz":
         return paths
@@ -88,8 +93,8 @@ def find(name: str, root: Path, suffix: str) -> Path:
     paths = {p: n.lower().removesuffix(suffix) for p, n in instruments(root, suffix).items()}
     found = [p for p, said in paths.items() if wanted in said]
     # The one that ends in that name wins over the ones that hold it, and the factory over guests.
-    for keep in (lambda p: f"/{paths[p]}".endswith(f"/{wanted}"), lambda p: "factory" in paths[p]):
-        found = [p for p in found if keep(p)] or found
+    found = [p for p in found if f"/{paths[p]}".endswith(f"/{wanted}")] or found
+    found = [p for p in found if "factory" in paths[p]] or found
     if len(found) != 1:
         if not found:
             raise RenderError(f"nothing is called {name!r}: `levare find` lists what there is")
@@ -102,7 +107,9 @@ def _shifted(message: mido.Message, by: int) -> mido.Message:
     return message.copy(note=message.note + by) if by and hasattr(message, "note") else message
 
 
-def _played(command: list, asked: str | None = None) -> subprocess.CompletedProcess:
+def _played(
+    command: list[str | Path], asked: str | None = None
+) -> subprocess.CompletedProcess[str]:
     """Runs a player to its end, for as long as the longest piece could need."""
     try:
         return subprocess.run(
@@ -119,14 +126,16 @@ def _sfizz(path: Path, midi: bytes, out: Path) -> None:
         score = Path(folder) / "take.mid"
         score.write_bytes(midi)
         run = _played(
-            [SFIZZ, "--sfz", path, "--midi", score, "--wav", out, "--float"]
-            + ["-s", str(RATE), "-q", "3", "-p", "256"]
+            [
+                *(SFIZZ, "--sfz", path, "--midi", score, "--wav", out, "--float"),
+                *("-s", str(RATE), "-q", "3", "-p", "256"),
+            ]
         )
     if run.returncode or not out.exists():
         raise RenderError(f"sfizz failed on {path.name}: {(run.stderr or run.stdout)[-400:]}")
 
 
-def _surge(jobs: list[tuple["Surge", bytes, float, Path]]) -> None:
+def _surge(jobs: list[tuple[Surge, bytes, float, Path]]) -> None:
     """In a process of its own: a plugin that crashes takes its take with it and nothing else."""
     asked = [
         {"patch": str(i.path), "set": i.set, "midi": m.hex(), "length": length, "out": str(out)}
@@ -148,7 +157,7 @@ def _prune() -> None:
             take.unlink()
 
 
-def facts(instrument) -> dict:
+def facts(instrument: Instrument) -> dict[str, Any]:
     """What an audition found: the octave it is off by, and how long it takes to speak."""
     from levare.audition import learn
 
@@ -178,7 +187,7 @@ def unplayable(track: Track, shift: int) -> list[int]:
     return sorted({n.pitch for n in track.notes if n.pitch + shift not in keys})
 
 
-def render(song: Song, say=print, raw=False) -> dict[str, np.ndarray]:
+def render(song: Song, say: Say = print, raw: bool = False) -> dict[str, Audio]:
     """Every track as stereo float audio of one length, tail included."""
     CACHE.mkdir(parents=True, exist_ok=True)
     jobs = {}
@@ -186,6 +195,8 @@ def render(song: Song, say=print, raw=False) -> dict[str, np.ndarray]:
         if not track.notes:
             raise RenderError(f"track {name} has no notes")
         kind = track.instrument
+        if not isinstance(kind, Sfz | Surge):
+            raise RenderError(f"track {name} is played by {kind!r}, which is no Sfz and no Surge")
         known = {"octave": 0, "attack": 0} if raw else facts(kind)
         shift = kind.transpose + known["octave"]
         early = LEAD_IN - known["attack"] / 1000
@@ -212,14 +223,16 @@ def render(song: Song, say=print, raw=False) -> dict[str, np.ndarray]:
     if fresh:
         with ThreadPoolExecutor(WORKERS) as pool, tempfile.TemporaryDirectory(dir=CACHE) as folder:
             parts = {name: Path(folder) / f"{index}.wav" for index, name in enumerate(fresh)}
-            synths = [n for n in fresh if isinstance(fresh[n][0], Surge)]
+            synths = {
+                n: j for n, j in ((n, j[0]) for n, j in fresh.items()) if isinstance(j, Surge)
+            }
             tasks = {}
             for name in set(fresh) - set(synths):
                 kind, midi, _, _ = fresh[name]
                 tasks[pool.submit(_sfizz, kind.path, midi, parts[name])] = [name]
             for turn in range(min(2, len(synths))):
-                mine = synths[turn::2]
-                batch = [(*fresh[name][:3], parts[name]) for name in mine]
+                mine = list(synths)[turn::2]
+                batch = [(synths[name], *fresh[name][1:3], parts[name]) for name in mine]
                 tasks[pool.submit(_surge, batch)] = mine
             for task in as_completed(tasks):
                 try:
@@ -229,7 +242,7 @@ def render(song: Song, say=print, raw=False) -> dict[str, np.ndarray]:
                 for name in tasks[task]:
                     parts[name].rename(fresh[name][3])
                     say(f"[render] {name}")
-    takes = {}
+    takes: dict[str, Audio] = {}
     for name, job in jobs.items():
         os.utime(job[3])
         audio, rate = soundfile.read(job[3], dtype="float32", always_2d=True)

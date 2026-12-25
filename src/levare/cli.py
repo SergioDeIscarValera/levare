@@ -4,6 +4,7 @@ import argparse
 import runpy
 import sys
 from importlib.metadata import version
+from io import TextIOWrapper
 from pathlib import Path
 
 from levare import ear, install, sounds
@@ -44,7 +45,8 @@ def _main() -> int:
     check.add_argument("--picture", type=Path)
     said = parser.parse_args()
     # A long download or render is followed from a log, line by line.
-    sys.stdout.reconfigure(line_buffering=True)
+    if isinstance(sys.stdout, TextIOWrapper):
+        sys.stdout.reconfigure(line_buffering=True)
     if said.act == "setup":
         return install.main(said.sets)
     if said.act == "sounds":

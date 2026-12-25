@@ -4,6 +4,7 @@ import io
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import mido
 import soundfile
@@ -32,7 +33,7 @@ def state(patch: bytes) -> bytes:
     return b"VC2!" + len(body).to_bytes(4, "little") + body + b"\0"
 
 
-def play(plugin, job: dict, rate: int) -> None:
+def play(plugin: Any, job: dict[str, Any], rate: int) -> None:
     plugin.raw_state = state(Path(job["patch"]).read_bytes())
     for name, value in job["set"]:
         if name not in plugin.parameters:

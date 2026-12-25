@@ -8,14 +8,14 @@ import sys
 from pathlib import Path
 
 from levare.drums import KITS
-from levare.engine import RenderError, Sfz, Surge, facts
+from levare.engine import Instrument, RenderError, Sfz, Surge, facts
 
 DOC = Path(__file__).parents[1] / "plugin" / "skills" / "levare" / "references" / "sounds.md"
 
 
 def main() -> int:
     text = DOC.read_text()
-    named = [
+    named: list[Instrument] = [
         Sfz(n, tuned=not loose)
         for n, loose in re.findall(r'Sfz\("([^".]+(?:\.sfz)?)"(, tuned=False)?', text)
     ]

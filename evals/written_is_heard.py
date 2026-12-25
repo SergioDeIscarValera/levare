@@ -11,7 +11,9 @@ from pathlib import Path
 import numpy as np
 
 from levare.audition import fundamental
+from levare.dynamics import Audio
 from levare.engine import RATE, render
+from levare.score import Song
 
 SKILL = Path(__file__).parents[1] / "plugin" / "skills" / "levare"
 SONG = SKILL / "examples" / "thirty_minutes_away.py"
@@ -20,7 +22,7 @@ ON_TIME = 25  # milliseconds, median over a part
 BOWED = {"strings": 40}  # a bow is heard before it speaks
 
 
-def heard(song, name: str, audio: np.ndarray) -> tuple[int, int, float]:
+def heard(song: Song, name: str, audio: Audio) -> tuple[int, int, float]:
     """(right, tested, median lateness in ms) over the notes that sound alone for long enough."""
     notes = song.played(song.tracks[name])
     right, tested, late = 0, 0, []

@@ -7,9 +7,10 @@ import numpy as np
 import pyloudnorm
 from scipy import signal
 
-from levare.dynamics import compressor, limiter
+from levare.dynamics import Audio, compressor, limiter
 from levare.engine import RATE
-from levare.fx import db, low_cut, run
+from levare.fx import Effect, db, low_cut, run
+from levare.score import Song
 
 REFERENCE = -20.0  # LUFS a channel at level 0 plays at, before the master
 # dB per octave of the spectrum by genre, 100 Hz to 4 kHz (Pestana, Ma and Reiss, AES 135).
@@ -23,7 +24,7 @@ SLOPES = {
 class Channel:
     level: float = -9.0  # LU against the reference: how loud it is while it plays
     pan: float = 0.0  # -1 left, 1 right
-    fx: list = field(default_factory=list)
+    fx: list[Effect] = field(default_factory=list)
     sends: dict[str, float] = field(default_factory=dict)  # return: dB
     bus: str = ""
     ride: list[tuple[float, float]] = field(default_factory=list)  # (beat, dB) automation
@@ -31,7 +32,7 @@ class Channel:
 
 @dataclass
 class Bus:
-    fx: list = field(default_factory=list)
+    fx: list[Effect] = field(default_factory=list)
     gain: float = 0.0
 
 
@@ -49,14 +50,14 @@ class Master:
     genre: str = "pop"
     match: float = 0.5  # how much of the way to the spectrum of the genre, at most 3 dB
     drive: float = 1.5
-    fx: list = field(default_factory=list)
+    fx: list[Effect] = field(default_factory=list)
     fade: tuple[float, float] | None = None  # beats
 
 
 @dataclass
 class Desk:
     channels: dict[str, Channel]
-    returns: dict[str, list] = field(default_factory=dict)
+    returns: dict[str, list[Effect]] = field(default_factory=dict)
     buses: dict[str, Bus] = field(default_factory=dict)
     ducks: dict[str, Duck] = field(default_factory=dict)
     # dB of the whole band by section, one value or (from, to): how the piece breathes.
@@ -64,7 +65,7 @@ class Desk:
     master: Master = field(default_factory=Master)
 
 
-def loudness(audio: np.ndarray) -> float:
+def loudness(audio: Audio) -> float:
     """LUFS of what sounds: the gate leaves the silences out."""
     if audio.shape[1] < RATE:
         return -np.inf
@@ -72,7 +73,7 @@ def loudness(audio: np.ndarray) -> float:
         return float(pyloudnorm.Meter(RATE).integrated_loudness(audio.T))
 
 
-def _panned(audio: np.ndarray, pan: float) -> np.ndarray:
+def _panned(audio: Audio, pan: float) -> Audio:
     if not pan:
         return audio
     # A balance would lose one side of a stereo part: the far side folds into the near one.
@@ -84,12 +85,12 @@ def _panned(audio: np.ndarray, pan: float) -> np.ndarray:
     return out
 
 
-def _curve(points, song, size) -> np.ndarray:
+def _curve(points: list[tuple[float, float]], song: Song, size: int) -> Audio:
     times = [song.seconds(beat) for beat, _ in points]
     return db(np.interp(np.arange(size) / RATE, times, [level for _, level in points]))
 
 
-def _scenes(desk: Desk, song, size: int) -> np.ndarray:
+def _scenes(desk: Desk, song: Song, size: int) -> Audio:
     ends = [start for _, start in song.sections[1:]] + [song.end]
     points = []
     for (name, start), end in zip(song.sections, ends, strict=True):
@@ -99,7 +100,7 @@ def _scenes(desk: Desk, song, size: int) -> np.ndarray:
     return _curve(points, song, size)
 
 
-def _ducking(key: np.ndarray, duck: Duck) -> np.ndarray:
+def _ducking(key: Audio, duck: Duck) -> Audio:
     level = np.abs(key).max(0)
     hop = 64
     peaks = level[: len(level) // hop * hop].reshape(-1, hop).max(1)
@@ -114,7 +115,7 @@ def _ducking(key: np.ndarray, duck: Duck) -> np.ndarray:
     return db(-duck.depth * smooth)
 
 
-def bands(audio: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def bands(audio: Audio) -> tuple[Audio, Audio]:
     """Energy density in dB by third of an octave, 40 Hz to 16 kHz."""
     freqs, power = signal.welch(audio, RATE, nperseg=16384, axis=1)
     power = power.mean(0)
@@ -127,7 +128,7 @@ def bands(audio: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return centres, np.array(found)
 
 
-def target(centres: np.ndarray, genre: str) -> np.ndarray:
+def target(centres: Audio, genre: str) -> Audio:
     """The curve of the genre in density: its slope to 4 kHz, steeper above, off below 60 Hz."""
     slope = SLOPES[genre]
     octaves = np.log2(centres / 100)
@@ -136,7 +137,7 @@ def target(centres: np.ndarray, genre: str) -> np.ndarray:
     return curve - 9 * np.clip(np.log2(60 / centres), 0, None)
 
 
-def _matched(audio: np.ndarray, genre: str, amount: float) -> np.ndarray:
+def _matched(audio: Audio, genre: str, amount: float) -> Audio:
     centres, now = bands(audio)
     gap = target(centres, genre) - now
     middle = (centres > 100) & (centres < 8000)
@@ -148,7 +149,7 @@ def _matched(audio: np.ndarray, genre: str, amount: float) -> np.ndarray:
     return signal.oaconvolve(audio, taps[None], axes=1)[:, 2048 : 2048 + audio.shape[1]]
 
 
-def master(audio: np.ndarray, how: Master, song) -> np.ndarray:
+def master(audio: Audio, how: Master, song: Song) -> Audio:
     audio = run(audio, [low_cut(28, 1), *how.fx], song)
     if how.match:
         audio = _matched(audio, how.genre, how.match)
@@ -173,7 +174,7 @@ def master(audio: np.ndarray, how: Master, song) -> np.ndarray:
     return out
 
 
-def _rounded(audio: np.ndarray, ceiling: float, knee=0.65) -> np.ndarray:
+def _rounded(audio: Audio, ceiling: float, knee: float = 0.65) -> Audio:
     """Bends the tips over the knee, so that one drum does not make the limiter duck the band."""
     high = signal.resample_poly(audio.astype(np.float32), 2, 1, axis=1) / ceiling
     size = np.abs(high)
@@ -184,12 +185,12 @@ def _rounded(audio: np.ndarray, ceiling: float, knee=0.65) -> np.ndarray:
 
 @dataclass
 class Mixed:
-    master: np.ndarray
-    stems: dict[str, np.ndarray]  # as they sit in the mix, effects in and master out
-    returns: dict[str, np.ndarray]
+    master: Audio
+    stems: dict[str, Audio]  # as they sit in the mix, effects in and master out
+    returns: dict[str, Audio]
 
 
-def mixdown(song, desk: Desk, takes: dict[str, np.ndarray]) -> Mixed:
+def mixdown(song: Song, desk: Desk, takes: dict[str, Audio]) -> Mixed:
     if set(desk.channels) != set(takes):
         raise ValueError(f"tracks and channels differ: {set(desk.channels) ^ set(takes)}")
     size = next(iter(takes.values())).shape[1]
@@ -197,7 +198,7 @@ def mixdown(song, desk: Desk, takes: dict[str, np.ndarray]) -> Mixed:
         raise ValueError(f"no such sections: {unknown}")
     scene = _scenes(desk, song, size) if desk.scenes else 1.0
 
-    def strip(name: str) -> np.ndarray:
+    def strip(name: str) -> Audio:
         channel = desk.channels[name]
         audio = _panned(run(takes[name], channel.fx, song), channel.pan)
         heard = loudness(audio)
@@ -215,7 +216,7 @@ def mixdown(song, desk: Desk, takes: dict[str, np.ndarray]) -> Mixed:
         ready[name] = ready[name] * _ducking(ready[duck.by], duck).astype(np.float32)
     total = np.zeros((2, size))
 
-    def wet(name: str) -> np.ndarray:
+    def wet(name: str) -> Audio:
         sent = np.zeros((2, size))
         for channel, audio in ready.items():
             if name in desk.channels[channel].sends:
@@ -229,7 +230,8 @@ def mixdown(song, desk: Desk, takes: dict[str, np.ndarray]) -> Mixed:
         returns = dict(zip(desk.returns, pool.map(wet, desk.returns), strict=True))
     total = total + sum(returns.values())
     for bus in {c.bus for c in desk.channels.values()}:
-        group = sum(ready[n] for n, c in desk.channels.items() if c.bus == bus)
+        parts = (ready[n] for n, c in desk.channels.items() if c.bus == bus)
+        group = sum(parts, start=np.zeros((2, size), np.float32))
         if bus:
             group = run(group, desk.buses[bus].fx, song) * db(desk.buses[bus].gain)
         total += group
@@ -239,7 +241,7 @@ def mixdown(song, desk: Desk, takes: dict[str, np.ndarray]) -> Mixed:
     return Mixed(done[:, :end], *trimmed)
 
 
-def _last_sound(audio: np.ndarray, floor=-66.0, rest=0.4) -> int:
+def _last_sound(audio: Audio, floor: float = -66.0, rest: float = 0.4) -> int:
     """Where to cut: `rest` seconds after the last sample over `floor` dBFS."""
     loud = np.flatnonzero(np.abs(audio).max(0) > db(floor))
     return min(audio.shape[1], int(loud[-1]) + round(rest * RATE)) if len(loud) else audio.shape[1]

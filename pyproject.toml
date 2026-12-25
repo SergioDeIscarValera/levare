@@ -31,7 +31,7 @@ Changelog = "https://github.com/SergioDeIscarValera/levare/blob/main/CHANGELOG.m
 levare = "levare.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.14"]
+dev = ["mypy>=1.18", "pytest>=8", "ruff>=0.14"]
 
 [build-system]
 requires = ["hatchling"]
@@ -48,4 +48,27 @@ addopts = "-q --strict-markers"
 line-length = 100
 
 [tool.ruff.lint]
-extend-select = ["B", "I", "UP"]
+select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "SIM", "RET", "PTH", "PT", "RUF", "S"]
+# S603 and S607: each player is a program, called with a list and never through a shell.
+ignore = ["S101", "S603", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+# A desk reads as a table, a channel to a line.
+"plugin/skills/levare/examples/*" = ["E501"]
+"tools/hero.py" = ["E501"]
+
+[tool.mypy]
+files = ["src", "evals", "tools"]
+strict = true
+# What numpy and scipy return is Any more often than not.
+warn_return_any = false
+
+[[tool.mypy.overrides]]
+module = ["mido", "pyloudnorm", "scipy.*", "scipy", "soundfile"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Its types are not there without the synths extra, and the gate must say the same either way.
+module = ["pedalboard"]
+follow_imports = "skip"
+ignore_missing_imports = true
