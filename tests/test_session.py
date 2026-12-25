@@ -2,13 +2,15 @@
 
 import json
 import stat
+import subprocess
 import sys
 
 import numpy as np
 import pytest
 import soundfile
 
-from levare import engine, session
+from levare import ear, engine, session
+from levare.dynamics import limiter
 from levare.engine import RATE, RenderError, Sfz
 from levare.mix import Channel, Desk, Master
 from levare.score import Song
@@ -84,6 +86,16 @@ def test_a_piece_comes_out_whole(studio, tmp_path, capsys):
     said = capsys.readouterr().out
     assert "[ok  ] loudness: -18" in said
     assert "2 to play" in said
+
+
+def test_the_mp3_stays_under_the_ceiling_of_its_master(tmp_path):
+    hiss = np.random.default_rng(1).normal(0, 1, (2, 5 * RATE))
+    master = tmp_path / "hot.wav"
+    soundfile.write(master, limiter(np.tanh(4 * hiss), RATE, -1.1).T, RATE, subtype="PCM_24")
+    plain = tmp_path / "plain.mp3"
+    subprocess.run(["ffmpeg", "-v", "error", "-i", master, "-b:a", "320k", plain], check=True)
+    assert ear.levels(plain)["peak"] > -1
+    assert -1.5 < ear.levels(session.export_mp3(master, "Hot", -1))["peak"] <= -1
 
 
 def test_only_the_part_that_changed_is_played_again(studio):
