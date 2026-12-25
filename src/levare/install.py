@@ -15,8 +15,10 @@ from pathlib import Path
 import numpy as np
 
 from levare import sounds
-from levare.engine import CACHE, ROOT, SFIZZ, SURGE, RenderError, Sfz, Surge, render
+from levare.engine import CACHE, SFIZZ, SURGE, Instrument, RenderError, Sfz, Surge, render
+from levare.errors import LevareError
 from levare.score import Song
+from levare.sounds import ROOT, Say
 
 SFIZZ_REPOSITORY = "https://github.com/sfztools/sfizz.git"
 # The last commit before its loader was rewritten. Run the evals before you move it.
@@ -38,15 +40,15 @@ BUILD = CACHE.parent / "build"
 PROOF = "salamander"  # always there, to play the note that proves the sampler works
 
 
-class SetupError(Exception):
+class SetupError(LevareError):
     pass
 
 
-def missing(asked=("git", "c++", "ffmpeg")) -> list[str]:
+def missing(asked: tuple[str, ...] = ("git", "c++", "ffmpeg")) -> list[str]:
     return [tool for tool in asked if not shutil.which(tool)]
 
 
-def _run(*command) -> None:
+def _run(*command: str | Path) -> None:
     done = subprocess.run(command, check=False, capture_output=True, text=True)
     if done.returncode:
         said = (done.stderr + done.stdout).strip()[-1500:]
@@ -61,19 +63,18 @@ def install_sfizz() -> None:
     if not source.exists():
         _run("git", "clone", "-q", "--filter=blob:none", SFIZZ_REPOSITORY, source)
     _run("git", "-C", source, "checkout", "-q", SFIZZ_COMMIT)
-    _run(*f"git -C {source} submodule update -q --init --recursive --depth 1".split())
+    submodules = ("submodule", "update", "-q", "--init", "--recursive", "--depth", "1")
+    _run("git", "-C", source, *submodules)
     options = [f"-D{name}={value}" for name, value in SFIZZ_OPTIONS.items()]
     make = Path(ninja.BIN_DIR) / "ninja"
-    _run(
-        *(Path(cmake.CMAKE_BIN_DIR) / "cmake", "-G", "Ninja", f"-DCMAKE_MAKE_PROGRAM={make}"),
-        *("-S", source, "-B", build, *options),
-    )
+    options.append(f"-DCMAKE_MAKE_PROGRAM={make}")
+    _run(Path(cmake.CMAKE_BIN_DIR) / "cmake", "-G", "Ninja", "-S", source, "-B", build, *options)
     _run(make, "-C", build, "-j", str(max(1, (os.cpu_count() or 2) // 2)))
     SFIZZ.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(build / "clients" / "sfizz_render", SFIZZ)
 
 
-def install_surge(say) -> None:
+def install_surge(say: Say) -> None:
     BUILD.mkdir(parents=True, exist_ok=True)
     archive = BUILD / "surge.tar.gz"
     if (found := sounds.download(SURGE_URL, archive, say)) != SURGE_SHA:
@@ -92,7 +93,7 @@ def link_surge_data() -> None:
         SURGE_DATA.symlink_to(ROOT / "surge" / "share" / "surge-xt")
 
 
-def proof(instrument) -> str:
+def proof(instrument: Instrument) -> str:
     """Plays one note and says what came out: an engine that is there may still be mute."""
     song = Song("proof", 120)
     song.track("note", instrument).note(0, "A3", 1, 90)
@@ -101,7 +102,7 @@ def proof(instrument) -> str:
     return f"plays, peak {20 * np.log10(peak):.0f} dBFS"
 
 
-def setup(sets: list[str], say=print) -> int:
+def setup(sets: list[str], say: Say = print) -> int:
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         raise SetupError("only Linux on x86_64 is supported for now")
     if lacking := missing():
@@ -116,7 +117,9 @@ def setup(sets: list[str], say=print) -> int:
             install_surge(lambda said: say(f"[setup] Surge XT: {said}"))
         link_surge_data()
     failed = sounds.fetch_all([*sets, PROOF])
-    checks = {"sfizz": Sfz(PROOF)} | ({"Surge XT": Surge("Init Saw")} if synths else {})
+    checks: dict[str, Instrument] = {"sfizz": Sfz(PROOF)} | (
+        {"Surge XT": Surge("Init Saw")} if synths else {}
+    )
     for name, instrument in checks.items():
         try:
             say(f"[setup] {name}: {proof(instrument)}")

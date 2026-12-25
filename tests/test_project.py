@@ -50,7 +50,9 @@ def test_setup_names_what_is_missing_before_it_touches_anything(monkeypatch, cap
 
 def test_run_plays_a_song_file_from_any_folder(tmp_path, monkeypatch, capsys):
     song = tmp_path / "song.py"
-    song.write_text("import levare.fx\nif __name__ == '__main__':\n    print('played')\n")
+    (tmp_path / "motifs.py").write_text("said = 'played'\n")
+    song.write_text("import motifs\nif __name__ == '__main__':\n    print(motifs.said)\n")
+    monkeypatch.setattr(sys, "path", list(sys.path))
     monkeypatch.setattr(sys, "argv", ["levare", "run", str(song)])
     assert cli.main() == 0
     assert capsys.readouterr().out == "played\n"
@@ -58,8 +60,10 @@ def test_run_plays_a_song_file_from_any_folder(tmp_path, monkeypatch, capsys):
 
 def test_the_reference_names_every_effect():
     said = (SKILL / "references" / "api.md").read_text()
-    helpers = {"run", "db", "impulse", "spring_impulse", "lru_cache", "compressor"}
-    effects = {n for n, _ in inspect.getmembers(fx, callable) if n[0] != "_"} - helpers
+    made = inspect.getmembers(fx, inspect.isfunction)
+    made = [(n, f) for n, f in made if n[0] != "_"]
+    effects = {n for n, f in made if inspect.signature(f).return_annotation is fx.Effect}
+    assert len(effects) > 15
     assert {n for n in effects if f"{n}(" not in said} == set()
 
 
@@ -68,12 +72,14 @@ def test_the_reference_names_every_piece_of_the_kits():
     assert {piece for _, keys in drums.KITS.values() for piece in keys} - set(said) == set()
 
 
-def test_a_wrong_name_is_one_line_and_not_a_trace(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("act", ["show", "run", "check"])
+def test_a_wrong_name_is_one_line_and_not_a_trace(act, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cli, "SOUNDS", tmp_path)
-    monkeypatch.setattr(sys, "argv", ["levare", "show", "theremin"])
+    monkeypatch.setattr(sys, "argv", ["levare", act, "theremin"])
     assert cli.main() == 1
     said = capsys.readouterr().err
-    assert "'theremin'" in said and said.count("\n") == 1
+    assert "theremin" in said
+    assert said.count("\n") == 1
 
 
 def test_every_link_in_the_documents_leads_somewhere():

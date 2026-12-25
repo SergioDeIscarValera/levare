@@ -51,7 +51,12 @@ class Drums:
     """A kit spread over one track for each part, so that the mix can treat them apart."""
 
     def __init__(
-        self, song: Song, kit="jazz", swap: dict[str, str] | None = None, prefix="", **feel
+        self,
+        song: Song,
+        kit: str = "jazz",
+        swap: dict[str, str] | None = None,
+        prefix: str = "",
+        **feel: float,
     ) -> None:
         """`swap` takes a part from another kit: Drums(song, "vintage", {"kick": "rock"})."""
         self.song, self.prefix, self.feel = song, prefix, feel
@@ -76,7 +81,9 @@ class Drums:
                     loose = zlib.crc32(f"{piece}{beat}".encode()) % 9 - 4
                     self.hit(piece, beat, levels[mark] - (index % 2) * 5 + loose)
 
-    def groove(self, path: str | Path, at: float, beats: float, start: float = 0.0, gain=1.0):
+    def groove(
+        self, path: str | Path, at: float, beats: float, start: float = 0.0, gain: float = 1.0
+    ) -> None:
         """Lays `beats` of a human performance at a beat, from `start` in the recording."""
         self.song.sources.add("grooves")
         for beat, piece, velocity in performance(str(path)):
@@ -99,7 +106,9 @@ def grooves_root() -> Path:
     return next((HOME / "grooves").rglob("info.csv")).parent
 
 
-def grooves(style: str = "", low: float = 0, high: float = 999, kind: str = "beat") -> list[dict]:
+def grooves(
+    style: str = "", low: float = 0, high: float = 999, kind: str = "beat"
+) -> list[dict[str, str]]:
     with (grooves_root() / "info.csv").open() as rows:
         return [
             row

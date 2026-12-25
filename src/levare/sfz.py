@@ -1,8 +1,10 @@
 """Reads SFZ files enough to say what an instrument can play: keys, switches and controls."""
 
 import re
+from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
+from typing import TypedDict
 
 from levare.score import NAMES, pitch
 
@@ -10,7 +12,7 @@ HEADER = re.compile(r"<(\w+)>")
 OPCODE = re.compile(r"(\w+)=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
 
 
-def _lines(path: Path, root: Path, defines: dict[str, str], depth=0):
+def _lines(path: Path, root: Path, defines: dict[str, str], depth: int = 0) -> Iterator[str]:
     if depth > 12 or not path.is_file():
         return
     text = re.sub(r"/\*.*?\*/", "", path.read_text(errors="replace"), flags=re.DOTALL)
@@ -28,6 +30,13 @@ def _lines(path: Path, root: Path, defines: dict[str, str], depth=0):
                 yield part.strip()
 
 
+class Facts(TypedDict):
+    keys: set[int]
+    switches: dict[int, str]  # the label of each keyswitch
+    controls: dict[int, str]  # the label of each CC
+    regions: int
+
+
 def _key(value: str) -> int | None:
     try:
         return int(value)
@@ -39,8 +48,7 @@ def _key(value: str) -> int | None:
 
 
 @lru_cache(maxsize=64)
-def inspect(path: Path) -> dict:
-    """{'keys': set, 'switches': {key: label}, 'controls': {cc: label}, 'regions': n}"""
+def inspect(path: Path) -> Facts:
     levels: dict[str, dict[str, str]] = {}
     order = ["global", "master", "group", "region"]
     keys: set[int] = set()
@@ -86,7 +94,8 @@ def inspect(path: Path) -> dict:
 
 def ranges(keys: set[int]) -> str:
     """'E1-G5 (28-79)', a run at a time."""
-    runs, ordered = [], sorted(keys)
+    runs: list[list[int]] = []
+    ordered = sorted(keys)
     for key in ordered:
         if runs and key == runs[-1][1] + 1:
             runs[-1][1] = key

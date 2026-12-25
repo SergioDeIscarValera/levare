@@ -3,24 +3,29 @@
 import argparse
 import runpy
 import sys
+from importlib.metadata import version
+from io import TextIOWrapper
 from pathlib import Path
 
 from levare import ear, install, sounds
 from levare.audition import report
-from levare.engine import PATCHES, SOUNDS, RenderError, Sfz, Surge, find, instruments
+from levare.engine import PATCHES, SOUNDS, Sfz, Surge, find, instruments
+from levare.errors import LevareError
+from levare.mix import SLOPES
 from levare.sfz import inspect, ranges
 
 
 def main() -> int:
     try:
         return _main()
-    except RenderError as error:
+    except LevareError as error:
         print(f"levare: {error}", file=sys.stderr)
         return 1
 
 
 def _main() -> int:
     parser = argparse.ArgumentParser(prog="levare", description=__doc__)
+    parser.add_argument("--version", action="version", version=f"levare {version('levare')}")
     act = parser.add_subparsers(dest="act", required=True)
     ready = act.add_parser("setup", help="install the players and the sounds, once")
     ready.add_argument("sets", nargs="*", default=["core", "extended"], help="core, extended")
@@ -36,11 +41,12 @@ def _main() -> int:
     hear.add_argument("names", nargs="+", help="as `find` says them; a Surge patch is surge:NAME")
     check = act.add_parser("check", help="measure an audio file and draw it")
     check.add_argument("file", type=Path)
-    check.add_argument("--genre", default="pop")
+    check.add_argument("--genre", default="pop", choices=SLOPES)
     check.add_argument("--picture", type=Path)
     said = parser.parse_args()
     # A long download or render is followed from a log, line by line.
-    sys.stdout.reconfigure(line_buffering=True)
+    if isinstance(sys.stdout, TextIOWrapper):
+        sys.stdout.reconfigure(line_buffering=True)
     if said.act == "setup":
         return install.main(said.sets)
     if said.act == "sounds":
@@ -48,6 +54,10 @@ def _main() -> int:
             return bool(sounds.fetch_all(said.names))
         print("\n".join(sounds.listing()))
     elif said.act == "run":
+        if not said.song.is_file():
+            raise LevareError(f"there is no {said.song}")
+        # As python does it, so that a song can import what lies beside it.
+        sys.path.insert(0, str(said.song.resolve().parent))
         runpy.run_path(str(said.song), run_name="__main__")
     elif said.act == "find":
         for root, suffix, mark in ((SOUNDS, ".sfz", ""), (PATCHES, ".fxp", "surge:")):
