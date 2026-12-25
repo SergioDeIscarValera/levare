@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.11.0 (2026-12-26)
+
 - **`walk("Dm7 | G7 | Cmaj7 | A7", "C")`**: a bass that walks as double bass players do. Its taste was learnt from 48 lines that people wrote down and checked, and the solver finds the way through your chords. In `mould` it is one more style, `"walk"`.
 - **`comp(piano, beat, chords, key, busy=3, off=7, lead=lead)`**: the left hand of a jazz pianist. It comes down when one of 360 passages of trio pianists did, in the rests of the lead, and plays your chords without their root, moving as little as it can.
 - **`Resolves()`**, a law for solos: a note from outside passes, and does not stay.
