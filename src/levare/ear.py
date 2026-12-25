@@ -58,7 +58,8 @@ def load(path: Path) -> Audio:
     return audio if len(audio) == 2 else np.repeat(audio, 2, axis=0)
 
 
-def _ebur128(path: Path) -> dict[str, float]:
+def levels(path: Path) -> dict[str, float]:
+    """Loudness, its range and the true peak of a file, as EBU R 128 measures them."""
     told = subprocess.run(
         [
             "ffmpeg",
@@ -109,7 +110,7 @@ def measure(
     def say(ok: Any, check: str, said: str, bad: str = "fail") -> None:
         out.append(Finding("ok" if ok else bad, check, said))
 
-    level = _ebur128(path)
+    level = levels(path)
     if lufs is not None:
         say(abs(level["lufs"] - lufs) <= 1, "loudness", f"{level['lufs']} LUFS, asked {lufs}")
     say(level["peak"] <= ceiling + 0.05, "true peak", f"{level['peak']} dBTP, ceiling {ceiling}")

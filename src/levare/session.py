@@ -36,6 +36,20 @@ def _flac(path: Path, audio: Audio) -> None:
     soundfile.write(path, (audio.T * 0.5).clip(-1, 1), RATE)
 
 
+def export_mp3(master: Path, title: str, ceiling: float) -> Path:
+    """The master as an MP3 under the same ceiling: what the codec leaves out moves the peaks."""
+    out, gain = master.with_suffix(".mp3"), 0.0
+    for _ in range(4):
+        command: list[str | Path] = ["ffmpeg", "-v", "error", "-y", "-i", master]
+        command += ["-af", f"volume={gain:.2f}dB", "-metadata", f"title={title}"]
+        subprocess.run([*command, "-b:a", "320k", out], check=True)
+        over = ear.levels(out)["peak"] - ceiling
+        if over <= 0:
+            break
+        gain -= over + 0.05
+    return out
+
+
 def produce(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems: bool = True) -> bool:
     """Writes the piece in the folder and says what it measures. True when nothing failed."""
     folder = Path(folder)
@@ -50,22 +64,7 @@ def produce(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems: b
     name = "".join(c if c.isalnum() else "-" for c in song.title.lower()).strip("-")
     path = folder / f"{name}.wav"
     soundfile.write(path, mixed.master.T, RATE, subtype="PCM_24")
-    meta = ["-metadata", f"title={song.title}"]
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-y",
-            "-i",
-            path,
-            *meta,
-            "-b:a",
-            "320k",
-            path.with_suffix(".mp3"),
-        ],
-        check=True,
-    )
+    export_mp3(path, song.title, desk.master.ceiling)
     if stems:
         (folder / "stems").mkdir(exist_ok=True)
         parts = mixed.stems | {f"return-{name}": audio for name, audio in mixed.returns.items()}
