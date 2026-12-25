@@ -1,0 +1,99 @@
+"""The arithmetic goes by blocks and skips the silences: it has to say what the plain way says."""
+
+import types
+
+import numpy as np
+import pytest
+from scipy import signal
+
+from levare import dsp, fx
+from levare.engine import RATE
+from levare.loudness import loudness
+
+SONG = types.SimpleNamespace(seconds=lambda beat: beat / 2, bpm=120)
+
+
+@pytest.fixture
+def part():
+    """Two phrases of noise, with silence before, between and after, and no round length."""
+    audio = np.random.default_rng(1).normal(0, 0.1, (2, 5 * dsp.BLOCK + 777)).astype(np.float32)
+    audio[:, : dsp.BLOCK + 50] = 0
+    audio[:, 2 * dsp.BLOCK - 9 : 4 * dsp.BLOCK + 3] = 0
+    audio[:, -200:] = 0
+    return audio
+
+
+def apart(one, other):
+    """The widest gap between two, in dBFS."""
+    return 20 * np.log10(np.abs(np.asarray(one) - other).max() + 1e-12)
+
+
+def test_filters_in_a_row_are_what_each_would_do_after_the_other(part):
+    chain = [fx.low_cut(120), fx.bell(800, 4), fx.shelf_high(6000, -3)]
+    plain = part.astype(np.float64)
+    for effect in chain:
+        plain = signal.sosfilt(effect.sos, plain)
+    assert apart(fx.run(part, chain, SONG), plain) < -120
+
+
+def test_what_is_silent_stays_exactly_so(part):
+    out = fx.run(part, [fx.low_cut(120), fx.compress(), fx.saturate()], SONG)
+    assert not out[:, : dsp.BLOCK].any()
+    assert out[:, dsp.BLOCK : 2 * dsp.BLOCK].any()
+
+
+@pytest.mark.parametrize("early", [0, 900, -900])
+def test_a_convolution_is_the_one_of_scipy_moved_in_time(part, early):
+    taps = np.random.default_rng(2).normal(0, 0.05, (2, 3001))
+    whole = np.pad(signal.fftconvolve(part, taps, axes=1), ((0, 0), (max(0, -early), 3000)))
+    plain = whole[:, max(0, early) :][:, : part.shape[1]]
+    assert apart(dsp.convolved(part, taps, early), plain) < -115
+
+
+def test_a_moving_filter_remembers_from_one_hop_to_the_next(part):
+    hop = 128
+    count = -(-part.shape[1] // hop)
+    sections = np.stack(
+        [signal.butter(4, hz, fs=RATE, output="sos") for hz in np.geomspace(200, 9000, count)]
+    )
+    memory, plain = np.zeros((2, 2, 2)), []
+    for index, sos in enumerate(sections):
+        out, memory = signal.sosfilt(sos, part[:, index * hop : (index + 1) * hop], zi=memory)
+        plain.append(out)
+    assert apart(dsp.moving(sections, part, hop), np.concatenate(plain, axis=1)) < -115
+
+
+def test_twice_the_rate_and_back_leaves_what_a_person_hears():
+    t = np.arange(RATE) / RATE
+    wave = np.stack([np.sin(2 * np.pi * hz * t) for hz in (60, 9000)]) * np.hanning(RATE)
+    assert apart(dsp.bent(wave.astype(np.float32), lambda hot: hot), wave) < -60
+
+
+def test_nearly_the_peak_is_the_percentile(part):
+    plain = np.percentile(np.abs(part), 99.9)
+    assert dsp.nearly_peak(part) == pytest.approx(plain, rel=1e-6)
+
+
+def test_the_spectra_are_those_of_welch(part):
+    rows = np.concatenate(list(dsp.spectra(part[0], 4096, flat=True)))
+    power = (np.abs(rows) ** 2).mean(0)[1:-1] * 2 / (RATE * 4096 * 3 / 8)
+    plain = signal.welch(part[0].astype(np.float64), RATE, nperseg=4096)[1][1:-1]
+    assert np.allclose(power, plain, rtol=1e-3, atol=1e-12)
+
+
+@pytest.mark.parametrize(
+    ("levels", "lufs"),
+    [
+        # Three signals of EBU Tech 3341: a tone, one between quieter ones, and one with silences.
+        ([(-23, 20)], -23),
+        ([(-36, 10), (-23, 60), (-36, 10)], -23),
+        ([(-72, 10), (-36, 10), (-23, 60), (-36, 10), (-72, 10)], -23),
+    ],
+)
+def test_loudness_is_that_of_the_norm(levels, lufs):
+    parts = [
+        10 ** (level / 20) * np.sin(2 * np.pi * 1000 * np.arange(seconds * RATE) / RATE)
+        for level, seconds in levels
+    ]
+    audio = np.tile(np.concatenate(parts).astype(np.float32), (2, 1))
+    assert loudness(audio) == pytest.approx(lufs, abs=0.1)

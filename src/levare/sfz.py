@@ -9,6 +9,8 @@ from typing import TypedDict
 from levare.score import NAMES, pitch
 
 HEADER = re.compile(r"<(\w+)>")
+DEFINE = re.compile(r"#define\s+(\$\w+)\s+(\S+)")
+INCLUDE = re.compile(r'#include\s+"([^"]+)"')
 OPCODE = re.compile(r"(\w+)=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
 
 
@@ -17,13 +19,18 @@ def _lines(path: Path, root: Path, defines: dict[str, str], depth: int = 0) -> I
         return
     text = re.sub(r"/\*.*?\*/", "", path.read_text(errors="replace"), flags=re.DOTALL)
     for line in text.splitlines():
-        line = line.split("//")[0].strip()
-        while found := re.search(r"#define\s+(\$\w+)\s+(\S+)", line):
+        line = line.split("//", 1)[0].strip()
+        while "#define" in line and (found := DEFINE.search(line)):
             defines[found[1]] = found[2]
             line = line[: found.start()] + line[found.end() :]
-        for name in sorted(defines, key=len, reverse=True):
-            line = line.replace(name, defines[name])
-        for index, part in enumerate(re.split(r'#include\s+"([^"]+)"', line)):
+        if "$" in line:
+            for name in sorted(defines, key=len, reverse=True):
+                line = line.replace(name, defines[name])
+        if "#include" not in line:
+            if line:
+                yield line
+            continue
+        for index, part in enumerate(INCLUDE.split(line)):
             if index % 2:
                 yield from _lines(root / part.replace("\\", "/"), root, defines, depth + 1)
             elif part.strip():
@@ -76,12 +83,12 @@ def inspect(path: Path) -> Facts:
 
     for line in _lines(path, path.parent, {}):
         at = 0
-        for part in [*HEADER.finditer(line), None]:
+        for part in [*(HEADER.finditer(line) if "<" in line else ()), None]:
             chunk = line[at : part.start() if part else len(line)]
             for name, value in OPCODE.findall(chunk):
                 levels.setdefault(here, {})[name] = value.strip()
-                if found := re.fullmatch(r"label_cc(\d+)", name):
-                    controls[int(found[1])] = value.strip()
+                if name.startswith("label_cc") and name[8:].isdecimal():
+                    controls[int(name[8:])] = value.strip()
             if part:
                 close()
                 here = part[1]

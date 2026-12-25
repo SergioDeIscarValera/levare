@@ -1,18 +1,20 @@
 """Write music in code, hear it played by real instruments, and measure what came out."""
 
 import argparse
-import runpy
 import sys
-from importlib.metadata import version
+from importlib import import_module
 from io import TextIOWrapper
 from pathlib import Path
+from typing import Any
 
-from levare import ear, install, sounds
-from levare.audition import report
-from levare.engine import PATCHES, SOUNDS, Sfz, Surge, find, instruments
 from levare.errors import LevareError
-from levare.mix import SLOPES
-from levare.sfz import inspect, ranges
+from levare.genres import SLOPES
+
+
+class Version(argparse.Action):
+    def __call__(self, parser: argparse.ArgumentParser, *_: Any) -> None:
+        print("levare", import_module("importlib.metadata").version("levare"))
+        parser.exit()
 
 
 def main() -> int:
@@ -25,7 +27,7 @@ def main() -> int:
 
 def _main() -> int:
     parser = argparse.ArgumentParser(prog="levare", description=__doc__)
-    parser.add_argument("--version", action="version", version=f"levare {version('levare')}")
+    parser.add_argument("--version", action=Version, nargs=0, help="say which one this is")
     act = parser.add_subparsers(dest="act", required=True)
     ready = act.add_parser("setup", help="install the players and the sounds, once")
     ready.add_argument("sets", nargs="*", default=["core", "extended"], help="core, extended")
@@ -47,42 +49,78 @@ def _main() -> int:
     # A long download or render is followed from a log, line by line.
     if isinstance(sys.stdout, TextIOWrapper):
         sys.stdout.reconfigure(line_buffering=True)
-    if said.act == "setup":
-        return install.main(said.sets)
-    if said.act == "sounds":
-        if said.names:
-            return bool(sounds.fetch_all(said.names))
-        print("\n".join(sounds.listing()))
-    elif said.act == "run":
-        if not said.song.is_file():
-            raise LevareError(f"there is no {said.song}")
-        # As python does it, so that a song can import what lies beside it.
-        sys.path.insert(0, str(said.song.resolve().parent))
-        runpy.run_path(str(said.song), run_name="__main__")
-    elif said.act == "find":
-        for root, suffix, mark in ((SOUNDS, ".sfz", ""), (PATCHES, ".fxp", "surge:")):
-            for name in instruments(root, suffix).values():
-                if all(word.lower() in name.lower() for word in said.words):
-                    print(f"{mark}{name}")
-    elif said.act == "show":
-        path = find(said.name, SOUNDS, ".sfz")
-        facts = inspect(path)
-        print(path.relative_to(SOUNDS), f"{facts['regions']} regions")
-        print("keys:", ranges(facts["keys"]))
-        print("keyswitches:", facts["switches"] or "none")
-        print("controls:", facts["controls"] or "none")
-    elif said.act == "audition":
-        for name in said.names:
-            surge = name.removeprefix("surge:")
-            print(report(Surge(surge) if surge != name else Sfz(name)))
-    else:
-        found = ear.measure(said.file, said.genre)
-        for finding in found:
-            print(f"[{finding.level:4}] {finding.check}: {finding.said}")
-        if said.picture:
-            print(ear.picture(said.file, said.picture))
-        return any(f.level == "fail" for f in found)
-    return 0
+    return bool(globals()[f"_{said.act}"](said))
+
+
+# Each act loads what it needs and no more: to look for a name takes no studio.
+
+
+def _setup(said: argparse.Namespace) -> int:
+    from levare import install
+
+    return install.main(said.sets)
+
+
+def _sounds(said: argparse.Namespace) -> bool:
+    from levare import sounds
+
+    if said.names:
+        return bool(sounds.fetch_all(said.names))
+    print("\n".join(sounds.listing()))
+    return False
+
+
+def _run(said: argparse.Namespace) -> None:
+    import runpy
+
+    if not said.song.is_file():
+        raise LevareError(f"there is no {said.song}")
+    # As python does it, so that a song can import what lies beside it.
+    sys.path.insert(0, str(said.song.resolve().parent))
+    runpy.run_path(str(said.song), run_name="__main__")
+
+
+def _find(said: argparse.Namespace) -> None:
+    from levare.engine import PATCHES, SOUNDS, instruments
+
+    words = [word.lower() for word in said.words]
+    for root, suffix, mark in ((SOUNDS, ".sfz", ""), (PATCHES, ".fxp", "surge:")):
+        for name in instruments(root, suffix).values():
+            if all(word in name.lower() for word in words):
+                print(f"{mark}{name}")
+
+
+def _show(said: argparse.Namespace) -> None:
+    from levare import engine
+    from levare.sfz import inspect, ranges
+
+    path = engine.find(said.name, engine.SOUNDS, ".sfz")
+    facts = inspect(path)
+    print(path.relative_to(engine.SOUNDS), f"{facts['regions']} regions")
+    print("keys:", ranges(facts["keys"]))
+    print("keyswitches:", facts["switches"] or "none")
+    print("controls:", facts["controls"] or "none")
+
+
+def _audition(said: argparse.Namespace) -> None:
+    from levare.audition import report
+    from levare.engine import Sfz, Surge
+
+    for name in said.names:
+        surge = name.removeprefix("surge:")
+        print(report(Surge(surge) if surge != name else Sfz(name)))
+
+
+def _check(said: argparse.Namespace) -> bool:
+    from levare import ear
+
+    audio = ear.load(said.file)
+    found = ear.measure(said.file, said.genre, audio=audio)
+    for finding in found:
+        print(f"[{finding.level:4}] {finding.check}: {finding.said}")
+    if said.picture:
+        print(ear.picture(said.file, said.picture, audio=audio))
+    return any(f.level == "fail" for f in found)
 
 
 if __name__ == "__main__":

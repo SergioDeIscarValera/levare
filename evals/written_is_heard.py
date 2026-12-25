@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from levare.audition import fundamental
-from levare.dynamics import Audio
+from levare.dsp import Audio
 from levare.engine import RATE, render
 from levare.score import Song
 

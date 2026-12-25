@@ -217,7 +217,7 @@ def session(stems: dict[str, np.ndarray], piece: ModuleType, seconds: float) -> 
     body.sort(key=lambda piece_: piece_.startswith("<path"))
     waves = "".join(f'<path d="{d}" stroke="{colour}"/>' for colour, d in lanes.items())
     strokes = 'fill="none" stroke-width="1.9" stroke-linecap="round"'
-    foot = f"2:01 · 19 PARTS · {MINUS}12.5 LUFS · {MINUS}1.5 dBTP · 45 S FROM NOTHING ON 16 THREADS"
+    foot = f"2:01 · 19 PARTS · {MINUS}12.5 LUFS · {MINUS}1.5 dBTP · 11 S FROM NOTHING ON 16 THREADS"
     css = f"""#played{{animation:play 30s -9s linear infinite}}
 #needle{{animation:needle 30s -9s linear infinite}}
 @keyframes play{{from{{clip-path:inset(-20px 100% -20px 0)}}to{{clip-path:inset(-20px 0 -20px 0)}}}}
@@ -235,7 +235,7 @@ def session(stems: dict[str, np.ndarray], piece: ModuleType, seconds: float) -> 
     told = (
         "The nineteen parts of Thirty Minutes Away as lanes, from the lead guitar to the cymbals, "
         "each with the instrument that played it, its waveform and its level on the desk. "
-        "2:01, -12.5 LUFS, -1.5 dBTP, 45 seconds from nothing on 16 threads."
+        "2:01, -12.5 LUFS, -1.5 dBTP, 11 seconds from nothing on 16 threads."
     )
     return card(1280, end + 76, "The session", told, css, drawn)
 

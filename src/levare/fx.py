@@ -1,14 +1,34 @@
 """Effects: functions of (audio, song), with audio as (2, samples). Any function like that fits."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import lru_cache
+from itertools import groupby
 from typing import Any
 
 import numpy as np
 import soundfile
-from scipy import signal
+from scipy import fft, signal
 
-from levare.dynamics import Audio, compressor
+from levare.dsp import (
+    BLOCK,
+    HOP,
+    REACH,
+    Audio,
+    bent,
+    convolved,
+    cut,
+    drawn,
+    filtered,
+    middle,
+    moving,
+    nearly_peak,
+    power,
+    shelf,
+    silence,
+    sounding,
+)
+from levare.dynamics import compressor
 from levare.engine import RATE
 from levare.score import Song
 from levare.sounds import HOME
@@ -16,9 +36,24 @@ from levare.sounds import HOME
 type Effect = Callable[[Audio, Song], Audio]
 
 
+@dataclass(frozen=True, eq=False)
+class Filter:
+    """An effect that is a filter and nothing else, by its second-order sections."""
+
+    sos: Audio
+
+    def __call__(self, audio: Audio, song: Song) -> Audio:
+        return filtered(self.sos, audio)
+
+
 def run(audio: Audio, chain: list[Effect], song: Song) -> Audio:
-    for effect in chain:
-        audio = effect(audio, song).astype(np.float32, copy=False)
+    for linear, effects in groupby(chain, lambda effect: isinstance(effect, Filter)):
+        if linear:
+            # Filters in a row are one filter with more sections, for the price of the first.
+            audio = filtered(np.concatenate([e.sos for e in effects]), audio)  # type: ignore[attr-defined]
+        else:
+            for effect in effects:
+                audio = effect(audio, song).astype(np.float32, copy=False)
     return audio
 
 
@@ -27,50 +62,28 @@ def db(value: Any) -> Any:
 
 
 def low_cut(hz: float, order: int = 2) -> Effect:
-    sos = signal.butter(order, hz, "high", fs=RATE, output="sos")
-    return lambda audio, song: signal.sosfilt(sos, audio)
+    return Filter(signal.butter(order, hz, "high", fs=RATE, output="sos"))
 
 
 def high_cut(hz: float, order: int = 2) -> Effect:
-    sos = signal.butter(order, hz, "low", fs=RATE, output="sos")
-    return lambda audio, song: signal.sosfilt(sos, audio)
-
-
-def _biquad(b: list[float], a: list[float]) -> Effect:
-    return lambda audio, song: signal.lfilter(np.divide(b, a[0]), np.divide(a, a[0]), audio)
+    return Filter(signal.butter(order, hz, "low", fs=RATE, output="sos"))
 
 
 def bell(hz: float, gain: float, q: float = 1.0) -> Effect:
     """The equaliser of the Audio EQ Cookbook of Robert Bristow-Johnson, as the shelves are."""
     turn, high = 2 * np.pi * hz / RATE, 10 ** (gain / 40)
     wide, cos = np.sin(turn) / (2 * q), np.cos(turn)
-    return _biquad(
-        [1 + wide * high, -2 * cos, 1 - wide * high], [1 + wide / high, -2 * cos, 1 - wide / high]
-    )
-
-
-def _shelf(hz: float, gain: float, side: int) -> Effect:
-    """`side` is 1 for the lows and -1 for the highs."""
-    turn, high = 2 * np.pi * hz / RATE, 10 ** (gain / 40)
-    cos = side * np.cos(turn)
-    slope = np.sqrt(2 * high) * np.sin(turn)
-    up, down = high + 1, high - 1
-    return _biquad(
-        [
-            high * (up - down * cos + slope),
-            2 * side * high * (down - up * cos),
-            high * (up - down * cos - slope),
-        ],
-        [up + down * cos + slope, -2 * side * (down + up * cos), up + down * cos - slope],
-    )
+    above = [1 + wide * high, -2 * cos, 1 - wide * high]
+    below = [1 + wide / high, -2 * cos, 1 - wide / high]
+    return Filter(np.array([[*above, *below]]) / below[0])
 
 
 def shelf_low(hz: float, gain: float) -> Effect:
-    return _shelf(hz, gain, 1)
+    return Filter(shelf(hz, gain, 1))
 
 
 def shelf_high(hz: float, gain: float) -> Effect:
-    return _shelf(hz, gain, -1)
+    return Filter(shelf(hz, gain, -1))
 
 
 def compress(
@@ -79,8 +92,8 @@ def compress(
     """Threshold is measured from the peak of the part, so it holds whatever its level is."""
 
     def effect(audio: Audio, song: Song) -> Audio:
-        peak = np.percentile(np.abs(audio), 99.9) + 1e-9
-        return compressor(audio / peak, RATE, threshold, ratio, attack, release) * peak
+        peak = 20 * np.log10(nearly_peak(audio) + 1e-9)
+        return compressor(audio, RATE, threshold + peak, ratio, attack, release)
 
     return effect
 
@@ -89,13 +102,13 @@ def saturate(drive: float = 6.0, mix: float = 1.0, bias: float = 0.08) -> Effect
     """Tape-like: even and odd harmonics, made at twice the rate so that few fold back."""
 
     def effect(audio: Audio, song: Song) -> Audio:
-        peak = np.percentile(np.abs(audio), 99.9) + 1e-9
-        up = signal.resample_poly((audio / peak).astype(np.float32), 2, 1, axis=1)
-        push = db(drive)
-        hot = np.tanh(push * up + bias) - np.tanh(bias)
-        wet = signal.resample_poly(hot, 1, 2, axis=1)[:, : audio.shape[1]]
-        wet *= np.sqrt(np.mean((audio / peak) ** 2) / (np.mean(wet**2) + 1e-12))
-        return peak * ((1 - mix) * audio / peak + mix * wet)
+        peak = nearly_peak(audio) + 1e-9
+        push, rest = float(db(drive)) / peak, float(np.tanh(bias))
+        wet = bent(audio, lambda wave: np.tanh(push * wave + bias) - rest)
+        level = mix * peak * np.sqrt(power(audio) / peak**2 / (power(wet) + 1e-12))
+        for here in sounding(audio, wet):
+            wet[:, here] = np.float32(1 - mix) * audio[:, here] + np.float32(level) * wet[:, here]
+        return wet
 
     return effect
 
@@ -104,7 +117,7 @@ def cabinet(name: str = "Direct Cabinet N1") -> Effect:
     """A guitar speaker in its box, by its impulse response."""
 
     def effect(audio: Audio, song: Song) -> Audio:
-        return signal.oaconvolve(audio, impulse(name), axes=1)[:, : audio.shape[1]]
+        return convolved(audio, impulse(name))
 
     return effect
 
@@ -126,9 +139,13 @@ def tremolo(per_beat: float = 4.0, depth: float = 0.6) -> Effect:
     """The amplifier's: volume in time with the song."""
 
     def effect(audio: Audio, song: Song) -> Audio:
-        turns = np.arange(audio.shape[1]) / RATE * song.bpm / 60 * per_beat
-        shape = 0.5 + 0.5 * np.tanh(1.8 * np.cos(2 * np.pi * turns)) / np.tanh(1.8)
-        return audio * (1 - depth * (1 - shape))
+        out = silence(audio)
+        for here in sounding(audio):
+            turns = np.arange(here.start, here.stop) / RATE * song.bpm / 60 * per_beat
+            swing = np.cos((2 * np.pi * (turns % 1)).astype(np.float32))
+            shape = 0.5 + 0.5 * np.tanh(1.8 * swing) / float(np.tanh(1.8))
+            out[:, here] = audio[:, here] * (1 - depth * (1 - shape))
+        return out
 
     return effect
 
@@ -140,18 +157,16 @@ def echo(
 
     def effect(audio: Audio, song: Song) -> Audio:
         gap = round(beats * 60 / song.bpm * RATE)
-        out, heard = np.zeros_like(audio), audio.mean(0) if ping else audio
+        out, heard = silence(audio), middle(audio) if ping else audio
         sos = signal.butter(1, [180, cut], "band", fs=RATE, output="sos")
         level = 1.0
         for turn in range(1, 12):
             if level < 0.01 or turn * gap >= audio.shape[1]:
                 break
-            heard = signal.sosfilt(sos, heard)
-            piece = heard[..., : audio.shape[1] - turn * gap] * level
-            if ping:
-                out[turn % 2, turn * gap :] += piece
-            else:
-                out[:, turn * gap :] += piece
+            heard = filtered(sos, heard)
+            late = out[turn % 2 if ping else slice(None), turn * gap :]
+            for here in sounding(heard[..., : late.shape[-1]]):
+                late[..., here] += np.float32(level) * heard[..., here]
             level *= feedback
         return out
 
@@ -160,31 +175,47 @@ def echo(
 
 def width(amount: float = 1.0, mono_below: float = 0.0) -> Effect:
     def effect(audio: Audio, song: Song) -> Audio:
-        mid, side = audio.mean(0), (audio[0] - audio[1]) / 2 * amount
+        mid, side = middle(audio), silence(audio[0])
+        for here in sounding(audio) if amount else ():
+            side[here] = (audio[0, here] - audio[1, here]) / 2 * amount
         if mono_below:
-            sos = signal.butter(2, mono_below, "high", fs=RATE, output="sos")
-            side = signal.sosfilt(sos, side)
-        return np.stack([mid + side, mid - side])
+            side = filtered(signal.butter(2, mono_below, "high", fs=RATE, output="sos"), side)
+        out = silence(audio)
+        for here in sounding(mid, side):
+            out[:, here] = mid[here] + side[here], mid[here] - side[here]
+        return out
 
     return effect
 
 
-def _late(wave: Audio, seconds: Audio) -> Audio:
-    """The wave through a tape head that moves: each sample as late as `seconds` says."""
-    fine = signal.resample_poly(wave.astype(np.float32), 2, 1)
-    when = np.arange(len(wave)) - seconds * RATE
-    return np.interp(2 * when, np.arange(len(fine)), fine, left=0.0)
+def _late(wave: Audio, seconds: Callable[[Audio], Audio]) -> Audio:
+    """The wave through a tape head that moves: at each second, as late as `seconds` says."""
+    out = silence(wave)
+    for at in range(0, len(wave), BLOCK // 2):
+        now = np.arange(at, min(at + BLOCK // 2, len(wave)))
+        when = now - seconds(now / RATE) * RATE
+        first = int(np.floor(when.min()))
+        count = (int(when.max()) + 2 - first + HOP) // HOP * HOP
+        if not cut(wave, first - REACH, first + count + REACH).any():
+            continue
+        fine = drawn(wave, first, count, 2).reshape(-1)
+        place = 2 * (when - first)
+        index = place.astype(np.int64)
+        part = (place - index).astype(np.float32)
+        out[now] = np.where(when < 0, 0, fine[index] * (1 - part) + fine[index + 1] * part)
+    return out
 
 
 def double(ms: float = 17.0, cents: float = 7.0) -> Effect:
     """One part as two players: a late copy on the other side, whose pitch wanders by `cents`."""
 
     def effect(audio: Audio, song: Song) -> Audio:
-        mono, t = audio.mean(0), np.arange(audio.shape[1]) / RATE
-        late = np.full(len(t), ms / 1000)
-        for hz in (0.31, 0.73):
-            turn = 2 * np.pi * hz
-            late += (2 ** (cents / 1200) - 1) / 2 / turn * np.sin(turn * t)
+        def late(t: Audio) -> Audio:
+            turns = [2 * np.pi * hz for hz in (0.31, 0.73)]
+            drift = np.sum([np.sin(turn * t) / turn for turn in turns], axis=0)
+            return ms / 1000 + (2 ** (cents / 1200) - 1) / 2 * drift
+
+        mono = middle(audio)
         return np.stack([mono, _late(mono, late)])
 
     return effect
@@ -194,11 +225,14 @@ def chorus(hz: float = 0.5, ms: float = 1.5, mix: float = 0.5) -> Effect:
     """A copy that drifts around 7 ms late, each side the other way: width and movement."""
 
     def effect(audio: Audio, song: Song) -> Audio:
-        swing = ms * np.sin(2 * np.pi * hz * np.arange(audio.shape[1]) / RATE)
-        wet = [
-            _late(side, (7 + swing * way) / 1000) for side, way in zip(audio, (1, -1), strict=True)
-        ]
-        return (1 - mix) * audio + mix * np.stack(wet)
+        def late(way: int) -> Callable[[Audio], Audio]:
+            return lambda t: (7 + way * ms * np.sin(2 * np.pi * hz * t)) / 1000
+
+        out = silence(audio)
+        out[0], out[1] = _late(audio[0], late(1)), _late(audio[1], late(-1))
+        for here in sounding(audio, out):
+            out[:, here] = (1 - mix) * audio[:, here] + mix * out[:, here]
+        return out
 
     return effect
 
@@ -207,15 +241,12 @@ def sweep(*points: tuple[float, float], resonance: float = 0.2, high: bool = Fal
     """A filter of 24 dB per octave that moves through (beat, Hz) points: a low-pass, or with
     `high` a high-pass. It sings on its own at a resonance of 1."""
     hop = 128
+    # The four poles of a transistor ladder, as two pairs.
+    grip = (4 * min(resonance, 0.98)) ** 0.25
+    poles = [-1 + grip * np.exp(1j * np.pi * turn / 4) for turn in (1, 3)]
 
-    def effect(audio: Audio, song: Song) -> Audio:
-        times = [song.seconds(beat) for beat, _ in points]
-        starts = np.arange(0, audio.shape[1], hop)
-        hz = np.exp(np.interp(starts / RATE, times, np.log([hz for _, hz in points])))
-        warped = np.tan(np.pi * np.minimum(hz, 0.45 * RATE) / RATE)
-        # The four poles of a transistor ladder, as two pairs.
-        grip = (4 * min(resonance, 0.98)) ** 0.25
-        poles = [-1 + grip * np.exp(1j * np.pi * turn / 4) for turn in (1, 3)]
+    def stages(warped: Audio) -> Audio:
+        """The two sections at each of some frequencies."""
         pairs = []
         for pole in poles:
             size, lean = abs(pole) ** 2, -2 * pole.real
@@ -227,12 +258,13 @@ def sweep(*points: tuple[float, float], resonance: float = 0.2, high: bool = Fal
             above = [top / low, (-2 if high else 2) * top / low, top / low]
             below = [np.ones_like(w2), 2 * (w2 - 1) / low, (1 - lean * warped + w2) / low]
             pairs.append(np.stack([*above, *below], axis=1))
-        stages = np.stack(pairs, axis=1)
-        out, memory = np.empty_like(audio), np.zeros((2, 2, 2))
-        for at, stage in zip(starts, stages, strict=True):
-            piece = audio[:, at : at + hop]
-            out[:, at : at + hop], memory = signal.sosfilt(stage, piece, zi=memory)
-        return out
+        return np.stack(pairs, axis=1)
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        times = [song.seconds(beat) for beat, _ in points]
+        starts = np.arange(0, audio.shape[1], hop)
+        hz = np.exp(np.interp(starts / RATE, times, np.log([hz for _, hz in points])))
+        return moving(stages(np.tan(np.pi * np.minimum(hz, 0.45 * RATE) / RATE)), audio, hop)
 
     return effect
 
@@ -256,18 +288,19 @@ def impulse(name: str) -> Audio:
 def spring_impulse(seconds: float = 2.6) -> Audio:
     """A spring tank. A coil carries high notes slower than low ones, so each trip along it
     comes back more smeared into a chirp: a chain of all-pass filters, once more for each trip."""
-    size, stretch, turn = round(seconds * RATE), 5, 0.62
-    top = [turn] + [0.0] * (stretch - 1) + [1.0]
-    out = np.zeros((2, size))
-    for side, trips in enumerate(((0.0331, 0.0419), (0.0353, 0.0402))):
-        for trip in trips:
-            wave = np.zeros(size)
-            wave[0] = 1.0
-            for _ in range(28):
-                for _ in range(24):
-                    wave = signal.lfilter(top, top[::-1], wave)
-                wave = np.pad(wave, (round(trip * RATE), 0))[:size] * -0.80
-                out[side] += wave
+    size, turn = round(seconds * RATE), 0.62
+    span = fft.next_fast_len(6 * size, real=True)
+    # Each frequency by itself: a chain of filters is a power, and all the trips a geometric sum.
+    around = 2 * np.pi * np.arange(span // 2 + 1) / span
+    late = np.exp(-5j * around)
+    coil = ((turn + late) / (1 + turn * late)) ** 24
+    trips = [
+        -0.8 * coil * np.exp(-1j * around * round(trip * RATE))
+        for trip in (0.0331, 0.0419, 0.0353, 0.0402)
+    ]
+    heard = [trip * (1 - trip**28) / (1 - trip) for trip in trips]
+    left, right = heard[0] + heard[1], heard[2] + heard[3]
+    out = fft.irfft(np.stack([left, right]), span)[:, :size]
     # Above its limit the coil carries nothing.
     sos = signal.butter(6, [110, 4600], "band", fs=RATE, output="sos")
     out = signal.sosfilt(sos, out)
@@ -288,9 +321,7 @@ def space(
         if decay != 1.0:
             size = max(1, round(room.shape[1] * decay))
             room = room[:, :size] * np.linspace(1, 0, size) ** 1.5
-        wet = signal.oaconvolve(audio, room, axes=1)[:, : audio.shape[1]]
-        late = round(predelay / 1000 * RATE)
-        wet = np.pad(wet, ((0, 0), (late, 0)))[:, : audio.shape[1]]
+        wet = convolved(audio, room, early=-round(predelay / 1000 * RATE))
         return run(wet, [low_cut(low), high_cut(high)], song)
 
     return effect

@@ -1,10 +1,8 @@
 """Listens with numbers and a picture: what can be wrong in a piece without anybody hearing it."""
 
-import itertools
 import re
 import subprocess
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -13,10 +11,12 @@ import numpy as np
 import soundfile
 from scipy import signal
 
-from levare.dynamics import Audio
+from levare.dsp import Audio, filtered, middle, spectra, tops
 from levare.engine import RATE
 from levare.errors import LevareError
-from levare.mix import SLOPES, bands, loudness, target
+from levare.genres import SLOPES
+from levare.loudness import energies, gated, loudness
+from levare.mix import bands, target
 from levare.score import Song
 
 
@@ -31,31 +31,31 @@ class Finding:
     said: str
 
 
+def _ours(path: Path) -> bool:
+    """Whether it is as a render leaves it, and nobody has to translate it."""
+    try:
+        found = soundfile.info(path)
+    except soundfile.LibsndfileError:
+        return False
+    return found.format in ("WAV", "FLAC") and found.samplerate == RATE
+
+
 def load(path: Path) -> Audio:
     """Any file that ffmpeg reads, as (2, samples) at the rate of the studio."""
     with tempfile.TemporaryDirectory() as folder:
-        plain = Path(folder) / "plain.wav"
-        command: list[str | Path] = [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-i",
-            path,
-            "-map",
-            "0:a:0",
-            "-ar",
-            str(RATE),
-        ]
-        run = subprocess.run(
-            [*command, "-c:a", "pcm_f32le", plain], check=False, capture_output=True, text=True
-        )
-        if run.returncode:
-            said = (run.stderr.strip().splitlines() or ["ffmpeg failed"])[-1]
-            raise ListenError(f"cannot listen to {path}: {said}")
+        plain = path
+        if not _ours(path):
+            plain = Path(folder) / "plain.wav"
+            command: list[str | Path] = ["ffmpeg", "-v", "error", "-i", path, "-map", "0:a:0"]
+            command += ["-ar", str(RATE), "-c:a", "pcm_f32le", plain]
+            run = subprocess.run(command, check=False, capture_output=True, text=True)
+            if run.returncode:
+                said = (run.stderr.strip().splitlines() or ["ffmpeg failed"])[-1]
+                raise ListenError(f"cannot listen to {path}: {said}")
         audio = soundfile.read(plain, dtype="float32", always_2d=True)[0].T
     if len(audio) > 2:
         raise ListenError(f"{path} has {len(audio)} channels: only mono and stereo are read")
-    return audio if len(audio) == 2 else np.repeat(audio, 2, axis=0)
+    return np.ascontiguousarray(audio) if len(audio) == 2 else np.repeat(audio, 2, axis=0)
 
 
 def levels(path: Path) -> dict[str, float]:
@@ -85,26 +85,31 @@ def levels(path: Path) -> dict[str, float]:
     return {name: float(re.findall(rule, told)[0]) for name, rule in names.items()}
 
 
-def short_term(audio: Audio, hop: float = 0.5) -> tuple[Audio, Audio]:
-    size, step = 3 * RATE, round(hop * RATE)
-    starts = np.arange(0, max(1, audio.shape[1] - size), step)
-    return (starts + size / 2) / RATE, np.array([loudness(audio[:, s : s + size]) for s in starts])
+def short_term(audio: Audio) -> tuple[Audio, Audio]:
+    """The loudness of the three seconds around each half second."""
+    steps = energies(audio)
+    starts = np.arange(0, max(1, len(steps) - 30), 5)
+    return starts / 10 + 1.5, np.array([gated(steps[start : start + 30]) for start in starts])
 
 
 def _rms(audio: Audio) -> float:
     return 10 * np.log10(np.mean(audio**2) + 1e-20)
 
 
-def slope(audio: Audio) -> float:
-    centres, power = bands(audio)
+def slope(centres: Audio, power: Audio) -> float:
     inside = (centres >= 100) & (centres <= 4000)
     return float(np.polyfit(np.log2(centres[inside]), power[inside], 1)[0])
 
 
 def measure(
-    path: Path, genre: str = "pop", lufs: float | None = None, ceiling: float = -1.0
+    path: Path,
+    genre: str = "pop",
+    lufs: float | None = None,
+    ceiling: float = -1.0,
+    audio: Audio | None = None,
 ) -> list[Finding]:
-    audio = load(path)
+    """`audio` is what the file holds, for who has it at hand."""
+    audio = load(path) if audio is None else audio
     out = []
 
     def say(ok: Any, check: str, said: str, bad: str = "fail") -> None:
@@ -117,9 +122,9 @@ def measure(
     plr = level["peak"] - level["lufs"]
     say(plr >= 8, "punch", f"peak to loudness {plr:.1f} dB, squashed under 8", "warn")
     say(level["lra"] >= 3, "dynamics", f"loudness range {level['lra']} LU, flat under 3", "warn")
-    tilt, wanted = slope(audio), SLOPES[genre]
-    say(abs(tilt - wanted) <= 1.5, "tone", f"{tilt:.1f} dB/octave, {genre} is {wanted}", "warn")
     centres, power = bands(audio)
+    tilt, wanted = slope(centres, power), SLOPES[genre]
+    say(abs(tilt - wanted) <= 1.5, "tone", f"{tilt:.1f} dB/octave, {genre} is {wanted}", "warn")
     gap = power - target(centres, genre)
     gap -= gap[(centres > 100) & (centres < 8000)].mean()
     off = [
@@ -131,22 +136,27 @@ def measure(
     left, right = audio
     match = float(np.corrcoef(left, right)[0, 1])
     say(match > 0.1, "phase", f"stereo correlation {match:.2f}", "warn")
-    lost = _rms(audio) - _rms(audio.mean(0))
+    mono = middle(audio)
+    lost = _rms(audio) - _rms(mono)
     say(lost < 3, "mono", f"a phone speaker loses {lost:.1f} dB", "warn")
-    low = signal.sosfilt(signal.butter(4, 110, "low", fs=RATE, output="sos"), audio)
+    low = filtered(signal.butter(4, 110, "low", fs=RATE, output="sos"), audio)
     side = _rms((low[0] - low[1]) / 2) - _rms(low.mean(0))
     say(side < -12, "bass", f"sides {side:.0f} dB under the centre below 110 Hz", "warn")
     say(abs(audio[:, -480:]).max() < 0.003, "ending", "the tail dies out before the file ends")
-    clicks = _clicks(audio)
+    clicks = _clicks(mono)
     say(clicks == 0, "clicks", f"{clicks} jumps in the wave")
     return out
 
 
-def _clicks(audio: Audio) -> int:
+def _clicks(wave: Audio) -> int:
     """Lone jumps far above what the wave around them does: a cut sample, a dropped buffer."""
-    jump = np.abs(np.diff(audio.mean(0), n=2))
-    usual = np.sqrt(signal.fftconvolve(jump**2, np.ones(961) / 961, "same").clip(0)) + 1e-4
-    return int(np.sum((jump > 15 * usual) & (jump > 0.15)))
+    jump = np.abs(np.diff(wave, n=2))
+    high = np.flatnonzero(jump > 0.15)
+    if not len(high):
+        return 0
+    so_far = np.concatenate([[0.0], np.cumsum(jump.astype(np.float64) ** 2)])
+    around = so_far[np.minimum(high + 481, len(jump))] - so_far[np.maximum(high - 480, 0)]
+    return int(np.sum(jump[high] > 15 * (np.sqrt(around / 961) + 1e-4)))
 
 
 def compare_sections(audio: Audio, song: Song) -> list[tuple[str, float]]:
@@ -158,27 +168,32 @@ def compare_sections(audio: Audio, song: Song) -> list[tuple[str, float]]:
     return found
 
 
-def masking(stems: dict[str, Audio], lead: str) -> list[tuple[str, float]]:
-    """Who covers the lead: for each part, how far it is over the lead in the lead's own bands."""
-    edges = 200 * 2 ** (np.arange(0, 16) / 3)
-    _, _, voice = signal.stft(stems[lead].mean(0), RATE, nperseg=4096)
-    freqs = np.fft.rfftfreq(4096, 1 / RATE)
-    pick = [np.flatnonzero((freqs >= a) & (freqs < b)) for a, b in itertools.pairwise(edges)]
+WINDOW = 4096
+THIRDS = 200 * 2 ** (np.arange(0, 16) / 3)
 
-    def energy(spectrum: Audio) -> Audio:
-        return np.array([(np.abs(spectrum[p]) ** 2).sum(0) for p in pick])
 
-    own = energy(voice)
+def presence(audio: Audio) -> Audio:
+    """The energy of a part by thirds of an octave where melodies live, window by window."""
+    starts = np.searchsorted(np.fft.rfftfreq(WINDOW, 1 / RATE), THIRDS)
+    found = []
+    for rows in spectra(middle(audio), WINDOW, around=True):
+        energy = np.abs(rows[:, starts[0] : starts[-1]] * (2 / WINDOW)) ** 2
+        found.append(np.add.reduceat(energy, starts[:-1] - starts[0], axis=1))
+    return np.concatenate(found).T
+
+
+def masking(parts: dict[str, Audio], lead: str) -> list[tuple[str, float]]:
+    """Who covers the lead, by the presence of each part: how much of what the lead plays has the
+    other over it, in the bands of the lead."""
+    own = parts[lead]
     on = own.sum(0) > np.percentile(own.sum(0), 95) * 0.02
-    main = own[:, on] > own[:, on].max(0) * 0.25
-
-    def over(name: str) -> tuple[str, float]:
-        other = energy(signal.stft(stems[name].mean(0), RATE, nperseg=4096)[2])[:, on]
-        gap = 10 * np.log10((other[main] + 1e-12) / (own[:, on][main] + 1e-12))
-        return name, round(float((gap > 0).mean()) * 100)
-
-    with ThreadPoolExecutor(4) as pool:
-        found = list(pool.map(over, [name for name in stems if name != lead]))
+    own = own[:, on]
+    main = own > own.max(0) * 0.25
+    found = []
+    for name, part in parts.items():
+        if name != lead:
+            over = part[:, on][main] > own[main]
+            found.append((name, round(float(over.mean()) * 100)))
     return sorted(found, key=lambda f: -f[1])
 
 
@@ -214,41 +229,43 @@ def score_findings(song: Song) -> list[Finding]:
     return out
 
 
-def picture(path: Path, out: Path, song: Song | None = None) -> Path:
+def picture(path: Path, out: Path, song: Song | None = None, audio: Audio | None = None) -> Path:
     """One image to read a piece by: waveform and loudness, spectrogram, form and tone."""
-    import matplotlib
+    from matplotlib.figure import Figure
 
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    audio = load(path)
-    mono = audio.mean(0)
-    figure = plt.figure(figsize=(15, 10), layout="constrained")
-    grid = figure.add_gridspec(3, 3, height_ratios=[1, 1.6, 1.8])
-    top, middle = figure.add_subplot(grid[0, :]), figure.add_subplot(grid[1, :])
+    audio = load(path) if audio is None else audio
+    figure = Figure(figsize=(15, 10))
+    grid = figure.add_gridspec(3, 3, height_ratios=[1, 1.6, 1.8], hspace=0.18, wspace=0.12)
+    figure.subplots_adjust(left=0.04, right=0.96, top=0.97, bottom=0.03)
+    top, below = figure.add_subplot(grid[0, :]), figure.add_subplot(grid[1, :])
     form, tone = figure.add_subplot(grid[2, 0]), figure.add_subplot(grid[2, 1:])
-    seconds = audio.shape[1] / RATE
-    step = max(1, len(mono) // 4000)
-    wave = np.abs(mono[: len(mono) // step * step]).reshape(-1, step).max(1)
+    seconds, mono = audio.shape[1] / RATE, middle(audio)
+    wave = tops(mono, max(1, len(mono) // 2000))
     top.fill_between(np.linspace(0, seconds, len(wave)), wave, -wave, color="0.75")
     top.set(xlim=(0, seconds), title="waveform, and short-term LUFS in red")
     times, levels = short_term(audio)
-    right = top.twinx()
-    right.plot(times, np.maximum(levels, -45), color="crimson")
-    freqs, frames, power = signal.stft(mono, RATE, nperseg=4096, noverlap=2048)
-    power = 20 * np.log10(np.abs(power) + 1e-7)
-    middle.pcolormesh(
-        frames[::2], freqs[2:1366], power[2:1366, ::2], cmap="magma", vmin=-100, vmax=-25
-    )
-    middle.set(yscale="log", ylim=(30, 16000), title="spectrogram")
+    top.twinx().plot(times, np.maximum(levels, -45), color="crimson")
+    freqs = np.fft.rfftfreq(WINDOW, 1 / RATE)
+    # A row of the picture for each step of pitch, and a sum for each of the twelve notes.
+    rows = np.searchsorted(freqs, np.geomspace(30, 16000, 256))
+    heard = np.flatnonzero((freqs > 80) & (freqs < 4000))
+    notes = np.zeros((len(heard), 12), np.float32)
+    notes[np.arange(len(heard)), np.round(12 * np.log2(freqs[heard] / 440)).astype(int) % 12] = 1
+    power, sums = [], []
+    for spectrum in spectra(mono, WINDOW, around=True):
+        level = np.abs(spectrum) * (2 / WINDOW)
+        power.append(level[:, rows])
+        sums.append(level[:, heard] @ notes)
+    height = (float(np.log10(30)), float(np.log10(16000)))
+    shown = np.clip(20 * np.log10(np.concatenate(power).T + 1e-7), -100, -25)
+    below.imshow(shown, cmap="magma", aspect="auto", origin="lower", extent=(0, seconds, *height))
+    below.set(title="spectrogram", yticks=[2, 3, 4], yticklabels=["100 Hz", "1 kHz", "10 kHz"])
     for name, at in [(n, song.seconds(b)) for n, b in song.sections] if song else []:
-        for axis in (top, middle):
+        for axis in (top, below):
             axis.axvline(at, color="tab:blue", lw=1)
         top.text(at, 0.98, " " + name, transform=top.get_xaxis_transform(), va="top")
-    chroma = np.zeros((12, power.shape[1]))
-    for index in np.flatnonzero((freqs > 80) & (freqs < 4000)):
-        chroma[round(12 * np.log2(freqs[index] / 440)) % 12] += 10 ** (power[index] / 20)
-    hop = max(1, round(RATE / 2048))
+    hop = max(1, round(2 * RATE / WINDOW))
+    chroma = np.concatenate(sums).T
     chroma = chroma[:, : chroma.shape[1] // hop * hop].reshape(12, -1, hop).mean(2)
     chroma /= np.linalg.norm(chroma, axis=0) + 1e-9
     form.imshow(chroma.T @ chroma, origin="lower", extent=(0, seconds, 0, seconds), vmin=0.5)
@@ -261,5 +278,4 @@ def picture(path: Path, out: Path, song: Song | None = None) -> Path:
     tone.legend()
     tone.set_title("spectrum against genres")
     figure.savefig(out, dpi=80)
-    plt.close(figure)
     return out

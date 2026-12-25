@@ -3,7 +3,7 @@ import types
 import numpy as np
 import pytest
 
-from levare import dynamics, fx
+from levare import dsp, dynamics, fx
 from levare.audition import fundamental
 from levare.engine import RATE
 
@@ -59,7 +59,7 @@ def test_a_limiter_stops_the_peaks_between_the_samples_and_nothing_else():
     hot = np.repeat((np.sin(turn) * np.where(np.arange(RATE) > RATE // 2, 1, 0.1))[None], 2, 0)
     assert np.abs(hot).max() < 0.71
     out = dynamics.limiter(hot, RATE, -3)
-    assert 20 * np.log10(dynamics.true_peak(out).max()) == pytest.approx(-3, abs=0.1)
+    assert 20 * np.log10(dsp.peaks_between(out).max()) == pytest.approx(-3, abs=0.1)
     early = slice(0, RATE // 2 - RATE // 100)
     assert np.allclose(out[:, early], hot[:, early])
 
