@@ -46,6 +46,7 @@ Ask at most one question, and only if the genre or the use cannot be guessed. Ot
 ## Faults that numbers do not catch, and you make them
 
 - Everybody plays all the time. Take parts out; the entrance is the event.
+- Block chords, or the same arpeggio for two minutes. `accompany` has a pianist play your chords.
 - Drums out of a machine in a piece that has none. `drums.play` has a person play your pattern.
 - Every bar the same strength. `breathe` the lines, `swell` what is held.
 - Melody that runs up and down a scale. Leave rests; repeat the motif; one highest note in each section.

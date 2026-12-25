@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.7.0 (2026-12-25)
+
+- **`accompany(piano, beat, "Am7 | D9 | Gmaj7 | Cmaj7", busy=3, broken=8)`**: a human accompaniment for the chords that you write. Levare takes one of 360 passages that pianists played, and carries each finger to your chords by the shortest way, with its rhythm, its voicing and its strength.
+
 ## 0.6.0 (2026-12-25)
 
 - **`levare find --sounds "dark slow wide"`** finds instruments by how they sound, and `--like` finds what is nearest to another one or to a note in a recording. All 3,300 were played and measured in ten ways. `levare feel` prints the same ten digits for each part of a piece.

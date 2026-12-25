@@ -28,6 +28,8 @@ The letters of the pictures are drawn from [Inter](https://github.com/rsms/inter
 | [Weimar Jazz Database](https://jazzomat.hfm-weimar.de/), by the Jazzomat Research Project: 408 solos | ODbL-1.0 |
 | [McGill Billboard](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) annotations: the chords of 807 songs | CC0-1.0 |
 
+`src/levare/data/pianists.npz` does hold music: 360 passages of eight bars, the piano part alone, out of POP909. Its licence asks for this notice: *MIT License. Copyright (c) 2020 Music X Lab. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. The software is provided "as is", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose and noninfringement. In no event shall the authors or copyright holders be liable for any claim, damages or other liability, whether in an action of contract, tort or otherwise, arising from, out of or in connection with the software or the use or other dealings in the software.*
+
 The numbers of `src/levare/breath.py`, how players lean on a line, come from the same solos and from the melodies of POP909.
 
 ## Sounds

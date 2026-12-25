@@ -26,6 +26,12 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 - `d.play(beat, bars, kick="X..x..x...x.....", snare="....X.......X...")`: a human drummer plays that. Out of 500 performances it takes the bars that come nearest and lays your pattern with their hands: strength, time, ghost notes. Lanes that you do not write are up to the drummer; `hat="-"` keeps one silent. `style="funk"` asks for a kind, `fill=True` leaves the last two beats to them, `take=1` is somebody else, `step=1/3` is for triplets. It returns who it was and `fit`, how much of yours they had played too: under 0.7 the feel is a guess. `kick snare rimshot sidestick hat hat_open hat_pedal tom_* crash ride bell`, one bar long or several, in 4/4
 - `grooves("funk", 90, 110)` lists human performances; `d.groove(row["midi_filename"], at, beats, start=0, gain=1)`
 
+## A pianist (`levare.pianist`)
+- `accompany(track, beat, "Am7 | D9 | Gmaj7 | C G/B", bpm=90)`: a human accompaniment over your chords, one bar of four between bars. Out of 360 passages of eight bars it takes the one that fits, and moves each finger to your chord by the shortest way: the rhythm, the voicing and the strength are of somebody who played it
+- Wishes, a digit from 0 to 9 against all the passages: `busy=3, broken=8, off=2, held=7, high=4`. `broken` 9 is arpeggios and 0 is blocks, `off` is off the beat. `take=1` is the next that fits
+- `low="C3"` leaves the right hand alone, for when there is a bass; `high="A4"` keeps it under the tune. `velocity=74` is its middle. For a Rhodes, an organ or a guitar too, with its own `low` and `high`
+- It returns who it was, with its digits: ask for the next section with others, or the same song comes again
+
 ## Breath (`levare.breath`)
 - `breathe(song, "lead", "oboe", style="song" or "jazz", much=1, shakes=False)`: plays those tracks as people do, once, after their last note is written and before `produce`. It finds the phrases and moves the strength of each note, how long it is held and, in jazz, how late it falls. Your accents stay. `much` 0 is as written, 1 a player, 2 a ham. `shakes=True` adds vibrato to long notes: for synths and samples that hold still, one note at a time
 - `swinging(bpm)`: the `swing=` of a jazz soloist at that tempo

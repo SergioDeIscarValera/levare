@@ -18,6 +18,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `laws.py` | what a melody has to obey, each law said twice |
 | `taste.py`, `data/taste.npz` | how likely each note and each chord is, in bits, learnt by `tools/learn` |
 | `clay.py`, `harmony.py` | melodies, chords and voices with holes, and why there is none |
+| `pianist.py`, `data/pianists.npz` | passages of real pianists, and the way from their chords to others |
 | `breath.py` | what a player does to a flat line: strength, joins, lateness, vibrato |
 | `feel.py` | tension, distance, roughness, surprise: a digit for each bar |
 | `drums.py` | the kits by the name of each piece |
@@ -51,6 +52,8 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 **Breath is a table of eleven numbers for each style, not a network.** How loud a player plays a note, against the ones around it, was fitted to 195,547 notes of the Weimar Jazz Database and 307,394 of POP909: decibels for an octave of height, for twice the length, for the first and the last of a phrase. On players it never saw it tells 14 % of what they do in jazz and 7 % in pop: the rest is the person, the day and the noise of the measure, and no score holds it. So the shape is theirs, widened until it can be heard. The ends of the phrases are found with 93 % of the real ones and 85 % right, and 83 % and 74 % when the line has no rests. `tools/learn/breath.py` fits it all again, through the same code that plays.
 
 **A drummer is found, not modelled.** How hard a drummer hits was fitted too, by the place in the bar and what sounds around, and on drummers it never saw that tells 13 % for the kick, 7 % for the snare and 3 % for the hats: each one has a way of their own, and a mean of ten ways is nobody's. So `drums.play` looks for the bars of one person that are nearest to what is written, and keeps that person for the whole passage. It compares 500 performances in a tenth of a second.
+
+**A hand is transported, not transposed.** To play somebody's passage over other chords, moving it all by the same interval breaks the voice leading, and moving each note to the nearest tone of the chord makes fingers cross and collide. `pianist.py` asks for the map from the old keys to the new ones that keeps their order, gives each finger the part of the chord it had when that is not far, and moves the hand the least: optimal transport in one dimension, solved exactly for each chord in a millisecond. Over its own chords a passage comes back as it was, 93 notes of each 100. The 360 passages were taken out of 8,110 of POP909, farthest first: each one is the least like all the ones before it. They take 157 KB.
 
 **A swell is on the desk, not in the notes.** A note that is already sounding cannot be struck harder, and most free samples have no control for it. `fx.swell` turns the level, and the highs a little more: 1.1 times in strings and 1.3 in brass, which is what the samples do from their soft layers to their loud ones.
 
