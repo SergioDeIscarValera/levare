@@ -33,6 +33,7 @@ https://github.com/user-attachments/assets/70e4a8f9-fd05-4ad9-86a4-8e1299870b3c
 - **Music that can be felt as text.** `levare feel` reads a score in under a second and gives each bar a digit for its tension, its roughness, its surprise. An agent sees the shape of a piece before a note is played, and changes it.
 - **A mix out of digits.** `heard=9` for the lead, `heard=3` for the pads, and an exact balance finds the faders for how the ear covers one sound with another, section by section. The three examples, mixed that way at the first try, let the tune through better than the faders that were set by hand.
 - **It can listen.** `levare hear song.mp3` writes down the tempo, the bars, the key, the chords, the tune and the form of any recording, in the same words that a score is written with, so what is heard can be moulded again. Two seconds, on the processor, with 3 KB of learnt weights.
+- **Hum it.** `levare hum idea.m4a --song idea.py` takes a tune that you sang into your telephone, out of tune and out of time, and writes the one you meant, with its bars, its key and its chords, and a band to play it. Against two people who wrote down the same 40 voices, it agrees with each of them as much as they agree with each other.
 - **Real players.** 15 libraries of recorded instruments: a grand piano with 16 strengths, a Rhodes, drum kits, basses, guitars, a sax, an orchestra, percussion of the world. And 3,000 patches of the Surge XT synth.
 - **Chosen by ear.** Each of the 3,300 sounds was played and measured: how bright, how quick, how wide, how it moves. An agent asks for `"dark slow wide"`, or for what is nearest to a note you recorded, and gets the best first.
 - **Tuned before it plays.** Free libraries disagree about octaves, and slow attacks come in late. Levare auditions each instrument once, measures both and corrects them. In the reference piece every note that can be heard alone, 733 of them in six parts, is at its written pitch.
@@ -123,6 +124,7 @@ Three complete pieces are in [the examples of the skill](plugin/skills/levare/ex
 | `levare audition NAME` | plays it alone: tuning, attack, strength |
 | `levare feel SONG.py` | reads the score bar by bar, without playing it |
 | `levare hear FILE` | writes down the tempo, key, chords, tune and form of a recording |
+| `levare hum FILE --song NAME.py` | writes down a tune that somebody hums, and a first arrangement of it |
 | `levare run SONG.py` | plays, mixes, masters, measures and exports |
 | `levare check FILE --genre G --picture P.png` | measures any audio file |
 
@@ -138,6 +140,7 @@ Form, rhythm, colour and the laws of a tune belong to the agent. The notes that 
 
 - **It cannot judge taste.** The checks catch faults. Only a listener can say that a piece is good.
 - **It hears as a student does, and knows when it does not know.** On 55 recordings that it never learnt from, pop, folk, jazz and house, with a tune, chords and drums at once, it gets the tempo of 87 %, 82 % of the chords, the key of 84 % and 59 % of the tune. It says how sure it is of the beat: 75 % on average, and it is right in 73 %. When it has no doubts, a third of the time, it was right in all of them.
+- **A bar line cannot be hummed.** `levare hum` gets the notes. Where the bars fall it guesses right two times in five, and has the right answer among the four that it offers two times in three: tell it whether you count in three or in four.
 - **It does not sing.** There is no voice yet; it was tried, and waits on [its own branch](docs/architecture.md#the-voice).
 - **Slow bows still speak late.** Attacks are corrected up to 60 ms. Write a slower one earlier, with `late=-30`.
 - **Memory.** 20 parts of two minutes take up to 1.5 GB.

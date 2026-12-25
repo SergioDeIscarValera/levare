@@ -23,6 +23,8 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `feel.py` | tension, distance, roughness, surprise: a digit for each bar |
 | `tones.py` | from a recording to what begins in each moment and which notes sound |
 | `hear.py`, `data/hearing.npz` | the beat, the key, the chords, the tune and the form of a recording, as the solver finds them |
+| `hum.py`, `data/humming.npz` | the notes, the rhythm and the bars that a voice alone meant |
+| `sketch.py`, `data/arrangement.py` | the song file that `levare hum --song` writes |
 | `balance.py` | how much each part is heard among the others, and the faders that make it so |
 | `drums.py` | the kits by the name of each piece |
 | `drummer.py` | the human performance that comes nearest to a pattern, and what its hands do there |
@@ -66,6 +68,10 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 
 A pulse can be counted in six ways, each with seven places for the bar, and since the choice is a logit it comes with its chance. On 55 recordings that it never heard, the chance of what it chose is 75 % on average and it is right in 73 %: under 60 % it is right in 7 of 16, from 60 to 90 % in 15 of 21, over that in 18 of 18. So `levare hear` prints the ways that have more than 5 %, with the options that choose them: the right one is among them in 87 %. In a swing the second half of a beat is not in the middle, and it is found before anything is counted. Told where a bar begins and the tempo, it goes from 83 to 93 % of the beats and from 78 to 92 % of the bars.
 
+**Nobody sings what they mean.** A voice is a third of a semitone off from one note to the next, slides, goes flat, rushes, and still everybody knows the tune. So `hum.py` does not round anything. It says what each choice costs, how far the voice was from it and how seldom people write it, and finds the cheapest row of choices: the pitch at each moment, as in YIN, then where notes begin and end, then the semitones that were meant in each of the 24 keys while the voice drifts, then the sixteenths at a tempo that drifts too. What people write is counted in 2,500 tunes, 6 KB, by `tools/learn/humming.py`, which also learns to weigh the signs of a key and of a bar line, as the ear does.
+
+Two people wrote down the 40 voices of vocadito, and they agree in 74 % of the notes. Levare agrees with them in 74 %. Of six tunes that everybody knows, sung there by who they may be, 63 % of the notes are right if the voice is rounded to the nearest semitone and 81 % as meant. On 195 phrases that it never saw, sung by a machine that errs like a person, it goes from 75 to 94 % of the notes, and finds the rhythm of 90 %, the tempo in 73 %, the key in 72 % (90 % if A minor counts for C major), the bars in 38 % and the right bars among the four that it offers in 65 %. A bar line is not in the voice: somebody who counts along has to say it, so the command says its doubt first.
+
 **Each player is a process of its own.** sfizz and Surge XT are called as programs, with a MIDI file in and a WAV out. A plugin that crashes loses its take and nothing else.
 
 **The code is MIT, so nothing GPL is imported.** The effects are written here with numpy and scipy, from published formulas. Surge XT needs a plugin host, `pedalboard`, which is GPL-3: it is an optional extra, only `surge.py` loads it, and only when run as a separate program. A test fails if any module imports it.
@@ -99,6 +105,7 @@ A pulse can be counted in six ways, each with seven places for the bar, and sinc
 | `levare run evals/from_nothing.py` | a small piece with both players: every note of the piano is heard back, and the master has no fault | in CI, after an install in an empty Ubuntu: when the installer or the engine changes, and every month |
 | `uv run python evals/written_is_heard.py` | plays the reference piece and hears each note back: pitch and time | after a change to the engine, the audition or a library |
 | `uv run python evals/heard_is_written.py` | plays the examples and listens to them as if they came from anybody | after a change to the hearing |
+| `uv run python evals/sung_is_written.py FOLDER` | 40 people who sing alone, against what two others wrote | after a change to `hum.py` |
 | `uv run python evals/digits_make_a_mix.py` | mixes the examples flat, by hand and from digits: how much of the tune is followed in each | after a change to the balance or to the desk |
 | `uv run python evals/named_can_play.py` | every instrument the skill names exists, sounds and is in tune | after a change to `sounds.md` or a library |
 

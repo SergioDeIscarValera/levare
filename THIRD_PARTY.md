@@ -19,7 +19,7 @@ The letters of the pictures are drawn from [Inter](https://github.com/rsms/inter
 
 ## What the taste was learnt from
 
-`src/levare/data/taste.npz` holds a few thousand weights: how often people do each thing, and no tune. `hearing.npz`, beside it, holds what a beat, a chord or a tune sounds like, learnt from Levare's own band playing the first three. The scripts are in [tools/learn](tools/learn), and they read:
+`src/levare/data/taste.npz` holds a few thousand weights: how often people do each thing, and no tune. `hearing.npz`, beside it, holds what a beat, a chord or a tune sounds like, learnt from Levare's own band playing the first three, and `humming.npz` which note and which rhythm follows which in them. The scripts are in [tools/learn](tools/learn), and they read:
 
 | Collection | Licence |
 | --- | --- |
@@ -29,6 +29,8 @@ The letters of the pictures are drawn from [Inter](https://github.com/rsms/inter
 | [McGill Billboard](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) annotations: the chords of 807 songs | CC0-1.0 |
 
 `src/levare/data/pianists.npz` does hold music: 360 passages of eight bars, the piano part alone, out of POP909. Its licence asks for this notice: *MIT License. Copyright (c) 2020 Music X Lab. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. The software is provided "as is", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose and noninfringement. In no event shall the authors or copyright holders be liable for any claim, damages or other liability, whether in an action of contract, tort or otherwise, arising from, out of or in connection with the software or the use or other dealings in the software.*
+
+How finely `src/levare/hum.py` listens was set on half of [vocadito](https://zenodo.org/records/5578807), 40 recordings of people who sing, by Rachel Bittner and others, CC BY 4.0. Nothing of it is here.
 
 The numbers of `src/levare/breath.py`, how players lean on a line, come from the same solos and from the melodies of POP909.
 
