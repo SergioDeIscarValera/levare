@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.6.0 (2026-12-25)
+
 - **`levare find --sounds "dark slow wide"`** finds instruments by how they sound, and `--like` finds what is nearest to another one or to a note in a recording. All 3,300 were played and measured in ten ways. `levare feel` prints the same ten digits for each part of a piece.
 
 ## 0.5.0 (2026-12-25)
