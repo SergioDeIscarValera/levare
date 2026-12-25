@@ -60,8 +60,10 @@ def test_run_plays_a_song_file_from_any_folder(tmp_path, monkeypatch, capsys):
 
 def test_the_reference_names_every_effect():
     said = (SKILL / "references" / "api.md").read_text()
-    helpers = {"run", "db", "impulse", "spring_impulse", "lru_cache", "compressor"}
-    effects = {n for n, _ in inspect.getmembers(fx, callable) if n[0] != "_"} - helpers
+    made = inspect.getmembers(fx, inspect.isfunction)
+    made = [(n, f) for n, f in made if n[0] != "_"]
+    effects = {n for n, f in made if inspect.signature(f).return_annotation is fx.Effect}
+    assert len(effects) > 15
     assert {n for n in effects if f"{n}(" not in said} == set()
 
 
@@ -76,7 +78,8 @@ def test_a_wrong_name_is_one_line_and_not_a_trace(act, tmp_path, monkeypatch, ca
     monkeypatch.setattr(sys, "argv", ["levare", act, "theremin"])
     assert cli.main() == 1
     said = capsys.readouterr().err
-    assert "theremin" in said and said.count("\n") == 1
+    assert "theremin" in said
+    assert said.count("\n") == 1
 
 
 def test_every_link_in_the_documents_leads_somewhere():

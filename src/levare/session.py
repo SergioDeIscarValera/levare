@@ -9,13 +9,14 @@ from pathlib import Path
 import soundfile
 
 from levare import ear
+from levare.dynamics import Audio
 from levare.engine import RATE, Sfz, render
 from levare.mix import Desk, mixdown
 from levare.score import Song
 from levare.sounds import HOME, MANIFEST
 
 
-def credits(song: Song) -> list[str]:
+def to_credit(song: Song) -> list[str]:
     """Who has to be named when the piece is published, by the licences of its samples."""
     manifest = json.loads(MANIFEST.read_text())
     used = {
@@ -31,11 +32,11 @@ def credits(song: Song) -> list[str]:
     )
 
 
-def _flac(path: Path, audio) -> None:
+def _flac(path: Path, audio: Audio) -> None:
     soundfile.write(path, (audio.T * 0.5).clip(-1, 1), RATE)
 
 
-def produce(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems=True) -> bool:
+def produce(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems: bool = True) -> bool:
     """Writes the piece in the folder and says what it measures. True when nothing failed."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -85,7 +86,7 @@ def produce(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems=Tr
     if lead:
         covers = [f"{n} {share}%" for n, share in ear.masking(mixed.stems, lead)[:5]]
         print(f"[mask] over {lead} in its own bands: {'  '.join(covers)}")
-    named = credits(song)
+    named = to_credit(song)
     (folder / "credits.txt").write_text("\n".join(named) + "\n" if named else "Nobody to credit.\n")
     print(f"[done] {path} in {time.monotonic() - begun:.0f} s")
     return all(f.level != "fail" for f in found)

@@ -10,8 +10,10 @@ import tempfile
 import time
 import urllib.request
 import zipfile
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from typing import Any
 
 from levare.errors import LevareError
 
@@ -21,12 +23,14 @@ LOCK = DATA / "lock.json"
 ROOT = Path(os.environ.get("LEVARE_HOME", Path.home() / ".local/share/levare"))
 HOME = ROOT / "sounds"
 
+type Say = Callable[[str], object]  # where a long job tells how it goes
+
 
 class SoundError(LevareError):
     pass
 
 
-def _json(path: Path) -> dict:
+def _json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text()) if path.exists() else {}
 
 
@@ -61,10 +65,11 @@ def un7z(archive: Path, root: Path) -> None:
             path.unlink()
 
 
-def download(url: str, target: Path, say) -> str:
+def download(url: str, target: Path, say: Say) -> str:
     digest = hashlib.sha256()
-    request = urllib.request.Request(url, headers={"User-Agent": "curl/8"})
-    with urllib.request.urlopen(request, timeout=60) as reply, target.open("wb") as out:
+    # The addresses are the ones of the manifest, and a test holds them to https.
+    request = urllib.request.Request(url, headers={"User-Agent": "curl/8"})  # noqa: S310
+    with urllib.request.urlopen(request, timeout=60) as reply, target.open("wb") as out:  # noqa: S310
         done, told = 0, time.monotonic()
         while block := reply.read(1 << 20):
             out.write(block)
@@ -76,7 +81,7 @@ def download(url: str, target: Path, say) -> str:
     return digest.hexdigest()
 
 
-def add_maps(folder: Path, maps: dict) -> None:
+def add_maps(folder: Path, maps: dict[str, str]) -> None:
     """The SFZ files of a library whose maps live in another commit than its samples."""
     mark = folder / ".maps"
     if mark.exists() and mark.read_text() == maps["commit"]:
@@ -100,7 +105,7 @@ def add_maps(folder: Path, maps: dict) -> None:
     mark.write_text(maps["commit"])
 
 
-def fetch(name: str, entry: dict, locked: str | None, say=print) -> str:
+def fetch(name: str, entry: dict[str, Any], locked: str | None, say: Say = print) -> str:
     """Leaves the library in its folder and returns its hash. A hash that moved is refused."""
     folder = HOME / name
     partial = HOME / f".{name}.partial"
@@ -146,8 +151,7 @@ def fetch_all(wanted: list[str]) -> list[str]:
         mark = HOME / name / ".sha256"
         found = lock.get(name)
         if not (mark.exists() and mark.read_text() == found):
-            say = lambda m: print(f"[sounds] {name}: {m}")
-            found = fetch(name, manifest[name], found, say)
+            found = fetch(name, manifest[name], found, lambda m: print(f"[sounds] {name}: {m}"))
         for path, line in manifest[name].get("first_line", {}).items():
             # What the bank file of a commercial player would have defined.
             target = HOME / name / path
@@ -165,7 +169,7 @@ def fetch_all(wanted: list[str]) -> list[str]:
                 if (found := task.result()) != lock.get(name):
                     lock[name] = found
                     LOCK.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
-            except Exception as error:  # noqa: BLE001 one that fails must not stop the rest
+            except Exception as error:
                 failed.append(name)
                 said = f"FAILED {error}"
             print(f"[sounds] {100 * done // len(chosen)}% {done}/{len(chosen)} {name}: {said}")
