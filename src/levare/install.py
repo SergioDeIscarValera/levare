@@ -3,6 +3,7 @@
 Everything is pinned, nothing asks for administrator rights, and what is ready is left alone.
 """
 
+import hashlib
 import os
 import platform
 import re
@@ -48,6 +49,8 @@ SFIZZ_OPTIONS = {
     "SFIZZ_RENDER": "ON",
     "SFIZZ_UNRANDOMIZE": "OFF",
 }
+# What the sampler is made from. It is kept beside it, so that an update that changes it is noticed.
+RECIPE = hashlib.sha256(repr((PARTS, SFIZZ_OPTIONS, AT_EASE)).encode()).hexdigest()
 SURGE_URL = (
     "https://github.com/surge-synthesizer/releases-xt/releases/download/1.3.4/"
     "surge-xt-linux-x86_64-1.3.4.tar.gz"
@@ -119,7 +122,19 @@ def install_sfizz(say: Say) -> None:
         _run(*configure, "-B", build, *said)
         _run(make, "-C", build, "-j", str(hands), "sfizz_render")
         SFIZZ.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(build / "clients" / "sfizz_render", SFIZZ)
+        # Whole and at once: another piece may be playing with the one that was there.
+        fresh = SFIZZ.with_suffix(".new")
+        shutil.copy2(build / "clients" / "sfizz_render", fresh)
+        fresh.replace(SFIZZ)
+        _recipe().write_text(RECIPE)
+
+
+def _recipe() -> Path:
+    return SFIZZ.with_suffix(".recipe")
+
+
+def sampler_is_ready() -> bool:
+    return SFIZZ.exists() and _recipe().exists() and _recipe().read_text() == RECIPE
 
 
 def install_surge(say: Say) -> None:
@@ -157,7 +172,7 @@ def setup(sets: list[str], say: Say = print) -> int:
     # that cannot build says so before it brings 15 GB.
     with ThreadPoolExecutor(2) as pool:
         going = []
-        if not SFIZZ.exists():
+        if not sampler_is_ready():
             going.append(pool.submit(install_sfizz, lambda said: say(f"[setup] sfizz: {said}")))
         if synths and not SURGE.exists():
             going.append(pool.submit(install_surge, lambda said: say(f"[setup] Surge XT: {said}")))
