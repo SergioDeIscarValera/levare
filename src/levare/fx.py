@@ -183,7 +183,9 @@ def chorus(hz=0.5, ms=1.5, mix=0.5):
 
     def effect(audio, song):
         swing = ms * np.sin(2 * np.pi * hz * np.arange(audio.shape[1]) / RATE)
-        wet = [_late(side, (7 + swing * way) / 1000) for side, way in zip(audio, (1, -1))]
+        wet = [
+            _late(side, (7 + swing * way) / 1000) for side, way in zip(audio, (1, -1), strict=True)
+        ]
         return (1 - mix) * audio + mix * np.stack(wet)
 
     return effect

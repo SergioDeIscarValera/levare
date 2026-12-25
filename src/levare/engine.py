@@ -19,9 +19,9 @@ import soundfile
 from levare.score import Song, Track
 from levare.sfz import inspect, ranges
 from levare.sounds import HOME as SOUNDS
+from levare.sounds import ROOT
 
 RATE = 48_000
-ROOT = Path(os.environ.get("LEVARE_HOME", Path.home() / ".local/share/levare"))
 SFIZZ = ROOT / "bin" / "sfizz_render"
 SURGE = ROOT / "surge" / "lib" / "vst3" / "Surge XT.vst3"
 PATCHES = ROOT / "surge" / "share" / "surge-xt"
@@ -29,7 +29,7 @@ CACHE = Path.home() / ".cache" / "levare" / "takes"
 CACHE_BYTES = 6 << 30
 WORKERS = int(os.environ.get("LEVARE_WORKERS", "6"))
 VERSION = "2"
-CATALOGUE = SOUNDS.parent / "catalogue.json"
+CATALOGUE = ROOT / "catalogue.json"
 LEAD_IN = 0.15  # seconds of room before the first beat, so that a slow attack can start early
 
 
@@ -129,6 +129,8 @@ def _surge(jobs: list[tuple["Surge", bytes, float, Path]]) -> None:
         text=True,
         timeout=900,
     )
+    if "No module named 'pedalboard'" in run.stderr:
+        raise RenderError("synths need the `synths` extra of levare: see its README")
     if run.returncode:
         raise RenderError(f"Surge failed: {run.stderr.strip()[-600:]}")
 

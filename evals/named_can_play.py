@@ -1,6 +1,6 @@
 """Every instrument the skill names exists, sounds and is in tune. Slow the first time only.
 
-.venv/bin/python evals/named_can_play.py
+uv run python evals/named_can_play.py
 """
 
 import re
@@ -10,7 +10,7 @@ from pathlib import Path
 from levare.drums import KITS
 from levare.engine import RenderError, Sfz, Surge, facts
 
-DOC = Path(__file__).parents[1] / "skills" / "levare" / "references" / "sounds.md"
+DOC = Path(__file__).parents[1] / "plugin" / "skills" / "levare" / "references" / "sounds.md"
 
 
 def main() -> int:

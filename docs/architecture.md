@@ -1,0 +1,59 @@
+# How it works
+
+```
+score.py ──► engine.py ──► mix.py ──► session.py ──► WAV, MP3, stems, MIDI, credits
+ notes        takes        a master       │
+              │  ▲                        ▼
+    sfizz ◄───┤  └── audition.py       ear.py ──► findings and a picture
+  Surge XT ◄──┘      octave, attack
+```
+
+| Module | Holds |
+| --- | --- |
+| `score.py` | `Song`, `Track`, `Note`: beats, pitches, feel, tempo map, and the MIDI they become |
+| `drums.py` | the kits by the name of each piece, and performances of human drummers |
+| `sfz.py` | what an SFZ can play: keys, keyswitches, controls |
+| `engine.py` | names to instruments, and tracks to takes: which player, in parallel, and the cache |
+| `surge.py` | the process that hosts the Surge XT plugin |
+| `audition.py` | what an instrument does when it plays alone |
+| `fx.py`, `dynamics.py` | the effects, all functions of `(audio, song)` |
+| `mix.py` | channels, sends, buses, ducks, scenes and the master |
+| `ear.py` | the measurements, the picture and the checks on the score |
+| `session.py` | `produce`: all of it, in order |
+| `sounds.py`, `install.py`, `data/` | the pinned downloads, and `levare setup` |
+
+## Decisions
+
+**The model writes, the code plays.** Taste, form and melody belong to the agent. Pitch, time, loudness and every check are arithmetic, so they are code: the same score gives the same piece.
+
+**Each player is a process of its own.** sfizz and Surge XT are called as programs, with a MIDI file in and a WAV out. A plugin that crashes loses its take and nothing else.
+
+**The code is MIT, so nothing GPL is imported.** The effects are written here with numpy and scipy, from published formulas. Surge XT needs a plugin host, `pedalboard`, which is GPL-3: it is an optional extra, only `surge.py` loads it, and only when run as a separate program. A test fails if any module imports it.
+
+**Instruments are measured, not trusted.** The first time one plays, `audition` hears it at four pitches and three strengths, and keeps its octave and its attack in `catalogue.json`. The engine shifts the notes by both. A kit is `tuned=False`, because its keys are pieces and not notes.
+
+**Levels are loudness.** A channel at -8 is 8 LU under the reference while it plays, whatever its samples were recorded at. A return is as loud as what is sent to it. So the numbers in a desk mean the same in every piece.
+
+**A take is kept by what made it**: the instrument, its settings, the date of its file and the MIDI. A silent take is an error and is never kept.
+
+**Pinned.** Every library, Surge XT and the commit of sfizz are fixed, and each download is checked against its SHA-256. An archive cannot write outside its folder.
+
+## Checks
+
+| Lane | What | When |
+| --- | --- | --- |
+| `uv run pytest` | the rules of the score, the effects at each frequency, the desk, the ear on faults made on purpose, the installer, the licence, the documents. No sounds needed, a few seconds | every commit, and in CI |
+| `uv run python evals/written_is_heard.py` | plays the reference piece and hears each note back: pitch and time | after a change to the engine, the audition or a library |
+| `uv run python evals/named_can_play.py` | every instrument the skill names exists, sounds and is in tune | after a change to `sounds.md` or a library |
+
+## Where it breaks
+
+- **sfizz is old on purpose.** The pinned commit is the last one before its loader was rewritten. Run both evals before moving it.
+- **Surge has no way to load a patch from outside**, so `surge.py` writes the state a host would have saved. A new version of Surge may change that format: `named_can_play` will say so.
+- **Two parts on one library can differ by its version.** The cache looks at the date of the SFZ and not at its samples.
+- **The genre curves are slopes, not targets.** `match` moves the tone at most 3 dB towards them.
+- **Only Linux on x86_64.** Surge XT and sfizz exist for macOS and Windows: `install.py` and the path of the plugin in `engine.py` are what is missing.
+
+## The voice
+
+The branch `voice` holds what was tried: ACE-Step 1.5 on the processor, with lyrics in Spanish checked by speech recognition. It worked, at about 3 minutes of work for each minute of song and take, and with 91 to 97 % of the words understood. It gives a finished mix and not a stem, so it cannot sing over a piece written here. That is the problem to solve before it comes back.

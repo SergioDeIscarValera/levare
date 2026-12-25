@@ -27,7 +27,24 @@ Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers. Velocity 1 to 127.
 - Channels and tracks must have the same names. A return is as loud as what is sent to it, so a send of -10 is 10 dB under the dry part.
 
 ## Effects (`levare.fx`)
-`low_cut(hz) high_cut(hz) bell(hz, dB, q) shelf_low shelf_high compress(threshold, ratio, attack, release) saturate(drive, mix) amp(drive, bright, cab) cabinet(name) tremolo(per_beat, depth) double(ms, cents) width(amount, mono_below) sweep((beat, hz), ...) echo(beats, feedback) space(name, predelay, low, high, decay)`; any `pedalboard` plugin (Chorus, Phaser, Delay...) fits in the same list. `echo` and `space` are wet only: use them in returns.
+Each one goes in the list of a channel, a bus, a return or the master.
+
+`low_cut(hz) high_cut(hz) bell(hz, dB, q) shelf_low(hz, dB) shelf_high(hz, dB) compress(threshold, ratio, attack, release) saturate(drive, mix) amp(drive, bright, cab) cabinet(name) tremolo(per_beat, depth) double(ms, cents) chorus(hz, ms, mix) width(amount, mono_below) sweep((beat, hz), ..., resonance, high=False) echo(beats, feedback) space(name, predelay, low, high, decay)`
+
+`echo` and `space` are wet only: use them in returns. Any function of `(audio, song)` that returns the audio, an array of 2 by samples at 48 kHz, fits in the same lists.
 
 ## Produce (`levare.session`)
-`produce(song, desk, folder, lead="name")` leaves the WAV (24 bit), the MP3, the PNG, `stems/`, `midi/` and `credits.txt`.
+`produce(song, desk, folder, lead="name")` leaves in the folder the WAV (24 bit), the MP3, the PNG, `stems/`, `midi/` and `credits.txt`.
+
+## Mastering a file
+```python
+import soundfile
+from levare.engine import RATE
+from levare.mix import Master, master
+from levare.score import Song
+
+audio, rate = soundfile.read("mix.wav", dtype="float32", always_2d=True)
+assert rate == RATE  # 48000: convert it first with ffmpeg -ar 48000
+done = master(audio.T, Master(lufs=-12, genre="rock", match=0.5, drive=1), Song("mix", 120))
+soundfile.write("master.wav", done.T, RATE, subtype="PCM_24")
+```

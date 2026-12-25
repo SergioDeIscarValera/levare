@@ -1,26 +1,37 @@
 [project]
 name = "levare"
 version = "0.1.0"
-description = "Write, render, mix, master and measure music from code"
-requires-python = ">=3.12,<3.13"
+description = "Compose, play, mix, master and measure music from Python, for an AI agent or a person"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Sergio de Iscar Valera" }]
+requires-python = ">=3.12"
 dependencies = [
-    "faster-whisper==1.2.1",
-    "matplotlib",
-    "mido==1.3.3",
-    "numpy==2.5.5",
-    "pedalboard==0.9.26",
-    "py7zr",
-    "pyloudnorm==0.2.0",
-    "scipy==1.18.1",
-    "soundfile==0.14.0",
+    "cmake>=3.28",
+    "matplotlib>=3.9",
+    "mido>=1.3.3",
+    "ninja>=1.11",
+    "numpy>=2.1",
+    "py7zr>=1.0",
+    "pyloudnorm>=0.2",
+    "scipy>=1.14",
+    "soundfile>=0.13",
 ]
+
+[project.optional-dependencies]
+# GPL-3, and only ever loaded in a process of its own: see THIRD_PARTY.md.
+synths = ["pedalboard>=0.9.22"]
+
+[project.urls]
+Repository = "https://github.com/SergioDeIscarValera/levare"
+Changelog = "https://github.com/SergioDeIscarValera/levare/blob/main/CHANGELOG.md"
 
 [project.scripts]
 levare = "levare.cli:main"
-levare-sounds = "levare.sounds:main"
 
 [dependency-groups]
-dev = ["cmake", "ninja", "pytest", "ruff"]
+dev = ["pytest>=8", "ruff>=0.14"]
 
 [build-system]
 requires = ["hatchling"]
@@ -29,5 +40,12 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/levare"]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+
 [tool.ruff]
 line-length = 100
+
+[tool.ruff.lint]
+extend-select = ["B", "I", "UP"]

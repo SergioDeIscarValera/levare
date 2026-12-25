@@ -1,0 +1,31 @@
+# Publishing
+
+Levare is installed from this repository, by its tags. The skill comes from the default branch, `main`.
+
+## A release
+
+1. On `develop`, set the version in `pyproject.toml` and in `plugin/.claude-plugin/plugin.json` (a test checks that they agree), and turn `Unreleased` in [CHANGELOG.md](../CHANGELOG.md) into the version and its date.
+2. Run the three lanes of [the checks](architecture.md#checks).
+3. Merge `develop` into `main` by pull request, with a merge commit.
+4. Tag and publish:
+
+   ```bash
+   git switch main && git pull
+   git tag -a v0.1.0 -m "v0.1.0" && git push origin v0.1.0
+   gh release create v0.1.0 --title "v0.1.0" --notes-file NOTES.md
+   ```
+
+## Making the repository public, once
+
+1. Read [THIRD_PARTY.md](../THIRD_PARTY.md) again: no sample, impulse, patch or model may be in the history. `git log --all --name-only --format= | sort -u` lists every file there has ever been.
+2. Give the README a piece to listen to. GitHub plays a video, not an MP3: put the master under a still or its picture with ffmpeg, drag the file into a comment of an issue, post the comment, and paste its link in the README.
+3. Description and topics:
+
+   ```bash
+   gh repo edit --description "Music written in Python, played by real instruments, mixed, mastered and measured. A Claude Code skill and a command line." \
+     --add-topic music,midi,composition,mixing,mastering,sfz,surge-xt,claude-code,claude-code-skills,ai-agents,python,generative-music
+   ```
+
+4. `gh repo edit --visibility public --accept-visibility-change-consequences`
+5. In the settings, protect `main` and `develop`: a pull request and a green CI. On a free plan this exists only once the repository is public.
+6. From another computer, or an empty home folder, follow the README to the letter.

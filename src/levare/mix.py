@@ -157,7 +157,7 @@ def master(audio: np.ndarray, how: Master, song) -> np.ndarray:
         shape = np.interp(np.arange(audio.shape[1]), [start, end], [1, 0])
         audio = audio * shape**1.7
     peak = np.abs(audio).max() + 1e-9
-    glued = compressor(audio / peak, RATE, -14, 1.4, 30, 200)
+    glued = compressor(audio / peak, RATE, -11, 1.4, 30, 200)
     if how.drive:
         # Only the tips bend: a wave at half its height passes almost straight.
         push = db(how.drive)
@@ -204,12 +204,15 @@ def mixdown(song, desk: Desk, takes: dict[str, np.ndarray]) -> Mixed:
         if not np.isfinite(heard):
             raise ValueError(f"channel {name} came out of its effects silent")
         audio = audio * db(REFERENCE + channel.level - heard) * scene
-        return audio * _curve(channel.ride, song, size) if channel.ride else audio
+        if channel.ride:
+            audio = audio * _curve(channel.ride, song, size)
+        # In single precision: with twenty parts, the double of this is two gigabytes.
+        return audio.astype(np.float32)
 
     with ThreadPoolExecutor(6) as pool:
         ready = dict(zip(desk.channels, pool.map(strip, desk.channels), strict=True))
     for name, duck in desk.ducks.items():
-        ready[name] = ready[name] * _ducking(ready[duck.by], duck)
+        ready[name] = ready[name] * _ducking(ready[duck.by], duck).astype(np.float32)
     total = np.zeros((2, size))
 
     def wet(name: str) -> np.ndarray:
@@ -220,7 +223,7 @@ def mixdown(song, desk: Desk, takes: dict[str, np.ndarray]) -> Mixed:
         out = run(sent, desk.returns[name], song)
         # A return is as loud as what was sent to it, so that a send reads in dB for any space.
         heard = loudness(out)
-        return out * db(loudness(sent) - heard) if np.isfinite(heard) else out
+        return out * np.float32(db(loudness(sent) - heard)) if np.isfinite(heard) else out
 
     with ThreadPoolExecutor(3) as pool:
         returns = dict(zip(desk.returns, pool.map(wet, desk.returns), strict=True))

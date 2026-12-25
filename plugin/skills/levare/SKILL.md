@@ -1,0 +1,54 @@
+---
+name: levare
+description: Compose, arrange, record, mix and master original instrumental music on this machine, free and offline, played by real sampled instruments and synths from a score in Python. Use whenever somebody wants a song, a theme, a soundtrack, a beat, a jingle, background music, a mix, a master, stems, MIDI, or a judgement on an audio file. "compose", "make me a tune", "music for my video", "hazme una canción", "compón", "música para", "una banda sonora", "un tema de", "una base", "masteriza esto". Not for singing or speech.
+---
+
+# Levare
+
+You write the score, the players play it, you mix it, and numbers and a picture tell you what came out. Everything runs here: never add a paid service, a subscription or an upload.
+
+You cannot hear. Say what you measured, never that it sounds good: the person is the ear, and their word beats every number here.
+
+## Before the first piece
+
+`levare sounds` lists the libraries that are here. If there is no such command, read [setup.md](references/setup.md): the install takes a while and 15 GB, so say so and ask before you start it.
+
+## Which way
+
+| They want | Do |
+| --- | --- |
+| An instrumental, a theme, a score, a beat, stems, MIDI | compose it: below. About a minute of work for each two of music, every time you run it |
+| A judgement on an audio file | `levare check FILE --genre G --picture P.png`, then open the picture |
+| A master of their mix | [api.md](references/api.md), `Mastering a file` |
+| Somebody singing | Levare has no voice. Say so, and offer the instrumental |
+
+Ask at most one question, and only if the genre or the use cannot be guessed. Otherwise decide, make it, and let them react to sound.
+
+## Compose
+
+1. **Brief.** Genre, BPM, key, length, where the loudest moment is, two or three real pieces it should sit beside. Take the idiom from them, never a melody.
+2. **Read** [craft.md](references/craft.md). It is short and has the numbers.
+3. **Cast.** `levare find WORDS`, `levare show NAME` for range and keyswitches, `levare audition NAME` for tuning, attack and strength. Pick 6 to 14 parts. [sounds.md](references/sounds.md) says what is good at what.
+4. **Write** `NAME.py` in the folder of the person. Start from [thirty_minutes_away.py](examples/thirty_minutes_away.py), a band with an orchestra, or [after_the_job.py](examples/after_the_job.py), electronic with filters, echoes and a human drummer. [api.md](references/api.md) is the reference. Form first, then one motif, then everything out of that motif.
+5. **Produce.** `levare run NAME.py` plays, mixes, masters, measures and draws. Takes are kept: only the parts you change are played again. It takes up to 4 GB of memory with 20 parts; where other work shares the machine, put `systemd-run --user --scope -q -p MemoryMax=5G` before it.
+6. **Listen the way you can.** Read every `warn` and `fail`, then open the PNG. Fix **one** family of faults and run again: notes, then arrangement, then levels, then tone, then master. Four or five rounds. If a round is worse, go back.
+7. **Hand over** the MP3, and offer the WAV, the stems and the MIDI, which are beside it. Name whoever `credits.txt` names. Ask for one thing: what bothers them, and at which second.
+
+## Reading the picture
+
+- Waveform: a brick means no dynamics. Sections must differ at a glance; the last chorus is the top.
+- Spectrogram: a hole under 80 Hz is a missing bass. A bright line that never stops is a part that never breathes.
+- Form: stripes off the diagonal are the motif coming back. None means it wanders.
+- Spectrum: within about 5 dB of the genre line. A bump at 2 to 4 kHz is harsh, at 200 to 400 Hz is mud.
+
+## Faults that numbers do not catch, and you make them
+
+- Everybody plays all the time. Take parts out; the entrance is the event.
+- Every bar the same strength. Velocity follows the phrase.
+- Melody that runs up and down a scale. Leave rests; repeat the motif; one highest note in each section.
+- Bass written an octave high. Its home is E1 to A2.
+- An ending that stops because the bars ran out. Write it.
+
+## After a complaint
+
+Fix the note, and keep the lesson: a comment in the song file says why that bar is as it is.

@@ -1,0 +1,77 @@
+"""What holds the project together: its licence, its commands and its documents."""
+
+import inspect
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from levare import cli, fx, install, sounds
+
+ROOT = Path(__file__).parents[1]
+SKILL = ROOT / "plugin" / "skills" / "levare"
+MODULES = sorted(p.stem for p in (ROOT / "src" / "levare").glob("[a-z]*.py"))
+
+
+def test_no_module_loads_a_gpl_library():
+    """Levare is MIT: pedalboard may only live in the process that hosts the synth."""
+    code = f"import sys, {', '.join(f'levare.{m}' for m in MODULES)}; print(*sys.modules)"
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert "levare.surge" in run.stdout
+    assert "pedalboard" not in run.stdout
+
+
+def test_every_library_is_pinned_by_its_hash_and_says_its_licence():
+    manifest, lock = json.loads(sounds.MANIFEST.read_text()), json.loads(sounds.LOCK.read_text())
+    assert set(manifest) == set(lock)
+    for name, entry in manifest.items():
+        assert entry["url"].startswith("https://"), name
+        assert entry["licence"], name
+        assert "credit" in entry or not entry["licence"].startswith("CC-BY"), name
+        assert re.fullmatch("[0-9a-f]{64}", lock[name]), name
+
+
+def test_an_unknown_library_is_refused_by_name():
+    with pytest.raises(SystemExit, match="no such library or set: \\['piano'\\]"):
+        sounds.fetch_all(["piano"])
+
+
+def test_setup_names_what_is_missing_before_it_touches_anything(monkeypatch, capsys):
+    monkeypatch.setattr(install.shutil, "which", lambda tool: None if tool == "ffmpeg" else tool)
+    monkeypatch.setattr(install, "install_sfizz", lambda: pytest.fail("it went on"))
+    monkeypatch.setattr(install.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(install.platform, "machine", lambda: "x86_64")
+    assert install.main(["core"]) == 1
+    assert "['ffmpeg']" in capsys.readouterr().err
+
+
+def test_run_plays_a_song_file_from_any_folder(tmp_path, monkeypatch, capsys):
+    song = tmp_path / "song.py"
+    song.write_text("import levare.fx\nif __name__ == '__main__':\n    print('played')\n")
+    monkeypatch.setattr(sys, "argv", ["levare", "run", str(song)])
+    assert cli.main() == 0
+    assert capsys.readouterr().out == "played\n"
+
+
+def test_the_reference_names_every_effect():
+    said = (SKILL / "references" / "api.md").read_text()
+    helpers = {"run", "db", "impulse", "spring_impulse", "lru_cache", "compressor"}
+    effects = {n for n, _ in inspect.getmembers(fx, callable) if n[0] != "_"} - helpers
+    assert {n for n in effects if f"{n}(" not in said} == set()
+
+
+def test_every_link_in_the_documents_leads_somewhere():
+    tracked = subprocess.run(
+        ["git", "ls-files", "*.md"], cwd=ROOT, capture_output=True, text=True, check=True
+    )
+    for name in tracked.stdout.split():
+        for link in re.findall(r"\]\((?!https?:|#)([^)#]+)", (ROOT / name).read_text()):
+            assert ((ROOT / name).parent / link).exists(), f"{name}: {link}"
+
+
+def test_the_versions_agree():
+    plugin = json.loads((ROOT / "plugin" / ".claude-plugin" / "plugin.json").read_text())
+    assert f'version = "{plugin["version"]}"' in (ROOT / "pyproject.toml").read_text()

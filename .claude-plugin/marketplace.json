@@ -1,0 +1,12 @@
+{
+  "name": "levare",
+  "description": "Original music from Claude Code: composed, played, mixed, mastered and measured on your own machine",
+  "owner": { "name": "Sergio de Iscar Valera" },
+  "plugins": [
+    {
+      "name": "levare",
+      "source": "./plugin",
+      "description": "The skill that composes, casts, mixes and checks a piece, with two complete songs to start from"
+    }
+  ]
+}

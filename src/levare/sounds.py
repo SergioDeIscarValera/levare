@@ -1,13 +1,11 @@
 """Downloads the sound libraries of the manifest: pinned, hashed and unpacked as data only."""
 
-import argparse
 import hashlib
 import json
 import os
 import shutil
 import stat
 import subprocess
-import sys
 import tempfile
 import time
 import urllib.request
@@ -18,7 +16,8 @@ from pathlib import Path
 DATA = Path(__file__).parent / "data"
 MANIFEST = DATA / "manifest.json"
 LOCK = DATA / "lock.json"
-HOME = Path(os.environ.get("LEVARE_SOUNDS", Path.home() / ".local/share/levare/sounds"))
+ROOT = Path(os.environ.get("LEVARE_HOME", Path.home() / ".local/share/levare"))
+HOME = ROOT / "sounds"
 
 
 class SoundError(Exception):
@@ -125,11 +124,19 @@ def fetch(name: str, entry: dict, locked: str | None, say=print) -> str:
         shutil.rmtree(partial, ignore_errors=True)
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("names", nargs="*", help="libraries, or a set: core, extended")
-    wanted = parser.parse_args().names or ["core"]
+def listing() -> list[str]:
+    return [
+        f"{'here' if (HOME / name / '.sha256').exists() else 'no':5}{name:24}"
+        f"{entry['what']} ({entry['licence']})"
+        for name, entry in _json(MANIFEST).items()
+    ]
+
+
+def fetch_all(wanted: list[str]) -> list[str]:
+    """Brings the libraries or sets named, four at a time, and returns the ones that failed."""
     manifest, lock = _json(MANIFEST), _json(LOCK)
+    if odd := set(wanted) - set(manifest) - {e["set"] for e in manifest.values()}:
+        raise SystemExit(f"no such library or set: {sorted(odd)}; there are {sorted(manifest)}")
     chosen = [n for n, e in manifest.items() if n in wanted or e["set"] in wanted]
     failed, done = [], 0
 
@@ -153,15 +160,11 @@ def main() -> int:
             name, done = tasks[task], done + 1
             said = "ready"
             try:
-                lock[name] = task.result()
-                LOCK.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
+                if (found := task.result()) != lock.get(name):
+                    lock[name] = found
+                    LOCK.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
             except Exception as error:  # noqa: BLE001 one that fails must not stop the rest
                 failed.append(name)
                 said = f"FAILED {error}"
             print(f"[sounds] {100 * done // len(chosen)}% {done}/{len(chosen)} {name}: {said}")
-    print(f"[sounds] 100% done, failed: {failed or 'none'}", flush=True)
-    return bool(failed)
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+    return failed

@@ -1,7 +1,7 @@
 """Plays the reference piece and checks, note by note, that what sounds is what was written.
 
 Slow lane: needs the sound library. Run it after a change to the engine or to the library:
-    .venv/bin/python evals/written_is_heard.py
+    uv run python evals/written_is_heard.py
 """
 
 import runpy
@@ -13,7 +13,8 @@ import numpy as np
 from levare.audition import fundamental
 from levare.engine import RATE, render
 
-SONG = Path(__file__).parents[1] / "examples" / "thirty_minutes_away.py"
+SKILL = Path(__file__).parents[1] / "plugin" / "skills" / "levare"
+SONG = SKILL / "examples" / "thirty_minutes_away.py"
 PASS = {"lead": 0.95, "sax": 0.9, "upright": 0.9, "bass": 0.95, "baritone": 0.95, "strings": 0.9}
 ON_TIME = 25  # milliseconds, median over a part
 BOWED = {"strings": 40}  # a bow is heard before it speaks

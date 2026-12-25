@@ -1,10 +1,11 @@
-"""levare: look for instruments, try them, and measure any audio file."""
+"""Write music in Python, hear it played by real instruments, and measure what came out."""
 
 import argparse
+import runpy
 import sys
 from pathlib import Path
 
-from levare import ear
+from levare import ear, install, sounds
 from levare.audition import report
 from levare.engine import PATCHES, SOUNDS, Sfz, Surge, find, instruments
 from levare.sfz import inspect, ranges
@@ -13,6 +14,12 @@ from levare.sfz import inspect, ranges
 def main() -> int:
     parser = argparse.ArgumentParser(prog="levare", description=__doc__)
     act = parser.add_subparsers(dest="act", required=True)
+    ready = act.add_parser("setup", help="install the players and the sounds, once")
+    ready.add_argument("sets", nargs="*", default=["core", "extended"], help="core, extended")
+    more = act.add_parser("sounds", help="list the sound libraries, or download some")
+    more.add_argument("names", nargs="*", help="libraries or sets")
+    play = act.add_parser("run", help="run a song file: play, mix, master, measure and export")
+    play.add_argument("song", type=Path)
     look = act.add_parser("find", help="instruments and patches whose path holds every word")
     look.add_argument("words", nargs="*")
     show = act.add_parser("show", help="keys, keyswitches and controls of an SFZ")
@@ -24,7 +31,17 @@ def main() -> int:
     check.add_argument("--genre", default="pop")
     check.add_argument("--picture", type=Path)
     said = parser.parse_args()
-    if said.act == "find":
+    # A long download or render is followed from a log, line by line.
+    sys.stdout.reconfigure(line_buffering=True)
+    if said.act == "setup":
+        return install.main(said.sets)
+    if said.act == "sounds":
+        if said.names:
+            return bool(sounds.fetch_all(said.names))
+        print("\n".join(sounds.listing()))
+    elif said.act == "run":
+        runpy.run_path(str(said.song), run_name="__main__")
+    elif said.act == "find":
         for root, suffix in ((SOUNDS, ".sfz"), (PATCHES, ".fxp")):
             for name in instruments(root, suffix).values():
                 if all(word.lower() in name.lower() for word in said.words):

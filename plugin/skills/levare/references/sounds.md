@@ -21,9 +21,8 @@
 | Hand percussion | `Sfz("Conga.sfz", tuned=False)`, Bongos, Cajon, Darbuka, Guiro, Claves, Cabasa, Shaker | `levare show` for the keys |
 | World | harmonicas, recorders, saxello, Dan Tranh, harpsichords, two harps, mbiras, didgeridoo | `levare find world` |
 | Electronic drums | `Surge("Percussion/Kick 909ish")`, `levare find clap`, `levare find 808` | as tracks of their own, one pitch |
-| Synths | `Surge("Basses/...")`, `Leads`, `Pads`, `Plucks`, `Polysynths` | 3,300 patches; audition the one you pick |
-| Sketch of anything | GeneralUser GS (SF2) | not wired: no player for SF2 is installed |
+| Synths | `Surge("Basses/...")`, `Leads`, `Pads`, `Plucks`, `Polysynths` | 3,000 patches; audition the one you pick |
 
 Real spaces for `fx.space()`: Voxengo ("Musikvereinsaal", "Masonic Lodge", "Nice Drum Room", "Scala Milan Opera Hall", "French 18th Century Salon", "St Nicolaes Church") and EchoThief, plus `"spring"`. Cabinets: "Direct Cabinet N1" to "N4"; N3 is the all-rounder, N4 is bright and full.
 
-`studio-sounds NAME` or a set downloads more, pinned and hashed, from `sounds/manifest.json`. Add a library only with a licence that allows commercial music, and write the licence and the credit in the manifest.
+`levare sounds` lists the libraries with their licences, and `levare sounds NAME` downloads one.

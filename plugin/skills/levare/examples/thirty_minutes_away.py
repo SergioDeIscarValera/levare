@@ -1,4 +1,4 @@
-"""Thirty Minutes Away: surf noir in E minor for Mr. Wolf. An original theme."""
+"""Thirty Minutes Away: surf noir in E minor. A band, a sax and an orchestra."""
 
 import sys
 
@@ -133,7 +133,7 @@ def beat(start, bars, ride=False, crash=True):
 
 # Intro: the guitar alone, then the band falls in.
 s = at["intro"]
-for i, (name, notes) in enumerate(
+for i, (_, notes) in enumerate(
     (("Em", "E3 B3 E4 G4"), ("C", "C3 G3 E4 G4"), ("Am", "A2 E3 C4 E4"), ("B7", "B2 F#3 A3 D#4"))
 ):
     for j, note in enumerate(notes.split()):

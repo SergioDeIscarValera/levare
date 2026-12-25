@@ -11,7 +11,6 @@ from levare.audition import fundamental, octave_off
 from levare.engine import RATE
 from levare.score import Song, chord, pitch, voiced
 from levare.sfz import inspect
-from levare.sing import understood
 from levare.surge import juce64
 
 
@@ -175,13 +174,6 @@ def test_an_octave_is_corrected_only_when_the_keys_agree():
     assert octave_off([2.0, -4.0, 8.0, 13.0]) == 0
     assert octave_off([1194.0, 1.0, 0.0, 3.0]) == 0
     assert octave_off([2390.0, 2100.0, None, 1700.0]) == 0
-
-
-def test_lyrics_are_scored_by_what_came_through():
-    asked = "[Verse]\nCuelgo la taza, cojo el abrigo"
-    assert understood(asked, "cuelgo la taza cojo el abrigo") == 1
-    assert understood(asked, "Puelvo la taza, cojo el abrigo.") == pytest.approx(5.5 / 6)
-    assert understood(asked, "la la la") < 0.3
 
 
 def test_a_loud_master_is_reached_under_a_kick_with_high_peaks():
