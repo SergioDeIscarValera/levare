@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.2.0 (2026-12-25)
+
 The same sound, from a fraction of the machine. Every stem of both example pieces is the one of 0.1.1, give or take the last of its 16 bits.
 
 - A piece of two minutes and 19 parts is mixed, mastered and exported in 8 s in place of 42, and played from nothing in 11 s in place of 55, with less than a third of the memory.
