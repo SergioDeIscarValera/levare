@@ -89,7 +89,8 @@ def told(song: Song, rows: dict[str, list[int]]) -> str:
     for name, digits in rows.items():
         parts = []
         for start, end, room in sizes:
-            fours = ["".join(map(str, digits[a : min(a + 4, end)])) for a in range(start, end, 4)]
+            marks_ = ["-" if digit < 0 else str(digit) for digit in digits]
+            fours = ["".join(marks_[a : min(a + 4, end)]) for a in range(start, end, 4)]
             parts.append(f"{' '.join(fours):<{room}}")
         out.append(f"{name:8}" + "  ".join(parts))
     return "\n".join(line.rstrip() for line in out)

@@ -19,7 +19,7 @@ The letters of the pictures are drawn from [Inter](https://github.com/rsms/inter
 
 ## What the taste was learnt from
 
-`src/levare/data/taste.npz` holds a few thousand weights: how often people do each thing, and no tune. They were learnt, with the scripts in [tools/learn](tools/learn), from:
+`src/levare/data/taste.npz` holds a few thousand weights: how often people do each thing, and no tune. `hearing.npz`, beside it, holds what a beat, a chord or a tune sounds like, learnt from Levare's own band playing the first three. The scripts are in [tools/learn](tools/learn), and they read:
 
 | Collection | Licence |
 | --- | --- |

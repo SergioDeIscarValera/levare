@@ -47,6 +47,10 @@ def _main() -> int:
     play.add_argument("song", type=Path)
     read = act.add_parser("feel", help="read the score of a song file bar by bar, without playing")
     read.add_argument("song", type=Path)
+    tell = act.add_parser("hear", help="write down the beat, chords, tune and form of a recording")
+    tell.add_argument("file", type=Path)
+    tell.add_argument("--one", type=float, metavar="SECOND", help="where some bar begins")
+    tell.add_argument("--bpm", type=float, help="its tempo, more or less")
     look = act.add_parser("find", help="instruments and patches whose path holds every word")
     look.add_argument("words", nargs="*")
     look.add_argument("--sounds", nargs="+", metavar="WORD", help="dark slow wide: best first")
@@ -54,8 +58,8 @@ def _main() -> int:
     look.add_argument("--many", type=int, default=20, help="how many of those, 20 unless told")
     show = act.add_parser("show", help="keys, keyswitches and controls of an SFZ")
     show.add_argument("name")
-    hear = act.add_parser("audition", help="play an instrument alone and measure it")
-    hear.add_argument("names", nargs="+", help="as `find` says them; a Surge patch is surge:NAME")
+    alone = act.add_parser("audition", help="play an instrument alone and measure it")
+    alone.add_argument("names", nargs="+", help="as `find` says them; a Surge patch is surge:NAME")
     check = act.add_parser("check", help="measure an audio file and draw it")
     check.add_argument("file", type=Path)
     check.add_argument("--genre", default="pop", choices=SLOPES)
@@ -100,6 +104,12 @@ def _feel(said: argparse.Namespace) -> None:
 
     session.produce = session.read
     _run(said)
+
+
+def _hear(said: argparse.Namespace) -> None:
+    from levare.hear import hear
+
+    print(hear(said.file, one=said.one, bpm=said.bpm).told())
 
 
 def _find(said: argparse.Namespace) -> None:
