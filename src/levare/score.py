@@ -262,10 +262,22 @@ class Song:
         self.tempo = [t for t in sorted(self.tempo) if not start - 1e-6 <= t[0] <= end + 1e-6]
         self.tempo += [*steps, (end, after)]
 
-    def seconds(self, beat: float) -> float:
+    def _steps(self) -> list[tuple[float, float]]:
         steps = sorted(self.tempo)
-        if not steps or steps[0][0] > 0:
-            steps.insert(0, (0.0, self.bpm))
+        return steps if steps and steps[0][0] <= 0 else [(0.0, self.bpm), *steps]
+
+    def beat(self, second: float) -> float:
+        """The beat that sounds then: `seconds` the other way round."""
+        steps, now = self._steps(), 0.0
+        for (at, bpm), (then, _) in itertools.pairwise([*steps, (float("inf"), 0)]):
+            long = (then - at) * 60 / bpm
+            if second < now + long:
+                return at + (second - now) * bpm / 60
+            now += long
+        return steps[-1][0]
+
+    def seconds(self, beat: float) -> float:
+        steps = self._steps()
         starts = [s for s, _ in steps]
         last = max(0, bisect.bisect_right(starts, beat) - 1)
         done = sum((steps[i + 1][0] - steps[i][0]) * 60 / steps[i][1] for i in range(last))

@@ -101,6 +101,8 @@ def home(said: str, notes: list[Note]) -> Key:
     try:
         return taste.key(said)
     except ValueError:
+        if not notes:
+            return taste.key("C major")
         heard = np.zeros(12)
         for note in notes:
             heard[note.pitch % 12] += note.length
@@ -109,7 +111,7 @@ def home(said: str, notes: list[Note]) -> Key:
             for tonic in range(12)
             for minor in range(2)
         ]
-        _, tonic, minor = max(fit) if heard.any() else (0, 0, 0)
+        _, tonic, minor = max(fit)
         return taste.key(f"{NAMES[tonic]} {('major', 'minor')[minor]}")
 
 

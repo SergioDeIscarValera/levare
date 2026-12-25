@@ -100,15 +100,8 @@ class Heard:
         each = np.empty(self.bars * self.meter, object)
         for beat, name in self.chords:
             each[beat:] = name
-        out = []
-        for bar in range(first - 1, last):
-            names = list(each[bar * self.meter : (bar + 1) * self.meter])
-            for many in range(1, self.meter + 1):
-                size, left = divmod(self.meter, many)
-                if not left and all(names[i] == names[i - i % size] for i in range(self.meter)):
-                    out.append(" ".join(names[::size]))
-                    break
-        return " | ".join(out)
+        bars = range((first - 1) * self.meter, last * self.meter, self.meter)
+        return " | ".join(shared(list(each[at : at + self.meter])) for at in bars)
 
     def melody(self, first: int, last: int) -> str:
         """The tune of some bars as `Track.line` and `mould` read it. What goes over a bar line is
@@ -164,6 +157,14 @@ class Heard:
             ]
             out.append(f"  tune    {self.melody(first, last)}")
         return "\n".join(out)
+
+
+def shared(names: list[str]) -> str:
+    """The chords of a bar, one for each beat, as few as say the same: they share it evenly."""
+    many = len(names)
+    sizes = [size for size in range(many, 0, -1) if many % size == 0]
+    same = (s for s in sizes if all(names[i] == names[i - i % s] for i in range(many)))
+    return " ".join(names[:: next(same)])
 
 
 def octave(name: str, pitch: int) -> int:
@@ -447,10 +448,10 @@ def chords(notes: Table) -> Table:
     return np.concatenate([out, np.ones((*out.shape[:2], 1))], 2)
 
 
-@lru_cache(maxsize=24)
-def usual(tonic: int, minor: int) -> Table:
+@lru_cache(maxsize=48)
+def usual(tonic: int, minor: int, style: str = "pop") -> Table:
     """The bits that each chord costs after each other one, in that key."""
-    model = taste.weights("pop")
+    model = taste.weights(style)
     places = np.array([(r - tonic) % 12 * len(KINDS) + KINDS.index(k) for r, k in CHOICES])
     cells = taste.moves(minor, 3, 0, False, np.full(1, -1), places[:, None], places)
     score = sum(model[name][cells[name]] for name in ("path", "motion", "home"))

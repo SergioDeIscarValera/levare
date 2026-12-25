@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.12.0 (2026-12-26)
+
+- **`levare see SONG.py chorus`** writes down what each part plays, bar by bar, in the same words that a score is written with: the notes that `mould` found, the chords as a pianist broke them, the steps of the drummer. Under each line, a digit for the strength of each note, how late it falls and how much it swings. Over all of them, the chords that sound. What it prints can be changed and written back.
+- **`levare see their.mid`** does it with any MIDI file, also with those that swing or that are late as a whole. In a score, `read("their.mid")` from `levare.midi` is a `Song`: give each part an instrument, and it is played, mixed and mastered as any other.
+- **`levare run` leaves the whole piece as one MIDI file**, with its bars, its tempo, its key and its sections, that a sequencer opens in its grid. The drums of any kit go out in the keys of General MIDI. The parts alone are in `midi/`, as before.
+- The chords of a score are named by a reader that learnt from people who wrote them down: over a bass that walks, without a root, or broken.
+- What is not a song file is refused with a sentence, and not with a traceback.
+
 ## 0.11.0 (2026-12-26)
 
 - **`walk("Dm7 | G7 | Cmaj7 | A7", "C")`**: a bass that walks as double bass players do. Its taste was learnt from 48 lines that people wrote down and checked, and the solver finds the way through your chords. In `mould` it is one more style, `"walk"`.
