@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -150,12 +150,22 @@ def facts(instrument) -> dict:
     """What an audition found: the octave it is off by, and how long it takes to speak."""
     from levare.audition import learn
 
+    # Without its transposition, which an audition would take for a wrong octave and undo.
+    plain = replace(instrument, transpose=0)
     known = json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {}
-    key = str(instrument.path.relative_to(ROOT))
+    key = str(plain.path.relative_to(ROOT))
+    # A keyswitch or a parameter makes another sound of the same file.
+    settings = {k: v for k, v in asdict(plain).items() if k in ("switch", "controls", "set") and v}
+    if settings:
+        key += f" {json.dumps(settings, sort_keys=True)}"
     if key not in known:
-        known[key] = learn(instrument)
-        CATALOGUE.write_text(json.dumps(known, indent=1, sort_keys=True) + "\n")
-    return known[key]
+        known[key] = learn(plain)
+        # Whole or not at all: another piece may be reading it.
+        fresh = CATALOGUE.with_suffix(f".{os.getpid()}")
+        fresh.write_text(json.dumps(known, indent=1, sort_keys=True) + "\n")
+        fresh.replace(CATALOGUE)
+    tuned = getattr(instrument, "tuned", True)
+    return known[key] if tuned else known[key] | {"octave": 0}
 
 
 def unplayable(track: Track, shift: int) -> list[int]:
