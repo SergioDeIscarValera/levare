@@ -1,4 +1,7 @@
-"""Plays one Surge XT take, asked for in JSON on stdin: python -m levare.surge PLUGIN RATE"""
+"""Plays Surge XT, one take or several, asked for in JSON on stdin:
+
+python -m levare.surge PLUGIN RATE
+"""
 
 import io
 import json
@@ -84,4 +87,6 @@ def play(plugin: Any, job: dict[str, Any], rate: int) -> None:
 if __name__ == "__main__":
     asked = json.load(sys.stdin)
     os.environ["HOME"] = str(private_home(Path(asked["home"])))
-    play(load(sys.argv[1]), asked, int(sys.argv[2]))
+    synth = load(sys.argv[1])
+    for each in asked.get("jobs", [asked]):
+        play(synth, each, int(sys.argv[2]))

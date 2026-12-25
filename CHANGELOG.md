@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.6.0 (2026-12-25)
+
+- **`levare find --sounds "dark slow wide"`** finds instruments by how they sound, and `--like` finds what is nearest to another one or to a note in a recording. All 3,300 were played and measured in ten ways. `levare feel` prints the same ten digits for each part of a piece.
+
 ## 0.5.0 (2026-12-25)
 
 - **`drums.play(beat, 8, kick="X..x..x...x.....", fill=True)`**: a human drummer plays the pattern that you write. Levare looks for the bars that come nearest to it among 500 performances, and lays yours with that person's strength, time, ghost notes and fill. What you do not write is up to them.
