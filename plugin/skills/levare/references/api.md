@@ -23,6 +23,7 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 - `d.steps(beat, step=0.25, kick="X...x...", snare="....X..g")`: `X` 112, `x` 92, `o` 70, `g` 34
 - Pieces, for `steps` and `hit`: `kick snare rimshot sidestick hat hat_open hat_pedal tom_high tom_mid tom_low crash crash2 ride bell splash`, and in the jazz and vintage kits also `tambourine cowbell bongo_high bongo_low conga conga_mute conga_low cabasa shaker claves guiro triangle`. There are no brushes: ghost notes, `sidestick` and `hat_pedal` stand in for them
 - `d.hit("crash", beat, velocity)`
+- `d.play(beat, bars, kick="X..x..x...x.....", snare="....X.......X...")`: a human drummer plays that. Out of 500 performances it takes the bars that come nearest and lays your pattern with their hands: strength, time, ghost notes. Lanes that you do not write are up to the drummer; `hat="-"` keeps one silent. `style="funk"` asks for a kind, `fill=True` leaves the last two beats to them, `take=1` is somebody else, `step=1/3` is for triplets. It returns who it was and `fit`, how much of yours they had played too: under 0.7 the feel is a guess. `kick snare rimshot sidestick hat hat_open hat_pedal tom_* crash ride bell`, one bar long or several, in 4/4
 - `grooves("funk", 90, 110)` lists human performances; `d.groove(row["midi_filename"], at, beats, start=0, gain=1)`
 
 ## Breath (`levare.breath`)
