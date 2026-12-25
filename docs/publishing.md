@@ -26,6 +26,6 @@ The command line and the skill are both installed from the default branch, `main
      --add-topic claude-code,claude-skills,claude-code-skills,claude-code-plugin,agent-skills,ai-agents,music,music-production,music-composition,music-generation,ai-music,generative-music,algorithmic-composition,midi,synthesizer,sampler,mixing,mastering,audio-processing,cli
    ```
 
-4. `gh repo edit --visibility public --accept-visibility-change-consequences`
-5. In the settings, protect `main` and `develop`: a pull request, a merge commit and a green CI, with no force push. Make the tags `v*` immutable, and turn on private vulnerability reporting, which [SECURITY.md](../SECURITY.md) points to. On a free plan this exists only once the repository is public.
+4. `gh repo edit --visibility public`. A newer `gh` also asks for `--accept-visibility-change-consequences`.
+5. In the settings, protect `main` and `develop`: a pull request, a merge commit and a green CI, with no force push. Make the tags `v*` immutable, and turn on private vulnerability reporting, which [SECURITY.md](../SECURITY.md) points to. On a free plan this exists only once the repository is public. The rules name the jobs of `ci.yml`, with their version of Python: a job that changes its name has to change there too, or nothing can be merged.
 6. From another computer, or an empty home folder, follow the README to the letter.
