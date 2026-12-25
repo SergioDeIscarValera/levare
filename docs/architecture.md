@@ -57,3 +57,10 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 ## The voice
 
 The branch `voice` holds what was tried: ACE-Step 1.5 on the processor, with lyrics in Spanish checked by speech recognition. It worked, at about 3 minutes of work for each minute of song and take, and with 91 to 97 % of the words understood. It gives a finished mix and not a stem, so it cannot sing over a piece written here. That is the problem to solve before it comes back.
+
+`voice` marks the last commit that had it, and `develop` removed it afterwards, so merging the branch brings nothing back. Take the files from it, and move them to where things are now:
+
+```bash
+git checkout voice -- src/levare/sing.py src/levare/data/models.lock \
+  examples/llego_en_diez.py skills/levare/references/singing.md setup.sh
+```
