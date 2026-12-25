@@ -67,6 +67,6 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # Its types are not there without the synths extra, and the gate must say the same either way.
-module = ["pedalboard"]
+module = ["pedalboard", "pedalboard.*"]
 follow_imports = "skip"
 ignore_missing_imports = true
