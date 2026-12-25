@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from levare import cli, drums, engine, fx, install, sounds, surge
+from levare import cli, drums, engine, fx, install, laws, sounds, surge
 
 ROOT = Path(__file__).parents[1]
 SKILL = ROOT / "plugin" / "skills" / "levare"
@@ -152,3 +152,39 @@ def test_every_link_in_the_documents_leads_somewhere():
 def test_the_versions_agree():
     plugin = json.loads((ROOT / "plugin" / ".claude-plugin" / "plugin.json").read_text())
     assert f'version = "{plugin["version"]}"' in (ROOT / "pyproject.toml").read_text()
+
+
+CLAY = (SKILL / "references" / "clay.md").read_text()
+
+
+def test_the_page_on_clay_names_every_law_and_what_it_shows_works():
+    named = {name for name, law in inspect.getmembers(laws, inspect.isclass) if _law(law)}
+    assert {name for name in named if f"`{name}(" not in CLAY} == {"Near"}  # `again` brings it
+    code = re.findall(r"```python\n(.*?)```", CLAY, re.S)[0].partition("lead.line")[0]
+    said: dict = {}
+    exec(code, said)  # noqa: S102
+    tune = said["tune"]
+    assert tune.startswith("E4:1.5 ")
+    assert tune.endswith("E4:4")
+    assert "held    Echo(bar=3, of=1, steps=1)" in tune.why()
+
+
+def _law(found):
+    return issubclass(found, laws.Law) and found is not laws.Law
+
+
+def test_what_the_page_on_clay_says_in_passing_works_too():
+    said = {"key": "A minor", "style": "folk", "steps": 2, "chords": "Am | Dm | E7 | Am"}
+    exec("from levare.clay import *\nfrom levare.harmony import *\nfrom levare.laws import *", said)  # noqa: S102
+    said["tune"] = said["mould"]("_ _ _ _ | _ _ _ _ | _ _ _ _ | A4:4", said["chords"], "A minor")
+    calls = re.findall(r"`((?:mould|progression|voices|moved|tune\.\w+)\([^`]*\))`", CLAY)
+    assert len(calls) > 7
+    said["ranges"] = ("E2 C4", "C3 G4", "G3 D5", "C4 A5")
+    for call in calls:
+        for shown, meant in (
+            ("9, 16", "2, 3"),
+            ('chords="..."', "chords=chords"),
+            ('"..."', "key"),
+        ):
+            call = call.replace(shown, meant)
+        assert eval(call, said)  # noqa: S307

@@ -17,7 +17,7 @@ from levare.errors import LevareError
 from levare.genres import SLOPES
 from levare.loudness import energies, gated, loudness
 from levare.mix import bands, target
-from levare.score import Song
+from levare.score import NAMES, Song
 
 
 class ListenError(LevareError):
@@ -208,15 +208,15 @@ def score_findings(song: Song) -> list[Finding]:
     for bar in range(int(song.end // song.beats_per_bar)):
         beat = bar * song.beats_per_bar
         sounding = [
-            (name, n.pitch)
+            (name, n.pitch, f"{NAMES[n.pitch % 12]}{n.pitch // 12 - 1}")
             for name, t in tonal.items()
             for n in t.notes
             if n.start <= beat + 0.05 < n.start + n.length
         ]
-        for i, (a, x) in enumerate(sounding):
-            for b, y in sounding[i + 1 :]:
+        for i, (a, x, one) in enumerate(sounding):
+            for b, y, other in sounding[i + 1 :]:
                 if a != b and abs(x - y) == 1:
-                    clashes.append(f"bar {bar + 1} {a}/{b}")
+                    clashes.append(f"bar {bar + 1} {a} {one} / {b} {other}")
     out.append(
         Finding(
             "warn" if clashes else "ok", "clashes", f"semitones on the one: {clashes[:8] or 'none'}"

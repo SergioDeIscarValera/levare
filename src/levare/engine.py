@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 import mido
 
 from levare.errors import LevareError
-from levare.score import Song, Track
+from levare.score import NAMES, Song, Track
 from levare.sfz import inspect, ranges
 from levare.sounds import HOME, ROOT, Say
 
@@ -196,7 +196,8 @@ def facts(instrument: Instrument) -> dict[str, Any]:
     settings = {k: v for k, v in asdict(plain).items() if k in ("switch", "controls", "set") and v}
     if settings:
         key += f" {json.dumps(settings, sort_keys=True)}"
-    if key not in known:
+    old = known.get(key)
+    if old is None or ("way" not in old and any(abs(c or 0) > 100 for c in old.get("cents", ()))):
         known[key] = learn(plain)
         # Whole or not at all: another piece may be reading it.
         fresh = CATALOGUE.with_suffix(f".{os.getpid()}")
@@ -206,12 +207,16 @@ def facts(instrument: Instrument) -> dict[str, Any]:
     return known[key] if tuned else known[key] | {"octave": 0}
 
 
-def unplayable(track: Track, shift: int) -> list[int]:
-    """Pitches the instrument has no sample for: they would be silence in the mix."""
+def unplayable(track: Track, shift: int) -> str:
+    """The notes that the instrument has no sample for, if any: they would be silence in the mix."""
     if not isinstance(track.instrument, Sfz):
-        return []
+        return ""
     keys = inspect(track.instrument.path)["keys"]
-    return sorted({n.pitch for n in track.notes if n.pitch + shift not in keys})
+    missing = sorted({n.pitch for n in track.notes if n.pitch + shift not in keys})
+    if not missing:
+        return ""
+    said = ", ".join(f"{NAMES[n % 12]}{n // 12 - 1} ({n})" for n in missing)
+    return f"{track.instrument.name} cannot play {said}, only {ranges({k - shift for k in keys})}"
 
 
 class Takes(Mapping[str, "Audio"]):
@@ -260,10 +265,7 @@ def render(song: Song, say: Say = print, raw: bool = False) -> Takes:
         shift = kind.transpose + known["octave"]
         early = LEAD_IN - known["attack"] / 1000
         if missing := unplayable(track, shift):
-            raise RenderError(
-                f"track {name}: {kind.name} cannot play {missing}, "
-                f"only {ranges({k - shift for k in inspect(kind.path)['keys']})}"
-            )
+            raise RenderError(f"track {name}: {missing}")
         events = [(max(0, at + early), _shifted(m, shift)) for at, m in song.events(track)]
         first = []
         if isinstance(kind, Sfz):

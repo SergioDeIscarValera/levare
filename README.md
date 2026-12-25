@@ -29,6 +29,8 @@ https://github.com/user-attachments/assets/70e4a8f9-fd05-4ad9-86a4-8e1299870b3c
 ## What you get
 
 - **A score that reads like one.** `lead.line(at["theme"], "E4:1.5! G4:.5 B4:1~ A4:1")`: sections by name, chords by name, voicings that move as little as they can, swing, accents, ghost notes, bends, tempo maps.
+- **Melodies with holes in them.** Write the rhythm, the chords and the laws, `"E4:1.5 _:.5 _ _ | _:3"`, and an exact solver finds the notes: one line out of every line that obeys, with how many there were. It writes canons, answers and mirrors, finds chords under a tune, leads four voices without a parallel fifth, and when something cannot be it says which two of your wishes clash. Its taste was learnt from 550,000 notes of real tunes.
+- **Music that can be felt as text.** `levare feel` reads a score in under a second and gives each bar a digit for its tension, its roughness, its surprise. An agent sees the shape of a piece before a note is played, and changes it.
 - **Real players.** 15 libraries of recorded instruments: a grand piano with 16 strengths, a Rhodes, drum kits, basses, guitars, a sax, an orchestra, percussion of the world. And 3,000 patches of the Surge XT synth.
 - **Tuned before it plays.** Free libraries disagree about octaves, and slow attacks come in late. Levare auditions each instrument once, measures both and corrects them. In the reference piece every note that can be heard alone, 733 of them in six parts, is at its written pitch.
 - **Human drummers.** 1,150 performances of the Groove MIDI Dataset, laid on any kit.
@@ -104,7 +106,7 @@ if __name__ == "__main__":
 levare run first_light.py
 ```
 
-Two complete pieces are in [the examples of the skill](plugin/skills/levare/examples): [Thirty Minutes Away](plugin/skills/levare/examples/thirty_minutes_away.py), surf noir with an orchestra, and [After the Job](plugin/skills/levare/examples/after_the_job.py), deep house. The [reference](plugin/skills/levare/references/api.md) is short, and so is the page on [craft](plugin/skills/levare/references/craft.md).
+Three complete pieces are in [the examples of the skill](plugin/skills/levare/examples): [One Thread](plugin/skills/levare/examples/one_thread.py), a tune that is its own shadow, from a canon for two winds to a night club and an orchestra, [Thirty Minutes Away](plugin/skills/levare/examples/thirty_minutes_away.py), surf noir with an orchestra, and [After the Job](plugin/skills/levare/examples/after_the_job.py), deep house. The [reference](plugin/skills/levare/references/api.md) is short, and so are the pages on [craft](plugin/skills/levare/references/craft.md) and on [melodies with holes](plugin/skills/levare/references/clay.md).
 
 | Command | Does |
 | --- | --- |
@@ -113,6 +115,7 @@ Two complete pieces are in [the examples of the skill](plugin/skills/levare/exam
 | `levare find WORDS` | instruments and synth patches by name |
 | `levare show NAME` | keys, keyswitches and controls of an instrument |
 | `levare audition NAME` | plays it alone: tuning, attack, strength |
+| `levare feel SONG.py` | reads the score bar by bar, without playing it |
 | `levare run SONG.py` | plays, mixes, masters, measures and exports |
 | `levare check FILE --genre G --picture P.png` | measures any audio file |
 
@@ -122,7 +125,7 @@ Two complete pieces are in [the examples of the skill](plugin/skills/levare/exam
 <img src="docs/readme/works.svg" width="100%" alt="How it works. Your agent writes the score as code, with human drum performances if it wants them. The engine turns each part into a take: sfizz plays samples and Surge XT plays synths. The desk mixes and masters them into files. The ear measures the result and sends its findings and a picture back to the agent.">
 </div>
 
-Taste, form and melody belong to the agent. Pitch, time, loudness and every check are arithmetic, so they are code: the same score gives the same piece. Each player is a program of its own, so a plugin that crashes loses its take and nothing else. The reasons behind each choice are in [the architecture](docs/architecture.md).
+Form, rhythm, colour and the laws of a tune belong to the agent. The notes that obey them, pitch, time, loudness and every check are arithmetic, so they are code: the same score gives the same piece. Each player is a program of its own, so a plugin that crashes loses its take and nothing else. The reasons behind each choice are in [the architecture](docs/architecture.md).
 
 ## Where it stops
 

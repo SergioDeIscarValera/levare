@@ -37,7 +37,15 @@ def fundamental(audio: Audio) -> float | None:
         return None
     first = next(p for p in peaks if inside[p] > 0.8 * inside[peaks].max()) + low
     a, b, c = own[first - 1 : first + 2]
-    return RATE / (first + (a - c) / (2 * (a - 2 * b + c) + 1e-20))
+    hz = float(RATE / (first + (a - c) / (2 * (a - 2 * b + c) + 1e-20)))
+    # A bar of metal has overtones that belong to no note. There the ear takes the one that carries
+    # nearly all of the sound.
+    tone = np.abs(np.fft.rfft(wave * np.hanning(size), 1 << 18)) ** 2
+    top = int(np.argmax(tone))
+    strongest, near = top * RATE / (1 << 18), slice(int(top * 0.97), int(top * 1.03) + 1)
+    times = strongest / hz
+    strange = 0.8 < times < 8 and abs(times - max(1, round(times))) > 0.015 * times
+    return strongest if strange and tone[near].sum() > 0.8 * tone.sum() else hz
 
 
 def audition(instrument: Instrument, keys: list[int] | None = None) -> list[Heard]:
@@ -88,6 +96,7 @@ def learn(instrument: Instrument) -> dict[str, Any]:
     octave = octave_off([h.cents for h in heard])
     return {
         "octave": octave,
+        "way": 2,  # of listening: what an older one found out of tune is heard again
         # Bowed and blown notes swell: only the part that is lateness is made up for.
         "attack": round(min(60.0, float(np.median([h.onset for h in heard]))), 1),
         "cents": [None if h.cents is None else round(h.cents + 100 * octave) for h in heard],
