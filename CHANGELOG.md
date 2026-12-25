@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **Melodies with holes.** `mould("E4:1.5 _:.5 _ _ | _:3", chords=...)` finds the notes that obey your laws: a bar that echoes another, one peak and where, no wild leaps, a canon with itself. The solver is exact: it says how many lines obey and, when none does, the fewest wishes that cannot live together. `again()` fits a tune to other chords with as few new notes as can be.
+- **Chords and voices.** `progression("Em | _ | _7 | B7")` fills in a harmony, or finds a new one under a melody. `voices()` spreads chords over a choir or a string section with no parallels and the least movement.
+- **`levare feel`** reads a score bar by bar, without playing it: tension, distance from home, roughness, surprise, height, bustle and loudness, a digit each. `levare run` prints the same from the master.
+- The taste behind it was learnt from 2,300 folk tunes, pop songs and jazz solos, and the chords of 800 hits. It takes 28 KB.
+- `produce(lead=...)` takes several tracks, when the tune passes from one to another.
+- A third example, One Thread: a tune that is its own shadow, two bars later.
+
 ## 0.2.2 (2026-12-25)
 
 - The picture is drawn by Levare itself, in a quarter of the time. Matplotlib and the eight libraries that came with it are gone, and with them Pillow and its CVE-2026-137940, which had no fixed version. Levare never ran the code at fault.

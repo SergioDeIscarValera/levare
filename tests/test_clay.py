@@ -149,6 +149,8 @@ def test_notes_are_spelt_as_the_key_does():
     assert letters(key("E minor"))[3] == "D#"
     assert letters(key("F# major"))[5] == "E#"
     assert letters(key("Gb"))[11] == "Cb"
+    assert letters(key("D minor"))[1] == "C#"
+    assert letters(key("G minor"))[6] == "F#"
     assert mould("B3", key="Gb") == "Cb4"
     assert Track("lead", None).line(0, "Cb4").notes[0].pitch == 59
 

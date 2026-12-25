@@ -178,7 +178,13 @@ def letters(inside: Key) -> list[str]:
     marks = "".join(said.values())
     other = {"Eb": "D#"} if "#" in marks else {"C#": "Db", "F#": "Gb", "G#": "Ab"}
     names = [other.get(each, each) if marks.strip("CDEFGAB") else each for each in NAMES]
-    return [said.get(note, names[note]) for note in range(12)]
+    out = [said.get(note, names[note]) for note in range(12)]
+    # The note that leads home is a letter under it, also where the scale does not have it.
+    lead, under = (inside.tonic - 1) % 12, "CDEFGAB"["CDEFGAB".index(inside.letter[0]) - 1]
+    if len(scale) == 7 and lead not in said:
+        bent = (lead - STEPS[under.lower()] + 6) % 12 - 6
+        out[lead] = under + "#" * bent + "b" * -bent
+    return out
 
 
 def changes(chords: str, beats: float = 4) -> list[tuple[float, str]]:
@@ -480,10 +486,20 @@ def _chased(
     count, bound = chain.count(), chain.best()[1]
     if not np.isfinite(bound):
         return [], count, bound
-    dice = np.random.default_rng(asked.seed)
+    for wide in (1, 2, 4):  # a chase that fails is worth another with more lines side by side
+        found = _chase(frame, chain, canons, asked, wide * max(CHASERS, many), wide)
+        if found:
+            break
+    return found, count, bound
+
+
+def _chase(
+    frame: Frame, chain: Lattice, canons: list[Canon], asked: Asked, many: int, turn: int
+) -> list[list[int]]:
+    dice = np.random.default_rng((asked.seed, turn))
     heat, size = max(asked.heat, 0.3), min(canon.later for canon in canons)
     stretches = [int((start - frame.starts[0]) // size) for start in frame.starts]
-    whole: list[tuple[int, ...]] = [()] * max(CHASERS, many)
+    whole: list[tuple[int, ...]] = [()] * many
     for stretch in range(stretches[-1] + 1):
         upto = sum(s <= stretch for s in stretches)
         ways: list[tuple[float, tuple[int, ...]]] = []
@@ -503,11 +519,9 @@ def _chased(
             for path in rest.draw(heat, CHASERS, int(dice.integers(2**31))):
                 full = (*start, *path[len(start) : upto])
                 ways.append((weight + float(dice.gumbel()) / np.log(2), full))
-        if not ways:
-            return [], count, bound
         ways.sort(reverse=True)
-        whole = [path for _, path in ways][: max(CHASERS, many)]
-    return [list(path) for path in dict.fromkeys(whole)], count, bound
+        whole = [path for _, path in ways][:many]
+    return [list(path) for path in dict.fromkeys(whole)]
 
 
 def _both(one: Table | None, two: Table | None) -> Table | None:

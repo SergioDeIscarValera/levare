@@ -13,6 +13,8 @@ Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers. Velocity 1 to 127.
 - `t.copy(start, end, to)` brings a passage back
 - `chord("F#m7b5", octave)`, `voiced("Am9", near, low, high)`: near is the last voicing
 
+Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.laws`, `levare.harmony`): [clay.md](clay.md).
+
 ## Instruments (`levare.engine`, `levare.drums`)
 - `Sfz("part of the path", switch=key, controls=((cc, value),), transpose=0)`
 - `Surge("Pads/Name", set=(("parameter", 0..1),), transpose=0)`
@@ -35,7 +37,7 @@ Each one goes in the list of a channel, a bus, a return or the master.
 `echo` and `space` are wet only: use them in returns. Any function of `(audio, song)` that returns the audio, an array of 2 by samples at 48 kHz, fits in the same lists.
 
 ## Produce (`levare.session`)
-`produce(song, desk, folder, lead="name")` leaves in the folder the WAV (24 bit), the MP3, the PNG, `stems/`, `midi/` and `credits.txt`.
+`produce(song, desk, folder, lead="name" or ("name", ...))` leaves in the folder the WAV (24 bit), the MP3, the PNG, `stems/`, `midi/` and `credits.txt`.
 
 ## Mastering a file
 ```python

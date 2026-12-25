@@ -1,6 +1,6 @@
 # Third parties
 
-This repository holds code, text and two scores. It holds no sample, no impulse response, no synth and no patch: `levare setup` downloads them from their authors to your computer.
+This repository holds code, text and three scores. It holds no sample, no impulse response, no synth and no patch: `levare setup` downloads them from their authors to your computer.
 
 ## Programs
 
@@ -16,6 +16,17 @@ Levare does not include or link any of them. If you distribute a bundle that car
 Python libraries: NumPy, SciPy, soundfile, mido (permissive licences) and py7zr (LGPL-2.1).
 
 The letters of the pictures are drawn from [Inter](https://github.com/rsms/inter) (OFL-1.1), and their colours are the `magma` map of Matplotlib (CC0).
+
+## What the taste was learnt from
+
+`src/levare/data/taste.npz` holds a few thousand weights: how often people do each thing, and no tune. They were learnt, with the scripts in [tools/learn](tools/learn), from:
+
+| Collection | Licence |
+| --- | --- |
+| [Nottingham Music Database](https://abc.sourceforge.net/NMD/), by Eric Foxley: 947 folk tunes, traditional | none stated |
+| [POP909](https://github.com/music-x-lab/POP909-Dataset), by Ziyu Wang and others: 909 songs | MIT |
+| [Weimar Jazz Database](https://jazzomat.hfm-weimar.de/), by the Jazzomat Research Project: 408 solos | ODbL-1.0 |
+| [McGill Billboard](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) annotations: the chords of 807 songs | CC0-1.0 |
 
 ## Sounds
 

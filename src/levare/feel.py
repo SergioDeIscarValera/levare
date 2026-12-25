@@ -13,6 +13,7 @@ music does. Rows of digits because who reads them reads text, and can write one 
 """
 
 from collections import Counter
+from collections.abc import Sequence
 from functools import lru_cache
 from itertools import pairwise
 from typing import Any
@@ -37,8 +38,11 @@ FITS = np.array(
 RISE = np.sqrt(2 / 15)  # of the spiral with each fifth: it makes thirds and fifths near
 
 
-def strips(song: Song, lead: str = "", master: Audio | None = None) -> dict[str, list[int]]:
-    """A digit for each bar, in each way of listening."""
+def strips(
+    song: Song, lead: str | Sequence[str] = (), master: Audio | None = None
+) -> dict[str, list[int]]:
+    """A digit for each bar, in each way of listening. The lead may go from one track to another:
+    where two of them play it is the higher one."""
     size, bars = song.beats_per_bar, max(1, round(song.end / song.beats_per_bar))
     tonal = [n for name, t in song.tracks.items() if not _drum(name) for n in t.notes]
     every = [n for t in song.tracks.values() for n in t.notes]
@@ -50,8 +54,7 @@ def strips(song: Song, lead: str = "", master: Audio | None = None) -> dict[str,
         "busy": _busy(every, size, bars),
         "loud": loud,
     }
-    if lead and song.tracks[lead].notes:
-        tune = _tune(song.tracks[lead].notes)
+    if tune := _tune([n for name in leads(lead) for n in song.tracks[name].notes]):
         rows["high"] = _high(tune, size, bars)
         rows["new"] = _new(tune, inside, size, bars)
     # What one does alone is felt less than what all do at once.
@@ -59,6 +62,10 @@ def strips(song: Song, lead: str = "", master: Audio | None = None) -> dict[str,
     rows["tension"] = np.clip(parts.mean(0) * 1.3 - 0.5, 0, 9)
     order = ("tension", "away", "rough", "new", "high", "busy", "loud")
     return {name: [round(float(x)) for x in rows[name]] for name in order if name in rows}
+
+
+def leads(lead: str | Sequence[str]) -> Sequence[str]:
+    return ([lead] if lead else []) if isinstance(lead, str) else lead
 
 
 def told(song: Song, rows: dict[str, list[int]]) -> str:

@@ -1,6 +1,9 @@
 # How it works
 
 ```
+clay.py, harmony.py ──► score.py ──► feel.py ──► a digit for each bar
+ holes and laws          │
+                         ▼
 score.py ──► engine.py ──► mix.py ──► session.py ──► WAV, MP3, stems, MIDI, credits
  notes        takes        a master       │
               │  ▲                        ▼
@@ -11,6 +14,11 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | Module | Holds |
 | --- | --- |
 | `score.py` | `Song`, `Track`, `Note`: beats, pitches, feel, tempo map, and the MIDI they become |
+| `lattice.py` | the solver: every way that a row of choices can go, the best, how many, a fair draw |
+| `laws.py` | what a melody has to obey, each law said twice |
+| `taste.py`, `data/taste.npz` | how likely each note and each chord is, in bits, learnt by `tools/learn` |
+| `clay.py`, `harmony.py` | melodies, chords and voices with holes, and why there is none |
+| `feel.py` | tension, distance, roughness, surprise: a digit for each bar |
 | `drums.py` | the kits by the name of each piece, and performances of human drummers |
 | `sfz.py` | what an SFZ can play: keys, keyswitches, controls |
 | `engine.py` | names to instruments, and tracks to takes: which player, in parallel, and the cache |
@@ -27,7 +35,15 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 
 ## Decisions
 
-**The model writes, the code plays.** Taste, form and melody belong to the agent. Pitch, time, loudness and every check are arithmetic, so they are code: the same score gives the same piece.
+**The model writes, the code plays.** Form, rhythm, colour and what a tune has to do belong to the agent. Pitch, time, loudness and every check are arithmetic, so they are code: the same score gives the same piece.
+
+**A melody is solved, not guessed.** A language model picks notes one by one and cannot take one back, so it breaks in bar 6 what it promised in bar 2. Here the model says what it wants, and `lattice.py` goes over every line there is: 2^80 of them for eight bars, in a third of a second, because what a note costs depends on the two before it and on a small memory. The same sum read in three ways gives the best line, the exact number of lines, and a fair draw among them. Taste is a cost in bits and a law is an infinite one, so nothing has to be tuned against anything.
+
+**A law is said twice.** `bind` writes it in the tables of the solver, and `kept` reads a finished line, note by note, with other code. Nothing leaves `mould` without the second. The tests compare the two over every line of a small problem. When no line obeys, laws are taken away one at a time until what is left is a set where each one is to blame.
+
+**Bars that answer each other are not a chain.** A bar that is another one again (`Echo`) is folded over it: the pair pays together, which gives a bound that nothing can beat, and the best folds are finished exactly. A canon goes a stretch at a time, with several lines side by side. There the count is the most there can be, and `why()` says "at most".
+
+**Taste is learnt, small, and measured on tunes it never saw.** A note costs 2.2 bits in folk, 2.4 in pop and 3.3 in jazz, where any note of the range would cost 5.2 and the last interval alone gives 3.4 to 3.7. A chord costs 1.9, 3.9 and 3.2 bits out of 8.2. It is a table of weights for what is true of a note, 28 KB, and not a network: it can be read, added to a solver, and it holds no tune.
 
 **Each player is a process of its own.** sfizz and Surge XT are called as programs, with a MIDI file in and a WAV out. A plugin that crashes loses its take and nothing else.
 
