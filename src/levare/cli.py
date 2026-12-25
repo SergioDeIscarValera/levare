@@ -129,7 +129,9 @@ def _check(said: argparse.Namespace) -> bool:
     for finding in found:
         print(f"[{finding.level:4}] {finding.check}: {finding.said}")
     if said.picture:
-        print(ear.picture(said.file, said.picture, audio=audio))
+        from levare.picture import picture
+
+        print(picture(said.file, said.picture, audio=audio))
     return any(f.level == "fail" for f in found)
 
 

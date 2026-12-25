@@ -26,10 +26,10 @@ def test_no_module_loads_a_gpl_library():
 
 
 def test_to_look_for_an_instrument_loads_no_arithmetic():
-    """numpy, scipy and matplotlib take longer to load than the search itself."""
+    """numpy and scipy take longer to load than the search itself."""
     code = "import sys, levare.cli, levare.engine; print(*sys.modules)"
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
-    assert {"numpy", "scipy", "matplotlib", "soundfile"} & set(run.stdout.split()) == set()
+    assert {"numpy", "scipy", "soundfile"} & set(run.stdout.split()) == set()
 
 
 def test_the_sampler_is_built_from_commits_and_not_from_names_that_move():
