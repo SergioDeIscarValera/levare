@@ -1,23 +1,34 @@
 """The desk: levels in LU, sends, buses, ducking and a master that lands on its loudness."""
 
-from concurrent.futures import ThreadPoolExecutor
+from collections import deque
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
-import pyloudnorm
 from scipy import signal
 
-from levare.dynamics import Audio, compressor, limiter
+from levare.dsp import (
+    HANDS,
+    Audio,
+    bent,
+    convolved,
+    silence,
+    sounding,
+    spectra,
+    tops,
+)
+from levare.dynamics import compressor, held, limiter
 from levare.engine import RATE
 from levare.fx import Effect, db, low_cut, run
+from levare.genres import SLOPES
+from levare.loudness import loudness
 from levare.score import Song
 
 REFERENCE = -20.0  # LUFS a channel at level 0 plays at, before the master
-# dB per octave of the spectrum by genre, 100 Hz to 4 kHz (Pestana, Ma and Reiss, AES 135).
-SLOPES = {
-    "electronic": -4.5, "hiphop": -4.9, "pop": -5.7, "rock": -5.9, "rnb": -6.2,
-    "folk": -7.1, "jazz": -7.8,
-}  # fmt: skip
+
+type Curve = Callable[[slice], Audio]  # the gain over some of the samples
+type Taker = Callable[[str, Audio], object]
 
 
 @dataclass
@@ -65,60 +76,76 @@ class Desk:
     master: Master = field(default_factory=Master)
 
 
-def loudness(audio: Audio) -> float:
-    """LUFS of what sounds: the gate leaves the silences out."""
-    if audio.shape[1] < RATE:
-        return -np.inf
-    with np.errstate(divide="ignore"):
-        return float(pyloudnorm.Meter(RATE).integrated_loudness(audio.T))
-
-
 def _panned(audio: Audio, pan: float) -> Audio:
     if not pan:
         return audio
     # A balance would lose one side of a stereo part: the far side folds into the near one.
     angle = abs(pan) * np.pi / 2
     near, far = (1, 0) if pan > 0 else (0, 1)
-    out = np.empty_like(audio)
-    out[near] = audio[near] + audio[far] * np.sin(angle) * 0.7
-    out[far] = audio[far] * np.cos(angle)
+    out = silence(audio)
+    for here in sounding(audio):
+        out[near, here] = audio[near, here] + audio[far, here] * float(np.sin(angle) * 0.7)
+        out[far, here] = audio[far, here] * float(np.cos(angle))
     return out
 
 
-def _curve(points: list[tuple[float, float]], song: Song, size: int) -> Audio:
+def _gain(level: Audio) -> Audio:
+    """Decibels to gain, in single precision: a power of ten is slow in double."""
+    return np.exp((level * (np.log(10) / 20)).astype(np.float32))
+
+
+def _curve(points: list[tuple[float, float]], song: Song) -> Curve:
     times = [song.seconds(beat) for beat, _ in points]
-    return db(np.interp(np.arange(size) / RATE, times, [level for _, level in points]))
+    levels = [level for _, level in points]
+    return lambda here: _gain(np.interp(np.arange(here.start, here.stop) / RATE, times, levels))
 
 
-def _scenes(desk: Desk, song: Song, size: int) -> Audio:
+def _scenes(desk: Desk, song: Song) -> Curve:
     ends = [start for _, start in song.sections[1:]] + [song.end]
     points = []
     for (name, start), end in zip(song.sections, ends, strict=True):
         level = desk.scenes.get(name, 0.0)
         first, last = level if isinstance(level, tuple) else (level, level)
         points += [(start - 0.05 if start else 0, first), (end - 0.1, last)]
-    return _curve(points, song, size)
+    return _curve(points, song)
 
 
-def _ducking(key: Audio, duck: Duck) -> Audio:
-    level = np.abs(key).max(0)
+def _ducking(key: Audio, duck: Duck) -> Curve:
     hop = 64
-    peaks = level[: len(level) // hop * hop].reshape(-1, hop).max(1)
+    peaks = tops(key[:, : key.shape[1] // hop * hop], hop).max(0).astype(np.float64)
     peaks = np.minimum(1, peaks / (np.percentile(peaks[peaks > 1e-4], 90) + 1e-9))
-    fall = np.exp(-hop / RATE / (duck.release / 1000))
-    held = np.empty_like(peaks)
-    now = 0.0
-    for index, peak in enumerate(peaks):
-        now = max(peak, now * fall)
-        held[index] = now
-    smooth = np.interp(np.arange(len(level)), np.arange(len(held)) * hop, held)
-    return db(-duck.depth * smooth)
+    fall = hop / RATE / (duck.release / 1000)
+    level = np.exp(held(np.log(peaks + 1e-30), fall))
+    at = np.arange(len(level)) * hop
+    return lambda here: _gain(-duck.depth * np.interp(np.arange(here.start, here.stop), at, level))
+
+
+def _ridden(audio: Audio, level: float, *curves: Curve) -> Audio:
+    """The audio at a level, under every hand that moves it."""
+    out = silence(audio)
+    for here in sounding(audio):
+        out[:, here] = audio[:, here] * np.float32(level)
+        for curve in curves:
+            out[:, here] *= curve(here)
+    return out
+
+
+def _add(total: Audio, audio: Audio, level: float = 1.0) -> None:
+    for here in sounding(audio):
+        total[:, here] += audio[:, here] * np.float32(level)
 
 
 def bands(audio: Audio) -> tuple[Audio, Audio]:
     """Energy density in dB by third of an octave, 40 Hz to 16 kHz."""
-    freqs, power = signal.welch(audio, RATE, nperseg=16384, axis=1)
-    power = power.mean(0)
+    size = 16384
+    power, count = np.zeros(size // 2 + 1), 0
+    for channel in audio:
+        for rows in spectra(channel, size, flat=True):
+            power += (np.abs(rows) ** 2).sum(0, dtype=np.float64)
+            count += len(rows)
+    # The scale of a density: over the energy of the window, and both halves of the spectrum in one.
+    power *= 2 / (RATE * size * 3 / 8) / max(1, count)
+    freqs = np.arange(size // 2 + 1) * RATE / size
     centres = 1000 * 2 ** (np.arange(-14, 13) / 3)
     found = [
         10
@@ -146,7 +173,7 @@ def _matched(audio: Audio, genre: str, amount: float) -> Audio:
     grid = np.linspace(0, RATE / 2, 2049)
     gains = np.interp(np.log2(np.maximum(grid, 20)), np.log2(centres), gap)
     taps = signal.firwin2(4097, grid, db(gains), fs=RATE)
-    return signal.oaconvolve(audio, taps[None], axes=1)[:, 2048 : 2048 + audio.shape[1]]
+    return convolved(audio, taps, early=2048)
 
 
 def master(audio: Audio, how: Master, song: Song) -> Audio:
@@ -154,18 +181,24 @@ def master(audio: Audio, how: Master, song: Song) -> Audio:
     if how.match:
         audio = _matched(audio, how.genre, how.match)
     if how.fade:
-        start, end = (round(song.seconds(b) * RATE) for b in how.fade)
-        shape = np.interp(np.arange(audio.shape[1]), [start, end], [1, 0])
-        audio = audio * shape**1.7
-    peak = np.abs(audio).max() + 1e-9
-    glued = compressor(audio / peak, RATE, -11, 1.4, 30, 200)
-    if how.drive:
-        # Only the tips bend: a wave at half its height passes almost straight.
-        push = db(how.drive)
-        glued = np.tanh(glued * push) / push
+        ends = [round(song.seconds(beat) * RATE) for beat in how.fade]
+
+        def fade(here: slice) -> Audio:
+            return np.interp(np.arange(here.start, here.stop), ends, [1, 0]) ** 1.7
+
+        audio = _ridden(audio, 1, fade)
+    peak = float(tops(audio, 64).max(initial=0)) + 1e-9
+    glued = compressor(audio, RATE, -11 + 20 * np.log10(peak), 1.4, 30, 200)
+    del audio
+    # Only the tips bend: a wave at half its height passes almost straight.
+    push = float(db(how.drive))
+    for here in sounding(glued):
+        glued[:, here] /= peak
+        if how.drive:
+            glued[:, here] = np.tanh(glued[:, here] * push) / push
     gain = how.lufs - loudness(glued)
     for _ in range(12):
-        out = limiter(_rounded(glued * db(gain), db(how.ceiling)), RATE, how.ceiling - 0.1)
+        out = limiter(_rounded(glued, gain, how.ceiling), RATE, how.ceiling - 0.1)
         miss = how.lufs - loudness(out)
         if abs(miss) < 0.1 or gain > 30:
             break
@@ -174,13 +207,20 @@ def master(audio: Audio, how: Master, song: Song) -> Audio:
     return out
 
 
-def _rounded(audio: Audio, ceiling: float, knee: float = 0.65) -> Audio:
-    """Bends the tips over the knee, so that one drum does not make the limiter duck the band."""
-    high = signal.resample_poly(audio.astype(np.float32), 2, 1, axis=1) / ceiling
-    size = np.abs(high)
-    bent = knee + (1 - knee) * np.tanh((size - knee) / (1 - knee))
-    high = np.where(size > knee, np.sign(high) * bent, high)
-    return signal.resample_poly(high, 1, 2, axis=1)[:, : audio.shape[1]] * ceiling
+def _rounded(audio: Audio, gain: float, ceiling: float, knee: float = 0.65) -> Audio:
+    """Turns it up and bends the tips over the knee, so that one drum does not make the limiter
+    duck the band."""
+    push, top = float(db(gain - ceiling)), float(db(ceiling))
+
+    def curve(wave: Audio) -> Audio:
+        wave = wave * push
+        high = np.flatnonzero(np.abs(wave) > knee)
+        tips = wave[high]
+        size = knee + (1 - knee) * np.tanh((np.abs(tips) - knee) / (1 - knee))
+        wave[high] = np.copysign(size, tips)
+        return wave * top
+
+    return bent(audio, curve)
 
 
 @dataclass
@@ -190,13 +230,37 @@ class Mixed:
     returns: dict[str, Audio]
 
 
-def mixdown(song: Song, desk: Desk, takes: dict[str, Audio]) -> Mixed:
+def _in_turn(
+    pool: ThreadPoolExecutor, work: Callable[[str], Audio], names: Iterable[str]
+) -> Iterator[tuple[str, Audio]]:
+    """What the work makes of each name, in order. Two may wait for a slow one, and no more: each
+    takes memory."""
+    going: deque[tuple[str, Future[Audio]]] = deque()
+    for name in names:
+        going.append((name, pool.submit(work, name)))
+        if len(going) == HANDS + 2:
+            first, made = going.popleft()
+            yield first, made.result()
+    while going:
+        first, made = going.popleft()
+        yield first, made.result()
+
+
+def mixdown(
+    song: Song, desk: Desk, takes: Mapping[str, Audio], taker: Taker | None = None
+) -> Mixed:
+    """Every channel through its effects to the master. With a `taker`, each stem and each return
+    is handed to it when it is done and let go, at its whole length: 20 parts of some minutes do
+    not have to be in memory together."""
     if set(desk.channels) != set(takes):
         raise ValueError(f"tracks and channels differ: {set(desk.channels) ^ set(takes)}")
-    size = next(iter(takes.values())).shape[1]
+    size = getattr(takes, "size", 0) or next(iter(takes.values())).shape[1]
     if unknown := set(desk.scenes) - {name for name, _ in song.sections}:
         raise ValueError(f"no such sections: {unknown}")
-    scene = _scenes(desk, song, size) if desk.scenes else 1.0
+    scenes = [_scenes(desk, song)] if desk.scenes else []
+    push: dict[str, Curve] = {}
+    done: dict[str, Audio] = {}
+    kept: dict[str, Audio] = {}
 
     def strip(name: str) -> Audio:
         channel = desk.channels[name]
@@ -204,44 +268,65 @@ def mixdown(song: Song, desk: Desk, takes: dict[str, Audio]) -> Mixed:
         heard = loudness(audio)
         if not np.isfinite(heard):
             raise ValueError(f"channel {name} came out of its effects silent")
-        audio = audio * db(REFERENCE + channel.level - heard) * scene
-        if channel.ride:
-            audio = audio * _curve(channel.ride, song, size)
-        # In single precision: with twenty parts, the double of this is two gigabytes.
-        return audio.astype(np.float32)
+        rides = [_curve(channel.ride, song)] if channel.ride else []
+        return _ridden(audio, db(REFERENCE + channel.level - heard), *scenes, *rides)
 
-    with ThreadPoolExecutor(6) as pool:
-        ready = dict(zip(desk.channels, pool.map(strip, desk.channels), strict=True))
-    for name, duck in desk.ducks.items():
-        ready[name] = ready[name] * _ducking(ready[duck.by], duck).astype(np.float32)
-    total = np.zeros((2, size))
+    def give(name: str, audio: Audio) -> Audio:
+        if taker:
+            taker(name, audio)
+        else:
+            kept[name] = audio
+        return audio
+
+    def finish(name: str) -> Audio:
+        audio = done.pop(name) if name in done else strip(name)
+        return give(name, _ridden(audio, 1, push[name]) if name in push else audio)
+
+    sent = {name: np.zeros((2, size), np.float32) for name in desk.returns}
+    groups = {c.bus: np.zeros((2, size), np.float32) for c in desk.channels.values()}
+    total = groups.pop("", None)
+    total = np.zeros((2, size), np.float32) if total is None else total
 
     def wet(name: str) -> Audio:
-        sent = np.zeros((2, size))
-        for channel, audio in ready.items():
-            if name in desk.channels[channel].sends:
-                sent += audio * db(desk.channels[channel].sends[name])
-        out = run(sent, desk.returns[name], song)
         # A return is as loud as what was sent to it, so that a send reads in dB for any space.
+        dry = loudness(sent[name])
+        out = run(sent.pop(name), desk.returns[name], song)
         heard = loudness(out)
-        return out * np.float32(db(loudness(sent) - heard)) if np.isfinite(heard) else out
+        level = db(dry - heard) if np.isfinite(heard) else 1.0
+        return give(f"return-{name}", _ridden(out, level))
 
-    with ThreadPoolExecutor(3) as pool:
-        returns = dict(zip(desk.returns, pool.map(wet, desk.returns), strict=True))
-    total = total + sum(returns.values())
-    for bus in {c.bus for c in desk.channels.values()}:
-        parts = (ready[n] for n, c in desk.channels.items() if c.bus == bus)
-        group = sum(parts, start=np.zeros((2, size), np.float32))
-        if bus:
-            group = run(group, desk.buses[bus].fx, song) * db(desk.buses[bus].gain)
-        total += group
-    done = master(total, desk.master, song)
-    end = _last_sound(done)
-    trimmed = ({n: a[:, :end] for n, a in parts.items()} for parts in (ready, returns))
-    return Mixed(done[:, :end], *trimmed)
+    with ThreadPoolExecutor(HANDS) as pool:
+        # The ones that push others down come first, and a push is worked out in its order.
+        keys = {duck.by for duck in desk.ducks.values()}
+        done.update(_in_turn(pool, strip, [name for name in desk.channels if name in keys]))
+        for name, duck in desk.ducks.items():
+            push[name] = _ducking(done[duck.by], duck)
+            if name in done:
+                done[name] = _ridden(done[name], 1, push.pop(name))
+        order = sorted(desk.channels, key=lambda name: name not in keys)
+        for name, audio in _in_turn(pool, finish, order):
+            channel = desk.channels[name]
+            _add(groups[channel.bus] if channel.bus else total, audio)
+            for where, level in channel.sends.items():
+                if where in sent:
+                    _add(sent[where], audio, db(level))
+        for _, audio in _in_turn(pool, wet, desk.returns):
+            _add(total, audio)
+    del audio
+    for bus in sorted(groups):
+        _add(total, run(groups.pop(bus), desk.buses[bus].fx, song), db(desk.buses[bus].gain))
+    made = master(total, desk.master, song)
+    end = _last_sound(made)
+    stems = {name: kept[name][:, :end] for name in desk.channels if name in kept}
+    returns = {n: kept[f"return-{n}"][:, :end] for n in desk.returns if f"return-{n}" in kept}
+    return Mixed(made[:, :end], stems, returns)
 
 
 def _last_sound(audio: Audio, floor: float = -66.0, rest: float = 0.4) -> int:
     """Where to cut: `rest` seconds after the last sample over `floor` dBFS."""
-    loud = np.flatnonzero(np.abs(audio).max(0) > db(floor))
-    return min(audio.shape[1], int(loud[-1]) + round(rest * RATE)) if len(loud) else audio.shape[1]
+    size = audio.shape[1]
+    for here in reversed(list(sounding(audio))):
+        loud = np.flatnonzero(np.abs(audio[:, here]).max(0) > db(floor))
+        if len(loud):
+            return min(size, here.start + int(loud[-1]) + round(rest * RATE))
+    return size

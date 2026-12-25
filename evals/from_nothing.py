@@ -20,7 +20,9 @@ song = Song("From Nothing", 90, "C major")
 song.form(("all", 4))
 piano = song.track("piano", Sfz("salamander"))
 piano.line(0, "C4:1 E4:1! G4:1 C5:1 | A4:2 F4:2 | G4:1 E4:1 D4:2 | C4:4")
-song.track("pad", Surge("MKS-70 Warm Pad")).note(0, ["C3", "G3"], 16, 70)
+song.track("pad", Surge("MKS-70 Warm Pad", set=(("a_filter_1_cutoff", 0.6),))).note(
+    0, ["C3", "G3"], 16, 70
+)
 desk = Desk(
     channels={"piano": Channel(-4, sends={"tank": -14}), "pad": Channel(-12)},
     returns={"tank": [fx.space("spring")]},

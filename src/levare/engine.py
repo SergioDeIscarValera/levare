@@ -7,21 +7,22 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import mido
-import numpy as np
-import soundfile
 
-from levare.dynamics import Audio
 from levare.errors import LevareError
 from levare.score import Song, Track
 from levare.sfz import inspect, ranges
 from levare.sounds import HOME, ROOT, Say
+
+if TYPE_CHECKING:  # to name an instrument takes no arithmetic, and numpy is slow to load
+    from levare.dsp import Audio
 
 RATE = 48_000
 SOUNDS = HOME
@@ -29,8 +30,8 @@ SFIZZ = ROOT / "bin" / "sfizz_render"
 SURGE = ROOT / "surge" / "lib" / "vst3" / "Surge XT.vst3"
 PATCHES = ROOT / "surge" / "share" / "surge-xt"
 CACHE = Path.home() / ".cache" / "levare" / "takes"
-CACHE_BYTES = 6 << 30
-WORKERS = int(os.environ.get("LEVARE_WORKERS", "6"))
+CACHE_BYTES = 3 << 30
+WORKERS = int(os.environ.get("LEVARE_WORKERS", min(5, os.cpu_count() or 1)))
 VERSION = "2"
 CATALOGUE = ROOT / "catalogue.json"
 LEAD_IN = 0.15  # seconds of room before the first beat, so that a slow attack can start early
@@ -74,7 +75,13 @@ type Instrument = Sfz | Surge
 @lru_cache(maxsize=4)
 def instruments(root: Path, suffix: str) -> dict[Path, str]:
     """What can be played, by path. An SFZ that another includes is a part, not an instrument."""
-    paths = {p: str(p.relative_to(root)) for p in sorted(root.rglob(f"*{suffix}"))}
+    paths = {
+        Path(folder, name): os.path.relpath(os.path.join(folder, name), root)  # noqa: PTH118
+        for folder, _, names in os.walk(root)
+        for name in names
+        if name.endswith(suffix)
+    }
+    paths = dict(sorted(paths.items()))
     if suffix != ".sfz":
         return paths
     parts = set()
@@ -122,25 +129,24 @@ def _played(
 
 
 def _sfizz(path: Path, midi: bytes, out: Path) -> None:
-    with tempfile.TemporaryDirectory(dir=CACHE) as folder:
-        score = Path(folder) / "take.mid"
-        score.write_bytes(midi)
-        run = _played(
-            [
-                *(SFIZZ, "--sfz", path, "--midi", score, "--wav", out, "--float"),
-                *("-s", str(RATE), "-q", "3", "-p", "256"),
-            ]
-        )
+    score = out.with_suffix(".mid")
+    score.write_bytes(midi)
+    run = _played(
+        [
+            *(SFIZZ, "--sfz", path, "--midi", score, "--wav", out, "--float"),
+            *("-s", str(RATE), "-q", "3", "-p", "256"),
+        ]
+    )
     if run.returncode or not out.exists():
         raise RenderError(f"sfizz failed on {path.name}: {(run.stderr or run.stdout)[-400:]}")
 
 
-def _surge(jobs: list[tuple[Surge, bytes, float, Path]]) -> None:
+def _surge(kind: Surge, midi: bytes, length: float, out: Path) -> None:
     """In a process of its own: a plugin that crashes takes its take with it and nothing else."""
-    asked = [
-        {"patch": str(i.path), "set": i.set, "midi": m.hex(), "length": length, "out": str(out)}
-        for i, m, length, out in jobs
-    ]
+    asked = {
+        **{"patch": str(kind.path), "set": kind.set, "midi": midi.hex(), "length": length},
+        **{"out": str(out), "home": str(ROOT / "surge" / "home")},
+    }
     run = _played([sys.executable, "-m", "levare.surge", SURGE, str(RATE)], json.dumps(asked))
     if "No module named 'pedalboard'" in run.stderr:
         raise RenderError("synths need the `synths` extra of levare: see its README")
@@ -148,12 +154,33 @@ def _surge(jobs: list[tuple[Surge, bytes, float, Path]]) -> None:
         raise RenderError(f"Surge failed: {run.stderr.strip()[-600:]}")
 
 
-def _prune() -> None:
+def _take(kind: Instrument, midi: bytes, length: float, kept: Path, folder: Path) -> None:
+    """Plays a take and keeps it, unless nothing sounds in it."""
+    import soundfile
+
+    fresh = folder / kept.name
+    if isinstance(kind, Surge):
+        _surge(kind, midi, length, fresh)
+    else:
+        _sfizz(kind.path, midi, fresh)
+    with soundfile.SoundFile(fresh) as take:
+        if take.samplerate != RATE:
+            raise RenderError(f"it came out at {take.samplerate} Hz")
+        if max(abs(block).max() for block in take.blocks(1 << 16, dtype="float32")) < 1e-4:
+            raise RenderError(f"{kind.name} is silent")
+    # Most of a take is silence, and written as a hole it takes no room on the disk.
+    whole = fresh.with_suffix(".whole")
+    subprocess.run(["cp", "--sparse=always", fresh, whole], check=True)
+    whole.rename(kept)
+
+
+def _prune(needed: set[Path]) -> None:
+    """Lets go of the oldest takes over the limit, and of none that is about to be read."""
     takes = sorted(CACHE.glob("*.wav"), key=lambda p: p.stat().st_mtime, reverse=True)
     total = 0
     for take in takes:
-        total += take.stat().st_size
-        if total > CACHE_BYTES:
+        total += take.stat().st_blocks * 512
+        if total > CACHE_BYTES and take not in needed:
             take.unlink()
 
 
@@ -187,8 +214,40 @@ def unplayable(track: Track, shift: int) -> list[int]:
     return sorted({n.pitch for n in track.notes if n.pitch + shift not in keys})
 
 
-def render(song: Song, say: Say = print, raw: bool = False) -> dict[str, Audio]:
-    """Every track as stereo float audio of one length, tail included."""
+class Takes(Mapping[str, "Audio"]):
+    """Every track as stereo audio of one length, tail included. Each is read from the disk when
+    it is asked for: a long piece of many parts would not fit in memory whole."""
+
+    def __init__(self, paths: dict[str, Path], size: int) -> None:
+        self.paths, self.size = paths, size
+
+    def __getitem__(self, name: str) -> "Audio":
+        import numpy as np
+        import soundfile
+
+        audio = np.zeros((2, self.size), np.float32)
+        with soundfile.SoundFile(self.paths[name]) as take:
+            at = 0
+            take.seek(round(LEAD_IN * RATE))
+            for block in take.blocks(1 << 15, dtype="float32", always_2d=True):
+                here = audio[:, at : at + len(block)]
+                # What is never written takes no memory.
+                if block.any():
+                    here[:] = block[: here.shape[1]].T
+                at += len(block)
+        return audio
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.paths)
+
+    def __len__(self) -> int:
+        return len(self.paths)
+
+
+def render(song: Song, say: Say = print, raw: bool = False) -> Takes:
+    """Plays what is not kept from before, and hands over every track."""
+    import soundfile
+
     CACHE.mkdir(parents=True, exist_ok=True)
     jobs = {}
     for name, track in song.tracks.items():
@@ -222,41 +281,25 @@ def render(song: Song, say: Say = print, raw: bool = False) -> dict[str, Audio]:
     say(f"[render] {len(jobs) - len(fresh)} takes kept, {len(fresh)} to play")
     if fresh:
         with ThreadPoolExecutor(WORKERS) as pool, tempfile.TemporaryDirectory(dir=CACHE) as folder:
-            parts = {name: Path(folder) / f"{index}.wav" for index, name in enumerate(fresh)}
-            synths = {
-                n: j for n, j in ((n, j[0]) for n, j in fresh.items()) if isinstance(j, Surge)
-            }
+            # The longest scores first, so that none is left playing alone at the end.
+            order = sorted(fresh, key=lambda name: -len(fresh[name][1]))
+            # Two tracks may be the same take, and each is played in a folder of its own.
             tasks = {}
-            for name in set(fresh) - set(synths):
-                kind, midi, _, _ = fresh[name]
-                tasks[pool.submit(_sfizz, kind.path, midi, parts[name])] = [name]
-            for turn in range(min(2, len(synths))):
-                mine = list(synths)[turn::2]
-                batch = [(synths[name], *fresh[name][1:3], parts[name]) for name in mine]
-                tasks[pool.submit(_surge, batch)] = mine
+            for index, name in enumerate(order):
+                place = Path(folder) / str(index)
+                place.mkdir()
+                tasks[pool.submit(_take, *fresh[name], place)] = name
             for task in as_completed(tasks):
                 try:
                     task.result()
                 except RenderError as error:
-                    raise RenderError(f"{', '.join(tasks[task])}: {error}") from None
-                for name in tasks[task]:
-                    parts[name].rename(fresh[name][3])
-                    say(f"[render] {name}")
-    takes: dict[str, Audio] = {}
-    for name, job in jobs.items():
-        os.utime(job[3])
-        audio, rate = soundfile.read(job[3], dtype="float32", always_2d=True)
-        if rate != RATE:
-            raise RenderError(f"track {name} came out at {rate} Hz")
-        audio = audio[round(LEAD_IN * RATE) :]
-        audio = audio.T if audio.shape[1] == 2 else np.repeat(audio.T, 2, axis=0)
-        if np.abs(audio).max(initial=0) < 1e-4:
-            job[3].unlink()
-            raise RenderError(f"track {name} is silent: {job[0].name}")
-        takes[name] = audio
-    size = max(a.shape[1] for a in takes.values())
+                    pool.shutdown(cancel_futures=True)
+                    raise RenderError(f"track {tasks[task]}: {error}") from None
+                say(f"[render] {tasks[task]}")
+    paths = {name: job[3] for name, job in jobs.items()}
+    for path in paths.values():
+        os.utime(path)
+    size = max(soundfile.info(path).frames for path in paths.values()) - round(LEAD_IN * RATE)
     size = min(size, round((song.seconds(song.end) + 8) * RATE)) if song.end else size
-    _prune()
-    return {
-        n: np.pad(a, ((0, 0), (0, max(0, size - a.shape[1]))))[:, :size] for n, a in takes.items()
-    }
+    _prune(set(paths.values()))
+    return Takes(paths, size)

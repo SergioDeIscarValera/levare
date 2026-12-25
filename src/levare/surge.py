@@ -1,7 +1,8 @@
-"""Plays Surge XT takes from a JSON list on stdin: python -m levare.surge PLUGIN RATE"""
+"""Plays one Surge XT take, asked for in JSON on stdin: python -m levare.surge PLUGIN RATE"""
 
 import io
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,7 @@ import mido
 import soundfile
 
 JUCE = ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+"
+DEFAULTS = '<?xml version="1.0" encoding="UTF-8"?>\n<defaults version="1"></defaults>\n'
 
 
 def juce64(data: bytes) -> str:
@@ -33,13 +35,41 @@ def state(patch: bytes) -> bytes:
     return b"VC2!" + len(body).to_bytes(4, "little") + body + b"\0"
 
 
+def private_home(folder: Path) -> Path:
+    """A home for Surge alone. In that of a person it leaves a folder among the documents, and reads
+    its three thousand patches before the first note; a patch brings all that it needs by itself.
+    """
+    defaults = folder / "Documents" / "Surge XT" / "SurgeXTUserDefaults.xml"
+    if not defaults.exists():
+        defaults.parent.mkdir(parents=True, exist_ok=True)
+        # Without its settings it asks the disk for them half a million times.
+        defaults.write_text(DEFAULTS)
+    return folder
+
+
+def load(plugin: str) -> Any:
+    import pedalboard
+
+    # It would write down what each parameter says at each of its thousand steps: three seconds.
+    pedalboard.ExternalPlugin._get_parameters = lambda self: {}
+    return pedalboard.VST3Plugin(plugin)
+
+
+def turn(plugin: Any, wanted: list[tuple[str, float]]) -> None:
+    from pedalboard._pedalboard import to_python_parameter_name
+
+    known = {to_python_parameter_name(p): p for p in plugin._parameters}
+    for name, value in wanted:
+        if name not in known:
+            near = [p for p in known if p and name.split("_")[-1] in p][:12]
+            raise SystemExit(f"Surge has no parameter {name}; near it: {near}")
+        known[name].raw_value = value
+
+
 def play(plugin: Any, job: dict[str, Any], rate: int) -> None:
     plugin.raw_state = state(Path(job["patch"]).read_bytes())
-    for name, value in job["set"]:
-        if name not in plugin.parameters:
-            near = [p for p in plugin.parameters if name.split("_")[-1] in p][:12]
-            raise SystemExit(f"Surge has no parameter {name}; near it: {near}")
-        plugin.parameters[name].raw_value = value
+    if job["set"]:
+        turn(plugin, job["set"])
     messages, now = [], 0.0
     for message in mido.MidiFile(file=io.BytesIO(bytes.fromhex(job["midi"]))):
         now += message.time
@@ -52,8 +82,6 @@ def play(plugin: Any, job: dict[str, Any], rate: int) -> None:
 
 
 if __name__ == "__main__":
-    import pedalboard
-
-    surge = pedalboard.load_plugin(sys.argv[1])
-    for each in json.load(sys.stdin):
-        play(surge, each, int(sys.argv[2]))
+    asked = json.load(sys.stdin)
+    os.environ["HOME"] = str(private_home(Path(asked["home"])))
+    play(load(sys.argv[1]), asked, int(sys.argv[2]))

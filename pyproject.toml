@@ -14,7 +14,6 @@ dependencies = [
     "ninja>=1.11",
     "numpy>=2.1",
     "py7zr>=1.0",
-    "pyloudnorm>=0.2",
     "scipy>=1.14",
     "soundfile>=0.13",
 ]
@@ -63,7 +62,7 @@ strict = true
 warn_return_any = false
 
 [[tool.mypy.overrides]]
-module = ["mido", "pyloudnorm", "scipy.*", "scipy", "soundfile"]
+module = ["mido", "scipy.*", "scipy", "soundfile"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

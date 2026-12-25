@@ -8,7 +8,6 @@ import stat
 import subprocess
 import tempfile
 import time
-import urllib.request
 import zipfile
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -66,6 +65,8 @@ def un7z(archive: Path, root: Path) -> None:
 
 
 def download(url: str, target: Path, say: Say) -> str:
+    import urllib.request
+
     digest = hashlib.sha256()
     # The addresses are the ones of the manifest, and a test holds them to https.
     request = urllib.request.Request(url, headers={"User-Agent": "curl/8"})  # noqa: S310
