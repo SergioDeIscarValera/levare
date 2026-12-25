@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.4.0 (2026-12-25)
+
 - **`breathe(song, "lead")`** plays a flat line as people do. It finds the phrases and moves the strength of each note, how long it is held, how late it falls in jazz and, with `shakes=True`, its vibrato. The numbers were measured on 500,000 notes of jazz soloists and pop melodies.
 - **Hairpins on what is held**: `fx.swell((beat, dB), ...)` for strings, brass and pads. The highs grow a little more than the rest, as they do in the samples when somebody plays harder.
 - **Time that gives**: `song.ritard`, `song.hold` for a fermata and `song.sway` for rubato, over whatever tempo map is there. `swinging(bpm)` is the swing of a jazz soloist.
