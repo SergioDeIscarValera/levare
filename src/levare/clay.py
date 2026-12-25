@@ -31,7 +31,7 @@ from levare.laws import (
     degree,
     undegree,
 )
-from levare.score import CHORDS, NAMES, STEPS, pitch
+from levare.score import CHORDS, NAMES, STEPS, parted, pitch
 from levare.taste import Key
 
 MEMBERS = {"1": (0,), "3": (3, 4, 2, 5), "5": (7, 6, 8), "7": (10, 11, 9)}
@@ -228,11 +228,8 @@ def changes(chords: str, beats: float = 4) -> list[tuple[float, str]]:
 
 
 def root(chord: str) -> tuple[int, str]:
-    body = chord.partition("/")[0]
-    size = 2 if body[1:2] in ("#", "b") else 1
-    if body[:1].lower() not in STEPS or not body or body[size:] not in CHORDS:
-        raise ValueError(f"not a chord: {chord!r}. The kinds are {', '.join(CHORDS)}")
-    return classes(body[:size]), body[size:]
+    name, kind = parted(chord)
+    return classes(name), kind
 
 
 def _words(text: str, upbeat: float) -> list[Word]:
