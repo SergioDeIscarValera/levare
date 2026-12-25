@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.2.2 (2026-12-25)
+
+- The picture is drawn by Levare itself, in a quarter of the time. Matplotlib and the eight libraries that came with it are gone, and with them Pillow and its CVE-2026-137940, which had no fixed version. Levare never ran the code at fault.
+- In the picture, loudness has a strip and a scale of its own under the waveform.
+
 ## 0.2.1 (2026-12-25)
 
 - A command whose output is cut, as in `levare find sax | head`, ends in silence and not with a trace.

@@ -11,7 +11,7 @@ import numpy as np
 import soundfile
 from scipy import signal
 
-from levare.dsp import Audio, filtered, middle, spectra, tops
+from levare.dsp import Audio, filtered, middle, spectra
 from levare.engine import RATE
 from levare.errors import LevareError
 from levare.genres import SLOPES
@@ -226,56 +226,4 @@ def score_findings(song: Song) -> list[Finding]:
         speeds = {n.velocity for n in track.notes}
         if len(track.notes) > 16 and len(speeds) < 4:
             out.append(Finding("warn", "touch", f"{name} plays at {len(speeds)} strengths only"))
-    return out
-
-
-def picture(path: Path, out: Path, song: Song | None = None, audio: Audio | None = None) -> Path:
-    """One image to read a piece by: waveform and loudness, spectrogram, form and tone."""
-    from matplotlib.figure import Figure
-
-    audio = load(path) if audio is None else audio
-    figure = Figure(figsize=(15, 10))
-    grid = figure.add_gridspec(3, 3, height_ratios=[1, 1.6, 1.8], hspace=0.18, wspace=0.12)
-    figure.subplots_adjust(left=0.04, right=0.96, top=0.97, bottom=0.03)
-    top, below = figure.add_subplot(grid[0, :]), figure.add_subplot(grid[1, :])
-    form, tone = figure.add_subplot(grid[2, 0]), figure.add_subplot(grid[2, 1:])
-    seconds, mono = audio.shape[1] / RATE, middle(audio)
-    wave = tops(mono, max(1, len(mono) // 2000))
-    top.fill_between(np.linspace(0, seconds, len(wave)), wave, -wave, color="0.75")
-    top.set(xlim=(0, seconds), title="waveform, and short-term LUFS in red")
-    times, levels = short_term(audio)
-    top.twinx().plot(times, np.maximum(levels, -45), color="crimson")
-    freqs = np.fft.rfftfreq(WINDOW, 1 / RATE)
-    # A row of the picture for each step of pitch, and a sum for each of the twelve notes.
-    rows = np.searchsorted(freqs, np.geomspace(30, 16000, 256))
-    heard = np.flatnonzero((freqs > 80) & (freqs < 4000))
-    notes = np.zeros((len(heard), 12), np.float32)
-    notes[np.arange(len(heard)), np.round(12 * np.log2(freqs[heard] / 440)).astype(int) % 12] = 1
-    power, sums = [], []
-    for spectrum in spectra(mono, WINDOW, around=True):
-        level = np.abs(spectrum) * (2 / WINDOW)
-        power.append(level[:, rows])
-        sums.append(level[:, heard] @ notes)
-    height = (float(np.log10(30)), float(np.log10(16000)))
-    shown = np.clip(20 * np.log10(np.concatenate(power).T + 1e-7), -100, -25)
-    below.imshow(shown, cmap="magma", aspect="auto", origin="lower", extent=(0, seconds, *height))
-    below.set(title="spectrogram", yticks=[2, 3, 4], yticklabels=["100 Hz", "1 kHz", "10 kHz"])
-    for name, at in [(n, song.seconds(b)) for n, b in song.sections] if song else []:
-        for axis in (top, below):
-            axis.axvline(at, color="tab:blue", lw=1)
-        top.text(at, 0.98, " " + name, transform=top.get_xaxis_transform(), va="top")
-    hop = max(1, round(2 * RATE / WINDOW))
-    chroma = np.concatenate(sums).T
-    chroma = chroma[:, : chroma.shape[1] // hop * hop].reshape(12, -1, hop).mean(2)
-    chroma /= np.linalg.norm(chroma, axis=0) + 1e-9
-    form.imshow(chroma.T @ chroma, origin="lower", extent=(0, seconds, 0, seconds), vmin=0.5)
-    form.set_title("form: stripes off the diagonal are returns")
-    centres, tones = bands(audio)
-    tone.semilogx(centres, tones - tones.mean(), "k", lw=2, label="this piece")
-    for genre in ("electronic", "rock", "jazz"):
-        line = target(centres, genre)
-        tone.semilogx(centres, line - line.mean(), "--", label=genre)
-    tone.legend()
-    tone.set_title("spectrum against genres")
-    figure.savefig(out, dpi=80)
     return out

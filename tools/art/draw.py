@@ -18,8 +18,8 @@ from types import ModuleType
 
 import numpy as np
 import soundfile
-from fontTools import subset  # type: ignore[import-untyped]
-from fontTools.ttLib import TTFont  # type: ignore[import-untyped]
+from fontTools import subset
+from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs" / "readme"

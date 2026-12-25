@@ -13,7 +13,9 @@ This repository holds code, text and two scores. It holds no sample, no impulse 
 
 Levare does not include or link any of them. If you distribute a bundle that carries Surge XT or pedalboard, the GPL applies to that bundle.
 
-Python libraries: NumPy, SciPy, soundfile, Matplotlib, mido (permissive licences) and py7zr (LGPL-2.1).
+Python libraries: NumPy, SciPy, soundfile, mido (permissive licences) and py7zr (LGPL-2.1).
+
+The letters of the pictures are drawn from [Inter](https://github.com/rsms/inter) (OFL-1.1), and their colours are the `magma` map of Matplotlib (CC0).
 
 ## Sounds
 
