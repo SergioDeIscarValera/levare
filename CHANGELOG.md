@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **`breathe(song, "lead")`** plays a flat line as people do. It finds the phrases and moves the strength of each note, how long it is held, how late it falls in jazz and, with `shakes=True`, its vibrato. The numbers were measured on 500,000 notes of jazz soloists and pop melodies.
+- **Hairpins on what is held**: `fx.swell((beat, dB), ...)` for strings, brass and pads. The highs grow a little more than the rest, as they do in the samples when somebody plays harder.
+- **Time that gives**: `song.ritard`, `song.hold` for a fermata and `song.sway` for rubato, over whatever tempo map is there. `swinging(bpm)` is the swing of a jazz soloist.
+
 ## 0.3.0 (2026-12-25)
 
 - **Melodies with holes.** `mould("E4:1.5 _:.5 _ _ | _:3", chords=...)` finds the notes that obey your laws: a bar that echoes another, one peak and where, no wild leaps, a canon with itself. The solver is exact: it says how many lines obey and, when none does, the fewest wishes that cannot live together. `again()` fits a tune to other chords with as few new notes as can be.

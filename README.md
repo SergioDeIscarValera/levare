@@ -28,11 +28,12 @@ https://github.com/user-attachments/assets/70e4a8f9-fd05-4ad9-86a4-8e1299870b3c
 
 ## What you get
 
-- **A score that reads like one.** `lead.line(at["theme"], "E4:1.5! G4:.5 B4:1~ A4:1")`: sections by name, chords by name, voicings that move as little as they can, swing, accents, ghost notes, bends, tempo maps.
+- **A score that reads like one.** `lead.line(at["theme"], "E4:1.5! G4:.5 B4:1~ A4:1")`: sections by name, chords by name, voicings that move as little as they can, swing, accents, ghost notes, bends, fermatas, rubato.
 - **Melodies with holes in them.** Write the rhythm, the chords and the laws, `"E4:1.5 _:.5 _ _ | _:3"`, and an exact solver finds the notes: one line out of every line that obeys, with how many there were. It writes canons, answers and mirrors, finds chords under a tune, leads four voices without a parallel fifth, and when something cannot be it says which two of your wishes clash. Its taste was learnt from 550,000 notes of real tunes.
 - **Music that can be felt as text.** `levare feel` reads a score in under a second and gives each bar a digit for its tension, its roughness, its surprise. An agent sees the shape of a piece before a note is played, and changes it.
 - **Real players.** 15 libraries of recorded instruments: a grand piano with 16 strengths, a Rhodes, drum kits, basses, guitars, a sax, an orchestra, percussion of the world. And 3,000 patches of the Surge XT synth.
 - **Tuned before it plays.** Free libraries disagree about octaves, and slow attacks come in late. Levare auditions each instrument once, measures both and corrects them. In the reference piece every note that can be heard alone, 733 of them in six parts, is at its written pitch.
+- **Lines that breathe.** `breathe(song, "lead")` plays a flat line as people do: where the phrase grows, which notes lean, what is let go, how late it falls, when it starts to shake. It was measured on 500,000 notes that somebody played, and it finds the phrases by itself.
 - **Human drummers.** 1,150 performances of the Groove MIDI Dataset, laid on any kit.
 - **A desk, not a pile of files.** Levels in loudness units, sends, buses, ducking, a dynamic for each section, a guitar amplifier, tape, echoes in time, real rooms and a spring tank worked out from its physics. The master reaches its loudness under a true-peak ceiling.
 - **An ear.** `levare check` measures loudness, true peak, dynamics, tone against its genre, phase, mono, clicks and the ending of any audio file, and draws a picture an agent can read.

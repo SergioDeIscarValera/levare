@@ -11,6 +11,7 @@ Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers. Velocity 1 to 127.
 - `t.strum(beat, notes, beats, velocity, ms=16, up=False)`
 - `t.bend((beat, semitones), ...)` within 2; `t.control(cc, (beat, value), ...)`; both are curves
 - `t.copy(start, end, to)` brings a passage back
+- Time that gives, once the form is there: `song.ritard(start, end, to=0.6)` ends a piece, `song.hold(beat, beats=1, times=2)` is a fermata, `song.sway(start, end, every=16, much=0.06)` is rubato, a phrase at a time. No drum loop under them
 - `chord("F#m7b5", octave)`, `voiced("Am9", near, low, high)`: near is the last voicing
 
 Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.laws`, `levare.harmony`): [clay.md](clay.md).
@@ -24,6 +25,11 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 - `d.hit("crash", beat, velocity)`
 - `grooves("funk", 90, 110)` lists human performances; `d.groove(row["midi_filename"], at, beats, start=0, gain=1)`
 
+## Breath (`levare.breath`)
+- `breathe(song, "lead", "oboe", style="song" or "jazz", much=1, shakes=False)`: plays those tracks as people do, once, after their last note is written and before `produce`. It finds the phrases and moves the strength of each note, how long it is held and, in jazz, how late it falls. Your accents stay. `much` 0 is as written, 1 a player, 2 a ham. `shakes=True` adds vibrato to long notes: for synths and samples that hold still, one note at a time
+- `swinging(bpm)`: the `swing=` of a jazz soloist at that tempo
+- One line to a track: a left hand in the same track as the tune hides its phrases
+
 ## Desk (`levare.mix`)
 - `Channel(level, pan, [fx], {"return": dB}, bus, ride=[(beat, dB), ...])`
 - `Desk(channels, returns={"hall": [fx.space(...)]}, buses={"drums": Bus([fx])}, ducks={"bass": Duck("kick", 3)}, scenes={"verse": -2, "build": (-8, -1)}, master=Master(lufs, genre=, match=, drive=, fade=(beat, beat)))`
@@ -32,9 +38,9 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 ## Effects (`levare.fx`)
 Each one goes in the list of a channel, a bus, a return or the master.
 
-`low_cut(hz) high_cut(hz) bell(hz, dB, q) shelf_low(hz, dB) shelf_high(hz, dB) compress(threshold, ratio, attack, release) saturate(drive, mix) amp(drive, bright, cab) cabinet(name) tremolo(per_beat, depth) double(ms, cents) chorus(hz, ms, mix) width(amount, mono_below) sweep((beat, hz), ..., resonance, high=False) echo(beats, feedback) space(name, predelay, low, high, decay)`
+`low_cut(hz) high_cut(hz) bell(hz, dB, q) shelf_low(hz, dB) shelf_high(hz, dB) compress(threshold, ratio, attack, release) saturate(drive, mix) amp(drive, bright, cab) cabinet(name) tremolo(per_beat, depth) double(ms, cents) chorus(hz, ms, mix) width(amount, mono_below) sweep((beat, hz), ..., resonance, high=False) swell((beat, dB), ..., bright=0.15) echo(beats, feedback) space(name, predelay, low, high, decay)`
 
-`echo` and `space` are wet only: use them in returns. Any function of `(audio, song)` that returns the audio, an array of 2 by samples at 48 kHz, fits in the same lists.
+`swell` is a hairpin on notes that are already held: strings, brass, pads. The highs grow a little more, as when somebody plays harder: `bright=0.3` for brass. `echo` and `space` are wet only: use them in returns. Any function of `(audio, song)` that returns the audio, an array of 2 by samples at 48 kHz, fits in the same lists.
 
 ## Produce (`levare.session`)
 `produce(song, desk, folder, lead="name" or ("name", ...))` leaves in the folder the WAV (24 bit), the MP3, the PNG, `stems/`, `midi/` and `credits.txt`.

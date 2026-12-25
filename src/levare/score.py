@@ -4,7 +4,7 @@ import bisect
 import io
 import itertools
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 import mido
@@ -202,6 +202,45 @@ class Song:
             at += bars * self.beats_per_bar
         self.end = at
         return dict(self.sections)
+
+    def pace(self, beat: float) -> float:
+        """The tempo at a beat."""
+        now = self.bpm
+        for at, bpm in sorted(self.tempo):
+            if at > beat + 1e-6:
+                break
+            now = bpm
+        return now
+
+    def ritard(self, start: float, end: float, to: float = 0.6) -> None:
+        """Slows down to `to` of the tempo, the way a runner comes to a stop, which is how players
+        end a piece. After `end` the tempo is the one before."""
+        # Friberg and Sundberg, 1999: the speed falls with the cube root of the way that is left.
+        self._bent(start, end, lambda x: (1 + (to**3 - 1) * x) ** (1 / 3))
+
+    def hold(self, beat: float, beats: float = 1, times: float = 2) -> None:
+        """A fermata: those beats last so many times as long."""
+        self._bent(beat, beat + beats, lambda x: 1 / times)
+
+    def sway(self, start: float, end: float, every: float = 16, much: float = 0.06) -> None:
+        """Rubato: each phrase of `every` beats leaves slowly, runs in the middle and settles."""
+        at = start
+        while at < end - 1e-6:
+            # An arch over a mean of nothing, so that the piece lasts as long as before.
+            self._bent(at, min(at + every, end), lambda x: 1 + much * (6 * x * (1 - x) - 1))
+            at += every
+
+    def _bent(self, start: float, end: float, turn: Callable[[float], float]) -> None:
+        after = self.pace(end)
+        many = max(1, round((end - start) * 4))
+        beats = [start + (end - start) * i / many for i in range(many)]
+        beats = sorted({*beats, *(at for at, _ in self.tempo if start < at < end)})
+        steps = [
+            (at, self.pace(at) * turn(((at + then) / 2 - start) / (end - start)))
+            for at, then in zip(beats, [*beats[1:], end], strict=True)
+        ]
+        self.tempo = [t for t in sorted(self.tempo) if not start - 1e-6 <= t[0] <= end + 1e-6]
+        self.tempo += [*steps, (end, after)]
 
     def seconds(self, beat: float) -> float:
         steps = sorted(self.tempo)
