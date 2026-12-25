@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import soundfile
 
-from levare import atlas, ear, feel
+from levare import atlas, balance, ear, feel
 from levare.dsp import BLOCK, Audio
 from levare.engine import RATE, Sfz, facts, render, unplayable
 from levare.hear import followed
@@ -119,14 +119,18 @@ def produce(
     last = max(note.start for track in song.tracks.values() for note in track.notes)
     shelf = Stems(folder / "stems", round(song.seconds(last) * RATE)) if stems else None
     heard: dict[str, Audio] = {}
+    stirs: dict[str, Audio] = {}
 
     def taker(part: str, audio: Audio) -> None:
         if shelf:
             shelf.take(part, audio)
+        if part in desk.channels:
+            stirs[part] = balance.excites(audio)
         if lead and part in desk.channels:
             heard[part] = ear.presence(audio)
 
-    how, master = desk.master, mixdown(song, desk, takes, taker).master
+    mixed = mixdown(song, desk, takes, taker)
+    how, master = desk.master, mixed.master
     print(f"[mix] played in {played - begun:.0f} s, mixed in {time.monotonic() - played:.0f} s")
     name = "".join(c if c.isalnum() else "-" for c in song.title.lower()).strip("-")
     path = folder / f"{name}.wav"
@@ -145,11 +149,14 @@ def produce(
         for work in waiting:
             work.result()
         found = ear.score_findings(song) + measured.result()
+    wrong = balance.complaints(song, stirs, mixed.balance)
+    found += [ear.Finding("warn", "balance", said) for said in wrong]
     _say(found)
     rows = feel.strips(song, lead, master)
     if tune := [note for part in feel.leads(lead) for note in song.tracks[part].notes]:
         rows["clear"] = followed(song, tune, master)
     print(feel.told(song, rows))
+    print("\n" + balance.told(song, stirs, mixed.balance), end="\n\n")
     print("[form]", "  ".join(f"{n} {level}" for n, level in ear.compare_sections(master, song)))
     for part in feel.leads(lead):
         covers = [f"{n} {share}%" for n, share in ear.masking(heard, part)[:5]]

@@ -31,6 +31,7 @@ https://github.com/user-attachments/assets/70e4a8f9-fd05-4ad9-86a4-8e1299870b3c
 - **A score that reads like one.** `lead.line(at["theme"], "E4:1.5! G4:.5 B4:1~ A4:1")`: sections by name, chords by name, voicings that move as little as they can, swing, accents, ghost notes, bends, fermatas, rubato.
 - **Melodies with holes in them.** Write the rhythm, the chords and the laws, `"E4:1.5 _:.5 _ _ | _:3"`, and an exact solver finds the notes: one line out of every line that obeys, with how many there were. It writes canons, answers and mirrors, finds chords under a tune, leads four voices without a parallel fifth, and when something cannot be it says which two of your wishes clash. Its taste was learnt from 550,000 notes of real tunes.
 - **Music that can be felt as text.** `levare feel` reads a score in under a second and gives each bar a digit for its tension, its roughness, its surprise. An agent sees the shape of a piece before a note is played, and changes it.
+- **A mix out of digits.** `heard=9` for the lead, `heard=3` for the pads, and an exact balance finds the faders for how the ear covers one sound with another, section by section. The three examples, mixed that way at the first try, let the tune through better than the faders that were set by hand.
 - **It can listen.** `levare hear song.mp3` writes down the tempo, the bars, the key, the chords, the tune and the form of any recording, in the same words that a score is written with, so what is heard can be moulded again. Two seconds, on the processor, with 3 KB of learnt weights.
 - **Real players.** 15 libraries of recorded instruments: a grand piano with 16 strengths, a Rhodes, drum kits, basses, guitars, a sax, an orchestra, percussion of the world. And 3,000 patches of the Surge XT synth.
 - **Chosen by ear.** Each of the 3,300 sounds was played and measured: how bright, how quick, how wide, how it moves. An agent asks for `"dark slow wide"`, or for what is nearest to a note you recorded, and gets the best first.
@@ -92,11 +93,11 @@ piano.line(at["answer"], "E5:1.5! C5:.5 B4:2~ | A4:1 C5:1 E5:2 | F5:1.5 D5:.5 A4
 
 desk = Desk(
     channels={
-        "piano": Channel(-4, 0, [fx.low_cut(90)], {"hall": -14}),
-        "bass": Channel(-8, 0, [fx.compress(-16, 3)]),
-        "kick": Channel(-11),
-        "snare": Channel(-14, 0.05, sends={"hall": -16}),
-        "hats": Channel(-24, 0.25),
+        "piano": Channel(heard=9, fx=[fx.low_cut(90)], sends={"hall": -14}),
+        "bass": Channel(heard=7, fx=[fx.compress(-16, 3)]),
+        "kick": Channel(heard=5),
+        "snare": Channel(heard=5, pan=0.05, sends={"hall": -16}),
+        "hats": Channel(heard=3, pan=0.25),
     },
     returns={"hall": [fx.space("Musikvereinsaal", predelay=25)]},
     master=Master(lufs=-15, genre="jazz"),

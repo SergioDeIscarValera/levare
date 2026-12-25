@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.9.0 (2026-12-25)
+
+- **`Channel(heard=9)`**: a mix out of digits. You say how much each part is heard, 9 in front and 1 behind, and Levare finds the faders for how the ear covers one sound with another, section by section. `heard={"": 4, "solo": 9}` brings a part forward where you want it.
+- **`levare run` shows who is in front**: the table `heard`, a digit for each part in each section. It warns of parts that nobody hears, and of a place where too much is asked to be in front.
+
 ## 0.8.0 (2026-12-25)
 
 - **`levare hear`** listens to any recording and writes down its tempo, bars, key, chords, tune and form, in the words that `mould`, `progression` and `track.line` read. It says how sure it is of the beat and what else it could be, and `--one SECOND` and `--bpm N` tell it. In a score, `hear("song.mp3")`.
