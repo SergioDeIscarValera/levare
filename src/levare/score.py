@@ -4,6 +4,7 @@ import bisect
 import io
 import itertools
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import mido
@@ -19,6 +20,9 @@ CHORDS = {
     "m9": (0, 3, 7, 10, 14), "7b9": (0, 4, 7, 10, 13), "7#9": (0, 4, 7, 10, 15),
     "13": (0, 4, 7, 10, 14, 21), "m11": (0, 3, 7, 10, 14, 17),
 }  # fmt: skip
+type Pitches = int | str | Sequence[int | str]
+type Events = list[tuple[float, mido.Message]]  # each with its second
+
 TICKS = 9600  # to the second: MIDI is written at 60 bpm, so a tick is a tenth of a millisecond
 
 
@@ -46,7 +50,8 @@ def voiced(name: str, near: list[int], low: int = 48, high: int = 76) -> list[in
     classes = sorted({note % 12 for note in chord(name.partition("/")[0])})
     options = []
     for start in range(low, low + 12):
-        notes, at = [], start
+        notes: list[int] = []
+        at = start
         while len(notes) < len(classes):
             if at % 12 in classes and at % 12 not in {n % 12 for n in notes}:
                 notes.append(at)
@@ -84,13 +89,22 @@ class Track:
     bends: list[tuple[float, float]] = field(default_factory=list)
     bend_range: float = 2.0
 
-    def note(self, start, what, length, velocity=90, shift=0.0) -> "Track":
-        for each in what if isinstance(what, list | tuple) else [what]:
+    def note(
+        self,
+        start: float,
+        what: Pitches,
+        length: float,
+        velocity: float = 90,
+        shift: float = 0.0,
+    ) -> "Track":
+        for each in [what] if isinstance(what, int | str) else what:
             level = max(1, min(127, round(velocity)))
             self.notes.append(Note(start, length, pitch(each), level, shift))
         return self
 
-    def line(self, start, text: str, velocity=90, gate=0.95, accent=8) -> "Track":
+    def line(
+        self, start: float, text: str, velocity: float = 90, gate: float = 0.95, accent: float = 8
+    ) -> "Track":
         """'E4:1 G4:.5 -:.5 A4:1!' : note:beats, '-' rests, '!' accents, '?' ghosts, '~' ties on."""
         at = start
         for word in text.replace("|", " ").split():
@@ -102,7 +116,15 @@ class Track:
             at += beats
         return self
 
-    def strum(self, start, notes, length, velocity=85, ms=16.0, up=False) -> "Track":
+    def strum(
+        self,
+        start: float,
+        notes: Sequence[int | str],
+        length: float,
+        velocity: float = 85,
+        ms: float = 16.0,
+        up: bool = False,
+    ) -> "Track":
         """Strings one after another; the later ones a little softer."""
         for index, each in enumerate(sorted(map(pitch, notes), reverse=up)):
             self.note(start, each, length, velocity - 2 * index, shift=index * ms / len(notes) * 2)
@@ -126,9 +148,9 @@ class Track:
         self.bends.append(points[-1])
         return self
 
-    def copy(self, start, end, to) -> "Track":
+    def copy(self, start: float, end: float, to: float | Sequence[float]) -> "Track":
         """What sounds from start to end, again at each beat of `to`: how a motif comes back."""
-        for at in to if isinstance(to, list | tuple) else [to]:
+        for at in [to] if isinstance(to, int | float) else to:
             move = at - start
             self.notes += [
                 Note(n.start + move, n.length, n.pitch, n.velocity, n.shift)
@@ -148,14 +170,22 @@ class Song:
     bpm: float
     key: str = ""
     beats_per_bar: int = 4
-    tempo: list[tuple[float, float]] = field(default_factory=list)  # (beat, bpm) steps
+    tempo: list[tuple[float, float]] = field(default_factory=list)  # (beat, bpm) steps, after bpm
     sections: list[tuple[str, float]] = field(default_factory=list)  # (name, first beat)
     tracks: dict[str, Track] = field(default_factory=dict)
     sources: set[str] = field(default_factory=set)  # libraries used besides the instruments
     end: float = 0.0  # the beat the music ends on, before its tail
 
-    def track(self, name: str, instrument: object, **feel) -> Track:
-        self.tracks[name] = Track(name, instrument, **feel)
+    def track(
+        self,
+        name: str,
+        instrument: object,
+        late: float = 0.0,
+        swing: float = 1.0,
+        grid: float = 1.0,
+        bend_range: float = 2.0,
+    ) -> Track:
+        self.tracks[name] = Track(name, instrument, late, swing, grid, bend_range=bend_range)
         return self.tracks[name]
 
     def bar(self, number: float) -> float:
@@ -172,7 +202,9 @@ class Song:
         return dict(self.sections)
 
     def seconds(self, beat: float) -> float:
-        steps = self.tempo or [(0.0, self.bpm)]
+        steps = sorted(self.tempo)
+        if not steps or steps[0][0] > 0:
+            steps.insert(0, (0.0, self.bpm))
         starts = [s for s, _ in steps]
         last = max(0, bisect.bisect_right(starts, beat) - 1)
         done = sum((steps[i + 1][0] - steps[i][0]) * 60 / steps[i][1] for i in range(last))
@@ -199,7 +231,7 @@ class Song:
             same.append([on, off, note.velocity])
         return sorted((a, b, key, int(v)) for key, all_ in out.items() for a, b, v in all_)
 
-    def events(self, track: Track) -> list[tuple[float, mido.Message]]:
+    def events(self, track: Track) -> Events:
         found = []
         for on, off, key, velocity in self.played(track):
             found.append((on, 2, mido.Message("note_on", note=key, velocity=velocity)))
@@ -216,7 +248,12 @@ class Song:
             )
         return [(at, message) for at, _, message in sorted(found, key=lambda e: e[:2])]
 
-    def midi(self, track: Track, first=(), events=None) -> bytes:
+    def midi(
+        self,
+        track: Track,
+        first: Sequence[mido.Message] = (),
+        events: Events | None = None,
+    ) -> bytes:
         file = mido.MidiFile(type=0, ticks_per_beat=TICKS)
         lane = mido.MidiTrack([mido.MetaMessage("set_tempo", tempo=1_000_000)])
         file.tracks.append(lane)

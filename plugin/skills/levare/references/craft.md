@@ -61,7 +61,7 @@ Streaming plays everything near -14, so louder only buys density. True peak at o
 | Rock | 90 to 140 | two distorted guitars wide, `rock` kit, bass with the kick |
 | Funk, soul | 95 to 118 | human groove, sixteenth guitar, bass in the holes |
 | Bossa, latin | 100 to 140 | nylon, sidestick, congas and shaker, bass on one and the and of two |
-| Jazz ballad | 60 to 90 | piano or Rhodes, upright, brushes, sax |
+| Jazz ballad | 60 to 90 | piano or Rhodes, upright, soft drums (ghost notes, `sidestick`, `hat_pedal`), sax |
 | Lo-fi, hip hop | 70 to 92 | Rhodes, laid-back snare, swing in sixteenths, `saturate` on the bus |
 | House | 118 to 128 | four on the floor, off-beat hat, strong duck, `sweep` into the drop |
 | Techno | 128 to 142 | few notes, long `sweep`s, `echo` |

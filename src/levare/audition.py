@@ -1,10 +1,12 @@
 """Plays an instrument alone and says what it does: in tune, how fast it speaks, how it answers."""
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
-from levare.engine import RATE, Sfz, Surge, facts, render
+from levare.dynamics import Audio
+from levare.engine import RATE, Instrument, Sfz, facts, render
 from levare.mix import loudness
 from levare.score import NAMES, Song
 from levare.sfz import inspect
@@ -21,7 +23,7 @@ class Heard:
     lasts: float  # seconds until a held note falls 30 dB
 
 
-def fundamental(audio: np.ndarray) -> float | None:
+def fundamental(audio: Audio) -> float | None:
     """The pitch in Hz by autocorrelation, or None when the sound has none."""
     wave = audio - audio.mean()
     size = len(wave)
@@ -38,7 +40,7 @@ def fundamental(audio: np.ndarray) -> float | None:
     return RATE / (first + (a - c) / (2 * (a - 2 * b + c) + 1e-20))
 
 
-def audition(instrument: Sfz | Surge, keys: list[int] | None = None) -> list[Heard]:
+def audition(instrument: Instrument, keys: list[int] | None = None) -> list[Heard]:
     if keys is None:
         # The longest run of keys is the instrument; what lies apart is noises and extras.
         every = sorted(inspect(instrument.path)["keys"]) if isinstance(instrument, Sfz) else []
@@ -80,10 +82,10 @@ def octave_off(cents: list[float | None]) -> int:
     return -12 * most if octaves.count(most) >= max(3, len(cents) - 1) else 0
 
 
-def learn(instrument: Sfz | Surge) -> dict:
+def learn(instrument: Instrument) -> dict[str, Any]:
     """What a render needs to know of an instrument. The octave counts when every key agrees."""
     heard = audition(instrument)
-    octave = octave_off([h.cents for h in heard]) if getattr(instrument, "tuned", True) else 0
+    octave = octave_off([h.cents for h in heard])
     return {
         "octave": octave,
         # Bowed and blown notes swell: only the part that is lateness is made up for.
@@ -95,7 +97,7 @@ def learn(instrument: Sfz | Surge) -> dict:
     }
 
 
-def report(instrument: Sfz | Surge) -> str:
+def report(instrument: Instrument) -> str:
     found = facts(instrument)
     said = f"{instrument.path.name}: attack {found['attack']} ms, octave moved by {found['octave']}"
     lines = [said + f" (both made up for); LUFS at {STRENGTHS}"]

@@ -3,16 +3,25 @@
 import itertools
 import re
 import subprocess
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import soundfile
 from scipy import signal
 
+from levare.dynamics import Audio
 from levare.engine import RATE
+from levare.errors import LevareError
 from levare.mix import SLOPES, bands, loudness, target
+from levare.score import Song
+
+
+class ListenError(LevareError):
+    pass
 
 
 @dataclass
@@ -20,6 +29,33 @@ class Finding:
     level: str  # fail, warn or ok
     check: str
     said: str
+
+
+def load(path: Path) -> Audio:
+    """Any file that ffmpeg reads, as (2, samples) at the rate of the studio."""
+    with tempfile.TemporaryDirectory() as folder:
+        plain = Path(folder) / "plain.wav"
+        command: list[str | Path] = [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            path,
+            "-map",
+            "0:a:0",
+            "-ar",
+            str(RATE),
+        ]
+        run = subprocess.run(
+            [*command, "-c:a", "pcm_f32le", plain], check=False, capture_output=True, text=True
+        )
+        if run.returncode:
+            said = (run.stderr.strip().splitlines() or ["ffmpeg failed"])[-1]
+            raise ListenError(f"cannot listen to {path}: {said}")
+        audio = soundfile.read(plain, dtype="float32", always_2d=True)[0].T
+    if len(audio) > 2:
+        raise ListenError(f"{path} has {len(audio)} channels: only mono and stereo are read")
+    return audio if len(audio) == 2 else np.repeat(audio, 2, axis=0)
 
 
 def _ebur128(path: Path) -> dict[str, float]:
@@ -45,31 +81,32 @@ def _ebur128(path: Path) -> dict[str, float]:
         "lra": r"LRA:\s+(-?[\d.]+)",
         "peak": r"Peak:\s+(-?[\d.]+|-inf)",
     }
-    return {name: float(re.search(rule, told)[1]) for name, rule in names.items()}
+    return {name: float(re.findall(rule, told)[0]) for name, rule in names.items()}
 
 
-def short_term(audio: np.ndarray, hop=0.5) -> tuple[np.ndarray, np.ndarray]:
+def short_term(audio: Audio, hop: float = 0.5) -> tuple[Audio, Audio]:
     size, step = 3 * RATE, round(hop * RATE)
     starts = np.arange(0, max(1, audio.shape[1] - size), step)
     return (starts + size / 2) / RATE, np.array([loudness(audio[:, s : s + size]) for s in starts])
 
 
-def _rms(audio: np.ndarray) -> float:
+def _rms(audio: Audio) -> float:
     return 10 * np.log10(np.mean(audio**2) + 1e-20)
 
 
-def slope(audio: np.ndarray) -> float:
+def slope(audio: Audio) -> float:
     centres, power = bands(audio)
     inside = (centres >= 100) & (centres <= 4000)
     return float(np.polyfit(np.log2(centres[inside]), power[inside], 1)[0])
 
 
-def measure(path: Path, genre="pop", lufs: float | None = None, ceiling=-1.0) -> list[Finding]:
-    audio = soundfile.read(path, dtype="float32", always_2d=True)[0].T
-    audio = audio if audio.shape[0] == 2 else np.repeat(audio, 2, axis=0)
+def measure(
+    path: Path, genre: str = "pop", lufs: float | None = None, ceiling: float = -1.0
+) -> list[Finding]:
+    audio = load(path)
     out = []
 
-    def say(ok: bool, check: str, said: str, bad="fail") -> None:
+    def say(ok: Any, check: str, said: str, bad: str = "fail") -> None:
         out.append(Finding("ok" if ok else bad, check, said))
 
     level = _ebur128(path)
@@ -104,14 +141,14 @@ def measure(path: Path, genre="pop", lufs: float | None = None, ceiling=-1.0) ->
     return out
 
 
-def _clicks(audio: np.ndarray) -> int:
+def _clicks(audio: Audio) -> int:
     """Lone jumps far above what the wave around them does: a cut sample, a dropped buffer."""
     jump = np.abs(np.diff(audio.mean(0), n=2))
     usual = np.sqrt(signal.fftconvolve(jump**2, np.ones(961) / 961, "same").clip(0)) + 1e-4
     return int(np.sum((jump > 15 * usual) & (jump > 0.15)))
 
 
-def compare_sections(audio: np.ndarray, song) -> list[tuple[str, float]]:
+def compare_sections(audio: Audio, song: Song) -> list[tuple[str, float]]:
     ends = [start for _, start in song.sections[1:]] + [song.end]
     found = []
     for (name, start), end in zip(song.sections, ends, strict=True):
@@ -120,14 +157,14 @@ def compare_sections(audio: np.ndarray, song) -> list[tuple[str, float]]:
     return found
 
 
-def masking(stems: dict[str, np.ndarray], lead: str) -> list[tuple[str, float]]:
+def masking(stems: dict[str, Audio], lead: str) -> list[tuple[str, float]]:
     """Who covers the lead: for each part, how far it is over the lead in the lead's own bands."""
     edges = 200 * 2 ** (np.arange(0, 16) / 3)
     _, _, voice = signal.stft(stems[lead].mean(0), RATE, nperseg=4096)
     freqs = np.fft.rfftfreq(4096, 1 / RATE)
     pick = [np.flatnonzero((freqs >= a) & (freqs < b)) for a, b in itertools.pairwise(edges)]
 
-    def energy(spectrum):
+    def energy(spectrum: Audio) -> Audio:
         return np.array([(np.abs(spectrum[p]) ** 2).sum(0) for p in pick])
 
     own = energy(voice)
@@ -144,7 +181,7 @@ def masking(stems: dict[str, np.ndarray], lead: str) -> list[tuple[str, float]]:
     return sorted(found, key=lambda f: -f[1])
 
 
-def score_findings(song) -> list[Finding]:
+def score_findings(song: Song) -> list[Finding]:
     """What the written notes give away: clashes, machine dynamics, a form that never returns."""
     out = []
     tonal = {
@@ -176,15 +213,14 @@ def score_findings(song) -> list[Finding]:
     return out
 
 
-def picture(path: Path, out: Path, song=None) -> Path:
+def picture(path: Path, out: Path, song: Song | None = None) -> Path:
     """One image to read a piece by: waveform and loudness, spectrogram, form and tone."""
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    audio = soundfile.read(path, dtype="float32", always_2d=True)[0].T
-    audio = audio if audio.shape[0] == 2 else np.repeat(audio, 2, axis=0)
+    audio = load(path)
     mono = audio.mean(0)
     figure = plt.figure(figsize=(15, 10), layout="constrained")
     grid = figure.add_gridspec(3, 3, height_ratios=[1, 1.6, 1.8])
@@ -204,12 +240,10 @@ def picture(path: Path, out: Path, song=None) -> Path:
         frames[::2], freqs[2:1366], power[2:1366, ::2], cmap="magma", vmin=-100, vmax=-25
     )
     middle.set(yscale="log", ylim=(30, 16000), title="spectrogram")
-    for name, beat in song.sections if song else []:
+    for name, at in [(n, song.seconds(b)) for n, b in song.sections] if song else []:
         for axis in (top, middle):
-            axis.axvline(song.seconds(beat), color="tab:blue", lw=1)
-        top.text(
-            song.seconds(beat), 0.98, " " + name, transform=top.get_xaxis_transform(), va="top"
-        )
+            axis.axvline(at, color="tab:blue", lw=1)
+        top.text(at, 0.98, " " + name, transform=top.get_xaxis_transform(), va="top")
     chroma = np.zeros((12, power.shape[1]))
     for index in np.flatnonzero((freqs > 80) & (freqs < 4000)):
         chroma[round(12 * np.log2(freqs[index] / 440)) % 12] += 10 ** (power[index] / 20)

@@ -5,30 +5,37 @@ detector is a straight line in decibels, which makes it a running maximum and no
 is worked out once every HOP samples: a sixth of a millisecond, faster than any gain should move.
 """
 
+from typing import Any
+
 import numpy as np
+from numpy.typing import NDArray
 from scipy import ndimage, signal
 
 HOP = 8
 
+type Audio = NDArray[Any]  # (channels, samples), or the samples of one channel
 
-def held(level: np.ndarray, fall: float) -> np.ndarray:
+
+def held(level: Audio, fall: float) -> Audio:
     """The highest of `level` so far, which falls by `fall` each step. Any logarithmic unit."""
     slope = fall * np.arange(len(level))
     return np.maximum.accumulate(level + slope) - slope
 
 
-def _tops(wave: np.ndarray, size: int) -> np.ndarray:
+def _tops(wave: Audio, size: int) -> Audio:
     """The highest absolute value in each run of `size` samples."""
     return np.maximum.reduceat(np.abs(wave), np.arange(0, len(wave), size))
 
 
-def _spread(gain: np.ndarray, size: int) -> np.ndarray:
+def _spread(gain: Audio, size: int) -> Audio:
     """A gain for each hop as a gain for each sample."""
     middles = (np.arange(len(gain)) + 0.5) * HOP
     return np.interp(np.arange(size) + 0.5, middles, gain).astype(np.float32)
 
 
-def compressor(audio, rate, threshold: float, ratio: float, attack: float, release: float):
+def compressor(
+    audio: Audio, rate: int, threshold: float, ratio: float, attack: float, release: float
+) -> Audio:
     """Threshold in dBFS. Attack and release in ms, until the gain has all but arrived: four time
     constants for the attack, which lets the front of a drum through, and six for the release."""
     steps = rate / HOP
@@ -40,14 +47,16 @@ def compressor(audio, rate, threshold: float, ratio: float, attack: float, relea
     return audio * _spread(over ** (1 / ratio - 1), audio.shape[1])
 
 
-def true_peak(audio: np.ndarray, size: int = 1) -> np.ndarray:
+def true_peak(audio: Audio, size: int = 1) -> Audio:
     """The peak of each `size` samples in the wave that a converter draws between the samples."""
     return np.max(
         [_tops(signal.resample_poly(c.astype(np.float32), 4, 1), 4 * size) for c in audio], axis=0
     )
 
 
-def limiter(audio, rate, ceiling: float, look: float = 2.0, release: float = 80.0):
+def limiter(
+    audio: Audio, rate: int, ceiling: float, look: float = 2.0, release: float = 80.0
+) -> Audio:
     """Nothing over `ceiling` dBTP. It turns down `look` ms before a peak, and `release` is the
     time in ms that it takes to give 10 dB back."""
     need = 20 * np.log10(true_peak(audio, HOP).astype(np.float64) + 1e-9) - ceiling

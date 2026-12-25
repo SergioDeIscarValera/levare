@@ -1,11 +1,11 @@
 # Publishing
 
-Levare is installed from this repository, by its tags. The skill comes from the default branch, `main`.
+The command line and the skill are both installed from the default branch, `main`, so what is merged there is what people get. Somebody who wants a fixed version adds its tag to the address: `...SergioDeIscarValera/levare@v0.1.0`.
 
 ## A release
 
 1. On `develop`, set the version in `pyproject.toml` and in `plugin/.claude-plugin/plugin.json` (a test checks that they agree), and turn `Unreleased` in [CHANGELOG.md](../CHANGELOG.md) into the version and its date.
-2. Run the three lanes of [the checks](architecture.md#checks).
+2. Run every lane of [the checks](architecture.md#checks), and render both examples for a person to hear.
 3. Merge `develop` into `main` by pull request, with a merge commit.
 4. Tag and publish:
 
@@ -18,14 +18,14 @@ Levare is installed from this repository, by its tags. The skill comes from the 
 ## Making the repository public, once
 
 1. Read [THIRD_PARTY.md](../THIRD_PARTY.md) again: no sample, impulse, patch or model may be in the history. `git log --all --name-only --format= | sort -u` lists every file there has ever been.
-2. Give the README a piece to listen to. GitHub plays a video, not an MP3: put the master under a still or its picture with ffmpeg, drag the file into a comment of an issue, post the comment, and paste its link in the README.
+2. The film of the README lives on GitHub and not in the repository. To change it, attach the new file to a comment, under 10 MB, and put its link in the README. A link that no published text holds answers 404 to visitors. `docs/readme/social-preview.png` goes in the settings, under Social preview.
 3. Description and topics:
 
    ```bash
-   gh repo edit --description "Music written in Python, played by real instruments, mixed, mastered and measured. A Claude Code skill and a command line." \
+   gh repo edit --description "Music written in code, played by real instruments, mixed, mastered and measured. A Claude Code skill and a command line." \
      --add-topic music,midi,composition,mixing,mastering,sfz,surge-xt,claude-code,claude-code-skills,ai-agents,python,generative-music
    ```
 
 4. `gh repo edit --visibility public --accept-visibility-change-consequences`
-5. In the settings, protect `main` and `develop`: a pull request and a green CI. On a free plan this exists only once the repository is public.
+5. In the settings, protect `main` and `develop`: a pull request, a merge commit and a green CI, with no force push. Make the tags `v*` immutable, and turn on private vulnerability reporting, which [SECURITY.md](../SECURITY.md) points to. On a free plan this exists only once the repository is public.
 6. From another computer, or an empty home folder, follow the README to the letter.
