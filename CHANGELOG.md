@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **`walk("Dm7 | G7 | Cmaj7 | A7", "C")`**: a bass that walks as double bass players do. Its taste was learnt from 48 lines that people wrote down and checked, and the solver finds the way through your chords. In `mould` it is one more style, `"walk"`.
+- **`comp(piano, beat, chords, key, busy=3, off=7, lead=lead)`**: the left hand of a jazz pianist. It comes down when one of 360 passages of trio pianists did, in the rests of the lead, and plays your chords without their root, moving as little as it can.
+- **`Resolves()`**, a law for solos: a note from outside passes, and does not stay.
+- `breathe` never makes an accent softer, nor a ghost louder.
+- `levare feel` and `levare run` say which part does not swing with the others, which track has no channel, who plays in the bands that are far from the genre, and how long the piece is. A bar with too little tune to tell has a `-` in `clear`.
+- A channel for a part that does not play does no harm, and `drums.kick` is the track of the kick.
+
 ## 0.10.0 (2026-12-26)
 
 - **`levare hum FILE`** writes down a tune that somebody hums, sings or whistles alone: its notes, its rhythm, its bars, its key and the chords that would carry it. It writes the notes that were meant and not the ones that came out: a voice goes off, and what people usually sing tells what it wanted. It says how sure it is of the bars, and `--beats 3`, `--bpm N`, `--one SECOND` and `--key` tell it.

@@ -19,6 +19,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `taste.py`, `data/taste.npz` | how likely each note and each chord is, in bits, learnt by `tools/learn` |
 | `clay.py`, `harmony.py` | melodies, chords and voices with holes, and why there is none |
 | `pianist.py`, `data/pianists.npz` | passages of real pianists, and the way from their chords to others |
+| `trio.py`, `data/trio.npz` | a walking bass, and when the left hand of a jazz pianist comes down |
 | `breath.py` | what a player does to a flat line: strength, joins, lateness, vibrato |
 | `feel.py` | tension, distance, roughness, surprise: a digit for each bar |
 | `tones.py` | from a recording to what begins in each moment and which notes sound |
@@ -59,6 +60,10 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 **A drummer is found, not modelled.** How hard a drummer hits was fitted too, by the place in the bar and what sounds around, and on drummers it never saw that tells 13 % for the kick, 7 % for the snare and 3 % for the hats: each one has a way of their own, and a mean of ten ways is nobody's. So `drums.play` looks for the bars of one person that are nearest to what is written, and keeps that person for the whole passage. It compares 500 performances in a tenth of a second.
 
 **A hand is transported, not transposed.** To play somebody's passage over other chords, moving it all by the same interval breaks the voice leading, and moving each note to the nearest tone of the chord makes fingers cross and collide. `pianist.py` asks for the map from the old keys to the new ones that keeps their order, gives each finger the part of the chord it had when that is not far, and moves the hand the least: optimal transport in one dimension, solved exactly for each chord in a millisecond. Over its own chords a passage comes back as it was, 93 notes of each 100. The 360 passages were taken out of 8,110 of POP909, farthest first: each one is the least like all the ones before it. They take 157 KB.
+
+**A bass that walks looks ahead.** A melody follows from the two notes before it. A walking bass also knows how long its chord has been there and which one comes, so its taste has two tables more: what each note is over its own chord, by its place in it, and what the last three are over the root that they lead to. It was learnt from 38,000 notes of FiloBass, lines of double bass players that were checked by ear. On tunes that it never saw a note costs 2.7 bits, where any note would cost 4.8, the interval alone gives 3.9, and the tables of a melody 2.9. It is one more style of `mould`, so every law and hole goes with it.
+
+**A left hand is a rhythm and a grip.** The rhythm cannot be computed: when a pianist comments on a solo is theirs. So `comp` takes it from 1,294 recordings of trios, 4,332 passages of eight bars with a solo over them, 360 of them kept, farthest first. The keys can: each chord has some tens of ways to be held without its root, and `trio.py` finds the row of them that moves the hand least, exactly. What falls half a beat before a chord belongs to it, as there: the last half of the bar is where those hands come down most.
 
 **A swell is on the desk, not in the notes.** A note that is already sounding cannot be struck harder, and most free samples have no control for it. `fx.swell` turns the level, and the highs a little more: 1.1 times in strings and 1.3 in brass, which is what the samples do from their soft layers to their loud ones.
 

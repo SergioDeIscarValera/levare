@@ -5,6 +5,7 @@ import subprocess
 import time
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +14,7 @@ import soundfile
 from levare import atlas, balance, ear, feel
 from levare.dsp import BLOCK, Audio
 from levare.engine import RATE, Sfz, facts, render, unplayable
+from levare.errors import LevareError
 from levare.hear import followed
 from levare.mix import Desk, mixdown
 from levare.picture import picture
@@ -83,6 +85,17 @@ def export_mp3(master: Path, title: str, ceiling: float) -> Path:
     return out
 
 
+def _lowest(song: Song) -> float:
+    """The frequency where the lowest part lives, but for its few deepest notes: under it there is
+    nothing to miss."""
+    lows = [
+        float(np.percentile([note.pitch for note in track.notes], 10))
+        for track in song.tracks.values()
+        if track.notes and getattr(track.instrument, "tuned", True)
+    ]
+    return float(440 * 2 ** ((min(lows, default=0) - 69) / 12))
+
+
 def _say(found: list[ear.Finding]) -> None:
     for finding in found:
         print(f"[{finding.level:4}] {finding.check}: {finding.said}")
@@ -92,7 +105,7 @@ def read(
     song: Song, desk: Desk, folder: Path | str, lead: str | Sequence[str] = (), stems: bool = True
 ) -> bool:
     """What `produce` can say without playing anything: `levare feel` puts it in its place."""
-    found = ear.score_findings(song)
+    desk, found = fitted(song, desk), ear.score_findings(song)
     for name, track in song.tracks.items():
         if isinstance(track.instrument, Sfz):
             shift = track.instrument.transpose + facts(track.instrument)["octave"]
@@ -105,14 +118,26 @@ def read(
     return all(f.level != "fail" for f in found)
 
 
+def fitted(song: Song, desk: Desk) -> Desk:
+    """The desk for what plays. A channel that nobody plays in does no harm; a part without one
+    does, and it may be one that nobody wrote: a drummer hits what is there."""
+    if left := [name for name in song.tracks if name not in desk.channels]:
+        spare = [name for name in desk.channels if name not in song.tracks]
+        also = f" The desk has {', '.join(spare)}, that nobody plays." if spare else ""
+        raise LevareError(
+            f"{', '.join(left)} without a channel in the desk: give one to each. A human drummer"
+            f' brings the pieces that you do not name, and "-" keeps one silent.{also}'
+        )
+    return replace(desk, channels={n: c for n, c in desk.channels.items() if n in song.tracks})
+
+
 def produce(
     song: Song, desk: Desk, folder: Path | str, lead: str | Sequence[str] = (), stems: bool = True
 ) -> bool:
     """Writes the piece in the folder and says what it measures. True when nothing failed."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    if odd := set(desk.channels) ^ set(song.tracks):
-        raise ValueError(f"a track without a channel, or a channel without a track: {odd}")
+    desk = fitted(song, desk)
     begun = time.monotonic()
     takes = render(song)
     played = time.monotonic()
@@ -140,7 +165,10 @@ def produce(
             pool.submit(export_mp3, path, song.title, how.ceiling),
             pool.submit(picture, path, folder / f"{name}.png", song, master),
         ]
-        measured = pool.submit(ear.measure, path, how.genre, how.lufs, how.ceiling, master)
+        measured = pool.submit(
+            ear.measure, path, how.genre, how.lufs, how.ceiling, master, _lowest(song),
+            lambda low, high: balance.living(stirs, low, high),
+        )  # fmt: skip
         if shelf:
             shelf.close(master.shape[1])
             (folder / "midi").mkdir(exist_ok=True)
@@ -163,5 +191,7 @@ def produce(
         print(f"[mask] over {part} in its own bands: {'  '.join(covers)}")
     named = to_credit(song)
     (folder / "credits.txt").write_text("\n".join(named) + "\n" if named else "Nobody to credit.\n")
-    print(f"[done] {path} in {time.monotonic() - begun:.0f} s")
+    minutes, seconds = divmod(round(master.shape[1] / RATE), 60)
+    spent = time.monotonic() - begun
+    print(f"[done] {path}, {minutes}:{seconds:02d} long, in {spent:.0f} s")
     return all(f.level != "fail" for f in found)

@@ -65,20 +65,19 @@ for track, note in ((violas, chord(last, 3)[1]), (violins, chord(last, 4)[0])):
 breathe(song, "lead")
 breathe(song, "violins", "violas")
 
-channels = {
-    "lead": Channel(heard=9, fx=[fx.low_cut(130), fx.compress(-16, 2.5)], sends={"hall": -9}),
-    "piano": Channel(heard=6, pan=-0.2, fx=[fx.low_cut(50)], sends={"hall": -13}),
-    "bass": Channel(heard=7, fx=[fx.low_cut(35), fx.compress(-16, 3)]),
-    "violins": Channel(heard=4, pan=-0.3, fx=[fx.low_cut(200)], sends={"hall": -7}),
-    "violas": Channel(heard=3, pan=0.3, fx=[fx.low_cut(130)], sends={"hall": -7}),
-    "kick": Channel(heard=5),
-    "snare": Channel(heard=5, pan=0.05, sends={"hall": -14}),
-    "hats": Channel(heard=3, pan=0.25),
-    "cymbals": Channel(heard=3, pan=-0.2),
-    "toms": Channel(heard=4),
-}
 desk = Desk(
-    channels={name: how for name, how in channels.items() if name in song.tracks},
+    channels={
+        "lead": Channel(heard=9, fx=[fx.low_cut(130), fx.compress(-16, 2.5)], sends={"hall": -9}),
+        "piano": Channel(heard=6, pan=-0.2, fx=[fx.low_cut(50)], sends={"hall": -13}),
+        "bass": Channel(heard=7, fx=[fx.low_cut(35), fx.compress(-16, 3)]),
+        "violins": Channel(heard=4, pan=-0.3, fx=[fx.low_cut(200)], sends={"hall": -7}),
+        "violas": Channel(heard=3, pan=0.3, fx=[fx.low_cut(130)], sends={"hall": -7}),
+        "kick": Channel(heard=5),
+        "snare": Channel(heard=5, pan=0.05, sends={"hall": -14}),
+        "hats": Channel(heard=3, pan=0.25),
+        "cymbals": Channel(heard=3, pan=-0.2),
+        "toms": Channel(heard=4),
+    },
     returns={"hall": [fx.space("Musikvereinsaal", predelay=25, low=200, high=8000)]},
     scenes={"alone": -4, "end": -2},
     master=Master(lufs=-15, genre="folk"),

@@ -3,6 +3,7 @@
 import re
 import subprocess
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,8 @@ from levare.genres import SLOPES
 from levare.loudness import energies, gated, loudness
 from levare.mix import bands, target
 from levare.score import NAMES, Song
+
+FLAM = 0.035  # seconds: from here on two notes are not one
 
 
 class ListenError(LevareError):
@@ -107,8 +110,11 @@ def measure(
     lufs: float | None = None,
     ceiling: float = -1.0,
     audio: Audio | None = None,
+    lowest: float = 0,
+    who: Callable[[float, float], str] | None = None,
 ) -> list[Finding]:
-    """`audio` is what the file holds, for who has it at hand."""
+    """`audio` is what the file holds, for who has it at hand. Nothing is missed under the `lowest`
+    note, in hertz, and `who` says which parts live between two frequencies."""
     audio = load(path) if audio is None else audio
     out = []
 
@@ -128,9 +134,9 @@ def measure(
     gap = power - target(centres, genre)
     gap -= gap[(centres > 100) & (centres < 8000)].mean()
     off = [
-        f"{c:.0f} Hz {g:+.0f}"
-        for c, g in zip(centres, gap, strict=True)
-        if abs(g) > 7 and c < 12000
+        f"{low:.0f}{f' to {high:.0f}' if high > low else ''} Hz {much:+.0f} dB"
+        + (f" ({who(low, high)})" if who else "")
+        for low, high, much in _runs(centres, gap, lowest)
     ]
     say(not off, "bands", f"far from {genre}: {', '.join(off) or 'none'}", "warn")
     left, right = audio
@@ -145,6 +151,22 @@ def measure(
     say(abs(audio[:, -480:]).max() < 0.003, "ending", "the tail dies out before the file ends")
     clicks = _clicks(mono)
     say(clicks == 0, "clicks", f"{clicks} jumps in the wave")
+    return out
+
+
+def _runs(centres: Audio, gap: Audio, lowest: float) -> list[tuple[float, float, float]]:
+    """The bands that are far from where they should be, those that lie together as one: from where,
+    to where and by how much at most."""
+    out: list[tuple[float, float, float]] = []
+    last = -9
+    for i, (hertz, much) in enumerate(zip(centres.tolist(), gap.tolist(), strict=True)):
+        if abs(much) <= 7 or hertz > 12000 or hertz * 2 ** (1 / 6) < lowest:
+            continue
+        if i == last + 1 and out[-1][2] * much > 0:
+            out[-1] = (out[-1][0], hertz, max(out[-1][2], much, key=abs))
+        else:
+            out.append((hertz, hertz, much))
+        last = i
     return out
 
 
@@ -197,6 +219,31 @@ def masking(parts: dict[str, Audio], lead: str) -> list[tuple[str, float]]:
     return sorted(found, key=lambda f: -f[1])
 
 
+def _flams(song: Song) -> list[str]:
+    """What is written on the same beat and does not fall together: one part swings, and somebody
+    forgot to tell the other."""
+    straight = {n: t for n, t in song.tracks.items() if t.swing == 1 and t.notes}
+    out = []
+    for name, track in song.tracks.items():
+        if track.swing < 1.2:
+            continue
+        mine = {round(note.start, 2) for note in track.notes}
+        late = {beat: abs(song.seconds(track.swung(beat)) - song.seconds(beat)) for beat in mine}
+        with_ = []
+        for other, its in straight.items():
+            shared = [beat for beat in {round(n.start, 2) for n in its.notes} if beat in mine]
+            apart = [late[beat] for beat in shared if late[beat] > FLAM]
+            if len(apart) >= 4 and len(apart) > len(shared) / 8:
+                with_.append(other)
+        if with_:
+            out.append(
+                f"{name} swings and {', '.join(with_)} do not: what they play together off the "
+                f"beat falls {1000 * max(late.values()):.0f} ms apart. Give them its "
+                f"swing={track.swing:g}"
+            )
+    return out
+
+
 def score_findings(song: Song) -> list[Finding]:
     """What the written notes give away: clashes, machine dynamics, a form that never returns."""
     out = []
@@ -222,6 +269,7 @@ def score_findings(song: Song) -> list[Finding]:
             "warn" if clashes else "ok", "clashes", f"semitones on the one: {clashes[:8] or 'none'}"
         )
     )
+    out += [Finding("warn", "flam", said) for said in _flams(song)]
     for name, track in song.tracks.items():
         speeds = {n.velocity for n in track.notes}
         if len(track.notes) > 16 and len(speeds) < 4:

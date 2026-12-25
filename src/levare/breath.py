@@ -77,7 +77,8 @@ def breathe(
     song: Song, *names: str, style: str = "song", much: float = 1.0, shakes: bool = False
 ) -> None:
     """Plays the lines of those tracks as people do: the strength of each note, how it joins the
-    next and, in jazz, how late it falls. What is written stays under it: an accent is still one.
+    next and, in jazz, how late it falls. What is written stays: no accent gets
+    softer, and no ghost louder.
 
     `much` 0 is as written, 1 as wide as a player, 2 a ham. `shakes` adds vibrato to long notes:
     for one voice at a time, in a synth or a sample that holds still. Once for each track, when all
@@ -171,6 +172,9 @@ def _breathe(song: Song, track: Track, style: Style, much: float, shakes: bool) 
     lean = much * leaned(starts, lengths, pitches, style)
     # The strength of a player and its decibels: 40 for ten times the velocity.
     gain = 10 ** (lean / 40)
+    # An accent is not taken back, and a ghost does not speak up.
+    marks = np.array([chord[0].mark for chord in chords])
+    gain = np.where(marks > 0, np.maximum(gain, 1), np.where(marks < 0, np.minimum(gain, 1), gain))
     top = max(max(n.velocity for n in c) * g for c, g in zip(chords, gain, strict=True))
     gain *= min(1, 127 / top)
 
