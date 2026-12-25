@@ -1,7 +1,7 @@
 [project]
 name = "levare"
 version = "0.1.0"
-description = "Compose, play, mix, master and measure music from Python, for an AI agent or a person"
+description = "Music written in code, played by real instruments, mixed, mastered and measured"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
