@@ -4,7 +4,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from studio.score import NAMES, pitch
+from levare.score import NAMES, pitch
 
 HEADER = re.compile(r"<(\w+)>")
 OPCODE = re.compile(r"(\w+)=(.*?)(?=\s+\w+=|\s*<\w+>|$)")

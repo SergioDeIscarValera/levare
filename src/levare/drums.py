@@ -7,9 +7,9 @@ from pathlib import Path
 
 import mido
 
-from studio.engine import Sfz
-from studio.score import Song
-from studio.sounds import HOME
+from levare.engine import Sfz
+from levare.score import Song
+from levare.sounds import HOME
 
 GM = {
     "kick": 36, "snare": 38, "rimshot": 40, "sidestick": 37, "hat": 42, "hat_open": 46,

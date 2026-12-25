@@ -1,6 +1,6 @@
 # The sounds
 
-`studio find` lists all of them; these are where to start. What is written is what sounds: the octave and the slow attack of each instrument are measured once and corrected.
+`levare find` lists all of them; these are where to start. What is written is what sounds: the octave and the slow attack of each instrument are measured once and corrected.
 
 | Need | Name | Notes |
 | --- | --- | --- |
@@ -18,9 +18,9 @@
 | Tenor sax | `Sfz("Weresax/Programs/Sax.sfz")` | C#3 to G#5; bend into notes |
 | Orchestra | `ViolinEnsSusVib`, `CelloEnsSpic`, `FHornSus`, `TrumpetStac`, `Harp`, `Timpani`... | winds, brass and percussion are strong; layer the strings with a Surge pad and a big hall |
 | Mallets, bells | `Sfz("Vibraphone - Soft Mallets")`, `Sfz("Struck Idiophones/Marimba.sfz")`, `Sfz("Kalimba, Kenya")` | the orchestra has some of the same names, so give the folder too. A glockenspiel sounds an octave over what is written: `transpose=-12` |
-| Hand percussion | `Sfz("Conga.sfz", tuned=False)`, Bongos, Cajon, Darbuka, Guiro, Claves, Cabasa, Shaker | `studio show` for the keys |
-| World | harmonicas, recorders, saxello, Dan Tranh, harpsichords, two harps, mbiras, didgeridoo | `studio find world` |
-| Electronic drums | `Surge("Percussion/Kick 909ish")`, `studio find clap`, `studio find 808` | as tracks of their own, one pitch |
+| Hand percussion | `Sfz("Conga.sfz", tuned=False)`, Bongos, Cajon, Darbuka, Guiro, Claves, Cabasa, Shaker | `levare show` for the keys |
+| World | harmonicas, recorders, saxello, Dan Tranh, harpsichords, two harps, mbiras, didgeridoo | `levare find world` |
+| Electronic drums | `Surge("Percussion/Kick 909ish")`, `levare find clap`, `levare find 808` | as tracks of their own, one pitch |
 | Synths | `Surge("Basses/...")`, `Leads`, `Pads`, `Plucks`, `Polysynths` | 3,300 patches; audition the one you pick |
 | Sketch of anything | GeneralUser GS (SF2) | not wired: no player for SF2 is installed |
 

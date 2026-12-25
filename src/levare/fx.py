@@ -1,23 +1,19 @@
-"""Effects: what pedalboard lacks, as functions of (audio, song). Any pedalboard plugin fits too."""
+"""Effects: functions of (audio, song), with audio as (2, samples). Any function like that fits."""
 
 from functools import lru_cache
 
 import numpy as np
-import pedalboard as pb
 import soundfile
 from scipy import signal
 
-from studio.engine import RATE
-from studio.sounds import HOME
+from levare.dynamics import compressor
+from levare.engine import RATE
+from levare.sounds import HOME
 
 
 def run(audio: np.ndarray, chain: list, song) -> np.ndarray:
     for effect in chain:
-        if isinstance(effect, pb.Plugin):
-            audio = effect(audio, RATE)
-        else:
-            audio = effect(audio, song)
-        audio = audio.astype(np.float32, copy=False)
+        audio = effect(audio, song).astype(np.float32, copy=False)
     return audio
 
 
@@ -35,16 +31,38 @@ def high_cut(hz: float, order: int = 2):
     return lambda audio, song: signal.sosfilt(sos, audio)
 
 
+def _biquad(b, a):
+    return lambda audio, song: signal.lfilter(np.divide(b, a[0]), np.divide(a, a[0]), audio)
+
+
 def bell(hz: float, gain: float, q: float = 1.0):
-    return pb.PeakFilter(hz, gain, q)
+    """The equaliser of the Audio EQ Cookbook of Robert Bristow-Johnson, as the shelves are."""
+    turn, high = 2 * np.pi * hz / RATE, 10 ** (gain / 40)
+    wide, cos = np.sin(turn) / (2 * q), np.cos(turn)
+    return _biquad(
+        [1 + wide * high, -2 * cos, 1 - wide * high], [1 + wide / high, -2 * cos, 1 - wide / high]
+    )
+
+
+def _shelf(hz: float, gain: float, side: int):
+    """`side` is 1 for the lows and -1 for the highs."""
+    turn, high = 2 * np.pi * hz / RATE, 10 ** (gain / 40)
+    cos = side * np.cos(turn)
+    slope = np.sqrt(2 * high) * np.sin(turn)
+    up, down = high + 1, high - 1
+    return _biquad(
+        [high * (up - down * cos + slope), 2 * side * high * (down - up * cos)]
+        + [high * (up - down * cos - slope)],
+        [up + down * cos + slope, -2 * side * (down + up * cos), up + down * cos - slope],
+    )
 
 
 def shelf_low(hz: float, gain: float):
-    return pb.LowShelfFilter(hz, gain)
+    return _shelf(hz, gain, 1)
 
 
 def shelf_high(hz: float, gain: float):
-    return pb.HighShelfFilter(hz, gain)
+    return _shelf(hz, gain, -1)
 
 
 def compress(threshold=-18.0, ratio=3.0, attack=10.0, release=120.0):
@@ -52,10 +70,7 @@ def compress(threshold=-18.0, ratio=3.0, attack=10.0, release=120.0):
 
     def effect(audio, song):
         peak = np.percentile(np.abs(audio), 99.9) + 1e-9
-        squeezed = pb.Compressor(threshold, ratio, attack, release)(
-            (audio / peak).astype(np.float32), RATE
-        )
-        return squeezed * peak
+        return compressor(audio / peak, RATE, threshold, ratio, attack, release) * peak
 
     return effect
 
@@ -88,11 +103,11 @@ def amp(drive=8.0, bright=2.0, cab="Direct Cabinet N1"):
     """A valve guitar amplifier: tight lows in, drive, then a real cabinet."""
     chain = [
         low_cut(90),
-        pb.PeakFilter(750, 3, 0.7),
+        bell(750, 3, 0.7),
         saturate(drive),
         cabinet(cab),
-        pb.PeakFilter(420, -2.0, 0.9),
-        pb.PeakFilter(2700, bright, 0.9),
+        bell(420, -2.0, 0.9),
+        bell(2700, bright, 0.9),
     ]
     return lambda audio, song: run(audio, chain, song)
 
@@ -142,33 +157,71 @@ def width(amount=1.0, mono_below=0.0):
     return effect
 
 
+def _late(wave: np.ndarray, seconds: np.ndarray) -> np.ndarray:
+    """The wave through a tape head that moves: each sample as late as `seconds` says."""
+    fine = signal.resample_poly(wave.astype(np.float32), 2, 1)
+    when = np.arange(len(wave)) - seconds * RATE
+    return np.interp(2 * when, np.arange(len(fine)), fine, left=0.0)
+
+
 def double(ms=17.0, cents=7.0):
-    """One part as two players: a late, detuned copy on the other side."""
+    """One part as two players: a late copy on the other side, whose pitch wanders by `cents`."""
 
     def effect(audio, song):
-        mono = audio.mean(0, keepdims=True).astype(np.float32)
-        other = pb.PitchShift(cents / 100)(mono, RATE)[0]
-        late = round(ms / 1000 * RATE)
-        other = np.pad(other, (late, 0))[: mono.shape[1]]
-        return np.stack([mono[0], other])
+        mono, t = audio.mean(0), np.arange(audio.shape[1]) / RATE
+        late = np.full(len(t), ms / 1000)
+        for hz in (0.31, 0.73):
+            turn = 2 * np.pi * hz
+            late += (2 ** (cents / 1200) - 1) / 2 / turn * np.sin(turn * t)
+        return np.stack([mono, _late(mono, late)])
 
     return effect
 
 
-def sweep(*points: tuple[float, float], resonance=0.2, kind=pb.LadderFilter.Mode.LPF24):
-    """A filter that moves through (beat, Hz) points, a step every 256 samples."""
+def chorus(hz=0.5, ms=1.5, mix=0.5):
+    """A copy that drifts around 7 ms late, each side the other way: width and movement."""
+
+    def effect(audio, song):
+        swing = ms * np.sin(2 * np.pi * hz * np.arange(audio.shape[1]) / RATE)
+        wet = [_late(side, (7 + swing * way) / 1000) for side, way in zip(audio, (1, -1))]
+        return (1 - mix) * audio + mix * np.stack(wet)
+
+    return effect
+
+
+def sweep(*points: tuple[float, float], resonance=0.2, high=False):
+    """A filter of 24 dB per octave that moves through (beat, Hz) points: a low-pass, or with
+    `high` a high-pass. It sings on its own at a resonance of 1."""
+    hop = 128
 
     def effect(audio, song):
         times = [song.seconds(beat) for beat, _ in points]
-        heights = np.log([hz for _, hz in points])
-        filter_ = pb.LadderFilter(kind, float(np.exp(heights[0])), resonance)
-        out = np.empty_like(audio)
-        for at in range(0, audio.shape[1], 256):
-            filter_.cutoff_hz = float(np.exp(np.interp(at / RATE, times, heights)))
-            piece = np.zeros((2, 256), np.float32)
-            chunk = audio[:, at : at + 256]
-            piece[:, : chunk.shape[1]] = chunk
-            out[:, at : at + 256] = filter_(piece, RATE, reset=False)[:, : chunk.shape[1]]
+        starts = np.arange(0, audio.shape[1], hop)
+        hz = np.exp(np.interp(starts / RATE, times, np.log([hz for _, hz in points])))
+        warped = np.tan(np.pi * np.minimum(hz, 0.45 * RATE) / RATE)
+        # The four poles of a transistor ladder, as two pairs.
+        grip = (4 * min(resonance, 0.98)) ** 0.25
+        poles = [-1 + grip * np.exp(1j * np.pi * turn / 4) for turn in (1, 3)]
+        stages = []
+        for pole in poles:
+            size, lean = abs(pole) ** 2, -2 * pole.real
+            if high:
+                size, lean = 1 / size, lean / size
+            w2 = warped**2 * size
+            top = np.ones_like(w2) if high else w2
+            low = 1 + lean * warped + w2
+            stages.append(
+                np.stack(
+                    [top / low, (-2 if high else 2) * top / low, top / low]
+                    + [np.ones_like(w2), 2 * (w2 - 1) / low, (1 - lean * warped + w2) / low],
+                    axis=1,
+                )
+            )
+        stages = np.stack(stages, axis=1)
+        out, memory = np.empty_like(audio), np.zeros((2, 2, 2))
+        for at, stage in zip(starts, stages, strict=True):
+            piece = audio[:, at : at + hop]
+            out[:, at : at + hop], memory = signal.sosfilt(stage, piece, zi=memory)
         return out
 
     return effect

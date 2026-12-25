@@ -7,10 +7,10 @@ import re
 import sys
 from pathlib import Path
 
-from studio.drums import KITS
-from studio.engine import RenderError, Sfz, Surge, facts
+from levare.drums import KITS
+from levare.engine import RenderError, Sfz, Surge, facts
 
-DOC = Path(__file__).parents[1] / "skill" / "references" / "sounds.md"
+DOC = Path(__file__).parents[1] / "skills" / "levare" / "references" / "sounds.md"
 
 
 def main() -> int:

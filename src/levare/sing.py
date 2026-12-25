@@ -16,13 +16,13 @@ import numpy as np
 import soundfile
 from scipy import signal
 
-from studio import ear
-from studio.engine import RATE, STUDIO
-from studio.mix import Master, master
-from studio.score import Song
+from levare import ear
+from levare.engine import RATE, ROOT
+from levare.mix import Master, master
+from levare.score import Song
 
-ACE = STUDIO / "bin" / "acestep"
-MODELS = STUDIO / "models"
+ACE = ROOT / "bin" / "acestep"
+MODELS = ROOT / "models"
 MEMORY = "5G"
 
 

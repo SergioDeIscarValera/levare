@@ -1,4 +1,4 @@
-"""Plays Surge XT takes from a JSON list on stdin: python -m studio.surge PLUGIN RATE"""
+"""Plays Surge XT takes from a JSON list on stdin: python -m levare.surge PLUGIN RATE"""
 
 import io
 import json

@@ -11,8 +11,8 @@ import numpy as np
 import soundfile
 from scipy import signal
 
-from studio.engine import RATE
-from studio.mix import SLOPES, bands, loudness, target
+from levare.engine import RATE
+from levare.mix import SLOPES, bands, loudness, target
 
 
 @dataclass

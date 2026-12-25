@@ -6,13 +6,13 @@ import numpy as np
 import pytest
 import soundfile
 
-from studio import ear, mix, sounds
-from studio.audition import fundamental, octave_off
-from studio.engine import RATE
-from studio.score import Song, chord, pitch, voiced
-from studio.sfz import inspect
-from studio.sing import understood
-from studio.surge import juce64
+from levare import ear, mix, sounds
+from levare.audition import fundamental, octave_off
+from levare.engine import RATE
+from levare.score import Song, chord, pitch, voiced
+from levare.sfz import inspect
+from levare.sing import understood
+from levare.surge import juce64
 
 
 def tone(hz, seconds=4.0, level=0.2):

@@ -7,9 +7,9 @@ Writes, plays, mixes, masters and measures music from code, for free and on the 
 
 ```bash
 ./setup.sh                                   # once: about 20 GB, no sudo
-.venv/bin/python songs/thirty_minutes_away.py
-.venv/bin/studio audition salamander
-.venv/bin/studio check some.wav --genre rock --picture some.png
+.venv/bin/python examples/thirty_minutes_away.py
+.venv/bin/levare audition salamander
+.venv/bin/levare check some.wav --genre rock --picture some.png
 ```
 
 ## Checks

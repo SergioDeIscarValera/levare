@@ -2,12 +2,12 @@
 
 import sys
 
-from studio import fx
-from studio.drums import Drums
-from studio.engine import Sfz, Surge
-from studio.mix import Bus, Channel, Desk, Duck, Master
-from studio.score import Song, chord, pitch, voiced
-from studio.session import produce
+from levare import fx
+from levare.drums import Drums
+from levare.engine import Sfz, Surge
+from levare.mix import Bus, Channel, Desk, Duck, Master
+from levare.score import Song, chord, pitch, voiced
+from levare.session import produce
 
 song = Song("Thirty Minutes Away", 152, "E minor")
 at = song.form(

@@ -1,17 +1,17 @@
-"""studio: look for instruments, try them, and measure any audio file."""
+"""levare: look for instruments, try them, and measure any audio file."""
 
 import argparse
 import sys
 from pathlib import Path
 
-from studio import ear
-from studio.audition import report
-from studio.engine import PATCHES, SOUNDS, Sfz, Surge, find, instruments
-from studio.sfz import inspect, ranges
+from levare import ear
+from levare.audition import report
+from levare.engine import PATCHES, SOUNDS, Sfz, Surge, find, instruments
+from levare.sfz import inspect, ranges
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="studio", description=__doc__)
+    parser = argparse.ArgumentParser(prog="levare", description=__doc__)
     act = parser.add_subparsers(dest="act", required=True)
     look = act.add_parser("find", help="instruments and patches whose path holds every word")
     look.add_argument("words", nargs="*")

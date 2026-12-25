@@ -4,12 +4,12 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
-import pedalboard as pb
 import pyloudnorm
 from scipy import signal
 
-from studio.engine import RATE
-from studio.fx import db, run
+from levare.dynamics import compressor, limiter
+from levare.engine import RATE
+from levare.fx import db, low_cut, run
 
 REFERENCE = -20.0  # LUFS a channel at level 0 plays at, before the master
 # dB per octave of the spectrum by genre, 100 Hz to 4 kHz (Pestana, Ma and Reiss, AES 135).
@@ -149,7 +149,7 @@ def _matched(audio: np.ndarray, genre: str, amount: float) -> np.ndarray:
 
 
 def master(audio: np.ndarray, how: Master, song) -> np.ndarray:
-    audio = run(audio, [pb.HighpassFilter(28), *how.fx], song)
+    audio = run(audio, [low_cut(28, 1), *how.fx], song)
     if how.match:
         audio = _matched(audio, how.genre, how.match)
     if how.fade:
@@ -157,15 +157,14 @@ def master(audio: np.ndarray, how: Master, song) -> np.ndarray:
         shape = np.interp(np.arange(audio.shape[1]), [start, end], [1, 0])
         audio = audio * shape**1.7
     peak = np.abs(audio).max() + 1e-9
-    glued = pb.Compressor(-14, 1.4, 30, 200)((audio / peak).astype(np.float32), RATE)
+    glued = compressor(audio / peak, RATE, -14, 1.4, 30, 200)
     if how.drive:
         # Only the tips bend: a wave at half its height passes almost straight.
         push = db(how.drive)
         glued = np.tanh(glued * push) / push
     gain = how.lufs - loudness(glued)
-    limiter = pb.BrickwallLimiter(ceiling_db=how.ceiling - 0.1, true_peak=True)
     for _ in range(12):
-        out = limiter(_rounded(glued * db(gain), db(how.ceiling)).astype(np.float32), RATE)
+        out = limiter(_rounded(glued * db(gain), db(how.ceiling)), RATE, how.ceiling - 0.1)
         miss = how.lufs - loudness(out)
         if abs(miss) < 0.1 or gain > 30:
             break

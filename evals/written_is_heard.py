@@ -10,10 +10,10 @@ from pathlib import Path
 
 import numpy as np
 
-from studio.audition import fundamental
-from studio.engine import RATE, render
+from levare.audition import fundamental
+from levare.engine import RATE, render
 
-SONG = Path(__file__).parents[1] / "songs" / "thirty_minutes_away.py"
+SONG = Path(__file__).parents[1] / "examples" / "thirty_minutes_away.py"
 PASS = {"lead": 0.95, "sax": 0.9, "upright": 0.9, "bass": 0.95, "baritone": 0.95, "strings": 0.9}
 ON_TIME = 25  # milliseconds, median over a part
 BOWED = {"strings": 40}  # a bow is heard before it speaks

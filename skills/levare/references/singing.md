@@ -1,9 +1,9 @@
 # Sung songs
 
-ACE-Step 1.5 (MIT weights) runs on the processor. Up to 5 GB of memory and about three minutes of work for each minute of song and take, so run it in the background and tell the person when it will be ready. See `songs/llego_en_diez.py`.
+ACE-Step 1.5 (MIT weights) runs on the processor. Up to 5 GB of memory and about three minutes of work for each minute of song and take, so run it in the background and tell the person when it will be ready. See `examples/llego_en_diez.py`.
 
 ```python
-from studio.sing import sing
+from levare.sing import sing
 
 sing(
     "out/name",

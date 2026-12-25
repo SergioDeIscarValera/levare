@@ -7,11 +7,11 @@ SFIZZ=85a71de0a7a7751d2948815494adb8ab15e492d4
 ACE=dea01b490beb0a58dfd6d4b8d37bfb8392236176
 SURGE_URL=https://github.com/surge-synthesizer/releases-xt/releases/download/1.3.4/surge-xt-linux-x86_64-1.3.4.tar.gz
 SURGE_SHA=fdd578eea384f5ec1b40cd26936b213dc75438a18a787b21227f941d2a680ecd
-MODELS_URL=https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/$(cut -d' ' -f1 sounds/models.lock | head -1)
+MODELS_URL=https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/$(cut -d' ' -f1 src/levare/data/models.lock | head -1)
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-HOME_=${STUDIO_HOME:-$HOME/.local/share/music-studio}
-BUILD=$HOME/.cache/music-studio/build
+HOME_=${LEVARE_HOME:-$HOME/.local/share/levare}
+BUILD=$HOME/.cache/levare/build
 cd "$HERE"
 uv sync --frozen
 export PATH=$HERE/.venv/bin:$PATH
@@ -52,10 +52,10 @@ while read -r _ sum file; do
     curl -fL --retry 3 -o "$HOME_/models/$file.part" "$MODELS_URL/$file"
     echo "$sum  $HOME_/models/$file.part" | sha256sum -c
     mv "$HOME_/models/$file.part" "$HOME_/models/$file"
-done < sounds/models.lock
+done < src/levare/data/models.lock
 
-studio-sounds core extended
+levare-sounds core extended
 
 mkdir -p "$HOME/.claude/skills"
-[ -e "$HOME/.claude/skills/music-studio" ] || ln -s "$HERE/skill" "$HOME/.claude/skills/music-studio"
+[ -e "$HOME/.claude/skills/levare" ] || ln -s "$HERE/skills/levare" "$HOME/.claude/skills/levare"
 echo "The studio is ready."

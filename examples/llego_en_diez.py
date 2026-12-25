@@ -1,6 +1,6 @@
 """Llego en diez: a sung surf rock song in Spanish. Original lyrics."""
 
-from studio.sing import sing
+from levare.sing import sing
 
 LYRICS = """[Intro - twangy guitar riff]
 

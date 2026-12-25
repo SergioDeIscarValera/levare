@@ -15,10 +15,10 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
-MANIFEST = REPO / "sounds" / "manifest.json"
-LOCK = REPO / "sounds" / "lock.json"
-HOME = Path(os.environ.get("STUDIO_SOUNDS", Path.home() / ".local/share/music-studio/sounds"))
+DATA = Path(__file__).parent / "data"
+MANIFEST = DATA / "manifest.json"
+LOCK = DATA / "lock.json"
+HOME = Path(os.environ.get("LEVARE_SOUNDS", Path.home() / ".local/share/levare/sounds"))
 
 
 class SoundError(Exception):

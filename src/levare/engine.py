@@ -16,18 +16,18 @@ import mido
 import numpy as np
 import soundfile
 
-from studio.score import Song, Track
-from studio.sfz import inspect, ranges
-from studio.sounds import HOME as SOUNDS
+from levare.score import Song, Track
+from levare.sfz import inspect, ranges
+from levare.sounds import HOME as SOUNDS
 
 RATE = 48_000
-STUDIO = Path(os.environ.get("STUDIO_HOME", Path.home() / ".local/share/music-studio"))
-SFIZZ = STUDIO / "bin" / "sfizz_render"
-SURGE = STUDIO / "surge" / "lib" / "vst3" / "Surge XT.vst3"
-PATCHES = STUDIO / "surge" / "share" / "surge-xt"
-CACHE = Path.home() / ".cache" / "music-studio" / "takes"
+ROOT = Path(os.environ.get("LEVARE_HOME", Path.home() / ".local/share/levare"))
+SFIZZ = ROOT / "bin" / "sfizz_render"
+SURGE = ROOT / "surge" / "lib" / "vst3" / "Surge XT.vst3"
+PATCHES = ROOT / "surge" / "share" / "surge-xt"
+CACHE = Path.home() / ".cache" / "levare" / "takes"
 CACHE_BYTES = 6 << 30
-WORKERS = int(os.environ.get("STUDIO_WORKERS", "6"))
+WORKERS = int(os.environ.get("LEVARE_WORKERS", "6"))
 VERSION = "2"
 CATALOGUE = SOUNDS.parent / "catalogue.json"
 LEAD_IN = 0.15  # seconds of room before the first beat, so that a slow attack can start early
@@ -122,7 +122,7 @@ def _surge(jobs: list[tuple["Surge", bytes, float, Path]]) -> None:
         for i, m, length, out in jobs
     ]
     run = subprocess.run(
-        [sys.executable, "-m", "studio.surge", str(SURGE), str(RATE)],
+        [sys.executable, "-m", "levare.surge", str(SURGE), str(RATE)],
         input=json.dumps(asked),
         check=False,
         capture_output=True,
@@ -144,10 +144,10 @@ def _prune() -> None:
 
 def facts(instrument) -> dict:
     """What an audition found: the octave it is off by, and how long it takes to speak."""
-    from studio.audition import learn
+    from levare.audition import learn
 
     known = json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {}
-    key = str(instrument.path.relative_to(STUDIO))
+    key = str(instrument.path.relative_to(ROOT))
     if key not in known:
         known[key] = learn(instrument)
         CATALOGUE.write_text(json.dumps(known, indent=1, sort_keys=True) + "\n")

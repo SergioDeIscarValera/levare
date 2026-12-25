@@ -2,14 +2,12 @@
 
 import sys
 
-import pedalboard as pb
-
-from studio import fx
-from studio.drums import Drums, grooves
-from studio.engine import Sfz, Surge
-from studio.mix import Bus, Channel, Desk, Duck, Master
-from studio.score import Song, chord, pitch, voiced
-from studio.session import produce
+from levare import fx
+from levare.drums import Drums, grooves
+from levare.engine import Sfz, Surge
+from levare.mix import Bus, Channel, Desk, Duck, Master
+from levare.score import Song, chord, pitch, voiced
+from levare.session import produce
 
 song = Song("After the Job", 122, "F minor")
 at = song.form(("intro", 8), ("groove", 8), ("theme", 8), ("break", 8), ("drop", 16), ("outro", 6))
@@ -133,7 +131,7 @@ desk = Desk(
     channels={
         "kick": Channel(-7.5, 0, [fx.width(0)]),
         "bass": Channel(-8, 0, [fx.saturate(6, 0.5), fx.width(0)]),
-        "pad": Channel(-13, 0, [fx.low_cut(220), fx.sweep((0, 350), (at["groove"], 3000), (at["break"], 900), (at["drop"], 9000), (at["outro"], 6000), (song.end, 400)), pb.Chorus(0.4, 0.3)], {"hall": -10}),
+        "pad": Channel(-13, 0, [fx.low_cut(220), fx.sweep((0, 350), (at["groove"], 3000), (at["break"], 900), (at["drop"], 9000), (at["outro"], 6000), (song.end, 400)), fx.chorus(0.4)], {"hall": -10}),
         "stab": Channel(-12, 0.1, [fx.low_cut(180), fx.saturate(5, 0.4), fx.high_cut(5000)], {"echo": -14, "hall": -16}),
         "vibes": Channel(-8, -0.1, [fx.low_cut(200), fx.tremolo(1, 0.2)], {"echo": -11, "hall": -11}),
         "pluck": Channel(-13, 0, [fx.low_cut(300), fx.sweep((at["break"], 500), (at["drop"], 8000), (song.end, 8000)), fx.double()], {"echo": -9}),

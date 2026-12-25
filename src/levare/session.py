@@ -8,11 +8,11 @@ from pathlib import Path
 
 import soundfile
 
-from studio import ear
-from studio.engine import RATE, Sfz, render
-from studio.mix import Desk, mixdown
-from studio.score import Song
-from studio.sounds import HOME, MANIFEST
+from levare import ear
+from levare.engine import RATE, Sfz, render
+from levare.mix import Desk, mixdown
+from levare.score import Song
+from levare.sounds import HOME, MANIFEST
 
 
 def credits(song: Song) -> list[str]:

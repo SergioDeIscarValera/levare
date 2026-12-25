@@ -4,10 +4,10 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from studio.engine import RATE, Sfz, Surge, facts, render
-from studio.mix import loudness
-from studio.score import NAMES, Song
-from studio.sfz import inspect
+from levare.engine import RATE, Sfz, Surge, facts, render
+from levare.mix import loudness
+from levare.score import NAMES, Song
+from levare.sfz import inspect
 
 STRENGTHS = (40, 80, 115)
 
