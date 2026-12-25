@@ -43,6 +43,11 @@ def test_a_tempo_change_moves_what_follows():
     assert song.seconds(6) == pytest.approx(4.0)
 
 
+def test_a_tempo_map_may_begin_after_the_song():
+    song = Song("t", 120, tempo=[(16, 60)])
+    assert [song.seconds(beat) for beat in (0, 8, 16, 18)] == [0, 4, 8, 10]
+
+
 def test_swing_moves_the_offbeat_and_leaves_the_beat():
     song = Song("t", 60)
     track = song.track("a", None, swing=2.0).note(1, 60, 0.4).note(1.5, 62, 0.4)

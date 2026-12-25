@@ -148,7 +148,7 @@ class Song:
     bpm: float
     key: str = ""
     beats_per_bar: int = 4
-    tempo: list[tuple[float, float]] = field(default_factory=list)  # (beat, bpm) steps
+    tempo: list[tuple[float, float]] = field(default_factory=list)  # (beat, bpm) steps, after bpm
     sections: list[tuple[str, float]] = field(default_factory=list)  # (name, first beat)
     tracks: dict[str, Track] = field(default_factory=dict)
     sources: set[str] = field(default_factory=set)  # libraries used besides the instruments
@@ -172,7 +172,9 @@ class Song:
         return dict(self.sections)
 
     def seconds(self, beat: float) -> float:
-        steps = self.tempo or [(0.0, self.bpm)]
+        steps = sorted(self.tempo)
+        if not steps or steps[0][0] > 0:
+            steps.insert(0, (0.0, self.bpm))
         starts = [s for s, _ in steps]
         last = max(0, bisect.bisect_right(starts, beat) - 1)
         done = sum((steps[i + 1][0] - steps[i][0]) * 60 / steps[i][1] for i in range(last))
