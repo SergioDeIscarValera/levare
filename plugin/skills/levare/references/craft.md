@@ -25,7 +25,10 @@
 - Ghost notes 25 to 45, body 70 to 95, accents 100 to 118. Hats alternate strong and weak.
 - Strum in 10 to 30 ms, down on the beat and up off it. A last chord may take 60.
 - For drums that must feel human, lay a real performance: `drums.groove()`.
-- Bowed and blown parts need a curve of dynamics in each phrase, breaths, and notes that touch (`~`).
+- A line at one strength is a machine. `breathe(song, "lead")` gives it what players do, measured on 500,000 notes of theirs: more on the high notes, less on the last of a phrase, repeated notes let go, air between phrases (R). For every tune, and `style="jazz"` for a solo.
+- Bowed and blown parts also need hairpins over what they hold: `fx.swell((beat, -6), (beat + 8, 3))`, and notes that touch (`~`).
+- A soloist in jazz comes 25 ms late on the beat and in time off it, and swings less than the ride: 1.6 to 1 where the drums do 2 (R). `breathe(style="jazz")` and `swing=swinging(bpm)`.
+- Slow, solo or romantic: `song.sway` for the phrases and `song.ritard` for the end. A band with drums keeps its tempo until the last bar.
 - Bends into a note from a semitone below are what makes a guitar or a sax speak: `bend()`.
 
 ## Mixing: `level` is LU under the reference while the part plays (R for pop and rock)
