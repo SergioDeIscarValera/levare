@@ -4,7 +4,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from studio.score import pitch
+from studio.score import NAMES, pitch
 
 HEADER = re.compile(r"<(\w+)>")
 OPCODE = re.compile(r"(\w+)=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
@@ -82,3 +82,16 @@ def inspect(path: Path) -> dict:
                 at = part.end()
     close()
     return {"keys": keys, "switches": switches, "controls": controls, "regions": regions}
+
+
+def ranges(keys: set[int]) -> str:
+    """'E1-G5 (28-79)', a run at a time."""
+    runs, ordered = [], sorted(keys)
+    for key in ordered:
+        if runs and key == runs[-1][1] + 1:
+            runs[-1][1] = key
+        else:
+            runs.append([key, key])
+    return ", ".join(
+        f"{NAMES[a % 12]}{a // 12 - 1}-{NAMES[b % 12]}{b // 12 - 1} ({a}-{b})" for a, b in runs
+    )

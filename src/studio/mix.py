@@ -1,5 +1,6 @@
 """The desk: levels in LU, sends, buses, ducking and a master that lands on its loudness."""
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -58,6 +59,8 @@ class Desk:
     returns: dict[str, list] = field(default_factory=dict)
     buses: dict[str, Bus] = field(default_factory=dict)
     ducks: dict[str, Duck] = field(default_factory=dict)
+    # dB of the whole band by section, one value or (from, to): how the piece breathes.
+    scenes: dict[str, float | tuple[float, float]] = field(default_factory=dict)
     master: Master = field(default_factory=Master)
 
 
@@ -84,6 +87,16 @@ def _panned(audio: np.ndarray, pan: float) -> np.ndarray:
 def _curve(points, song, size) -> np.ndarray:
     times = [song.seconds(beat) for beat, _ in points]
     return db(np.interp(np.arange(size) / RATE, times, [level for _, level in points]))
+
+
+def _scenes(desk: Desk, song, size: int) -> np.ndarray:
+    ends = [start for _, start in song.sections[1:]] + [song.end]
+    points = []
+    for (name, start), end in zip(song.sections, ends, strict=True):
+        level = desk.scenes.get(name, 0.0)
+        first, last = level if isinstance(level, tuple) else (level, level)
+        points += [(start - 0.05 if start else 0, first), (end - 0.1, last)]
+    return _curve(points, song, size)
 
 
 def _ducking(key: np.ndarray, duck: Duck) -> np.ndarray:
@@ -132,7 +145,7 @@ def _matched(audio: np.ndarray, genre: str, amount: float) -> np.ndarray:
     grid = np.linspace(0, RATE / 2, 2049)
     gains = np.interp(np.log2(np.maximum(grid, 20)), np.log2(centres), gap)
     taps = signal.firwin2(4097, grid, db(gains), fs=RATE)
-    return signal.fftconvolve(audio, taps[None], axes=1)[:, 2048 : 2048 + audio.shape[1]]
+    return signal.oaconvolve(audio, taps[None], axes=1)[:, 2048 : 2048 + audio.shape[1]]
 
 
 def master(audio: np.ndarray, how: Master, song) -> np.ndarray:
@@ -143,11 +156,12 @@ def master(audio: np.ndarray, how: Master, song) -> np.ndarray:
         start, end = (round(song.seconds(b) * RATE) for b in how.fade)
         shape = np.interp(np.arange(audio.shape[1]), [start, end], [1, 0])
         audio = audio * shape**1.7
-    peak = np.percentile(np.abs(audio), 99.95) + 1e-9
-    glued = pb.Compressor(-12, 1.6, 30, 250)((audio / peak).astype(np.float32), RATE)
+    peak = np.abs(audio).max() + 1e-9
+    glued = pb.Compressor(-14, 1.4, 30, 200)((audio / peak).astype(np.float32), RATE)
     if how.drive:
+        # Only the tips bend: a wave at half its height passes almost straight.
         push = db(how.drive)
-        glued = np.tanh(glued * push) / np.tanh(push)
+        glued = np.tanh(glued * push) / push
     gain = how.lufs - loudness(glued)
     for _ in range(5):
         limiter = pb.BrickwallLimiter(ceiling_db=how.ceiling - 0.1, true_peak=True)
@@ -170,29 +184,38 @@ def mixdown(song, desk: Desk, takes: dict[str, np.ndarray]) -> Mixed:
     if set(desk.channels) != set(takes):
         raise ValueError(f"tracks and channels differ: {set(desk.channels) ^ set(takes)}")
     size = next(iter(takes.values())).shape[1]
-    ready = {}
-    for name, channel in desk.channels.items():
+    if unknown := set(desk.scenes) - {name for name, _ in song.sections}:
+        raise ValueError(f"no such sections: {unknown}")
+    scene = _scenes(desk, song, size) if desk.scenes else 1.0
+
+    def strip(name: str) -> np.ndarray:
+        channel = desk.channels[name]
         audio = _panned(run(takes[name], channel.fx, song), channel.pan)
         heard = loudness(audio)
         if not np.isfinite(heard):
             raise ValueError(f"channel {name} came out of its effects silent")
-        audio = audio * db(REFERENCE + channel.level - heard)
-        ready[name] = audio * _curve(channel.ride, song, size) if channel.ride else audio
+        audio = audio * db(REFERENCE + channel.level - heard) * scene
+        return audio * _curve(channel.ride, song, size) if channel.ride else audio
+
+    with ThreadPoolExecutor(6) as pool:
+        ready = dict(zip(desk.channels, pool.map(strip, desk.channels), strict=True))
     for name, duck in desk.ducks.items():
         ready[name] = ready[name] * _ducking(ready[duck.by], duck)
     total = np.zeros((2, size))
-    returns = {}
-    for name, chain in desk.returns.items():
+
+    def wet(name: str) -> np.ndarray:
         sent = np.zeros((2, size))
         for channel, audio in ready.items():
             if name in desk.channels[channel].sends:
                 sent += audio * db(desk.channels[channel].sends[name])
-        wet = run(sent, chain, song)
+        out = run(sent, desk.returns[name], song)
         # A return is as loud as what was sent to it, so that a send reads in dB for any space.
-        if np.isfinite(heard := loudness(wet)):
-            wet = wet * db(loudness(sent) - heard)
-        returns[name] = wet
-        total += wet
+        heard = loudness(out)
+        return out * db(loudness(sent) - heard) if np.isfinite(heard) else out
+
+    with ThreadPoolExecutor(3) as pool:
+        returns = dict(zip(desk.returns, pool.map(wet, desk.returns), strict=True))
+    total = total + sum(returns.values())
     for bus in {c.bus for c in desk.channels.values()}:
         group = sum(ready[n] for n, c in desk.channels.items() if c.bus == bus)
         if bus:

@@ -2,12 +2,14 @@
 
 import hashlib
 import json
-import multiprocessing
 import os
+import re
 import subprocess
+import sys
 import tempfile
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import mido
@@ -15,7 +17,7 @@ import numpy as np
 import soundfile
 
 from studio.score import Song, Track
-from studio.sfz import inspect
+from studio.sfz import inspect, ranges
 from studio.sounds import HOME as SOUNDS
 
 RATE = 48_000
@@ -25,8 +27,10 @@ SURGE = STUDIO / "surge" / "lib" / "vst3" / "Surge XT.vst3"
 PATCHES = STUDIO / "surge" / "share" / "surge-xt"
 CACHE = Path.home() / ".cache" / "music-studio" / "takes"
 CACHE_BYTES = 6 << 30
-WORKERS = int(os.environ.get("STUDIO_WORKERS", "4"))
-VERSION = "1"
+WORKERS = int(os.environ.get("STUDIO_WORKERS", "6"))
+VERSION = "2"
+CATALOGUE = SOUNDS.parent / "catalogue.json"
+LEAD_IN = 0.15  # seconds of room before the first beat, so that a slow attack can start early
 
 
 class RenderError(Exception):
@@ -41,6 +45,7 @@ class Sfz:
     switch: int | None = None  # keyswitch held before the first note
     controls: tuple[tuple[int, int], ...] = ()  # where each CC starts
     transpose: int = 0
+    tuned: bool = True  # False for a kit, whose keys are pieces and not notes
 
     @property
     def path(self) -> Path:
@@ -60,11 +65,26 @@ class Surge:
         return find(self.name, PATCHES, ".fxp")
 
 
+@lru_cache(maxsize=4)
+def instruments(root: Path, suffix: str) -> dict[Path, str]:
+    """What can be played, by path. An SFZ that another one includes is a part, not an instrument."""
+    paths = {p: str(p.relative_to(root)) for p in sorted(root.rglob(f"*{suffix}"))}
+    if suffix != ".sfz":
+        return paths
+    parts = set()
+    for path in paths:
+        for name in re.findall(r'#include\s+"([^"]+)"', path.read_text(errors="replace")):
+            parts.add((path.parent / name.replace("\\", "/")).resolve())
+    # A part includes from the folder of the instrument, so its own includes resolve elsewhere.
+    loose = {p.name for p in parts}
+    return {p: n for p, n in paths.items() if p not in parts and p.name not in loose}
+
+
 def find(name: str, root: Path, suffix: str) -> Path:
     if (root / name).is_file():
         return root / name
     wanted = name.lower().removesuffix(suffix)
-    paths = {p: str(p.relative_to(root).with_suffix("")).lower() for p in root.rglob(f"*{suffix}")}
+    paths = {p: n.lower().removesuffix(suffix) for p, n in instruments(root, suffix).items()}
     found = [p for p, said in paths.items() if wanted in said]
     # The one that ends in that name wins over the ones that hold it, and the factory over guests.
     for keep in (lambda p: f"/{paths[p]}".endswith(f"/{wanted}"), lambda p: "factory" in paths[p]):
@@ -95,64 +115,22 @@ def _sfizz(path: Path, midi: bytes, out: Path) -> None:
         raise RenderError(f"sfizz failed on {path.name}: {(run.stderr or run.stdout)[-400:]}")
 
 
-JUCE = ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+"
-
-
-def juce64(data: bytes) -> str:
-    """The base 64 a JUCE host keeps a plugin state in: its own alphabet, low bits first."""
-    out = []
-    for index in range((len(data) * 8 + 5) // 6):
-        bit = index * 6
-        pair = int.from_bytes(data[bit // 8 : bit // 8 + 2], "little")
-        out.append(JUCE[pair >> bit % 8 & 63])
-    return f"{len(data)}." + "".join(out)
-
-
-_surge = None
-
-
-def _surge_plugin():
-    global _surge
-    if _surge is None:
-        import pedalboard
-
-        _surge = pedalboard.load_plugin(str(SURGE))
-    return _surge
-
-
-def _play_surge(path: Path, settings, events, length: float, out: Path) -> None:
-    plugin = _surge_plugin()
-    patch = path.read_bytes()
-    if patch[60:64] != b"sub3":
-        raise RenderError(f"{path.name} is not a Surge patch")
-    body = (
-        '<?xml version="1.0" encoding="UTF-8"?> <VST3PluginState><IComponent>'
-        f"{juce64(patch[60:])}</IComponent></VST3PluginState>"
-    ).encode()
-    plugin.raw_state = b"VC2!" + len(body).to_bytes(4, "little") + body + b"\0"
-    for name, value in settings:
-        if name not in plugin.parameters:
-            close = [p for p in plugin.parameters if name.split("_")[-1] in p][:12]
-            raise RenderError(f"Surge has no parameter {name}; near it: {close}")
-        plugin.parameters[name].raw_value = value
-    messages = [message.copy(time=at) for at, message in events]
-    # The patch lands while the plugin runs, so a short silent pass comes first.
-    plugin([], duration=0.2, sample_rate=RATE)
-    audio = plugin(messages, duration=length, sample_rate=RATE)
-    soundfile.write(out, audio.T, RATE, subtype="FLOAT")
-
-
-def _take(instrument, midi: bytes, events, length: float, out: Path) -> Path:
-    part = out.with_suffix(f".{os.getpid()}.wav")
-    try:
-        if isinstance(instrument, Sfz):
-            _sfizz(instrument.path, midi, part)
-        else:
-            _play_surge(instrument.path, instrument.set, events, length, part)
-        part.rename(out)
-    finally:
-        part.unlink(missing_ok=True)
-    return out
+def _surge(jobs: list[tuple["Surge", bytes, float, Path]]) -> None:
+    """In a process of its own: a plugin that crashes takes its take with it and nothing else."""
+    asked = [
+        {"patch": str(i.path), "set": i.set, "midi": m.hex(), "length": length, "out": str(out)}
+        for i, m, length, out in jobs
+    ]
+    run = subprocess.run(
+        [sys.executable, "-m", "studio.surge", str(SURGE), str(RATE)],
+        input=json.dumps(asked),
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=900,
+    )
+    if run.returncode:
+        raise RenderError(f"Surge failed: {run.stderr.strip()[-600:]}")
 
 
 def _prune() -> None:
@@ -164,55 +142,83 @@ def _prune() -> None:
             take.unlink()
 
 
-def unplayable(track: Track) -> list[int]:
+def facts(instrument) -> dict:
+    """What an audition found: the octave it is off by, and how long it takes to speak."""
+    from studio.audition import learn
+
+    known = json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {}
+    key = str(instrument.path.relative_to(STUDIO))
+    if key not in known:
+        known[key] = learn(instrument)
+        CATALOGUE.write_text(json.dumps(known, indent=1, sort_keys=True) + "\n")
+    return known[key]
+
+
+def unplayable(track: Track, shift: int) -> list[int]:
     """Pitches the instrument has no sample for: they would be silence in the mix."""
     if not isinstance(track.instrument, Sfz):
         return []
     keys = inspect(track.instrument.path)["keys"]
-    return sorted(
-        {n.pitch for n in track.notes if n.pitch + track.instrument.transpose not in keys}
-    )
+    return sorted({n.pitch for n in track.notes if n.pitch + shift not in keys})
 
 
-def render(song: Song, say=print) -> dict[str, np.ndarray]:
+def render(song: Song, say=print, raw=False) -> dict[str, np.ndarray]:
     """Every track as stereo float audio of one length, tail included."""
     CACHE.mkdir(parents=True, exist_ok=True)
     jobs = {}
     for name, track in song.tracks.items():
         if not track.notes:
             raise RenderError(f"track {name} has no notes")
-        if missing := unplayable(track):
-            raise RenderError(f"track {name}: {track.instrument.name} cannot play {missing}")
         kind = track.instrument
-        events = [(at, _shifted(m, kind.transpose)) for at, m in song.events(track)]
+        known = {"octave": 0, "attack": 0} if raw else facts(kind)
+        shift = kind.transpose + known["octave"]
+        early = LEAD_IN - known["attack"] / 1000
+        if missing := unplayable(track, shift):
+            raise RenderError(
+                f"track {name}: {kind.name} cannot play {missing}, "
+                f"only {ranges({k - shift for k in inspect(kind.path)['keys']})}"
+            )
+        events = [(max(0, at + early), _shifted(m, shift)) for at, m in song.events(track)]
         first = []
         if isinstance(kind, Sfz):
             first = [mido.Message("control_change", control=c, value=v) for c, v in kind.controls]
             if kind.switch is not None:
                 first.append(mido.Message("note_on", note=kind.switch, velocity=1))
                 first.append(mido.Message("note_off", note=kind.switch, time=20))
-        midi = song.midi(track, first) if not kind.transpose else _moved(song, track, first)
+        midi = song.midi(track, first, events)
         last = max(at for at, _ in events)
         said = json.dumps([VERSION, type(kind).__name__, asdict(kind)], sort_keys=True)
         digest = hashlib.sha256(said.encode() + str(kind.path).encode() + midi).hexdigest()[:32]
-        jobs[name] = (kind, midi, events, last + 6.0, CACHE / f"{digest}.wav")
-    fresh = {name: job for name, job in jobs.items() if not job[4].exists()}
+        jobs[name] = (kind, midi, last + 6.0, CACHE / f"{digest}.wav")
+    fresh = {name: job for name, job in jobs.items() if not job[3].exists()}
     say(f"[render] {len(jobs) - len(fresh)} takes kept, {len(fresh)} to play")
     if fresh:
-        # Spawned, not forked: a plugin host does not survive a fork.
-        with ProcessPoolExecutor(WORKERS, multiprocessing.get_context("spawn")) as pool:
-            for name, done in {n: pool.submit(_take, *job) for n, job in fresh.items()}.items():
+        with ThreadPoolExecutor(WORKERS) as pool, tempfile.TemporaryDirectory(dir=CACHE) as folder:
+            parts = {name: Path(folder) / f"{index}.wav" for index, name in enumerate(fresh)}
+            synths = [n for n in fresh if isinstance(fresh[n][0], Surge)]
+            tasks = {}
+            for name in set(fresh) - set(synths):
+                kind, midi, _, _ = fresh[name]
+                tasks[pool.submit(_sfizz, kind.path, midi, parts[name])] = [name]
+            for turn in range(min(2, len(synths))):
+                mine = synths[turn::2]
+                batch = [(*fresh[name][:3], parts[name]) for name in mine]
+                tasks[pool.submit(_surge, batch)] = mine
+            for task in as_completed(tasks):
                 try:
-                    done.result()
+                    task.result()
                 except RenderError as error:
-                    raise RenderError(f"track {name}: {error}") from None
-                say(f"[render] {name}")
+                    raise RenderError(f"{', '.join(tasks[task])}: {error}") from None
+                for name in tasks[task]:
+                    parts[name].rename(fresh[name][3])
+                    say(f"[render] {name}")
     takes = {}
     for name, job in jobs.items():
-        os.utime(job[4])
-        audio, rate = soundfile.read(job[4], dtype="float32", always_2d=True)
+        os.utime(job[3])
+        audio, rate = soundfile.read(job[3], dtype="float32", always_2d=True)
         if rate != RATE:
             raise RenderError(f"track {name} came out at {rate} Hz")
+        audio = audio[round(LEAD_IN * RATE) :]
         audio = audio.T if audio.shape[1] == 2 else np.repeat(audio.T, 2, axis=0)
         if np.abs(audio).max(initial=0) < 1e-4:
             raise RenderError(f"track {name} is silent: {job[0].name}")
@@ -223,12 +229,3 @@ def render(song: Song, say=print) -> dict[str, np.ndarray]:
     return {
         n: np.pad(a, ((0, 0), (0, max(0, size - a.shape[1]))))[:, :size] for n, a in takes.items()
     }
-
-
-def _moved(song: Song, track: Track, first) -> bytes:
-    from copy import deepcopy
-
-    other = deepcopy(track)
-    for note in other.notes:
-        note.pitch += track.instrument.transpose
-    return song.midi(other, first)

@@ -3,6 +3,7 @@
 import json
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import soundfile
@@ -29,13 +30,19 @@ def credits(song: Song) -> list[str]:
     )
 
 
+def _flac(path: Path, audio) -> None:
+    soundfile.write(path, (audio.T * 0.5).clip(-1, 1), RATE)
+
+
 def produce(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems=True) -> bool:
     """Writes the piece in the folder and says what it measures. True when nothing failed."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     begun = time.monotonic()
     takes = render(song)
+    played = time.monotonic()
     mixed = mixdown(song, desk, takes)
+    print(f"[mix] played in {played - begun:.0f} s, mixed in {time.monotonic() - played:.0f} s")
     name = "".join(c if c.isalnum() else "-" for c in song.title.lower()).strip("-")
     path = folder / f"{name}.wav"
     soundfile.write(path, mixed.master.T, RATE, subtype="PCM_24")
@@ -57,11 +64,10 @@ def produce(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems=Tr
     )
     if stems:
         (folder / "stems").mkdir(exist_ok=True)
-        for part, audio in {
-            **mixed.stems,
-            **{f"return-{n}": a for n, a in mixed.returns.items()},
-        }.items():
-            soundfile.write(folder / "stems" / f"{part}.flac", (audio.T * 0.5).clip(-1, 1), RATE)
+        parts = mixed.stems | {f"return-{name}": audio for name, audio in mixed.returns.items()}
+        with ThreadPoolExecutor(6) as pool:
+            files = [folder / "stems" / f"{part}.flac" for part in parts]
+            list(pool.map(_flac, files, parts.values()))
         (folder / "midi").mkdir(exist_ok=True)
         for part, track in song.tracks.items():
             (folder / "midi" / f"{part}.mid").write_bytes(song.midi(track))

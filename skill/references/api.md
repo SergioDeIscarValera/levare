@@ -1,0 +1,33 @@
+# Reference
+
+Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers. Velocity 1 to 127.
+
+## Song (`studio.score`)
+- `Song(title, bpm, key, beats_per_bar=4, tempo=[(beat, bpm), ...])`
+- `at = song.form(("verse", 8), ("chorus", 8))` gives the first beat of each section. Names must differ.
+- `t = song.track("name", Sfz("...") or Surge("..."), late=ms, swing=ratio, grid=beats)`
+- `t.note(beat, "E4" or ["E3", "G3"], beats, velocity, shift=ms)`
+- `t.line(beat, "E4:1.5! G4:.5 -:1 | C4+E4:1? B3:2~", velocity)`: `!` accent, `?` ghost, `~` joined to the next, `-` rest, `+` together, `|` is only for the eye
+- `t.strum(beat, notes, beats, velocity, ms=16, up=False)`
+- `t.bend((beat, semitones), ...)` within 2; `t.control(cc, (beat, value), ...)`; both are curves
+- `t.copy(start, end, to)` brings a passage back
+- `chord("F#m7b5", octave)`, `voiced("Am9", near, low, high)`: near is the last voicing
+
+## Instruments (`studio.engine`, `studio.drums`)
+- `Sfz("part of the path", switch=key, controls=((cc, value),), transpose=0)`
+- `Surge("Pads/Name", set=(("parameter", 0..1),), transpose=0)`
+- `d = Drums(song, "vintage", {"kick": "rock"}, late=0)`: tracks `kick snare hats toms cymbals percussion`
+- `d.steps(beat, step=0.25, kick="X...x...", snare="....X..g")`: `X` 112, `x` 92, `o` 70, `g` 34
+- `d.hit("crash", beat, velocity)`
+- `grooves("funk", 90, 110)` lists human performances; `d.groove(row["midi_filename"], at, beats, start=0, gain=1)`
+
+## Desk (`studio.mix`)
+- `Channel(level, pan, [fx], {"return": dB}, bus, ride=[(beat, dB), ...])`
+- `Desk(channels, returns={"hall": [fx.space(...)]}, buses={"drums": Bus([fx])}, ducks={"bass": Duck("kick", 3)}, scenes={"verse": -2, "build": (-8, -1)}, master=Master(lufs, genre=, match=, drive=, fade=(beat, beat)))`
+- Channels and tracks must have the same names. A return is as loud as what is sent to it, so a send of -10 is 10 dB under the dry part.
+
+## Effects (`studio.fx`)
+`low_cut(hz) high_cut(hz) bell(hz, dB, q) shelf_low shelf_high compress(threshold, ratio, attack, release) saturate(drive, mix) amp(drive, bright, cab) cabinet(name) tremolo(per_beat, depth) double(ms, cents) width(amount, mono_below) sweep((beat, hz), ...) echo(beats, feedback) space(name, predelay, low, high, decay)`; any `pedalboard` plugin (Chorus, Phaser, Delay...) fits in the same list. `echo` and `space` are wet only: use them in returns.
+
+## Produce (`studio.session`)
+`produce(song, desk, folder, lead="name")` leaves the WAV (24 bit), the MP3, the PNG, `stems/`, `midi/` and `credits.txt`.

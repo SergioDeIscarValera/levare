@@ -1,13 +1,14 @@
 """Drum kits by the name of each piece, and grooves played by human drummers."""
 
 import csv
+import zlib
 from functools import lru_cache
 from pathlib import Path
 
 import mido
 
 from studio.engine import Sfz
-from studio.score import Song, Track
+from studio.score import Song
 from studio.sounds import HOME
 
 GM = {
@@ -23,10 +24,13 @@ ROCK = {
     "ride": 56, "bell": 57, "splash": 58,
 }  # fmt: skip
 KITS = {
-    "jazz": (Sfz("virtuosity-drums/Programs/01-basic-kit.sfz"), GM),
-    "jazz-full": (Sfz("virtuosity-drums/Programs/02-full-kit.sfz"), GM),
-    "vintage": (Sfz("virtuosity-drums/Programs/08-vintage-mic.sfz"), GM),
-    "rock": (Sfz("muldjordkit/MuldjordKit SFZ+FLAC-20201018/MuldjordKit 20201018.sfz"), ROCK),
+    "jazz": (Sfz("virtuosity-drums/Programs/01-basic-kit.sfz", tuned=False), GM),
+    "jazz-full": (Sfz("virtuosity-drums/Programs/02-full-kit.sfz", tuned=False), GM),
+    "vintage": (Sfz("virtuosity-drums/Programs/08-vintage-mic.sfz", tuned=False), GM),
+    "rock": (
+        Sfz("muldjordkit/MuldjordKit SFZ+FLAC-20201018/MuldjordKit 20201018.sfz", tuned=False),
+        ROCK,
+    ),
 }
 GROUPS = {
     "kick": ("kick",),
@@ -46,17 +50,19 @@ ROLAND = {
 class Drums:
     """A kit spread over one track for each part, so that the mix can treat them apart."""
 
-    def __init__(self, song: Song, kit: str = "jazz", prefix: str = "", **feel) -> None:
+    def __init__(
+        self, song: Song, kit="jazz", swap: dict[str, str] | None = None, prefix="", **feel
+    ) -> None:
+        """`swap` takes a part from another kit: Drums(song, "vintage", {"kick": "rock"})."""
         self.song, self.prefix, self.feel = song, prefix, feel
-        self.sound, self.keys = KITS[kit]
-
-    def _track(self, piece: str) -> Track:
-        part = next((g for g, pieces in GROUPS.items() if piece in pieces), "percussion")
-        name = self.prefix + part
-        return self.song.tracks.get(name) or self.song.track(name, self.sound, **self.feel)
+        self.kits = {part: KITS[(swap or {}).get(part, kit)] for part in [*GROUPS, "percussion"]}
 
     def hit(self, piece: str, beat: float, velocity: float = 90, shift: float = 0.0) -> None:
-        self._track(piece).note(beat, self.keys[piece], 0.2, velocity, shift)
+        part = next((g for g, pieces in GROUPS.items() if piece in pieces), "percussion")
+        sound, keys = self.kits[part]
+        name = self.prefix + part
+        track = self.song.tracks.get(name) or self.song.track(name, sound, **self.feel)
+        track.note(beat, keys[piece], 0.2, velocity, shift)
 
     def steps(self, start: float, step: float = 0.25, **lanes: str) -> None:
         """steps(0, kick='X...x...', snare='..g.X...'): X accent, x hit, o soft, g ghost."""
@@ -64,13 +70,16 @@ class Drums:
         for piece, text in lanes.items():
             for index, mark in enumerate(text.replace(" ", "").replace("|", "")):
                 if mark in levels:
-                    # The hand is lighter on the way up: every second step gives a little.
-                    self.hit(piece, start + index * step, levels[mark] - (index % 2) * 5)
+                    # The hand is lighter on the way up, and never twice the same. Not in time:
+                    # a steady beat is heard as the better one.
+                    beat = start + index * step
+                    loose = zlib.crc32(f"{piece}{beat}".encode()) % 9 - 4
+                    self.hit(piece, beat, levels[mark] - (index % 2) * 5 + loose)
 
     def groove(self, path: str | Path, at: float, beats: float, start: float = 0.0, gain=1.0):
         """Lays `beats` of a human performance at a beat, from `start` in the recording."""
         for beat, piece, velocity in performance(str(path)):
-            if start <= beat < start + beats and piece in self.keys:
+            if start <= beat < start + beats:
                 self.hit(piece, at + beat - start, max(1, min(127, velocity * gain)))
 
 

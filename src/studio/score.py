@@ -215,13 +215,13 @@ class Song:
             )
         return [(at, message) for at, _, message in sorted(found, key=lambda e: e[:2])]
 
-    def midi(self, track: Track, first: list[mido.Message] = []) -> bytes:  # noqa: B006
+    def midi(self, track: Track, first=(), events=None) -> bytes:
         file = mido.MidiFile(type=0, ticks_per_beat=TICKS)
         lane = mido.MidiTrack([mido.MetaMessage("set_tempo", tempo=1_000_000)])
         file.tracks.append(lane)
         lane.extend(first)
         now = 0
-        for at, message in self.events(track):
+        for at, message in events or self.events(track):
             tick = round(at * TICKS)
             lane.append(message.copy(time=tick - now))
             now = tick

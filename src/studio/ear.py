@@ -3,6 +3,7 @@
 import itertools
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -132,12 +133,14 @@ def masking(stems: dict[str, np.ndarray], lead: str) -> list[tuple[str, float]]:
     own = energy(voice)
     on = own.sum(0) > np.percentile(own.sum(0), 95) * 0.02
     main = own[:, on] > own[:, on].max(0) * 0.25
-    found = []
-    for name, audio in stems.items():
-        if name != lead:
-            other = energy(signal.stft(audio.mean(0), RATE, nperseg=4096)[2])[:, on]
-            over = 10 * np.log10((other[main] + 1e-12) / (own[:, on][main] + 1e-12))
-            found.append((name, round(float((over > 0).mean()) * 100)))
+
+    def over(name: str) -> tuple[str, float]:
+        other = energy(signal.stft(stems[name].mean(0), RATE, nperseg=4096)[2])[:, on]
+        gap = 10 * np.log10((other[main] + 1e-12) / (own[:, on][main] + 1e-12))
+        return name, round(float((gap > 0).mean()) * 100)
+
+    with ThreadPoolExecutor(4) as pool:
+        found = list(pool.map(over, [name for name in stems if name != lead]))
     return sorted(found, key=lambda f: -f[1])
 
 

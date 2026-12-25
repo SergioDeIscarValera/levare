@@ -6,21 +6,8 @@ from pathlib import Path
 
 from studio import ear
 from studio.audition import report
-from studio.engine import PATCHES, SOUNDS, Sfz, Surge, find
-from studio.score import NAMES
-from studio.sfz import inspect
-
-
-def _keys(keys: set[int]) -> str:
-    runs, ordered = [], sorted(keys)
-    for key in ordered:
-        if runs and key == runs[-1][1] + 1:
-            runs[-1][1] = key
-        else:
-            runs.append([key, key])
-    return ", ".join(
-        f"{NAMES[a % 12]}{a // 12 - 1}-{NAMES[b % 12]}{b // 12 - 1} ({a}-{b})" for a, b in runs
-    )
+from studio.engine import PATCHES, SOUNDS, Sfz, Surge, find, instruments
+from studio.sfz import inspect, ranges
 
 
 def main() -> int:
@@ -39,15 +26,14 @@ def main() -> int:
     said = parser.parse_args()
     if said.act == "find":
         for root, suffix in ((SOUNDS, ".sfz"), (PATCHES, ".fxp")):
-            for path in sorted(root.rglob(f"*{suffix}")):
-                name = str(path.relative_to(root))
+            for name in instruments(root, suffix).values():
                 if all(word.lower() in name.lower() for word in said.words):
                     print(name)
     elif said.act == "show":
         path = find(said.name, SOUNDS, ".sfz")
         facts = inspect(path)
         print(path.relative_to(SOUNDS), f"{facts['regions']} regions")
-        print("keys:", _keys(facts["keys"]))
+        print("keys:", ranges(facts["keys"]))
         print("keyswitches:", facts["switches"] or "none")
         print("controls:", facts["controls"] or "none")
     elif said.act == "audition":

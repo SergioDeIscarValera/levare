@@ -10,6 +10,7 @@ import sys
 import time
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -104,25 +105,25 @@ def main() -> int:
     wanted = parser.parse_args().names or ["core"]
     manifest, lock = _json(MANIFEST), _json(LOCK)
     chosen = [n for n, e in manifest.items() if n in wanted or e["set"] in wanted]
-    failed = []
-    for index, name in enumerate(chosen, 1):
-        head = f"[sounds] {100 * (index - 1) // len(chosen)}% {index}/{len(chosen)} {name}"
+    failed, done = [], 0
+
+    def one(name: str) -> str:
         mark = HOME / name / ".sha256"
         if mark.exists() and mark.read_text() == lock.get(name):
-            print(f"{head}: already there", flush=True)
-            continue
-        print(f"{head}: {manifest[name]['what']}", flush=True)
-        try:
-            lock[name] = fetch(
-                name,
-                manifest[name],
-                lock.get(name),
-                lambda m, head=head: print(f"{head}: {m}", flush=True),
-            )
-            LOCK.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
-        except Exception as error:  # noqa: BLE001 one library that fails must not stop the rest
-            failed.append(name)
-            print(f"{head}: FAILED {error}", flush=True)
+            return lock[name]
+        return fetch(name, manifest[name], lock.get(name), lambda m: print(f"[sounds] {name}: {m}"))
+
+    with ThreadPoolExecutor(4) as pool:
+        for task in as_completed(tasks := {pool.submit(one, name): name for name in chosen}):
+            name, done = tasks[task], done + 1
+            said = "ready"
+            try:
+                lock[name] = task.result()
+                LOCK.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
+            except Exception as error:  # noqa: BLE001 one that fails must not stop the rest
+                failed.append(name)
+                said = f"FAILED {error}"
+            print(f"[sounds] {100 * done // len(chosen)}% {done}/{len(chosen)} {name}: {said}")
     print(f"[sounds] 100% done, failed: {failed or 'none'}", flush=True)
     return bool(failed)
 

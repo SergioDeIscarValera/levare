@@ -7,10 +7,12 @@ import pytest
 import soundfile
 
 from studio import ear, mix, sounds
-from studio.audition import fundamental
-from studio.engine import RATE, juce64
+from studio.audition import fundamental, octave_off
+from studio.engine import RATE
 from studio.score import Song, chord, pitch, voiced
 from studio.sfz import inspect
+from studio.sing import understood
+from studio.surge import juce64
 
 
 def tone(hz, seconds=4.0, level=0.2):
@@ -166,3 +168,17 @@ def test_the_ear_catches_what_is_wrong(heard):
     cut[:, 2 * RATE + 60 :] *= -1
     assert heard(cut)["clicks"] == "fail"
     assert heard(tone(200, level=0.5))["clicks"] == "ok"
+
+
+def test_an_octave_is_corrected_only_when_the_keys_agree():
+    assert octave_off([-1201.0, -1196.0, -1205.0, 3.0]) == 12
+    assert octave_off([2.0, -4.0, 8.0, 13.0]) == 0
+    assert octave_off([1194.0, 1.0, 0.0, 3.0]) == 0
+    assert octave_off([2390.0, 2100.0, None, 1700.0]) == 0
+
+
+def test_lyrics_are_scored_by_what_came_through():
+    asked = "[Verse]\nCuelgo la taza, cojo el abrigo"
+    assert understood(asked, "cuelgo la taza cojo el abrigo") == 1
+    assert understood(asked, "Puelvo la taza, cojo el abrigo.") == pytest.approx(5.5 / 6)
+    assert understood(asked, "la la la") < 0.3

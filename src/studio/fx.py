@@ -61,30 +61,38 @@ def compress(threshold=-18.0, ratio=3.0, attack=10.0, release=120.0):
 
 
 def saturate(drive=6.0, mix=1.0, bias=0.08):
-    """Tape-like: even and odd harmonics, made at four times the rate so that none folds back."""
+    """Tape-like: even and odd harmonics, made at twice the rate so that few fold back."""
 
     def effect(audio, song):
         peak = np.percentile(np.abs(audio), 99.9) + 1e-9
-        up = signal.resample_poly(audio / peak, 4, 1, axis=1)
+        up = signal.resample_poly((audio / peak).astype(np.float32), 2, 1, axis=1)
         push = db(drive)
         hot = np.tanh(push * up + bias) - np.tanh(bias)
-        wet = signal.resample_poly(hot, 1, 4, axis=1)[:, : audio.shape[1]]
+        wet = signal.resample_poly(hot, 1, 2, axis=1)[:, : audio.shape[1]]
         wet *= np.sqrt(np.mean((audio / peak) ** 2) / (np.mean(wet**2) + 1e-12))
         return peak * ((1 - mix) * audio / peak + mix * wet)
 
     return effect
 
 
-def amp(drive=8.0, bright=2.0, cut=5200.0):
-    """A valve guitar amplifier into a closed cabinet, by its curve and not by a recording."""
+def cabinet(name="Direct Cabinet N1"):
+    """A guitar speaker in its box, by its impulse response."""
+
+    def effect(audio, song):
+        return signal.oaconvolve(audio, impulse(name), axes=1)[:, : audio.shape[1]]
+
+    return effect
+
+
+def amp(drive=8.0, bright=2.0, cab="Direct Cabinet N1"):
+    """A valve guitar amplifier: tight lows in, drive, then a real cabinet."""
     chain = [
         low_cut(90),
         pb.PeakFilter(750, 3, 0.7),
         saturate(drive),
-        pb.PeakFilter(120, 2.5, 1.2),
-        pb.PeakFilter(420, -3.0, 0.9),
-        pb.PeakFilter(2700, 3.0 + bright, 0.9),
-        high_cut(cut, 4),
+        cabinet(cab),
+        pb.PeakFilter(420, -2.0, 0.9),
+        pb.PeakFilter(2700, bright, 0.9),
     ]
     return lambda audio, song: run(audio, chain, song)
 
@@ -171,6 +179,7 @@ def impulse(name: str) -> np.ndarray:
     """An impulse response of the library by part of its name, at the rate of the studio."""
     folders = [HOME / "impulses-echothief", HOME / "impulses-voxengo"]
     found = [p for f in folders for p in f.rglob("*.wav") if name.lower() in p.stem.lower()]
+    found = [p for p in found if not p.name.startswith("._")]
     if len(found) != 1:
         raise ValueError(f"{name!r} names {len(found)} spaces: {[p.stem for p in found[:15]]}")
     audio, rate = soundfile.read(found[0], dtype="float32", always_2d=True)
@@ -181,23 +190,23 @@ def impulse(name: str) -> np.ndarray:
 
 
 @lru_cache(maxsize=4)
-def spring_impulse(seconds=2.2, seed=7) -> np.ndarray:
-    """A spring tank: each trip along the coil arrives as a falling chirp, a little later."""
-    size, rng = round(seconds * RATE), np.random.default_rng(seed)
+def spring_impulse(seconds=2.6) -> np.ndarray:
+    """A spring tank. A coil carries high notes slower than low ones, so each trip along it
+    comes back more smeared into a chirp: a chain of all-pass filters, once more for each trip."""
+    size, stretch, turn = round(seconds * RATE), 5, 0.62
+    top = [turn] + [0.0] * (stretch - 1) + [1.0]
     out = np.zeros((2, size))
-    for side in range(2):
-        for trip, delay in ((0.033, 1.0), (0.041, 0.8)):
-            for turn in range(1, 40):
-                at = round(turn * trip * (1 + 0.012 * side) * RATE)
-                if at >= size:
-                    break
-                spread = 0.012 + 0.004 * turn
-                t = np.arange(round(spread * RATE)) / RATE
-                chirp = np.sin(2 * np.pi * (4200 * t - 3700 * t**2 / (2 * spread)))
-                chirp *= np.hanning(len(t)) * delay * 0.80**turn * rng.choice([-1, 1])
-                end = min(size, at + len(t))
-                out[side, at:end] += chirp[: end - at]
-    sos = signal.butter(2, [160, 4600], "band", fs=RATE, output="sos")
+    for side, trips in enumerate(((0.0331, 0.0419), (0.0353, 0.0402))):
+        for trip in trips:
+            wave = np.zeros(size)
+            wave[0] = 1.0
+            for _ in range(28):
+                for _ in range(24):
+                    wave = signal.lfilter(top, top[::-1], wave)
+                wave = np.pad(wave, (round(trip * RATE), 0))[:size] * -0.80
+                out[side] += wave
+    # Above its limit the coil carries nothing.
+    sos = signal.butter(6, [110, 4600], "band", fs=RATE, output="sos")
     out = signal.sosfilt(sos, out)
     return (out / np.sqrt((out**2).sum(1).mean())).astype(np.float32)
 
@@ -210,7 +219,7 @@ def space(name="spring", predelay=20.0, low=200.0, high=9000.0, decay=1.0):
         if decay != 1.0:
             size = max(1, round(room.shape[1] * decay))
             room = room[:, :size] * np.linspace(1, 0, size) ** 1.5
-        wet = signal.fftconvolve(audio, room, axes=1)[:, : audio.shape[1]]
+        wet = signal.oaconvolve(audio, room, axes=1)[:, : audio.shape[1]]
         late = round(predelay / 1000 * RATE)
         wet = np.pad(wet, ((0, 0), (late, 0)))[:, : audio.shape[1]]
         return run(wet, [low_cut(low), high_cut(high)], song)

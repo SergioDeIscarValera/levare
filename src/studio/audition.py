@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from studio.engine import RATE, Sfz, Surge, render
+from studio.engine import RATE, Sfz, Surge, facts, render
 from studio.mix import loudness
 from studio.score import NAMES, Song
 from studio.sfz import inspect
@@ -33,7 +33,7 @@ def fundamental(audio: np.ndarray) -> float | None:
     peaks = np.flatnonzero((inside[1:-1] > inside[:-2]) & (inside[1:-1] >= inside[2:])) + 1
     if not len(peaks) or inside[peaks].max() < 0.4:
         return None
-    first = next(p for p in peaks if inside[p] > 0.9 * inside[peaks].max()) + low
+    first = next(p for p in peaks if inside[p] > 0.8 * inside[peaks].max()) + low
     a, b, c = own[first - 1 : first + 2]
     return RATE / (first + (a - c) / (2 * (a - 2 * b + c) + 1e-20))
 
@@ -41,7 +41,9 @@ def fundamental(audio: np.ndarray) -> float | None:
 def audition(instrument: Sfz | Surge, keys: list[int] | None = None) -> list[Heard]:
     if keys is None:
         range_ = (
-            sorted(inspect(instrument.path)["keys"]) if isinstance(instrument, Sfz) else [36, 84]
+            sorted(inspect(instrument.path)["keys"])
+            if isinstance(instrument, Sfz)
+            else [36, 52, 68, 84]
         )
         middle = [k for k in range_ if 28 <= k <= 96] or range_
         keys = sorted(
@@ -53,7 +55,7 @@ def audition(instrument: Sfz | Surge, keys: list[int] | None = None) -> list[Hea
         for turn, strength in enumerate(STRENGTHS):
             track.note((index * 3 + turn) * 4, key, 2.5, strength)
     song.end = len(keys) * 12
-    audio = render(song, say=lambda _: None)["solo"]
+    audio = render(song, say=lambda _: None, raw=True)["solo"]
     found = []
     for index, key in enumerate(keys):
         takes = [audio[:, (index * 3 + t) * 4 * RATE :][:, : 4 * RATE] for t in range(3)]
@@ -70,12 +72,39 @@ def audition(instrument: Sfz | Surge, keys: list[int] | None = None) -> list[Hea
     return found
 
 
+def octave_off(cents: list[float | None]) -> int:
+    """Semitones to add so that what is written is what sounds. Only when nearly every key tells
+    the same: the extremes of a real instrument mislead, and a drum has no octave at all."""
+    clear = [c for c in cents if c is not None and abs(c - 1200 * round(c / 1200)) < 30]
+    octaves = [round(c / 1200) for c in clear]
+    most = max(set(octaves), key=octaves.count, default=0)
+    return -12 * most if octaves.count(most) >= max(3, len(cents) - 1) else 0
+
+
+def learn(instrument: Sfz | Surge) -> dict:
+    """What a render needs to know of an instrument. The octave counts when every key agrees."""
+    heard = audition(instrument)
+    octave = octave_off([h.cents for h in heard]) if getattr(instrument, "tuned", True) else 0
+    return {
+        "octave": octave,
+        # Bowed and blown notes swell: only the part that is lateness is made up for.
+        "attack": round(min(60.0, float(np.median([h.onset for h in heard]))), 1),
+        "cents": [None if h.cents is None else round(h.cents + 100 * octave) for h in heard],
+        "keys": [h.pitch for h in heard],
+        "loud": [h.loud for h in heard],
+        "lasts": [round(h.lasts, 1) for h in heard],
+    }
+
+
 def report(instrument: Sfz | Surge) -> str:
-    lines = [f"{instrument.path.name}: pitch, off by, attack, LUFS at {STRENGTHS}, lasts"]
-    for h in audition(instrument):
-        name = f"{NAMES[h.pitch % 12]}{h.pitch // 12 - 1} ({h.pitch})"
-        off = "no clear pitch" if h.cents is None else f"{h.cents:+.0f} cents"
-        flag = "  <-- OUT OF TUNE" if h.cents is not None and abs(h.cents) > 25 else ""
-        flag += "  <-- LATE" if h.onset > 60 else ""
-        lines.append(f"  {name:10} {off:15} {h.onset:4.0f} ms  {h.loud}  {h.lasts:.1f} s{flag}")
+    found = facts(instrument)
+    said = f"{instrument.path.name}: attack {found['attack']} ms, octave moved by {found['octave']}"
+    lines = [said + f" (both made up for); LUFS at {STRENGTHS}"]
+    for key, cents, loud, lasts in zip(
+        found["keys"], found["cents"], found["loud"], found["lasts"], strict=True
+    ):
+        off = "no clear pitch" if cents is None else f"{cents:+d} cents"
+        flag = "  <-- OUT OF TUNE" if cents is not None and abs(cents) > 25 else ""
+        name = f"{NAMES[key % 12]}{key // 12 - 1} ({key})"
+        lines.append(f"  key {name:10} {off:15} {loud}  lasts {lasts} s{flag}")
     return "\n".join(lines)
