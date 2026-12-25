@@ -335,6 +335,8 @@ def _taste(frame: Frame, style: str, low: int, high: int) -> None:
         cells = taste.alone(where, notes, (low + high) // 2)
         if i == len(frame) - 1:
             cells |= taste.closing(where, notes)
+        if style == "walk" and frame.chords[i]:
+            cells |= taste.walking(_under(frame, i), notes)
         total = np.zeros((*size, len(notes)))
         for what, cell in cells.items():
             total = total + weights[what][cell]
@@ -351,6 +353,24 @@ def _taste(frame: Frame, style: str, low: int, high: int) -> None:
         for axis, choice in enumerate(frame.choices[i - len(size) : i + 1]):
             bits = bits.take(np.clip(choice - low, 0, len(notes) - 1), axis)
         (frame.cost, frame.pair, frame.triple)[len(size)](i, bits)
+
+
+def _under(frame: Frame, note: int) -> SimpleNamespace:
+    """The chord of a moment as a bass sees it: how long it has been there, and what comes. After
+    the last one comes the first, as in a chorus that goes round."""
+    here, many = frame.chords[note], len(frame)
+    first = next((i + 1 for i in range(note, -1, -1) if frame.chords[i] != here), 0)
+    then = next((i for i in range(note, many) if frame.chords[i] != here), many)
+    end = frame.starts[then] if then < many else frame.starts[-1] + frame.longs[-1]
+    left = int(np.ceil(end - frame.starts[note] - 0.01)) - 1
+    comes = frame.chords[then % many]
+    if not here or not comes or comes == here or left > 2:
+        left, comes = -1, comes or (0, "")
+    root_, kind = here or (0, "")
+    since = int(frame.starts[note] - frame.starts[first] + 0.01)
+    return SimpleNamespace(
+        since=since, third=taste.third(kind), root=root_, left=left, then=comes[0]
+    )
 
 
 @lru_cache(maxsize=32)

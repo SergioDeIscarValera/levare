@@ -132,6 +132,40 @@ class InKey(Law):
         return all(note % 12 in self._good(frame, i) for i, note in enumerate(notes))
 
 
+@dataclass(frozen=True, repr=False)
+class Resolves(Law):
+    """A note that is neither of the chord nor of the key passes: it is short, and goes on by a step
+    to one that is."""
+
+    def bind(self, frame: Frame) -> None:
+        for i, choice in enumerate(frame.choices):
+            strange = frame.roles(i)[choice % 12] == 5
+            frame.forbid(i, strange & (self._stays(frame, i)))
+            if i:
+                last = frame.choices[i - 1][:, None]
+                was = frame.roles(i - 1)[last % 12] == 5
+                size = abs(choice - last)
+                frame.forbid(i, was & (strange | (size == 0) | (size > 2)))
+
+    @staticmethod
+    def _stays(frame: Frame, note: int) -> bool:
+        """It lasts a beat, or nothing comes right after it."""
+        end = frame.starts[note] + frame.longs[note]
+        last = note + 1 == len(frame) or frame.starts[note + 1] > end + 0.01
+        return last or frame.longs[note] >= 1
+
+    def kept(self, frame: Frame, notes: Sequence[int]) -> bool:
+        def home(i: int) -> bool:
+            scale = {(frame.key.tonic + step) % 12 for step in frame.key.scale}
+            return notes[i] % 12 in scale | frame.tones(i)
+
+        return all(
+            home(i)
+            or (not self._stays(frame, i) and home(i + 1) and 0 < abs(notes[i + 1] - notes[i]) < 3)
+            for i in range(len(notes))
+        )
+
+
 class OnChord(Law):
     """On these beats, a note of the chord."""
 

@@ -11,6 +11,8 @@ Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers. Velocity 1 to 127.
 - `t.strum(beat, notes, beats, velocity, ms=16, up=False)`
 - `t.bend((beat, semitones), ...)` within 2; `t.control(cc, (beat, value), ...)`; both are curves
 - `t.copy(start, end, to)` brings a passage back
+- `t.notes` holds what is written, to be read or changed: `note.start`, `length` in beats, `pitch`, `velocity`, `shift` in ms
+- `swing=2` moves what is written on the half beat, `.5`, and what is on thirds stays: give the same to every part that plays with the drums, `Drums(song, "jazz", swing=2)` too. Without it they fall apart, and `levare feel` says so
 - Time that gives, once the form is there: `song.ritard(start, end, to=0.6)` ends a piece, `song.hold(beat, beats=1, times=2)` is a fermata, `song.sway(start, end, every=16, much=0.06)` is rubato, a phrase at a time. No drum loop under them
 - `chord("F#m7b5", octave)`, `voiced("Am9", near, low, high)`: near is the last voicing
 
@@ -19,21 +21,27 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 ## Instruments (`levare.engine`, `levare.drums`)
 - `Sfz("part of the path", switch=key, controls=((cc, value),), transpose=0)`
 - `Surge("Pads/Name", set=(("parameter", 0..1),), transpose=0)`
-- `d = Drums(song, "vintage", {"kick": "rock"}, late=0)`: tracks `kick snare hats toms cymbals percussion`
+- `d = Drums(song, "vintage", {"kick": "rock"}, late=0)`: tracks `kick snare hats toms cymbals percussion`, each one there once it is played, as `d.kick` or `song.tracks["kick"]`, and each with its channel. A human drummer adds the ones that you do not name: give channels to all, the ones that do not play do no harm
 - `d.steps(beat, step=0.25, kick="X...x...", snare="....X..g")`: `X` 112, `x` 92, `o` 70, `g` 34
 - Pieces, for `steps` and `hit`: `kick snare rimshot sidestick hat hat_open hat_pedal tom_high tom_mid tom_low crash crash2 ride bell splash`, and in the jazz and vintage kits also `tambourine cowbell bongo_high bongo_low conga conga_mute conga_low cabasa shaker claves guiro triangle`. There are no brushes: ghost notes, `sidestick` and `hat_pedal` stand in for them
 - `d.hit("crash", beat, velocity)`
 - `d.play(beat, bars, kick="X..x..x...x.....", snare="....X.......X...")`: a human drummer plays that. Out of 500 performances it takes the bars that come nearest and lays your pattern with their hands: strength, time, ghost notes. Lanes that you do not write are up to the drummer; `hat="-"` keeps one silent. `style="funk"` asks for a kind, `fill=True` leaves the last two beats to them, `take=1` is somebody else, `step=1/3` is for triplets. It returns who it was and `fit`, how much of yours they had played too: under 0.7 the feel is a guess. `kick snare rimshot sidestick hat hat_open hat_pedal tom_* crash ride bell`, one bar long or several, in 4/4
+- Swing, played by a person: `d.play(beat, 12, style="jazz", step=1/3, ride="X..X.xX..X.x", hat_pedal="...X.....X..", fill=True)`: three steps to a beat, so it needs no `swing=`. The kick and the snare are left to them, who comment as they like
 - `grooves("funk", 90, 110)` lists human performances; `d.groove(row["midi_filename"], at, beats, start=0, gain=1)`
 
+## A jazz trio (`levare.trio`)
+- `bass.line(at["solo"], walk("Dm7 | G7 | Cmaj7 | A7", "C", low="E1", high="G3", skips=2, heat=0.6, seed=0))`: a bass that walks, learnt from 48 lines of double bass players. The root when a chord arrives, a way to the next one, and after the last chord it leads to the first. `skips` are the light notes between beats, for every eight bars. Another `seed` for each chorus. It is a line of `mould`: `.again(...)`, `.others(5)`. `beats=3` for a waltz. Then `breathe(song, "bass")`
+- `comp(piano, at["solo"], CHORDS, "C", busy=3, off=7, held=4, lead=lead)`: the left hand of a pianist under a solo. It comes down when and as hard as one of 360 passages of trio pianists, in the rests of the `lead` if you give it, announces each chord half a beat before, and plays it without its root, moving as little as it can. `low="C3"`, `high="G4"`, `velocity=62`, `take=1` for another. For a Rhodes, a guitar or an organ too. 4/4. The track has the `swing` of the band: `swing=swinging(bpm)`
+- The bass, the hand and the drums of `d.play` are three people: let the lead rest, and change `take` and `seed` from chorus to chorus
+
 ## A pianist (`levare.pianist`)
-- `accompany(track, beat, "Am7 | D9 | Gmaj7 | C G/B", bpm=90)`: a human accompaniment over your chords, one bar of four between bars. Out of 360 passages of eight bars it takes the one that fits, and moves each finger to your chord by the shortest way: the rhythm, the voicing and the strength are of somebody who played it
+- `accompany(track, beat, "Am7 | D9 | Gmaj7 | C G/B", bpm=90)`: a human accompaniment over your chords, one bar of four between bars, for pop, ballads and film: for jazz there is `comp`. Out of 360 passages of eight bars it takes the one that fits, and moves each finger to your chord by the shortest way: the rhythm, the voicing and the strength are of somebody who played it
 - Wishes, a digit from 0 to 9 against all the passages: `busy=3, broken=8, off=2, held=7, high=4`. `broken` 9 is arpeggios and 0 is blocks, `off` is off the beat. `take=1` is the next that fits
 - `low="C3"` leaves the right hand alone, for when there is a bass; `high="A4"` keeps it under the tune. `velocity=74` is its middle. For a Rhodes, an organ or a guitar too, with its own `low` and `high`
 - It returns who it was, with its digits: ask for the next section with others, or the same song comes again
 
 ## Breath (`levare.breath`)
-- `breathe(song, "lead", "oboe", style="song" or "jazz", much=1, shakes=False)`: plays those tracks as people do, once, after their last note is written and before `produce`. It finds the phrases and moves the strength of each note, how long it is held and, in jazz, how late it falls. Your accents stay. `much` 0 is as written, 1 a player, 2 a ham. `shakes=True` adds vibrato to long notes: for synths and samples that hold still, one note at a time
+- `breathe(song, "lead", "oboe", style="song" or "jazz", much=1, shakes=False)`: plays those tracks as people do, once, after their last note is written and before `produce`. It finds the phrases and moves the strength of each note, how long it is held and, in jazz, how late it falls. Your accents are never made softer. `much` 0 is as written, 1 a player, 2 a ham. `shakes=True` adds vibrato to long notes: for synths and samples that hold still, one note at a time
 - `swinging(bpm)`: the `swing=` of a jazz soloist at that tempo
 - One line to a track: a left hand in the same track as the tune hides its phrases
 
@@ -42,7 +50,8 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 - `heard` is how much the part is heard among the others, to the ear and not to the meter: 9 in front, 1 behind, two digits less half as loud. Levare finds the fader, and moves it 3 dB at most from section to section to keep it there. `heard={"": 4, "solo": 9}` asks for more in one section. In every channel or in none; the table of [craft.md](craft.md) has the digits of each genre
 - `Channel(level, ...)`, with a number in place of `heard`, is a fader set by hand: LU under the reference while the part plays
 - `Desk(channels, returns={"hall": [fx.space(...)]}, buses={"drums": Bus([fx])}, ducks={"bass": Duck("kick", 3)}, scenes={"verse": -2, "build": (-8, -1)}, master=Master(lufs, genre=, match=, drive=, fade=(beat, beat)))`
-- Channels and tracks must have the same names. A return is as loud as what is sent to it, so a send of -10 is 10 dB under the dry part.
+- `Master`: `match` is how far it goes, 0 to 1, to the spectrum of the genre, 3 dB at most; `drive` is dB into the limiter; `fade=(from, to)` in beats; `fx=[...]` goes before all that.
+- Every track needs a channel of its name. A return is as loud as what is sent to it, so a send of -10 is 10 dB under the dry part.
 
 ## Effects (`levare.fx`)
 Each one goes in the list of a channel, a bus, a return or the master.
