@@ -120,6 +120,9 @@ def test_a_plugin_state_is_in_the_alphabet_of_juce():
 def test_the_pitch_of_a_tone_is_heard_and_noise_has_none():
     assert fundamental(tone(110)[0][:24000]) == pytest.approx(110, rel=0.002)
     assert fundamental(noise()[0][:24000]) is None
+    # A glockenspiel: its partials are of no scale, and one of them is all that is heard.
+    bar = tone(880)[0][:24000] + 0.25 * tone(880 * 2.756)[0][:24000]
+    assert fundamental(bar) == pytest.approx(880, rel=0.002)
 
 
 def desk_of(channels, **more):

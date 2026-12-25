@@ -165,7 +165,7 @@ def test_a_silent_take_is_refused_and_never_kept(studio):
 def test_a_note_out_of_reach_is_refused_with_the_range(studio):
     song, _ = piece()
     song.tracks["tune"].note(0, "C7", 1)
-    with pytest.raises(RenderError, match=r"cannot play \[96\], only C2-C6 \(36-84\)"):
+    with pytest.raises(RenderError, match=r"cannot play C7 \(96\), only C2-C6 \(36-84\)"):
         engine.render(song, say=lambda _: None)
 
 

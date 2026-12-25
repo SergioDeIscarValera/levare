@@ -17,7 +17,7 @@
 | Nylon | `Sfz("SpanishClassicalGuitar")` | small, fine in a mix |
 | Tenor sax | `Sfz("Weresax/Programs/Sax.sfz")` | C#3 to G#5; bend into notes |
 | Orchestra | `ViolinEnsSusVib`, `CelloEnsSpic`, `FHornSus`, `TrumpetStac`, `Harp`, `Timpani`... | winds, brass and percussion are strong; layer the strings with a Surge pad and a big hall |
-| Mallets, bells | `Sfz("Vibraphone - Soft Mallets")`, `Sfz("Struck Idiophones/Marimba.sfz")`, `Sfz("Kalimba, Kenya")` | the orchestra has some of the same names, so give the folder too. A glockenspiel sounds an octave over what is written: `transpose=-12` |
+| Mallets, bells | `Sfz("Vibraphone - Soft Mallets")`, `Sfz("Struck Idiophones/Marimba.sfz")`, `Sfz("Kalimba, Kenya")` | the orchestra has some of the same names, so give the folder too. |
 | Hand percussion | `Sfz("Conga.sfz", tuned=False)`, Bongos, Cajon, Darbuka, Guiro, Claves, Cabasa, Shaker | `levare show` for the keys |
 | World | harmonicas, recorders, saxello, Dan Tranh, harpsichords, two harps, mbiras, didgeridoo | `levare find world` |
 | Electronic drums | `Surge("Percussion/Kick 909ish")`, `levare find clap`, `levare find 808` | as tracks of their own, one pitch |

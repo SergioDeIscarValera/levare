@@ -45,6 +45,8 @@ def _main() -> int:
     more.add_argument("names", nargs="*", help="libraries or sets")
     play = act.add_parser("run", help="run a song file: play, mix, master, measure and export")
     play.add_argument("song", type=Path)
+    read = act.add_parser("feel", help="read the score of a song file bar by bar, without playing")
+    read.add_argument("song", type=Path)
     look = act.add_parser("find", help="instruments and patches whose path holds every word")
     look.add_argument("words", nargs="*")
     show = act.add_parser("show", help="keys, keyswitches and controls of an SFZ")
@@ -88,6 +90,13 @@ def _run(said: argparse.Namespace) -> None:
     # As python does it, so that a song can import what lies beside it.
     sys.path.insert(0, str(said.song.resolve().parent))
     runpy.run_path(str(said.song), run_name="__main__")
+
+
+def _feel(said: argparse.Namespace) -> None:
+    from levare import session
+
+    session.produce = session.read
+    _run(said)
 
 
 def _find(said: argparse.Namespace) -> None:

@@ -3,15 +3,16 @@
 import json
 import subprocess
 import time
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 import soundfile
 
-from levare import ear
+from levare import ear, feel
 from levare.dsp import BLOCK, Audio
-from levare.engine import RATE, Sfz, render
+from levare.engine import RATE, Sfz, facts, render, unplayable
 from levare.mix import Desk, mixdown
 from levare.picture import picture
 from levare.score import Song
@@ -81,7 +82,29 @@ def export_mp3(master: Path, title: str, ceiling: float) -> Path:
     return out
 
 
-def produce(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems: bool = True) -> bool:
+def _say(found: list[ear.Finding]) -> None:
+    for finding in found:
+        print(f"[{finding.level:4}] {finding.check}: {finding.said}")
+
+
+def read(
+    song: Song, desk: Desk, folder: Path | str, lead: str | Sequence[str] = (), stems: bool = True
+) -> bool:
+    """What `produce` can say without playing anything: `levare feel` puts it in its place."""
+    found = ear.score_findings(song)
+    for name, track in song.tracks.items():
+        if isinstance(track.instrument, Sfz):
+            shift = track.instrument.transpose + facts(track.instrument)["octave"]
+            if missing := unplayable(track, shift):
+                found.append(ear.Finding("fail", "range", f"{name}: {missing}"))
+    _say(found)
+    print(feel.told(song, feel.strips(song, lead, desk=desk)))
+    return all(f.level != "fail" for f in found)
+
+
+def produce(
+    song: Song, desk: Desk, folder: Path | str, lead: str | Sequence[str] = (), stems: bool = True
+) -> bool:
     """Writes the piece in the folder and says what it measures. True when nothing failed."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -119,12 +142,12 @@ def produce(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems: b
         for work in waiting:
             work.result()
         found = ear.score_findings(song) + measured.result()
-    for finding in found:
-        print(f"[{finding.level:4}] {finding.check}: {finding.said}")
+    _say(found)
+    print(feel.told(song, feel.strips(song, lead, master)))
     print("[form]", "  ".join(f"{n} {level}" for n, level in ear.compare_sections(master, song)))
-    if lead:
-        covers = [f"{n} {share}%" for n, share in ear.masking(heard, lead)[:5]]
-        print(f"[mask] over {lead} in its own bands: {'  '.join(covers)}")
+    for part in feel.leads(lead):
+        covers = [f"{n} {share}%" for n, share in ear.masking(heard, part)[:5]]
+        print(f"[mask] over {part} in its own bands: {'  '.join(covers)}")
     named = to_credit(song)
     (folder / "credits.txt").write_text("\n".join(named) + "\n" if named else "Nobody to credit.\n")
     print(f"[done] {path} in {time.monotonic() - begun:.0f} s")

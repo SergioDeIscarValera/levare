@@ -58,6 +58,8 @@ def voiced(name: str, near: list[int], low: int = 48, high: int = 76) -> list[in
             at += 1
         if notes[-1] <= high:
             options.append(notes)
+    if not options:
+        raise ValueError(f"no way to spread {name} between {low} and {high}: give it an octave")
     target = sorted(near) or [(low + high) // 2]
     return min(
         options,
