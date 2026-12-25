@@ -7,11 +7,19 @@ from pathlib import Path
 
 from levare import ear, install, sounds
 from levare.audition import report
-from levare.engine import PATCHES, SOUNDS, Sfz, Surge, find, instruments
+from levare.engine import PATCHES, SOUNDS, RenderError, Sfz, Surge, find, instruments
 from levare.sfz import inspect, ranges
 
 
 def main() -> int:
+    try:
+        return _main()
+    except RenderError as error:
+        print(f"levare: {error}", file=sys.stderr)
+        return 1
+
+
+def _main() -> int:
     parser = argparse.ArgumentParser(prog="levare", description=__doc__)
     act = parser.add_subparsers(dest="act", required=True)
     ready = act.add_parser("setup", help="install the players and the sounds, once")
@@ -25,7 +33,7 @@ def main() -> int:
     show = act.add_parser("show", help="keys, keyswitches and controls of an SFZ")
     show.add_argument("name")
     hear = act.add_parser("audition", help="play an instrument alone and measure it")
-    hear.add_argument("names", nargs="+", help="an SFZ, or a Surge patch as surge:NAME")
+    hear.add_argument("names", nargs="+", help="as `find` says them; a Surge patch is surge:NAME")
     check = act.add_parser("check", help="measure an audio file and draw it")
     check.add_argument("file", type=Path)
     check.add_argument("--genre", default="pop")
@@ -42,10 +50,10 @@ def main() -> int:
     elif said.act == "run":
         runpy.run_path(str(said.song), run_name="__main__")
     elif said.act == "find":
-        for root, suffix in ((SOUNDS, ".sfz"), (PATCHES, ".fxp")):
+        for root, suffix, mark in ((SOUNDS, ".sfz", ""), (PATCHES, ".fxp", "surge:")):
             for name in instruments(root, suffix).values():
                 if all(word.lower() in name.lower() for word in said.words):
-                    print(name)
+                    print(f"{mark}{name}")
     elif said.act == "show":
         path = find(said.name, SOUNDS, ".sfz")
         facts = inspect(path)

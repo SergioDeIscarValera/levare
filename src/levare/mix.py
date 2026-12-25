@@ -233,4 +233,13 @@ def mixdown(song, desk: Desk, takes: dict[str, np.ndarray]) -> Mixed:
         if bus:
             group = run(group, desk.buses[bus].fx, song) * db(desk.buses[bus].gain)
         total += group
-    return Mixed(master(total, desk.master, song), ready, returns)
+    done = master(total, desk.master, song)
+    end = _last_sound(done)
+    trimmed = ({n: a[:, :end] for n, a in parts.items()} for parts in (ready, returns))
+    return Mixed(done[:, :end], *trimmed)
+
+
+def _last_sound(audio: np.ndarray, floor=-66.0, rest=0.4) -> int:
+    """Where to cut: `rest` seconds after the last sample over `floor` dBFS."""
+    loud = np.flatnonzero(np.abs(audio).max(0) > db(floor))
+    return min(audio.shape[1], int(loud[-1]) + round(rest * RATE)) if len(loud) else audio.shape[1]

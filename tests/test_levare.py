@@ -183,3 +183,12 @@ def test_a_loud_master_is_reached_under_a_kick_with_high_peaks():
     done = mix.master(audio, mix.Master(lufs=-10, genre="electronic"), Song("t", 60))
     assert mix.loudness(done) == pytest.approx(-10, abs=0.5)
     assert np.abs(done).max() <= 10 ** (-1 / 20)
+
+
+def test_the_silence_after_the_last_note_is_cut():
+    song = Song("t", 60)
+    song.end = 2
+    takes = {"a": np.concatenate([tone(300, 2), np.zeros((2, 6 * RATE))], axis=1)}
+    out = mix.mixdown(song, mix.Desk({"a": mix.Channel(0)}, master=mix.Master(-20)), takes)
+    assert out.master.shape[1] / RATE == pytest.approx(2.4, abs=0.1)
+    assert out.stems["a"].shape == out.master.shape

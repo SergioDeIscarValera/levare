@@ -90,6 +90,8 @@ def find(name: str, root: Path, suffix: str) -> Path:
     for keep in (lambda p: f"/{paths[p]}".endswith(f"/{wanted}"), lambda p: "factory" in paths[p]):
         found = [p for p in found if keep(p)] or found
     if len(found) != 1:
+        if not found:
+            raise RenderError(f"nothing is called {name!r}: `levare find` lists what there is")
         some = "\n  ".join(str(p.relative_to(root)) for p in sorted(found)[:20])
         raise RenderError(f"{name!r} names {len(found)} instruments\n  {some}")
     return found[0]

@@ -30,7 +30,7 @@ It runs on the processor of one computer, with no account, no subscription and n
 - **Human drummers.** 1,150 performances of the Groove MIDI Dataset, laid on any kit.
 - **A desk, not a pile of files.** Levels in loudness units, sends, buses, ducking, a dynamic for each section, a guitar amplifier, tape, echoes in time, real rooms and a spring tank worked out from its physics. The master reaches its loudness under a true-peak ceiling.
 - **An ear.** `levare check` measures loudness, true peak, dynamics, tone against its genre, phase, mono, clicks and the ending of any audio file, and draws a picture an agent can read.
-- **Quick to change.** The two-and-a-half-minute reference piece, 19 parts, takes 45 s from nothing on 16 threads. Takes are kept, so after a change only that part plays again.
+- **Quick to change.** The two-minute reference piece, 19 parts, takes 45 s from nothing on 16 threads. Takes are kept, so after a change only that part plays again.
 
 ## Start it
 
@@ -112,7 +112,7 @@ Two complete pieces are in [the examples of the skill](plugin/skills/levare/exam
 - **It cannot judge taste.** The checks catch faults. Only a listener can say that a piece is good.
 - **It does not sing.** There is no voice yet; it was tried, and waits on [its own branch](docs/architecture.md#the-voice).
 - **Slow bows still speak late.** Attacks are corrected up to 60 ms. Write a slower one earlier, with `late=-30`.
-- **Memory.** 20 parts of two and a half minutes take up to 4 GB.
+- **Memory.** 20 parts of two minutes take up to 4 GB.
 
 ## Licence
 

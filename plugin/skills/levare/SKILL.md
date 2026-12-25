@@ -28,7 +28,7 @@ Ask at most one question, and only if the genre or the use cannot be guessed. Ot
 
 1. **Brief.** Genre, BPM, key, length, where the loudest moment is, two or three real pieces it should sit beside. Take the idiom from them, never a melody.
 2. **Read** [craft.md](references/craft.md). It is short and has the numbers.
-3. **Cast.** `levare find WORDS`, `levare show NAME` for range and keyswitches, `levare audition NAME` for tuning, attack and strength. Pick 6 to 14 parts. [sounds.md](references/sounds.md) says what is good at what.
+3. **Cast.** `levare find WORDS`, `levare show NAME` for range and keyswitches, `levare audition NAME` for tuning, attack and strength. `surge:` before a name marks a synth patch: `surge:Pads/X` is `Surge("Pads/X")` in the score. Pick 6 to 14 parts. [sounds.md](references/sounds.md) says what is good at what.
 4. **Write** `NAME.py` in the folder of the person. Start from [thirty_minutes_away.py](examples/thirty_minutes_away.py), a band with an orchestra, or [after_the_job.py](examples/after_the_job.py), electronic with filters, echoes and a human drummer. [api.md](references/api.md) is the reference. Form first, then one motif, then everything out of that motif.
 5. **Produce.** `levare run NAME.py` plays, mixes, masters, measures and draws. Takes are kept: only the parts you change are played again. It takes up to 4 GB of memory with 20 parts; where other work shares the machine, put `systemd-run --user --scope -q -p MemoryMax=5G` before it.
 6. **Listen the way you can.** Read every `warn` and `fail`, then open the PNG. Fix **one** family of faults and run again: notes, then arrangement, then levels, then tone, then master. Four or five rounds. If a round is worse, go back.
