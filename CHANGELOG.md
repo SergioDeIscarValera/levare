@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.3.0 (2026-12-25)
+
 - **Melodies with holes.** `mould("E4:1.5 _:.5 _ _ | _:3", chords=...)` finds the notes that obey your laws: a bar that echoes another, one peak and where, no wild leaps, a canon with itself. The solver is exact: it says how many lines obey and, when none does, the fewest wishes that cannot live together. `again()` fits a tune to other chords with as few new notes as can be.
 - **Chords and voices.** `progression("Em | _ | _7 | B7")` fills in a harmony, or finds a new one under a melody. `voices()` spreads chords over a choir or a string section with no parallels and the least movement.
 - **`levare feel`** reads a score bar by bar, without playing it: tension, distance from home, roughness, surprise, height, bustle and loudness, a digit each. `levare run` prints the same from the master.
