@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.10.0 (2026-12-26)
+
 - **`levare hum FILE`** writes down a tune that somebody hums, sings or whistles alone: its notes, its rhythm, its bars, its key and the chords that would carry it. It writes the notes that were meant and not the ones that came out: a voice goes off, and what people usually sing tells what it wanted. It says how sure it is of the bars, and `--beats 3`, `--bpm N`, `--one SECOND` and `--key` tell it.
 - **`levare hum FILE --song NAME.py`** makes a song file out of it: the tune on a sax with a piano, and then with a band. All of it is there to be changed.
 
