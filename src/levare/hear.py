@@ -130,7 +130,7 @@ class Heard:
         for at, stop, pitch in cuts:
             if stop > begin and at < end:
                 put(max(at, begin), "-")
-                put(min(stop, end), f"{names[pitch % 12]}{_octave(names[pitch % 12], pitch)}")
+                put(min(stop, end), f"{names[pitch % 12]}{octave(names[pitch % 12], pitch)}")
         put(end, "-")
         return " ".join(out)
 
@@ -165,7 +165,7 @@ class Heard:
         return "\n".join(out)
 
 
-def _octave(name: str, pitch: int) -> int:
+def octave(name: str, pitch: int) -> int:
     """The number that goes after a letter: B#3 is the C over it, and Cb4 the B under it."""
     return (pitch - name.count("#") + name[1:].count("b")) // 12 - 1
 

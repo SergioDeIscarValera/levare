@@ -1,6 +1,6 @@
 ---
 name: levare
-description: Compose, arrange, record, mix and master original instrumental music on this machine, free and offline, played by real sampled instruments and synths from a score in Python. Use whenever somebody wants a song, a theme, a soundtrack, a beat, a jingle, background music, a mix, a master, stems, MIDI, or a judgement on an audio file. "compose", "make me a tune", "music for my video", "hazme una canción", "compón", "música para", "una banda sonora", "un tema de", "una base", "masteriza esto". Not for singing or speech.
+description: Compose, arrange, record, mix and master original instrumental music on this machine, free and offline, played by real sampled instruments and synths from a score in Python. Use whenever somebody wants a song, a theme, a soundtrack, a beat, a jingle, background music, a mix, a master, stems, MIDI, a judgement on an audio file, or a hummed tune turned into a piece. "compose", "make me a tune", "music for my video", "hazme una canción", "compón", "música para", "una banda sonora", "un tema de", "una base", "masteriza esto", "te tarareo una idea". It does not sing or speak.
 ---
 
 # Levare
@@ -18,6 +18,7 @@ You cannot hear. Say what you measured, never that it sounds good: the person is
 | They want | Do |
 | --- | --- |
 | An instrumental, a theme, a score, a beat, stems, MIDI | compose it: below. A few seconds of work for each minute of music, every time you run it |
+| A song out of a tune that they hum, sing or whistle | `levare hum FILE --song NAME.py`, then go on from step 5: [clay.md](references/clay.md), `From a voice` |
 | What a recording holds: tempo, key, chords, tune, form | `levare hear FILE`: [clay.md](references/clay.md), `From a recording` |
 | A judgement on an audio file | `levare check FILE --genre G --picture P.png`, then open the picture |
 | A master of their mix | [api.md](references/api.md), `Mastering a file` |

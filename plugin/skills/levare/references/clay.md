@@ -78,6 +78,23 @@ It is an ear and not a score. Of ten chords it gets eight; of ten notes of a tun
 
 A melody that somebody wrote is theirs. Take the tempo, the shape, how busy it is, how often the chords change. Use the tune itself only when it belongs to the person or to everybody.
 
+## From a voice
+Somebody hums, sings or whistles a tune alone, into a telephone. `levare hum FILE` writes what they meant, not what came out:
+
+```
+0:22, 28 notes, 96 bpm, 4/4, C major, 8 bars. One of them begins at 0.40 s.
+54% sure of the beat and the bars. Or else:
+  37%  96 bpm, 4/4, a bar at 1.64 s: --bpm 96 --beats 4 --one 1.64
+
+tune    C4:1 C4:1 G4:1 G4:1 | A4:1 A4:1 G4:2 | F4:1 F4:1 E4:1 E4:1 | D4:1 D4:1 C4:2 ...
+chords  C | F C | F C | G7 C ...
+```
+
+- Trust the notes and doubt the bars: a voice alone does not say where they fall. Try each way that it offers and keep the one where the long notes and the ends of the phrases fall on a one. If two are left, ask whether they count it in three or in four: `--beats 3`. `--bpm`, `--one` and `--key "E minor"` settle the rest.
+- `--song NAME.py` writes a song file too: the tune on a sax with a piano, then with a band, already mixed. It is a start and not the piece. Change the cast for what they asked for, write an opening and a middle, and give it a second idea that answers theirs.
+- The tune is theirs: leave it as they sang it, and let them hear it before you change a note. A bar that comes out wrong is one word in `TUNE`. The chords are the plain ones: `progression("_ _ | _ _", key, melody=tune)` finds others.
+- In a score: `tune = hum(Path("idea.m4a"))`, from `levare.hum`; then `tune.line`, `tune.chords`, `tune.bpm`, `tune.key.letter`.
+
 ## Feeling it
 `levare feel song.py` reads the whole score in a second, without playing it: rows, clashes, notes out of range. `levare run` ends with the same rows, where `loud` and so `tension` come from the master and not from the desk:
 
