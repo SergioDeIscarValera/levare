@@ -6,10 +6,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import numpy as np
 import soundfile
 
 from levare import ear
-from levare.dynamics import Audio
+from levare.dsp import BLOCK, Audio
 from levare.engine import RATE, Sfz, render
 from levare.mix import Desk, mixdown
 from levare.score import Song
@@ -32,8 +33,37 @@ def to_credit(song: Song) -> list[str]:
     )
 
 
-def _flac(path: Path, audio: Audio) -> None:
-    soundfile.write(path, (audio.T * 0.5).clip(-1, 1), RATE)
+class Stems:
+    """Writes each part when the desk lets go of it. Where the piece ends is not known until it is
+    mastered, so what comes after its last note waits in memory."""
+
+    def __init__(self, folder: Path, sure: int) -> None:
+        folder.mkdir(exist_ok=True)
+        self.folder, self.sure = folder, sure
+        self.open: dict[str, tuple[soundfile.SoundFile, Audio]] = {}
+
+    def take(self, name: str, audio: Audio) -> None:
+        file = soundfile.SoundFile(self.folder / f"{name}.flac", "w", RATE, 2, "PCM_16")
+        for at in range(0, self.sure, BLOCK):
+            file.write(_halved(audio[:, at : min(at + BLOCK, self.sure)]))
+        self.open[name] = file, _halved(audio[:, self.sure :])
+
+    def close(self, end: int) -> None:
+        for name, (file, rest) in self.open.items():
+            file.write(rest[: max(0, end - self.sure)])
+            file.close()
+            if end < self.sure:
+                path = self.folder / f"{name}.flac"
+                whole, _ = soundfile.read(path, frames=end, dtype="int16")
+                soundfile.write(path, whole, RATE)
+
+
+def _halved(audio: Audio) -> Audio:
+    """In 16 bits and at half its height: a part alone may be louder than the master that held it
+    down."""
+    if not audio.any():
+        return np.zeros(audio.shape[::-1], np.int16)
+    return np.rint(audio.clip(-2, 2) * (32767 / 2)).astype(np.int16).T
 
 
 def export_mp3(master: Path, title: str, ceiling: float) -> Path:
@@ -59,31 +89,40 @@ def produce(song: Song, desk: Desk, folder: Path | str, lead: str = "", stems: b
     begun = time.monotonic()
     takes = render(song)
     played = time.monotonic()
-    mixed = mixdown(song, desk, takes)
+    last = max(note.start for track in song.tracks.values() for note in track.notes)
+    shelf = Stems(folder / "stems", round(song.seconds(last) * RATE)) if stems else None
+    heard: dict[str, Audio] = {}
+
+    def taker(part: str, audio: Audio) -> None:
+        if shelf:
+            shelf.take(part, audio)
+        if lead and part in desk.channels:
+            heard[part] = ear.presence(audio)
+
+    how, master = desk.master, mixdown(song, desk, takes, taker).master
     print(f"[mix] played in {played - begun:.0f} s, mixed in {time.monotonic() - played:.0f} s")
     name = "".join(c if c.isalnum() else "-" for c in song.title.lower()).strip("-")
     path = folder / f"{name}.wav"
-    soundfile.write(path, mixed.master.T, RATE, subtype="PCM_24")
-    export_mp3(path, song.title, desk.master.ceiling)
-    if stems:
-        (folder / "stems").mkdir(exist_ok=True)
-        parts = mixed.stems | {f"return-{name}": audio for name, audio in mixed.returns.items()}
-        with ThreadPoolExecutor(6) as pool:
-            files = [folder / "stems" / f"{part}.flac" for part in parts]
-            list(pool.map(_flac, files, parts.values()))
-        (folder / "midi").mkdir(exist_ok=True)
-        for part, track in song.tracks.items():
-            (folder / "midi" / f"{part}.mid").write_bytes(song.midi(track))
-    found = ear.score_findings(song)
-    found += ear.measure(path, desk.master.genre, desk.master.lufs, desk.master.ceiling)
-    ear.picture(path, folder / f"{name}.png", song)
+    soundfile.write(path, master.T, RATE, subtype="PCM_24")
+    with ThreadPoolExecutor(3) as pool:
+        waiting = [
+            pool.submit(export_mp3, path, song.title, how.ceiling),
+            pool.submit(ear.picture, path, folder / f"{name}.png", song, master),
+        ]
+        measured = pool.submit(ear.measure, path, how.genre, how.lufs, how.ceiling, master)
+        if shelf:
+            shelf.close(master.shape[1])
+            (folder / "midi").mkdir(exist_ok=True)
+            for part, track in song.tracks.items():
+                (folder / "midi" / f"{part}.mid").write_bytes(song.midi(track))
+        for work in waiting:
+            work.result()
+        found = ear.score_findings(song) + measured.result()
     for finding in found:
         print(f"[{finding.level:4}] {finding.check}: {finding.said}")
-    print(
-        "[form]", "  ".join(f"{n} {level}" for n, level in ear.compare_sections(mixed.master, song))
-    )
+    print("[form]", "  ".join(f"{n} {level}" for n, level in ear.compare_sections(master, song)))
     if lead:
-        covers = [f"{n} {share}%" for n, share in ear.masking(mixed.stems, lead)[:5]]
+        covers = [f"{n} {share}%" for n, share in ear.masking(heard, lead)[:5]]
         print(f"[mask] over {lead} in its own bands: {'  '.join(covers)}")
     named = to_credit(song)
     (folder / "credits.txt").write_text("\n".join(named) + "\n" if named else "Nobody to credit.\n")

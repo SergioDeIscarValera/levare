@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from levare import cli, drums, fx, install, sounds
+from levare import cli, drums, engine, fx, install, sounds, surge
 
 ROOT = Path(__file__).parents[1]
 SKILL = ROOT / "plugin" / "skills" / "levare"
@@ -22,6 +22,27 @@ def test_no_module_loads_a_gpl_library():
     run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert "levare.surge" in run.stdout
     assert "pedalboard" not in run.stdout
+
+
+def test_to_look_for_an_instrument_loads_no_arithmetic():
+    """numpy, scipy and matplotlib take longer to load than the search itself."""
+    code = "import sys, levare.cli, levare.engine; print(*sys.modules)"
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert {"numpy", "scipy", "matplotlib", "soundfile"} & set(run.stdout.split()) == set()
+
+
+def test_the_sampler_is_built_from_commits_and_not_from_names_that_move():
+    assert all(re.fullmatch("[0-9a-f]{40}", commit) for _, commit in install.PARTS.values())
+
+
+def test_the_sampler_is_told_to_load_little_and_a_change_in_it_is_noticed(tmp_path):
+    renderer = tmp_path / "sfizz_render.cpp"
+    renderer.write_text(f"setup {{ {install.HURRY} }}")
+    install._at_ease(renderer)
+    assert renderer.read_text() == f"setup {{ {install.AT_EASE} }}"
+    renderer.write_text("setup {}")
+    with pytest.raises(install.SetupError, match="sfizz has changed"):
+        install._at_ease(renderer)
 
 
 def test_every_library_is_pinned_by_its_hash_and_says_its_licence():
@@ -41,11 +62,19 @@ def test_an_unknown_library_is_refused_by_name():
 
 def test_setup_names_what_is_missing_before_it_touches_anything(monkeypatch, capsys):
     monkeypatch.setattr(install.shutil, "which", lambda tool: None if tool == "ffmpeg" else tool)
-    monkeypatch.setattr(install, "install_sfizz", lambda: pytest.fail("it went on"))
+    monkeypatch.setattr(install, "install_sfizz", lambda say: pytest.fail("it went on"))
     monkeypatch.setattr(install.platform, "system", lambda: "Linux")
     monkeypatch.setattr(install.platform, "machine", lambda: "x86_64")
     assert install.main(["core"]) == 1
     assert "['ffmpeg']" in capsys.readouterr().err
+
+
+def test_surge_gets_a_home_of_its_own_and_keeps_its_settings(tmp_path):
+    home = surge.private_home(tmp_path / "home")
+    [settings] = home.rglob("*.xml")
+    settings.write_text("changed")
+    assert surge.private_home(home) == home
+    assert settings.read_text() == "changed"
 
 
 def test_run_plays_a_song_file_from_any_folder(tmp_path, monkeypatch, capsys):
@@ -74,7 +103,7 @@ def test_the_reference_names_every_piece_of_the_kits():
 
 @pytest.mark.parametrize("act", ["show", "run", "check"])
 def test_a_wrong_name_is_one_line_and_not_a_trace(act, tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(cli, "SOUNDS", tmp_path)
+    monkeypatch.setattr(engine, "SOUNDS", tmp_path)
     monkeypatch.setattr(sys, "argv", ["levare", act, "theremin"])
     assert cli.main() == 1
     said = capsys.readouterr().err

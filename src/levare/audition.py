@@ -5,9 +5,9 @@ from typing import Any
 
 import numpy as np
 
-from levare.dynamics import Audio
+from levare.dsp import Audio
 from levare.engine import RATE, Instrument, Sfz, facts, render
-from levare.mix import loudness
+from levare.loudness import loudness
 from levare.score import NAMES, Song
 from levare.sfz import inspect
 

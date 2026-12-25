@@ -9,10 +9,10 @@ import numpy as np
 import pytest
 import soundfile
 
-from levare import ear, engine, session
+from levare import ear, engine, fx, session
 from levare.dynamics import limiter
 from levare.engine import RATE, RenderError, Sfz
-from levare.mix import Channel, Desk, Master
+from levare.mix import Channel, Desk, Duck, Master, mixdown
 from levare.score import Song
 
 # It takes the arguments of sfizz_render and plays each note as a sine.
@@ -88,6 +88,34 @@ def test_a_piece_comes_out_whole(studio, tmp_path, capsys):
     assert "2 to play" in said
 
 
+def test_a_part_handed_over_is_the_one_that_was_kept(studio):
+    song, desk = piece()
+    desk.channels["tune"].sends = {"echo": -6}
+    desk.returns = {"echo": [fx.echo()]}
+    desk.ducks = {"low": Duck("tune")}
+    takes = engine.render(song, say=lambda _: None)
+    handed = {}
+    alone = mixdown(song, desk, takes, handed.__setitem__)
+    whole = mixdown(song, desk, takes)
+    assert alone.stems == alone.returns == {}
+    assert np.array_equal(alone.master, whole.master)
+    kept = whole.stems | {f"return-{name}": audio for name, audio in whole.returns.items()}
+    assert set(handed) == set(kept) == {"tune", "low", "return-echo"}
+    for name, audio in kept.items():
+        assert np.array_equal(handed[name][:, : audio.shape[1]], audio), name
+
+
+@pytest.mark.parametrize("end", [70_000, 90_000, 99_000])
+def test_a_stem_ends_with_its_master_even_before_its_last_note(tmp_path, end):
+    audio = np.random.default_rng(1).normal(0, 0.1, (2, 100_000)).astype(np.float32)
+    stems = session.Stems(tmp_path / "stems", sure=90_000)
+    stems.take("part", audio)
+    stems.close(end)
+    written, rate = soundfile.read(tmp_path / "stems" / "part.flac")
+    assert rate == RATE
+    assert np.allclose(written, audio[:, :end].T / 2, atol=2 / 32768)
+
+
 def test_the_mp3_stays_under_the_ceiling_of_its_master(tmp_path):
     hiss = np.random.default_rng(1).normal(0, 1, (2, 5 * RATE))
     master = tmp_path / "hot.wav"
@@ -111,6 +139,16 @@ def test_only_the_part_that_changed_is_played_again(studio):
     assert np.array_equal(first["tune"], again["tune"])
 
 
+def test_a_full_cache_lets_go_of_the_old_takes_and_not_of_this_piece(studio, monkeypatch):
+    song, _ = piece()
+    engine.render(song, say=lambda _: None)
+    monkeypatch.setattr(engine, "CACHE_BYTES", 1)
+    song.tracks["low"].note(12, "G2", 1)
+    takes = engine.render(song, say=lambda _: None)
+    assert set(engine.CACHE.glob("*.wav")) == set(takes.paths.values())
+    assert all(np.abs(takes[name]).max() > 0.1 for name in takes)
+
+
 def test_a_silent_take_is_refused_and_never_kept(studio):
     song, _ = piece()
     engine.render(song, say=lambda _: None)
@@ -118,7 +156,7 @@ def test_a_silent_take_is_refused_and_never_kept(studio):
     assert [facts["octave"] for facts in learnt.values()] == [0]
     song.tracks["tune"].note(15, "E4", 1)
     studio(gain=0)
-    with pytest.raises(RenderError, match="track tune is silent"):
+    with pytest.raises(RenderError, match="track tune: sine is silent"):
         engine.render(song, say=lambda _: None)
     studio()
     assert np.abs(engine.render(song, say=lambda _: None)["tune"]).max() > 0.1

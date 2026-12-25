@@ -5,10 +5,13 @@ Everything is pinned, nothing asks for administrator rights, and what is ready i
 
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -20,9 +23,24 @@ from levare.errors import LevareError
 from levare.score import Song
 from levare.sounds import ROOT, Say
 
-SFIZZ_REPOSITORY = "https://github.com/sfztools/sfizz.git"
-# The last commit before its loader was rewritten. Run the evals before you move it.
-SFIZZ_COMMIT = "85a71de0a7a7751d2948815494adb8ab15e492d4"
+# The sampler and what it is made of. Its own build would clone each part whole, with the tests of
+# the tests: 800 MB, and by the name of a tag, which can move. This is 35 MB, and by its commit.
+PARTS = {
+    # The last commit before its loader was rewritten. Run the evals before you move it.
+    "sfizz": ("sfztools/sfizz", "85a71de0a7a7751d2948815494adb8ab15e492d4"),
+    "absl": ("abseil/abseil-cpp", "2065f4ded0558c6f89fee67c8e5228feb4eb960e"),
+    "cxxopts": ("jarro2783/cxxopts", "44380e5a44706ab7347f400698c703eb2a196202"),
+    "dr_libs": ("mackron/dr_libs", "e4a7765e598e9e54dc0f520b7e4416359bee80cc"),
+    "libaiff": ("sfztools/libaiff", "78864a4a2e769e426be8cfd78ae7f5f72e236c33"),
+    "pugixml": ("zeux/pugixml", "ee86beb30e4973f5feffe3ce63bfa4fbadf72f38"),
+    "SIMDE": ("simd-everywhere/simde", "71fd833d9666141edcd1d3c109a80e228303d8d7"),
+    "WavPack": ("dbry/WavPack", "5803634a030e2a11dba602ba057b89cc34486c67"),
+}
+# It reads the start of each sample before the first note, to answer a keyboard in time. There is no
+# keyboard here, and a kit has thousands of samples: this is half the memory, for the same bits.
+HURRY = "synth.enableFreeWheeling();"
+AT_EASE = f"synth.setPreloadSize(32); {HURRY}"
+COMPILER = 600 << 20  # bytes that one compiler may take
 SFIZZ_OPTIONS = {
     "CMAKE_BUILD_TYPE": "Release",
     "SFIZZ_JACK": "OFF",
@@ -35,8 +53,8 @@ SURGE_URL = (
     "surge-xt-linux-x86_64-1.3.4.tar.gz"
 )
 SURGE_SHA = "fdd578eea384f5ec1b40cd26936b213dc75438a18a787b21227f941d2a680ecd"
-SURGE_DATA = Path.home() / ".local" / "share" / "surge-xt"
-BUILD = CACHE.parent / "build"
+# The plugin and the patches. The rest is the program with a window, and what it alone looks at.
+SURGE_NEEDS = ("lib/vst3/Surge XT.vst3/", "share/surge-xt/patches_")
 PROOF = "salamander"  # always there, to play the note that proves the sampler works
 
 
@@ -55,42 +73,69 @@ def _run(*command: str | Path) -> None:
         raise SetupError(f"{' '.join(map(str, command[:4]))}... failed:\n{said}")
 
 
-def install_sfizz() -> None:
+def _bring(name: str, folder: Path) -> None:
+    repository, commit = PARTS[name]
+    git = ("git", "-C", folder / name)
+    _run("git", "init", "-q", folder / name)
+    _run(*git, "fetch", "-q", "--depth=1", f"https://github.com/{repository}.git", commit)
+    _run(*git, "checkout", "-q", "FETCH_HEAD")
+
+
+def _at_ease(renderer: Path) -> None:
+    code = renderer.read_text()
+    if code.count(HURRY) != 1:
+        raise SetupError("sfizz has changed: look at how its renderer loads the samples")
+    renderer.write_text(code.replace(HURRY, AT_EASE))
+
+
+def _hands() -> int:
+    """How many compilers at once: all the cores, if there is memory for them."""
+    free = re.findall(r"MemAvailable:\s+(\d+) kB", Path("/proc/meminfo").read_text())
+    room = [int(kilobytes) << 10 for kilobytes in free]
+    given = Path("/sys/fs/cgroup/memory.max")  # what a container may take, or "max"
+    if given.exists() and (told := given.read_text().strip()).isdecimal():
+        room.append(int(told))
+    return max(1, min(os.cpu_count() or 1, min(room, default=0) // COMPILER))
+
+
+def install_sfizz(say: Say) -> None:
     import cmake
     import ninja
 
-    source, build = BUILD / "sfizz", BUILD / "sfizz" / "build"
-    if not source.exists():
-        _run("git", "clone", "-q", "--filter=blob:none", SFIZZ_REPOSITORY, source)
-    _run("git", "-C", source, "checkout", "-q", SFIZZ_COMMIT)
-    submodules = ("submodule", "update", "-q", "--init", "--recursive", "--depth", "1")
-    _run("git", "-C", source, *submodules)
-    options = [f"-D{name}={value}" for name, value in SFIZZ_OPTIONS.items()]
-    make = Path(ninja.BIN_DIR) / "ninja"
-    options.append(f"-DCMAKE_MAKE_PROGRAM={make}")
-    _run(Path(cmake.CMAKE_BIN_DIR) / "cmake", "-G", "Ninja", "-S", source, "-B", build, *options)
-    _run(make, "-C", build, "-j", str(max(1, (os.cpu_count() or 2) // 2)))
-    SFIZZ.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(build / "clients" / "sfizz_render", SFIZZ)
+    say("downloading its source")
+    # Half a gigabyte that nobody needs once it is done, so it goes with its folder.
+    with _workshop() as work:
+        folder = Path(work)
+        with ThreadPoolExecutor(len(PARTS)) as pool:
+            list(pool.map(lambda name: _bring(name, folder), PARTS))
+        _at_ease(folder / "sfizz" / "clients" / "sfizz_render.cpp")
+        make, hands = Path(ninja.BIN_DIR) / "ninja", _hands()
+        say(f"building with {hands} compilers at once")
+        options = {**SFIZZ_OPTIONS, "CMAKE_MAKE_PROGRAM": make}
+        options |= {f"CPM_{name}_SOURCE": folder / name for name in PARTS if name != "sfizz"}
+        said = [f"-D{name}={value}" for name, value in options.items()]
+        build = folder / "build"
+        configure = (Path(cmake.CMAKE_BIN_DIR) / "cmake", "-G", "Ninja", "-S", folder / "sfizz")
+        _run(*configure, "-B", build, *said)
+        _run(make, "-C", build, "-j", str(hands), "sfizz_render")
+        SFIZZ.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(build / "clients" / "sfizz_render", SFIZZ)
 
 
 def install_surge(say: Say) -> None:
-    BUILD.mkdir(parents=True, exist_ok=True)
-    archive = BUILD / "surge.tar.gz"
-    if (found := sounds.download(SURGE_URL, archive, say)) != SURGE_SHA:
-        archive.unlink()
-        raise SetupError(f"Surge XT: expected sha256 {SURGE_SHA}, got {found}")
-    with tarfile.open(archive) as bundle:
-        bundle.extractall(ROOT / "surge", filter="data")
-    archive.unlink()
+    say("downloading")
+    with _workshop() as work:
+        archive = Path(work) / "surge.tar.gz"
+        if (found := sounds.download(SURGE_URL, archive, say)) != SURGE_SHA:
+            raise SetupError(f"Surge XT: expected sha256 {SURGE_SHA}, got {found}")
+        with tarfile.open(archive) as bundle:
+            needed = [m for m in bundle if m.name.removeprefix("./").startswith(SURGE_NEEDS)]
+            bundle.extractall(ROOT / "surge", needed, filter="data")
 
 
-def link_surge_data() -> None:
-    """Surge looks for its factory patches and wavetables in one place only."""
-    if not SURGE_DATA.exists():
-        SURGE_DATA.unlink(missing_ok=True)
-        SURGE_DATA.parent.mkdir(parents=True, exist_ok=True)
-        SURGE_DATA.symlink_to(ROOT / "surge" / "share" / "surge-xt")
+def _workshop() -> tempfile.TemporaryDirectory[str]:
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    return tempfile.TemporaryDirectory(dir=CACHE.parent)
 
 
 def proof(instrument: Instrument) -> str:
@@ -107,15 +152,17 @@ def setup(sets: list[str], say: Say = print) -> int:
         raise SetupError("only Linux on x86_64 is supported for now")
     if lacking := missing():
         raise SetupError(f"install these first, with the system's package manager: {lacking}")
-    if not SFIZZ.exists():
-        say("[setup] sfizz: building, a few minutes")
-        install_sfizz()
     synths = find_spec("pedalboard") is not None
-    if synths:
-        if not SURGE.exists():
-            say("[setup] Surge XT: downloading")
-            install_surge(lambda said: say(f"[setup] Surge XT: {said}"))
-        link_surge_data()
+    # One builds while the other downloads. The sounds are the longest and wait for both: a computer
+    # that cannot build says so before it brings 15 GB.
+    with ThreadPoolExecutor(2) as pool:
+        going = []
+        if not SFIZZ.exists():
+            going.append(pool.submit(install_sfizz, lambda said: say(f"[setup] sfizz: {said}")))
+        if synths and not SURGE.exists():
+            going.append(pool.submit(install_surge, lambda said: say(f"[setup] Surge XT: {said}")))
+    for work in going:
+        work.result()
     failed = sounds.fetch_all([*sets, PROOF])
     checks: dict[str, Instrument] = {"sfizz": Sfz(PROOF)} | (
         {"Surge XT": Surge("Init Saw")} if synths else {}
