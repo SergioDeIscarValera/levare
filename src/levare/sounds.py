@@ -13,6 +13,8 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
+from levare.errors import LevareError
+
 DATA = Path(__file__).parent / "data"
 MANIFEST = DATA / "manifest.json"
 LOCK = DATA / "lock.json"
@@ -20,7 +22,7 @@ ROOT = Path(os.environ.get("LEVARE_HOME", Path.home() / ".local/share/levare"))
 HOME = ROOT / "sounds"
 
 
-class SoundError(Exception):
+class SoundError(LevareError):
     pass
 
 

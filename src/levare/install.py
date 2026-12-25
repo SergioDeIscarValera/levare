@@ -16,6 +16,7 @@ import numpy as np
 
 from levare import sounds
 from levare.engine import CACHE, ROOT, SFIZZ, SURGE, RenderError, Sfz, Surge, render
+from levare.errors import LevareError
 from levare.score import Song
 
 SFIZZ_REPOSITORY = "https://github.com/sfztools/sfizz.git"
@@ -38,7 +39,7 @@ BUILD = CACHE.parent / "build"
 PROOF = "salamander"  # always there, to play the note that proves the sampler works
 
 
-class SetupError(Exception):
+class SetupError(LevareError):
     pass
 
 
