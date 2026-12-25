@@ -16,6 +16,7 @@ from levare.dsp import BLOCK, Audio
 from levare.engine import RATE, Sfz, facts, render, unplayable
 from levare.errors import LevareError
 from levare.hear import followed
+from levare.midi import whole
 from levare.mix import Desk, mixdown
 from levare.picture import picture
 from levare.score import Song
@@ -174,6 +175,7 @@ def produce(
             (folder / "midi").mkdir(exist_ok=True)
             for part, track in song.tracks.items():
                 (folder / "midi" / f"{part}.mid").write_bytes(song.midi(track))
+            (folder / f"{name}.mid").write_bytes(whole(song))
         for work in waiting:
             work.result()
         found = ear.score_findings(song) + measured.result()

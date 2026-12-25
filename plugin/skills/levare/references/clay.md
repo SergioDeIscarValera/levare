@@ -96,6 +96,21 @@ chords  C | F C | F C | G7 C ...
 - The tune is theirs: leave it as they sang it, and let them hear it before you change a note. A bar that comes out wrong is one word in `TUNE`. The chords are the plain ones: `progression("_ _ | _ _", key, melody=tune)` finds others.
 - In a score: `tune = hum(Path("idea.m4a"))`, from `levare.hum`; then `tune.line`, `tune.chords`, `tune.bpm`, `tune.key.letter`.
 
+## Seeing it
+`levare see song.py 25 28`, or a bar, or the name of a section, and `--parts bass piano` for some of them. It is what they play, whoever wrote it:
+
+```
+bars 25 to 28, solo two, F major, 152 bpm
+sounds     F7 | Bb7 | F7 | F7
+lead       -:.5 B4:.5 C5:.5 Db5:.5 C5:.5 A4:.5 G4 | F4:.5 D4:.5 Bb3:1.5 ...
+           888776 | 6545 | 765677 | 75  +19 ms, swing 1.45
+bass       G1 Gb1 F1 A1 | Bb1:.5 D2:.5 C2 Bb1 Gb1 | F1 A1 G1 Gb1 | ...
+ride       x..X.xx..X.x | x..X.xx..X.x | ...
+silent     toms
+```
+
+The digits are how hard each note or chord is played, 0 to 9. `sounds` is what the notes add up to and not what you asked for: a chord there that you did not write is a wrong note, or a better idea. To keep a line that was found and change two notes of it, copy it from here into `track.line`.
+
 ## Feeling it
 `levare feel song.py` reads the whole score in a second, without playing it: rows, clashes, notes out of range. `levare run` ends with the same rows, where `loud` and so `tension` come from the master and not from the desk:
 

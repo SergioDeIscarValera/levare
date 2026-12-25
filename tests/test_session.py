@@ -74,7 +74,7 @@ def test_a_piece_comes_out_whole(studio, tmp_path, capsys):
     out = tmp_path / "out"
     session.produce(song, desk, out, lead="tune")
     assert {p.name for p in out.iterdir()} == {
-        *("a-piece.wav", "a-piece.mp3", "a-piece.png"),
+        *("a-piece.wav", "a-piece.mp3", "a-piece.png", "a-piece.mid"),
         *("stems", "midi", "credits.txt"),
     }
     assert {p.name for p in (out / "stems").iterdir()} == {"tune.flac", "low.flac"}

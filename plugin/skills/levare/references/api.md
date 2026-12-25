@@ -61,7 +61,19 @@ Each one goes in the list of a channel, a bus, a return or the master.
 `swell` is a hairpin on notes that are already held: strings, brass, pads. The highs grow a little more, as when somebody plays harder: `bright=0.3` for brass. `echo` and `space` are wet only: use them in returns. Any function of `(audio, song)` that returns the audio, an array of 2 by samples at 48 kHz, fits in the same lists.
 
 ## Produce (`levare.session`)
-`produce(song, desk, folder, lead="name" or ("name", ...))` leaves in the folder the WAV (24 bit), the MP3, the PNG, `stems/`, `midi/` and `credits.txt`.
+`produce(song, desk, folder, lead="name" or ("name", ...))` leaves in the folder the WAV (24 bit), the MP3, the PNG, a MIDI file with all the parts, for a sequencer, `stems/`, `midi/` with each part alone in real time, and `credits.txt`.
+
+## A MIDI file (`levare.midi`)
+`levare see their.mid` names its parts and writes down its bars. `read` makes a `Song` of it, with its tempo, its bars and its sections. Each part needs an instrument; a track of drums has one already, a jazz kit.
+
+```python
+song = read(Path("their.mid"))
+song.tracks["piano"].instrument = Sfz("salamander")
+del song.tracks["part 7"]
+breathe(song, "lead")  # if it was written with a mouse, all of it as strong
+```
+
+If it says that it was played with no click, its notes are right and its bars are not: play it as it is, with no drums, and do not cut it by bars.
 
 ## Mastering a file
 ```python

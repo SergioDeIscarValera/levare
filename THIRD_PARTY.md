@@ -32,7 +32,7 @@ The letters of the pictures are drawn from [Inter](https://github.com/rsms/inter
 
 How finely `src/levare/hum.py` listens was set on half of [vocadito](https://zenodo.org/records/5578807), 40 recordings of people who sing, by Rachel Bittner and others, CC BY 4.0. Nothing of it is here.
 
-The style "walk" was learnt from [FiloBass](https://zenodo.org/records/10069709), 48 lines of double bass written down and checked by Xavier Riley and Simon Dixon, CC BY 4.0. `src/levare/data/trio.npz` holds when the left hand of a pianist came down, for how long and how hard, in 360 passages of eight bars out of the [Jazz Trio Database](https://github.com/HuwCheston/Jazz-Trio-Database), by Huw Cheston and others, MIT, and the names of the pianist and the tune, but no notes.
+`src/levare/data/reading.npz` was learnt from the tunes and the chords of the table above and from FiloBass, and holds no notes. The style "walk" was learnt from [FiloBass](https://zenodo.org/records/10069709), 48 lines of double bass written down and checked by Xavier Riley and Simon Dixon, CC BY 4.0. `src/levare/data/trio.npz` holds when the left hand of a pianist came down, for how long and how hard, in 360 passages of eight bars out of the [Jazz Trio Database](https://github.com/HuwCheston/Jazz-Trio-Database), by Huw Cheston and others, MIT, and the names of the pianist and the tune, but no notes.
 
 The numbers of `src/levare/breath.py`, how players lean on a line, come from the same solos and from the melodies of POP909.
 
