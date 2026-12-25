@@ -269,6 +269,28 @@ def sweep(*points: tuple[float, float], resonance: float = 0.2, high: bool = Fal
     return effect
 
 
+def swell(*points: tuple[float, float], bright: float = 0.15) -> Effect:
+    """A hairpin through (beat, dB) points, on what is already sounding: a held note grows. The
+    highs grow by `bright` more than the rest, as they do when somebody bows harder: 0.1 in the
+    strings and 0.3 in the brass of the orchestra that Levare downloads."""
+    split = signal.butter(1, 1500 / (RATE / 2), output="sos")
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        times = [song.seconds(beat) for beat, _ in points]
+        lows = filtered(split, audio)
+        out = silence(audio)
+        for here in sounding(audio):
+            level = np.interp(
+                np.arange(here.start, here.stop) / RATE, times, [d for _, d in points]
+            )
+            low = lows[:, here]
+            high = audio[:, here] - low
+            out[:, here] = low * db(level) + high * db(level * (1 + bright))
+        return out
+
+    return effect
+
+
 @lru_cache(maxsize=16)
 def impulse(name: str) -> Audio:
     """An impulse response of the library by part of its name, at the rate of the studio."""

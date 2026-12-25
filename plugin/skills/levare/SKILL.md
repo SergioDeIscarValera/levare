@@ -30,10 +30,11 @@ Ask at most one question, and only if the genre or the use cannot be guessed. Ot
 2. **Read** [craft.md](references/craft.md). It is short and has the numbers.
 3. **Cast.** `levare find WORDS`, `levare show NAME` for range and keyswitches, `levare audition NAME` for tuning, attack and strength. `surge:` before a name marks a synth patch: `surge:Pads/X` is `Surge("Pads/X")` in the score. Pick 6 to 14 parts. [sounds.md](references/sounds.md) says what is good at what.
 4. **Write** `NAME.py` in the folder of the person. Start from [thirty_minutes_away.py](examples/thirty_minutes_away.py), a band with an orchestra, or [after_the_job.py](examples/after_the_job.py), electronic with filters, echoes and a human drummer. [api.md](references/api.md) is the reference. Form first, then one motif, then everything out of that motif. Do not guess notes one by one: write the rhythm, the chords and what the tune has to do, and let `mould` find it, as [clay.md](references/clay.md) says. [one_thread.py](examples/one_thread.py) is made that way, from its canon to its bass.
-5. **Feel.** `levare feel NAME.py` reads the score in a second and gives each bar a digit for its tension, surprise, height. Shape the piece here, where a change costs nothing.
-6. **Produce.** `levare run NAME.py` plays, mixes, masters, measures and draws. Takes are kept: only the parts you change are played again. It takes up to 1.5 GB of memory with 20 parts; where other work shares the machine, put `systemd-run --user --scope -q -p MemoryMax=3G` before it.
-7. **Listen the way you can.** Read every `warn` and `fail`, then open the PNG. Fix **one** family of faults and run again: notes, then arrangement, then levels, then tone, then master. Four or five rounds. If a round is worse, go back.
-8. **Hand over** the MP3, and offer the WAV, the stems and the MIDI, which are beside it. Name whoever `credits.txt` names. Ask for one thing: what bothers them, and at which second.
+5. **Breathe.** `breathe(song, "lead")` on every part that sings: it leans on the notes as a player does. `fx.swell` where strings or brass hold, `song.ritard` at the end if there is no drummer.
+6. **Feel.** `levare feel NAME.py` reads the score in a second and gives each bar a digit for its tension, surprise, height. Shape the piece here, where a change costs nothing.
+7. **Produce.** `levare run NAME.py` plays, mixes, masters, measures and draws. Takes are kept: only the parts you change are played again. It takes up to 1.5 GB of memory with 20 parts; where other work shares the machine, put `systemd-run --user --scope -q -p MemoryMax=3G` before it.
+8. **Listen the way you can.** Read every `warn` and `fail`, then open the PNG. Fix **one** family of faults and run again: notes, then arrangement, then levels, then tone, then master. Four or five rounds. If a round is worse, go back.
+9. **Hand over** the MP3, and offer the WAV, the stems and the MIDI, which are beside it. Name whoever `credits.txt` names. Ask for one thing: what bothers them, and at which second.
 
 ## Reading the picture
 
@@ -45,7 +46,7 @@ Ask at most one question, and only if the genre or the use cannot be guessed. Ot
 ## Faults that numbers do not catch, and you make them
 
 - Everybody plays all the time. Take parts out; the entrance is the event.
-- Every bar the same strength. Velocity follows the phrase.
+- Every bar the same strength. `breathe` the lines, `swell` what is held.
 - Melody that runs up and down a scale. Leave rests; repeat the motif; one highest note in each section.
 - Bass written an octave high. Its home is E1 to A2.
 - An ending that stops because the bars ran out. Write it.

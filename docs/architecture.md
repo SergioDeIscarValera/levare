@@ -18,6 +18,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `laws.py` | what a melody has to obey, each law said twice |
 | `taste.py`, `data/taste.npz` | how likely each note and each chord is, in bits, learnt by `tools/learn` |
 | `clay.py`, `harmony.py` | melodies, chords and voices with holes, and why there is none |
+| `breath.py` | what a player does to a flat line: strength, joins, lateness, vibrato |
 | `feel.py` | tension, distance, roughness, surprise: a digit for each bar |
 | `drums.py` | the kits by the name of each piece, and performances of human drummers |
 | `sfz.py` | what an SFZ can play: keys, keyswitches, controls |
@@ -44,6 +45,10 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 **Bars that answer each other are not a chain.** A bar that is another one again (`Echo`) is folded over it: the pair pays together, which gives a bound that nothing can beat, and the best folds are finished exactly. A canon goes a stretch at a time, with several lines side by side. There the count is the most there can be, and `why()` says "at most".
 
 **Taste is learnt, small, and measured on tunes it never saw.** A note costs 2.2 bits in folk, 2.4 in pop and 3.3 in jazz, where any note of the range would cost 5.2 and the last interval alone gives 3.4 to 3.7. A chord costs 1.9, 3.9 and 3.2 bits out of 8.2. It is a table of weights for what is true of a note, 28 KB, and not a network: it can be read, added to a solver, and it holds no tune.
+
+**Breath is a table of eleven numbers for each style, not a network.** How loud a player plays a note, against the ones around it, was fitted to 195,547 notes of the Weimar Jazz Database and 307,394 of POP909: decibels for an octave of height, for twice the length, for the first and the last of a phrase. On players it never saw it tells 14 % of what they do in jazz and 7 % in pop: the rest is the person, the day and the noise of the measure, and no score holds it. So the shape is theirs, widened until it can be heard. The ends of the phrases are found with 93 % of the real ones and 85 % right, and 83 % and 74 % when the line has no rests. `tools/learn/breath.py` fits it all again, through the same code that plays.
+
+**A swell is on the desk, not in the notes.** A note that is already sounding cannot be struck harder, and most free samples have no control for it. `fx.swell` turns the level, and the highs a little more: 1.1 times in strings and 1.3 in brass, which is what the samples do from their soft layers to their loud ones.
 
 **Each player is a process of its own.** sfizz and Surge XT are called as programs, with a MIDI file in and a WAV out. A plugin that crashes loses its take and nothing else.
 

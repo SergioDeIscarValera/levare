@@ -28,6 +28,8 @@ The letters of the pictures are drawn from [Inter](https://github.com/rsms/inter
 | [Weimar Jazz Database](https://jazzomat.hfm-weimar.de/), by the Jazzomat Research Project: 408 solos | ODbL-1.0 |
 | [McGill Billboard](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) annotations: the chords of 807 songs | CC0-1.0 |
 
+The numbers of `src/levare/breath.py`, how players lean on a line, come from the same solos and from the melodies of POP909.
+
 ## Sounds
 
 `levare sounds` prints this list too. The addresses are in [manifest.json](src/levare/data/manifest.json).
@@ -59,4 +61,5 @@ CC0 asks for nothing. CC-BY asks for a credit in what you publish: `credits.txt`
 
 - Equaliser: *Audio EQ Cookbook*, Robert Bristow-Johnson.
 - Compressor: *Digital Dynamic Range Compressor Design*, Giannoulis, Massberg and Reiss, 2012.
+- Final ritard: *Does music performance allude to locomotion?*, Friberg and Sundberg, 1999.
 - Loudness and true peak: ITU-R BS.1770 and EBU R 128.
