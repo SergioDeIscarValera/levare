@@ -3,6 +3,7 @@
 import itertools
 import re
 import subprocess
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,7 +13,12 @@ import soundfile
 from scipy import signal
 
 from levare.engine import RATE
+from levare.errors import LevareError
 from levare.mix import SLOPES, bands, loudness, target
+
+
+class ListenError(LevareError):
+    pass
 
 
 @dataclass
@@ -20,6 +26,23 @@ class Finding:
     level: str  # fail, warn or ok
     check: str
     said: str
+
+
+def load(path: Path) -> np.ndarray:
+    """Any file that ffmpeg reads, as (2, samples) at the rate of the studio."""
+    with tempfile.TemporaryDirectory() as folder:
+        plain = Path(folder) / "plain.wav"
+        command = ["ffmpeg", "-v", "error", "-i", path, "-map", "0:a:0", "-ar", str(RATE)]
+        run = subprocess.run(
+            [*command, "-c:a", "pcm_f32le", plain], check=False, capture_output=True, text=True
+        )
+        if run.returncode:
+            said = (run.stderr.strip().splitlines() or ["ffmpeg failed"])[-1]
+            raise ListenError(f"cannot listen to {path}: {said}")
+        audio = soundfile.read(plain, dtype="float32", always_2d=True)[0].T
+    if len(audio) > 2:
+        raise ListenError(f"{path} has {len(audio)} channels: only mono and stereo are read")
+    return audio if len(audio) == 2 else np.repeat(audio, 2, axis=0)
 
 
 def _ebur128(path: Path) -> dict[str, float]:
@@ -65,8 +88,7 @@ def slope(audio: np.ndarray) -> float:
 
 
 def measure(path: Path, genre="pop", lufs: float | None = None, ceiling=-1.0) -> list[Finding]:
-    audio = soundfile.read(path, dtype="float32", always_2d=True)[0].T
-    audio = audio if audio.shape[0] == 2 else np.repeat(audio, 2, axis=0)
+    audio = load(path)
     out = []
 
     def say(ok: bool, check: str, said: str, bad="fail") -> None:
@@ -183,8 +205,7 @@ def picture(path: Path, out: Path, song=None) -> Path:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    audio = soundfile.read(path, dtype="float32", always_2d=True)[0].T
-    audio = audio if audio.shape[0] == 2 else np.repeat(audio, 2, axis=0)
+    audio = load(path)
     mono = audio.mean(0)
     figure = plt.figure(figsize=(15, 10), layout="constrained")
     grid = figure.add_gridspec(3, 3, height_ratios=[1, 1.6, 1.8])

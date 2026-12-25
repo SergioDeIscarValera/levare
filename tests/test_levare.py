@@ -1,4 +1,5 @@
 import io
+import subprocess
 import zipfile
 from dataclasses import replace
 
@@ -173,6 +174,20 @@ def test_the_ear_catches_what_is_wrong(heard):
     cut[:, 2 * RATE + 60 :] *= -1
     assert heard(cut)["clicks"] == "fail"
     assert heard(tone(200, level=0.5))["clicks"] == "ok"
+
+
+def test_the_ear_reads_any_rate_and_format_alike(tmp_path):
+    """A file at 44.1 kHz used to be measured as if it were at 48: all of it a tone too high."""
+    for name, rate in (("a.wav", RATE), ("b.wav", 44_100), ("mono.flac", 22_050)):
+        t = np.arange(3 * rate) / rate
+        soundfile.write(tmp_path / name, 0.2 * np.sin(2 * np.pi * 440 * t), rate)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", tmp_path / "a.wav", tmp_path / "c.m4a"], check=True
+    )
+    for name in ("a.wav", "b.wav", "mono.flac", "c.m4a"):
+        audio = ear.load(tmp_path / name)
+        assert audio.shape[1] / RATE == pytest.approx(3, abs=0.05), name
+        assert fundamental(audio[0, RATE : 2 * RATE]) == pytest.approx(440, rel=0.001), name
 
 
 def test_an_octave_is_corrected_only_when_the_keys_agree():

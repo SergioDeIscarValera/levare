@@ -16,6 +16,7 @@ import mido
 import numpy as np
 import soundfile
 
+from levare.errors import LevareError
 from levare.score import Song, Track
 from levare.sfz import inspect, ranges
 from levare.sounds import HOME as SOUNDS
@@ -33,7 +34,7 @@ CATALOGUE = ROOT / "catalogue.json"
 LEAD_IN = 0.15  # seconds of room before the first beat, so that a slow attack can start early
 
 
-class RenderError(Exception):
+class RenderError(LevareError):
     pass
 
 
@@ -101,17 +102,25 @@ def _shifted(message: mido.Message, by: int) -> mido.Message:
     return message.copy(note=message.note + by) if by and hasattr(message, "note") else message
 
 
+def _played(command: list, asked: str | None = None) -> subprocess.CompletedProcess:
+    """Runs a player to its end, for as long as the longest piece could need."""
+    try:
+        return subprocess.run(
+            command, input=asked, check=False, capture_output=True, text=True, timeout=900
+        )
+    except FileNotFoundError:
+        raise RenderError("the players are not installed: run `levare setup`") from None
+    except subprocess.TimeoutExpired:
+        raise RenderError("the player did not finish in 15 minutes") from None
+
+
 def _sfizz(path: Path, midi: bytes, out: Path) -> None:
     with tempfile.TemporaryDirectory(dir=CACHE) as folder:
         score = Path(folder) / "take.mid"
         score.write_bytes(midi)
-        run = subprocess.run(
+        run = _played(
             [SFIZZ, "--sfz", path, "--midi", score, "--wav", out, "--float"]
-            + ["-s", str(RATE), "-q", "3", "-p", "256"],
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=900,
+            + ["-s", str(RATE), "-q", "3", "-p", "256"]
         )
     if run.returncode or not out.exists():
         raise RenderError(f"sfizz failed on {path.name}: {(run.stderr or run.stdout)[-400:]}")
@@ -123,14 +132,7 @@ def _surge(jobs: list[tuple["Surge", bytes, float, Path]]) -> None:
         {"patch": str(i.path), "set": i.set, "midi": m.hex(), "length": length, "out": str(out)}
         for i, m, length, out in jobs
     ]
-    run = subprocess.run(
-        [sys.executable, "-m", "levare.surge", str(SURGE), str(RATE)],
-        input=json.dumps(asked),
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=900,
-    )
+    run = _played([sys.executable, "-m", "levare.surge", SURGE, str(RATE)], json.dumps(asked))
     if "No module named 'pedalboard'" in run.stderr:
         raise RenderError("synths need the `synths` extra of levare: see its README")
     if run.returncode:
