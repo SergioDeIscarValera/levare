@@ -42,7 +42,9 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 
 | Lane | What | When |
 | --- | --- | --- |
-| `uv run pytest` | the rules of the score, the effects at each frequency, the desk, the ear on faults made on purpose, the installer, the licence, the documents. No sounds needed, a few seconds | every commit, and in CI |
+| `uv run pytest` | the rules of the score, the effects at each frequency, the desk, a whole piece with a stand-in player, the ear on faults made on purpose, the installer, the licence, the documents. No sounds needed, a few seconds | every commit, and in CI |
+| `uv run mypy` and `uv run ruff check .` | types in strict mode, and the lint | every commit, and in CI |
+| `levare run evals/from_nothing.py` | a small piece with both players: every note of the piano is heard back, and the master has no fault | in CI, after an install in an empty Ubuntu: when the installer or the engine changes, and every month |
 | `uv run python evals/written_is_heard.py` | plays the reference piece and hears each note back: pitch and time | after a change to the engine, the audition or a library |
 | `uv run python evals/named_can_play.py` | every instrument the skill names exists, sounds and is in tune | after a change to `sounds.md` or a library |
 

@@ -1,0 +1,14 @@
+name: Idea
+description: Something it should do and does not, or a library of sounds to add.
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: The problem
+      description: What you were trying to make, and where it stopped you.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What would solve it
+      description: For a library, its address and its licence, which must allow commercial music.

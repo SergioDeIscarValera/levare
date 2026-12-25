@@ -2,6 +2,7 @@
 
 ```bash
 uv sync --extra synths
+uv run ruff check . && uv run ruff format --check . && uv run mypy
 uv run pytest                 # needs ffmpeg, and no sounds
 uv run levare setup           # only to play
 ```
@@ -23,7 +24,7 @@ One behaviour each, merged with a merge commit once CI is green. The body says w
 
 ## Code
 
-- The least code that solves it. A comment only for what the code cannot say.
+- Typed, and `mypy` strict. The least code that solves it. A comment only for what the code cannot say.
 - Nothing under `src/levare` imports a GPL library. See [the decisions](docs/architecture.md#decisions).
 - An effect is a function that returns a function of `(audio, song)`. Test what it does at a frequency or a level, not how.
 - A fault that somebody hears becomes a check in `ear.py` with a test, or a rule in [craft.md](plugin/skills/levare/references/craft.md) when it is a matter of judgement.
