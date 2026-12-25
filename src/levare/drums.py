@@ -2,14 +2,12 @@
 
 import csv
 import zlib
-from functools import lru_cache
 from pathlib import Path
 
-import mido
-
+from levare import drummer
+from levare.drummer import LEVELS, performance, root
 from levare.engine import Sfz
 from levare.score import Song
-from levare.sounds import HOME
 
 GM = {
     "kick": 36, "snare": 38, "rimshot": 40, "sidestick": 37, "hat": 42, "hat_open": 46,
@@ -39,12 +37,6 @@ GROUPS = {
     "toms": ("tom_high", "tom_mid", "tom_low"),
     "cymbals": ("crash", "crash2", "ride", "bell", "splash"),
 }
-ROLAND = {
-    36: "kick", 38: "snare", 40: "rimshot", 37: "sidestick", 42: "hat", 22: "hat",
-    46: "hat_open", 26: "hat_open", 44: "hat_pedal", 48: "tom_high", 50: "tom_high",
-    45: "tom_mid", 47: "tom_mid", 43: "tom_low", 58: "tom_low", 49: "crash", 55: "crash",
-    57: "crash2", 52: "crash2", 51: "ride", 59: "ride", 53: "bell",
-}  # fmt: skip
 
 
 class Drums:
@@ -71,15 +63,39 @@ class Drums:
 
     def steps(self, start: float, step: float = 0.25, **lanes: str) -> None:
         """steps(0, kick='X...x...', snare='..g.X...'): X accent, x hit, o soft, g ghost."""
-        levels = {"X": 112, "x": 92, "o": 70, "g": 34}
         for piece, text in lanes.items():
             for index, mark in enumerate(text.replace(" ", "").replace("|", "")):
-                if mark in levels:
+                if mark in LEVELS:
                     # The hand is lighter on the way up, and never twice the same. Not in time:
                     # a steady beat is heard as the better one.
                     beat = start + index * step
                     loose = zlib.crc32(f"{piece}{beat}".encode()) % 9 - 4
-                    self.hit(piece, beat, levels[mark] - (index % 2) * 5 + loose)
+                    self.hit(piece, beat, LEVELS[mark] - (index % 2) * 5 + loose)
+
+    def play(
+        self,
+        at: float,
+        bars: int,
+        style: str = "",
+        step: float = 0.25,
+        fill: bool = False,
+        take: int = 0,
+        **lanes: str,
+    ) -> drummer.Take:
+        """A human drummer plays what is written. Of 500 performances, the bars that come nearest to
+        these lanes give their hands: strength, time and ghost notes. What is written sounds where
+        it is written, and a lane that is not named is up to the drummer; "-" keeps it silent.
+
+        `style` is a word of theirs, as in `grooves`. With `fill` the last two beats are the
+        drummer's own. `take` 1, 2... is somebody else."""
+        self.song.sources.add("grooves")
+        wanted = {p: t.replace(" ", "").replace("|", "") for p, t in lanes.items()}
+        beats = self.song.beats_per_bar
+        found = drummer.seek(wanted, bars, beats, step, self.song.pace(at), style, fill, take)
+        swung = self.feel.get("swing", 1.0) != 1
+        for hit in drummer.played(found, wanted, step, fill, swung):
+            self.hit(hit.piece, at + hit.beat, hit.velocity, hit.shift)
+        return found
 
     def groove(
         self, path: str | Path, at: float, beats: float, start: float = 0.0, gain: float = 1.0
@@ -91,25 +107,10 @@ class Drums:
                 self.hit(piece, at + beat - start, max(1, min(127, velocity * gain)))
 
 
-@lru_cache(maxsize=32)
-def performance(path: str) -> list[tuple[float, str, int]]:
-    file = mido.MidiFile(grooves_root() / path)
-    found, now = [], 0
-    for message in mido.merge_tracks(file.tracks):
-        now += message.time
-        if message.type == "note_on" and message.velocity and message.note in ROLAND:
-            found.append((now / file.ticks_per_beat, ROLAND[message.note], message.velocity))
-    return found
-
-
-def grooves_root() -> Path:
-    return next((HOME / "grooves").rglob("info.csv")).parent
-
-
 def grooves(
     style: str = "", low: float = 0, high: float = 999, kind: str = "beat"
 ) -> list[dict[str, str]]:
-    with (grooves_root() / "info.csv").open() as rows:
+    with (root() / "info.csv").open() as rows:
         return [
             row
             for row in csv.DictReader(rows)
