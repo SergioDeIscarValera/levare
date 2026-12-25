@@ -419,8 +419,14 @@ class Echo(Law):
 
         mine, its = inside(self.bar), inside(self.of)
         if len(mine) != len(its) or not mine:
-            raise ValueError(f"{self}: {len(mine)} notes cannot answer {len(its)}")
+            raise ValueError(
+                f"{self}: the {len(mine)} notes of bar {self.bar} cannot answer the {len(its)} of"
+                f" bar {self.of}. Both need the same rhythm, and a bar has {self._beats(frame)}"
+            )
         return list(zip(mine, its[::-1] if self.backwards else its, strict=True))
+
+    def _beats(self, frame: Frame) -> str:
+        return f"{frame.beats:g} beats here: `beats=3` for a waltz"
 
     def image(self, frame: Frame, note: int, first: int) -> int | None:
         """What answers a note. Upside down, the mirror is the first note of what is answered."""

@@ -3,7 +3,7 @@
 Write what you know and leave holes. A solver looks at every melody there can be, keeps the ones that obey, and gives you one, as people would sing it. Each law is checked again on the finished line. Nothing is played: a melody takes under a second.
 
 ```python
-from levare.clay import mould, moved
+from levare.clay import fit, mould, moved
 from levare.harmony import progression, voices
 from levare.laws import Canon, Echo, Height, Leaps, OnChord, Peak, Repeats
 
@@ -19,6 +19,8 @@ tune = mould(
 lead.line(at["theme"], tune)  # it is text, as any other line
 print(tune.why())  # how many obey, how free each note was, a digit for each bar
 ```
+
+In 3/4, `beats=3` in each of these functions; in 6/8, `beats=3` with eighths of `.5`. `upbeat=1` when it begins a beat before the bar.
 
 **You own** the rhythm, the form, the first idea and the laws. **It owns** the notes between them. Rhythm is half of a tune: write it with care, and repeat it.
 
@@ -38,12 +40,13 @@ print(tune.why())  # how many obey, how free each note was, a digit for each bar
 | `Against(line, crossing=, strict=)` | goes with another line: no clash, no parallels, its own side |
 | `Canon(8, steps=0)` | goes with itself 8 beats later: `moved(tune, key, steps, later=8)` is the second voice, 7 steps for an octave |
 | `Row()` | twelve notes, none twice |
-| `Height("3586")`, `Tension("0252")` | pull each bar to a digit, 0 to 9: where it lies, how far from rest. The same digits that `why()` prints: read, change one, mould again |
+| `Height("3586")`, `Tension("0252")` | pull each bar to a digit, 0 to 9: where it lies, how far from rest; `pull=3` to insist. The same digits that `why()` prints: read, change one, mould again |
 
 When nothing obeys, the error names the fewest things that cannot live together. Drop one.
 
 ## Moulding what is there
 - `tune.again(chords="...", key="...")`: another harmony, as few new notes as it needs. Also `text=`, `laws=`, `heat=`; `keep` is how hard it holds on.
+- `fit(line, chords, key, low=, high=, laws=)`: the same for any line, also one that you wrote. `tune.bars(9, 16)` is a part of one, as text.
 - `tune.others(5)`: five more for the same words. Read them, and take the one with a shape you can remember.
 - `moved(tune, key, steps=2)`: in thirds. `steps=-7`: an octave down.
 
@@ -54,7 +57,7 @@ When nothing obeys, the error names the fewest things that cannot live together.
 - A walking bass: `mould("1 _ _ _ | 1 _ _ _", chords, key, "jazz", low="E1", high="A2", laws=[Leaps(9), Repeats(1), OnChord(1, 3)])`
 
 ## Feeling it
-`levare feel song.py` reads the whole score in a second, without playing it, and `levare run` ends with the same rows and the loudness as it came out:
+`levare feel song.py` reads the whole score in a second, without playing it: rows, clashes, notes out of range. `levare run` ends with the same rows, where `loud` and so `tension` come from the master and not from the desk:
 
 ```
         intro 1    theme 9              bridge 25

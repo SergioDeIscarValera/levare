@@ -8,7 +8,7 @@ music does. Rows of digits because who reads them reads text, and can write one 
 - new: the surprise of the lead, in bits, by what people play and by what this lead has played;
 - high: where the lead is in its own range;
 - busy: how many times something begins;
-- loud: from the master, or from the strength of the notes when there is no master;
+- loud: from the master, or from the notes and the levels of the desk when there is none yet;
 - tension: all of it together, since that is how it is felt.
 """
 
@@ -22,6 +22,7 @@ import numpy as np
 
 from levare import taste
 from levare.dsp import Audio
+from levare.mix import Desk
 from levare.score import NAMES, Note, Song
 from levare.taste import Key
 
@@ -39,7 +40,10 @@ RISE = np.sqrt(2 / 15)  # of the spiral with each fifth: it makes thirds and fif
 
 
 def strips(
-    song: Song, lead: str | Sequence[str] = (), master: Audio | None = None
+    song: Song,
+    lead: str | Sequence[str] = (),
+    master: Audio | None = None,
+    desk: Desk | None = None,
 ) -> dict[str, list[int]]:
     """A digit for each bar, in each way of listening. The lead may go from one track to another:
     where two of them play it is the higher one."""
@@ -47,7 +51,7 @@ def strips(
     tonal = [n for name, t in song.tracks.items() if not _drum(name) for n in t.notes]
     every = [n for t in song.tracks.values() for n in t.notes]
     inside = home(song.key, tonal)
-    loud = _loud(song, bars, master) if master is not None else _struck(every, size, bars)
+    loud = _loud(song, bars, master) if master is not None else _planned(song, desk, bars)
     rows = {
         "away": _away(tonal, inside, size, bars),
         "rough": _rough(tonal, size, bars),
@@ -270,11 +274,29 @@ def _busy(notes: list[Note], size: float, bars: int) -> Table:
     return _digit(out, 0, 9)
 
 
-def _struck(notes: list[Note], size: float, bars: int) -> Table:
-    out = np.zeros(bars)
-    for bar, heard in enumerate(_slices(notes, size, bars)):
-        out[bar] = 20 * np.log10(sum((n.velocity / 127) ** 4 * long for n, long in heard) + 0.01)
-    return _digit(out, -20, 30)
+def _planned(song: Song, desk: Desk | None, bars: int) -> Table:
+    """How loud each bar should come out: each part at its level while it plays, louder where it is
+    struck harder or has more notes, and under the dynamic of its section."""
+    size = song.beats_per_bar
+    parts = [np.full(bars, 1e-9)]
+    for name, track in song.tracks.items():
+        part = np.array(
+            [
+                sum((n.velocity / 127) ** 3 * min(long, 1) for n, long in heard)
+                for heard in _slices(track.notes, size, bars)
+            ]
+        )
+        if part.any():
+            level = desk.channels[name].level if desk else -10
+            parts.append(10 ** (level / 10) * part / part[part > 0].mean())
+    planned = 10 * np.log10(np.sum(parts, axis=0))
+    if desk:
+        ends = [start for _, start in song.sections[1:]] + [song.end]
+        for (name, start), end in zip(song.sections, ends, strict=True):
+            a, b = round(start / size), round(end / size)
+            scene = desk.scenes.get(name, 0.0)
+            planned[a:b] += np.linspace(*scene, b - a) if isinstance(scene, tuple) else scene
+    return _digit(planned, planned.max() - 24, planned.max())
 
 
 def _loud(song: Song, bars: int, master: Audio) -> Table:

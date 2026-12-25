@@ -3,7 +3,7 @@
 Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers. Velocity 1 to 127.
 
 ## Song (`levare.score`)
-- `Song(title, bpm, key, beats_per_bar=4, tempo=[(beat, bpm), ...])`
+- `Song(title, bpm, key, beats_per_bar=4, tempo=[(beat, bpm), ...])`: the tempo changes at each of those beats, in a step. `beats_per_bar=3` for a waltz, and then `beats=3` in `mould`, `progression`, `voices` and `changes`
 - `at = song.form(("verse", 8), ("chorus", 8))` gives the first beat of each section. Names must differ.
 - `t = song.track("name", Sfz("...") or Surge("..."), late=ms, swing=ratio, grid=beats)`
 - `t.note(beat, "E4" or ["E3", "G3"], beats, velocity, shift=ms)`

@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 - **Chords and voices.** `progression("Em | _ | _7 | B7")` fills in a harmony, or finds a new one under a melody. `voices()` spreads chords over a choir or a string section with no parallels and the least movement.
 - **`levare feel`** reads a score bar by bar, without playing it: tension, distance from home, roughness, surprise, height, bustle and loudness, a digit each. `levare run` prints the same from the master.
 - The taste behind it was learnt from 2,300 folk tunes, pop songs and jazz solos, and the chords of 800 hits. It takes 28 KB.
+- `levare feel` also finds the notes that an instrument cannot play, by their names, before anything is rendered. Clashes say which notes.
+- Glockenspiels sound at the octave that is written, as the rest: take out the `transpose=-12` that they needed.
 - `produce(lead=...)` takes several tracks, when the tune passes from one to another.
 - A third example, One Thread: a tune that is its own shadow, two bars later.
 

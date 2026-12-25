@@ -101,6 +101,17 @@ class Line(str):
         """More lines for the same words, none of them twice."""
         return _solve(replace(self.asked, seed=self.asked.seed + 1), many)
 
+    def bars(self, first: int, last: int) -> str:
+        """Some of its bars as text, counted from 1, both ends in."""
+        size, out = self.asked.beats, list[str]()
+        words = [word for word in self.split() if word != "|"]
+        for word, said in zip(_words(self, self.asked.upbeat), words, strict=True):
+            place = word.start + 1e-6
+            if (first - 1) * size <= place < last * size:
+                begins = out and abs((place + size / 2) % size - size / 2) < 1e-3
+                out.append(f"| {said}" if begins else said)
+        return " ".join(out)
+
     def why(self) -> str:
         """What is known of it, to read."""
         told, inside = self.told, taste.key(self.asked.key)
@@ -139,11 +150,26 @@ def mould(
     return _solve(asked, 1)[0]
 
 
+def fit(line: str, chords: str, key: str = "C", keep: float = 3.0, **more: Any) -> Line:
+    """Any line over other chords, with its rhythm and as few new notes as that needs. The rest is
+    as in `mould`."""
+    beats, upbeat = more.get("beats", 4), more.get("upbeat", 0)
+    sung = [word for word in _words(line, upbeat) if word.name != "-"]
+    notes = [max(pitch(each) for each in word.name.split("+")) for word in sung]
+    holes = " ".join(
+        word if word == "|" or word[0] == "-" else "_" + "".join(word.partition(":")[1:])
+        for word in line.replace("|", " | ").split()
+    )
+    near = Near(tuple((word.start, note) for word, note in zip(sung, notes, strict=True)), keep)
+    more = {"low": min(notes) - 2, "high": max(notes) + 2, "beats": beats} | more
+    return mould(holes, chords, key, laws=(*more.pop("laws", ()), near), **more)
+
+
 def moved(line: str, key: str, steps: int = 0, later: float = 0) -> str:
     """A line so many steps of the key higher, note by note, and some beats later: a second voice in
     thirds, or the answer of a canon."""
     inside, said = taste.key(key), [f"-:{later:g}"] if later else []
-    for word in line.split():
+    for word in line.replace("|", " | ").split():
         what, colon, rest = word.partition(":")
         if word != "|" and what != "-":
             up = []
@@ -627,7 +653,7 @@ def _entropy(odds: Table) -> float:
 def _line(asked: Asked, frame: Frame, notes: list[int]) -> Line:
     left = iter(notes)
     said = []
-    for word in asked.text.split():
+    for word in asked.text.replace("|", " | ").split():
         what, colon, rest = word.partition(":")
         if word == "|" or what == "-":
             said.append(word)

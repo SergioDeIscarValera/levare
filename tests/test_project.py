@@ -181,4 +181,10 @@ def test_what_the_page_on_clay_says_in_passing_works_too():
     assert len(calls) > 7
     said["ranges"] = ("E2 C4", "C3 G4", "G3 D5", "C4 A5")
     for call in calls:
-        assert eval(call.replace('chords="..."', "chords=chords").replace('"..."', "key"), said)  # noqa: S307
+        for shown, meant in (
+            ("9, 16", "2, 3"),
+            ('chords="..."', "chords=chords"),
+            ('"..."', "key"),
+        ):
+            call = call.replace(shown, meant)
+        assert eval(call, said)  # noqa: S307

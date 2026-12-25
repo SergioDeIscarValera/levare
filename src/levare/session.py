@@ -12,7 +12,7 @@ import soundfile
 
 from levare import ear, feel
 from levare.dsp import BLOCK, Audio
-from levare.engine import RATE, Sfz, render
+from levare.engine import RATE, Sfz, facts, render, unplayable
 from levare.mix import Desk, mixdown
 from levare.picture import picture
 from levare.score import Song
@@ -91,9 +91,15 @@ def read(
     song: Song, desk: Desk, folder: Path | str, lead: str | Sequence[str] = (), stems: bool = True
 ) -> bool:
     """What `produce` can say without playing anything: `levare feel` puts it in its place."""
-    _say(ear.score_findings(song))
-    print(feel.told(song, feel.strips(song, lead)))
-    return True
+    found = ear.score_findings(song)
+    for name, track in song.tracks.items():
+        if isinstance(track.instrument, Sfz):
+            shift = track.instrument.transpose + facts(track.instrument)["octave"]
+            if missing := unplayable(track, shift):
+                found.append(ear.Finding("fail", "range", f"{name}: {missing}"))
+    _say(found)
+    print(feel.told(song, feel.strips(song, lead, desk=desk)))
+    return all(f.level != "fail" for f in found)
 
 
 def produce(

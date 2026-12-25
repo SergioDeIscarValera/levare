@@ -5,7 +5,7 @@ import itertools
 import numpy as np
 import pytest
 
-from levare.clay import Asked, ClashError, _bound, letters, mould
+from levare.clay import Asked, ClashError, _bound, fit, letters, mould
 from levare.laws import (
     Against,
     Echo,
@@ -137,6 +137,26 @@ def test_a_row_of_digits_pulls_the_line(law, row):
     rise, fall = rows("1368"), rows("8631")
     assert (np.diff(rise) > 0).all()
     assert (np.diff(fall) < 0).all()
+
+
+def test_bars_stay_where_they_were_written():
+    line = mould("-:2 _ _ |_:2 -:2| _:4", "C | F | C", beats=4)
+    assert line.count("|") == 2
+    assert line.bars(1, 3) == line
+    assert line.bars(2, 2) == line.split(" | ")[1]
+    waltz = mould("_:1 | _:2 _:1 | _:3", "C | F", beats=3, upbeat=1)
+    assert waltz.bars(2, 2) == waltz.split(" | ")[2]
+
+
+def test_any_line_fits_other_chords():
+    text = "A4:1.5 C5:.5! E5 -:1 | D5:2 C5+E5:2~"
+    line = fit(text, "Am | F", "A minor", keep=8)
+    assert line.replace(line.split()[-1], "") == text.replace("C5+E5:2~", "")
+    other = fit(text, "Ab | Db", "Ab", laws=[InKey()])
+    assert all(p % 12 in {0, 1, 3, 5, 7, 8, 10} for _, p in other.pitches)
+    assert [w.partition(":")[2] for w in other.split()] == [
+        w.partition(":")[2] for w in text.split()
+    ]
 
 
 def test_near_is_soft():
