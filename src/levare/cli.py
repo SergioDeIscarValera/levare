@@ -1,4 +1,4 @@
-"""Write music in Python, hear it played by real instruments, and measure what came out."""
+"""Write music in code, hear it played by real instruments, and measure what came out."""
 
 import argparse
 import runpy
