@@ -83,7 +83,7 @@ def octave_off(cents: list[float | None]) -> int:
 def learn(instrument: Sfz | Surge) -> dict:
     """What a render needs to know of an instrument. The octave counts when every key agrees."""
     heard = audition(instrument)
-    octave = octave_off([h.cents for h in heard]) if getattr(instrument, "tuned", True) else 0
+    octave = octave_off([h.cents for h in heard])
     return {
         "octave": octave,
         # Bowed and blown notes swell: only the part that is lateness is made up for.

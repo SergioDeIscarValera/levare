@@ -1,12 +1,13 @@
 import io
 import zipfile
+from dataclasses import replace
 
 import mido
 import numpy as np
 import pytest
 import soundfile
 
-from levare import ear, mix, sounds
+from levare import audition, ear, engine, mix, sounds
 from levare.audition import fundamental, octave_off
 from levare.engine import RATE
 from levare.score import Song, chord, pitch, voiced
@@ -40,6 +41,11 @@ def test_a_tempo_change_moves_what_follows():
     song = Song("t", 120, tempo=[(0, 120), (4, 60)])
     assert song.seconds(4) == pytest.approx(2.0)
     assert song.seconds(6) == pytest.approx(4.0)
+
+
+def test_a_tempo_map_may_begin_after_the_song():
+    song = Song("t", 120, tempo=[(16, 60)])
+    assert [song.seconds(beat) for beat in (0, 8, 16, 18)] == [0, 4, 8, 10]
 
 
 def test_swing_moves_the_offbeat_and_leaves_the_beat():
@@ -174,6 +180,28 @@ def test_an_octave_is_corrected_only_when_the_keys_agree():
     assert octave_off([2.0, -4.0, 8.0, 13.0]) == 0
     assert octave_off([1194.0, 1.0, 0.0, 3.0]) == 0
     assert octave_off([2390.0, 2100.0, None, 1700.0]) == 0
+
+
+def test_what_an_audition_learns_does_not_depend_on_who_asked_first(tmp_path, monkeypatch):
+    """Learnt from a transposed part, the octave used to be undone for every other part."""
+    monkeypatch.setattr(engine, "ROOT", tmp_path)
+    monkeypatch.setattr(engine, "SOUNDS", tmp_path)
+    monkeypatch.setattr(engine, "CATALOGUE", tmp_path / "catalogue.json")
+    (tmp_path / "flute.sfz").touch()
+    asked = []
+
+    def learn(instrument):
+        asked.append(instrument)
+        return {"octave": 12 - instrument.transpose, "attack": 0}
+
+    monkeypatch.setattr(audition, "learn", learn)
+    flute = engine.Sfz("flute.sfz")
+    for kind in (replace(flute, transpose=12), flute, replace(flute, transpose=-12)):
+        assert engine.facts(kind)["octave"] == 12
+    assert engine.facts(replace(flute, tuned=False))["octave"] == 0
+    assert len(asked) == 1
+    engine.facts(replace(flute, switch=24))
+    assert len(asked) == 2
 
 
 def test_a_loud_master_is_reached_under_a_kick_with_high_peaks():
