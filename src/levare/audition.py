@@ -79,7 +79,7 @@ def audition(instrument: Instrument, keys: list[int] | None = None) -> list[Hear
 
 def holds(instrument: Instrument, keys: list[int]) -> dict[str, list[Any]]:
     """For each key, how long it sounds while it is down, `DOWN` seconds at most, and whether it
-    stops, as a recording that comes to its end, or dies away little by little."""
+    stays still, as what is blown or bowed, until its recording ends. The rest dies away."""
     song = Song("holds", 60)
     track = song.track("solo", instrument)
     for index, key in enumerate(keys):
@@ -87,7 +87,7 @@ def holds(instrument: Instrument, keys: list[int]) -> dict[str, list[Any]]:
     song.end = len(keys) * (DOWN + 2)
     audio = render(song, say=lambda _: None, raw=True)["solo"].mean(0)
     hop = RATE // 100
-    lasts, stops = [], []
+    lasts, still = [], []
     for index in range(len(keys)):
         take = audio[round(index * (DOWN + 2) * RATE) :][: round(DOWN * RATE)]
         level = np.sqrt((take[: len(take) // hop * hop].reshape(-1, hop) ** 2).mean(1)) + 1e-9
@@ -98,9 +98,8 @@ def holds(instrument: Instrument, keys: list[int]) -> dict[str, list[Any]]:
         # What dies away begins at its loudest and has lost half of its decibels halfway.
         half = level[: end // 2]
         late, early = level[max(0, end - 100) : max(1, end - 60)].mean(), np.median(half)
-        still = early > half.max() / 2.2 and late > early / 2.8
-        stops.append(bool(150 < end < len(level) - 5 and still))
-    return {"lasts": lasts, "stops": stops}
+        still.append(bool(end > 150 and early > half.max() / 2.2 and late > early / 2.8))
+    return {"lasts": lasts, "still": still}
 
 
 def octave_off(cents: list[float | None]) -> int:
@@ -128,11 +127,11 @@ def learn(instrument: Instrument) -> dict[str, Any]:
     }
 
 
-def _lasts(seconds: float, stops: bool) -> str:
+def _lasts(seconds: float, still: bool) -> str:
     """How long a note goes on while the key is held."""
     if seconds > DOWN - 0.2:
         return f"holds {DOWN:.0f} s and more"
-    return f"{'stops at' if stops else 'dies away in'} {seconds} s"
+    return f"recorded for {seconds} s, then goes round" if still else f"dies away in {seconds} s"
 
 
 def report(instrument: Instrument) -> str:
@@ -146,13 +145,13 @@ def report(instrument: Instrument) -> str:
         sum(abs((one - other + 600) % 1200 - 600) < 50 for other in clear) <= len(clear) / 2
         for one in clear
     )
-    rows = zip(*(found[name] for name in ("keys", "cents", "loud", "lasts", "stops")), strict=True)
-    for key, cents, loud, lasts, stops in rows:
+    rows = zip(*(found[name] for name in ("keys", "cents", "loud", "lasts", "still")), strict=True)
+    for key, cents, loud, lasts, still in rows:
         off = "no clear pitch" if cents is None else f"{cents:+d} cents"
         wrong = cents is not None and abs(cents) > 25 and not struck
         flag = "  <-- OUT OF TUNE" if wrong else ""
         name = f"{NAMES[key % 12]}{key // 12 - 1} ({key})"
-        lines.append(f"  key {name:10} {off:15} {loud}  {_lasts(lasts, stops)}{flag}")
+        lines.append(f"  key {name:10} {off:15} {loud}  {_lasts(lasts, still)}{flag}")
     if struck:
         lines.append("  Each key tells another pitch, as what is struck does: go by their names.")
     return "\n".join(lines)

@@ -227,7 +227,7 @@ def test_what_an_audition_learns_does_not_depend_on_who_asked_first(tmp_path, mo
 
     def learn(instrument):
         asked.append(instrument)
-        return {"octave": 12 - instrument.transpose, "attack": 0, "stops": []}
+        return {"octave": 12 - instrument.transpose, "attack": 0, "still": []}
 
     monkeypatch.setattr(audition, "learn", learn)
     flute = engine.Sfz("flute.sfz")
@@ -239,23 +239,27 @@ def test_what_an_audition_learns_does_not_depend_on_who_asked_first(tmp_path, mo
     assert len(asked) == 2
 
 
-def test_what_stops_is_told_from_what_dies_away_and_from_what_holds(monkeypatch):
+def test_what_is_held_is_told_from_what_dies_away(monkeypatch):
     t = np.arange(12 * RATE) / RATE
     wave = np.sin(2 * np.pi * 300 * t) * (t < 10)
     horn = wave * np.clip((5 - t) / 0.3, 0, 1)
     played = np.concatenate([horn, wave * np.exp(-t), wave])
     monkeypatch.setattr(audition, "render", lambda *_, **__: {"solo": np.stack([played, played])})
     found = audition.holds(engine.Sfz("any"), [40, 50, 60])
-    assert found["stops"] == [True, False, False]
+    assert found["still"] == [True, False, True]
     assert found["lasts"] == pytest.approx([5, 3.4, 10], abs=0.2)
 
 
 def test_a_drum_is_not_out_of_tune_and_a_flute_is(monkeypatch):
     known = {"attack": 1, "octave": 0, "keys": [40, 50, 60, 70], "loud": [[]] * 4}
-    known |= {"lasts": [10.0, 5.0, 2.0, 10.0], "stops": [False, True, False, False]}
+    known |= {"lasts": [10.0, 5.0, 2.0, 10.0], "still": [False, True, False, False]}
     for cents, said, unsaid in (
         ([-53, 761, -1189, -1840], "go by their names", "OUT OF TUNE"),
-        ([2, 41, -1, 1200], "+41 cents       []  stops at 5.0 s  <-- OUT OF TUNE", "names"),
+        (
+            [2, 41, -1, 1200],
+            "+41 cents       []  recorded for 5.0 s, then goes round  <-- OUT OF TUNE",
+            "names",
+        ),
     ):
         monkeypatch.setattr(audition, "facts", lambda _, cents=cents: known | {"cents": cents})
         told = audition.report(SimpleNamespace(path=Path("any.sfz")))
