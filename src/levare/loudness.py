@@ -3,8 +3,9 @@
 import numpy as np
 from scipy import signal
 
-from levare.dsp import Audio, cut, shared, shelf
+from levare.dsp import Audio, cut, near, shared, shelf
 from levare.engine import RATE
+from levare.tape import wound
 
 STEP = RATE // 10  # a gate looks at four of these at a time
 ROUND = 40 * STEP
@@ -23,14 +24,15 @@ WEIGHTING = _weighting()
 
 def energies(audio: Audio) -> Audio:
     """What each tenth of a second carries, the channels together: all that loudness is made of."""
+    audio = wound(audio)
     out = np.zeros(-(-audio.shape[1] // STEP))
 
     def work(at: int) -> None:
         # A tenth of a second before it is all that the filter remembers, to -300 dB.
-        piece = cut(audio, at - STEP, min(at + ROUND, len(out) * STEP))
-        if not piece.any():
+        end = min(at + ROUND, len(out) * STEP)
+        if not near(audio, at - STEP, end):
             return
-        heard = signal.sosfilt(WEIGHTING, piece)[:, STEP:]
+        heard = signal.sosfilt(WEIGHTING, cut(audio, at - STEP, end))[:, STEP:]
         steps = heard.reshape(len(audio), -1, STEP)
         out[at // STEP :][: steps.shape[1]] = np.einsum("cst,cst->s", steps, steps)
 

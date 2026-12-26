@@ -7,12 +7,13 @@ from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import soundfile
 
 from levare import atlas, balance, ear, feel, files, square
-from levare.dsp import BLOCK, Audio
+from levare.dsp import Audio
 from levare.engine import (
     RATE,
     Sfz,
@@ -31,6 +32,7 @@ from levare.mix import Desk, mixdown
 from levare.picture import picture
 from levare.score import NAMES, Song
 from levare.sounds import HOME, MANIFEST
+from levare.tape import BLOCK, Tape
 
 
 def to_credit(song: Song) -> list[str]:
@@ -51,7 +53,7 @@ def to_credit(song: Song) -> list[str]:
 
 class Stems:
     """Writes each part when the desk lets go of it. Where the piece ends is not known until it is
-    mastered, so what comes after its last note waits in memory."""
+    mastered, so what comes after its last note waits on a tape."""
 
     def __init__(self, folder: Path, sure: int) -> None:
         folder.mkdir(exist_ok=True)
@@ -60,18 +62,25 @@ class Stems:
 
     def take(self, name: str, audio: Audio) -> None:
         file = soundfile.SoundFile(self.folder / f"{name}.flac", "w", RATE, 2, "PCM_16")
-        for at in range(0, self.sure, BLOCK):
-            file.write(_halved(audio[:, at : min(at + BLOCK, self.sure)]))
-        self.open[name] = file, _halved(audio[:, self.sure :])
+        _write(file, audio, 0, self.sure)
+        rest: Any = Tape((2, max(0, audio.shape[1] - self.sure)))
+        for at in range(0, rest.shape[1], BLOCK):
+            rest[:, at : at + BLOCK] = audio[:, self.sure + at : self.sure + at + BLOCK]
+        self.open[name] = file, rest
 
     def close(self, end: int) -> None:
         for name, (file, rest) in self.open.items():
-            file.write(rest[: max(0, end - self.sure)])
+            _write(file, rest, 0, end - self.sure)
             file.close()
             if end < self.sure:
                 path = self.folder / f"{name}.flac"
                 whole, _ = soundfile.read(path, frames=end, dtype="int16")
                 soundfile.write(path, whole, RATE)
+
+
+def _write(file: soundfile.SoundFile, audio: Audio, start: int, stop: int) -> None:
+    for at in range(start, min(stop, audio.shape[1]), BLOCK):
+        file.write(_halved(audio[:, at : min(at + BLOCK, stop)]))
 
 
 def _halved(audio: Audio) -> Audio:
@@ -236,7 +245,7 @@ def produce(
     print(f"[mix] played in {played - begun:.0f} s, mixed in {time.monotonic() - played:.0f} s")
     name = "".join(c if c.isalnum() else "-" for c in song.title.lower()).strip("-")
     path = folder / f"{name}.wav"
-    soundfile.write(path, master.T, RATE, subtype="PCM_24")
+    files.save(path, master, "PCM_24")
     with ThreadPoolExecutor(3) as pool:
         waiting = [
             pool.submit(export_mp3, path, song.title, how.ceiling),
@@ -260,6 +269,9 @@ def produce(
             for part, track in song.tracks.items():
                 (folder / "midi" / f"{part}.mid").write_bytes(song.midi(track))
             (folder / f"{name}.mid").write_bytes(whole(song))
+        rows = feel.strips(song, lead, master)
+        if tune := [note for part in feel.leads(lead) for note in song.tracks[part].notes]:
+            rows["clear"] = followed(song, tune, master)
         done = [work.result() for work in waiting]
         found = [*ear.score_findings(song), *_watched(film, song), *_too_long(song)]
         found += [*_unanswered(song), *measured.result()]
@@ -268,9 +280,6 @@ def produce(
     _say(found)
     if film:
         print(f"[film] {done[-1]}")
-    rows = feel.strips(song, lead, master)
-    if tune := [note for part in feel.leads(lead) for note in song.tracks[part].notes]:
-        rows["clear"] = followed(song, tune, master)
     print(feel.told(song, rows))
     print("\n" + balance.told(song, stirs, mixed.balance), end="\n\n")
     print("[form]", "  ".join(f"{n} {level}" for n, level in ear.compare_sections(master, song)))

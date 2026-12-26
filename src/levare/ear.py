@@ -9,12 +9,13 @@ import numpy as np
 from scipy import signal
 
 from levare.aim import BODY, CENTRES, Aim, of_genre, slope, spread
-from levare.dsp import Audio, filtered, middle, spectra
+from levare.dsp import Audio, filtered, middle, sounding, spectra
 from levare.engine import RATE
-from levare.files import levels, load
+from levare.files import levels, taped
 from levare.guitarist import unheld
 from levare.loudness import energies, gated, loudness
 from levare.score import NAMES, Song, Track
+from levare.tape import flowing
 
 FLAM = 0.035  # seconds: from here on two notes are not one
 RUB = 0.7  # seconds that two notes a semitone apart may sound together before it is said
@@ -42,8 +43,28 @@ def short_term(audio: Audio) -> tuple[Audio, Audio]:
     return starts / 10 + 1.5, np.array([gated(steps[start : start + 30]) for start in starts])
 
 
-def _rms(audio: Audio) -> float:
-    return 10 * np.log10(np.mean(audio**2) + 1e-20)
+def _sides(audio: Audio) -> tuple[float, float, float]:
+    """How alike both speakers are, what is lost when they are one, in dB, and how far the sides
+    are over the centre in the bass."""
+    low = filtered(signal.butter(4, 110, "low", fs=RATE, output="sos"), audio)
+    sums, both, deep = np.zeros(2), np.zeros((2, 2)), np.zeros((2, 2))
+    for (_, some), (_, bass) in zip(flowing(audio), flowing(low), strict=True):
+        if some is not None:
+            fine = some.astype(np.float64)
+            sums, both = sums + fine.sum(1), both + fine @ fine.T
+        if bass is not None:
+            fine = bass.astype(np.float64)
+            deep += fine @ fine.T
+    apart = both - np.outer(sums, sums) / audio.shape[1]
+    with np.errstate(invalid="ignore"):
+        match = apart[0, 1] / np.sqrt(apart[0, 0] * apart[1, 1])
+    lost = _over(np.trace(both) / 2, both.sum() / 4)
+    return float(match), lost, _over(np.trace(deep) / 4 - deep[0, 1] / 2, deep.sum() / 4)
+
+
+def _over(one: float, other: float) -> float:
+    """Of two energies, in dB."""
+    return float(10 * np.log10((one + 1e-12) / (other + 1e-12)))
 
 
 def measure(
@@ -58,7 +79,7 @@ def measure(
     """Against a genre, pop when nobody says, or against another file. `audio` is what the file
     holds, for who has it at hand. Nothing is missed under the `lowest` note, in hertz, and `who`
     says which parts live between two frequencies."""
-    audio = load(path) if audio is None else audio
+    audio = taped(path) if audio is None else audio
     to = to or of_genre("pop")
     out = []
 
@@ -95,27 +116,19 @@ def measure(
     ]
     say(not off, "bands", f"far from {to.name}: {', '.join(off) or 'none'}", "warn")
     if to.sides is not None:
-        pairs = {name: (_over(sides, part), _over(to.sides, part)) for name, part in WIDTHS.items()}
+        pairs = {name: [float(np.median(its[part])) for its in (sides, to.sides)]
+                 for name, part in WIDTHS.items()}  # fmt: skip
         told = ", ".join(f"{name} {a:.0f} against {b:.0f}" for name, (a, b) in pairs.items())
         far = max(abs(max(a, THIN) - max(b, THIN)) for a, b in pairs.values())
         say(far < WIDER, "width", f"sides over the centre in dB, {to.name} second: {told}", "warn")
-    left, right = audio
-    match = float(np.corrcoef(left, right)[0, 1])
+    match, lost, side = _sides(audio)
     say(match > 0.1, "phase", f"stereo correlation {match:.2f}", "warn")
-    mono = middle(audio)
-    lost = _rms(audio) - _rms(mono)
     say(lost < 3, "mono", f"a phone speaker loses {lost:.1f} dB", "warn")
-    low = filtered(signal.butter(4, 110, "low", fs=RATE, output="sos"), audio)
-    side = _rms((low[0] - low[1]) / 2) - _rms(low.mean(0))
     say(side < -12, "bass", f"sides {side:.0f} dB under the centre below 110 Hz", "warn")
     say(abs(audio[:, -480:]).max() < 0.003, "ending", "the tail dies out before the file ends")
-    clicks = _clicks(mono)
+    clicks = _clicks(audio)
     say(clicks == 0, "clicks", f"{clicks} jumps in the wave")
     return out
-
-
-def _over(sides: Audio, part: Audio) -> float:
-    return float(np.median(sides[part]))
 
 
 def _runs(
@@ -136,15 +149,20 @@ def _runs(
     return out
 
 
-def _clicks(wave: Audio) -> int:
+def _clicks(audio: Audio) -> int:
     """Lone jumps far above what the wave around them does: a cut sample, a dropped buffer."""
-    jump = np.abs(np.diff(wave, n=2))
-    high = np.flatnonzero(jump > 0.15)
-    if not len(high):
-        return 0
-    so_far = np.concatenate([[0.0], np.cumsum(jump.astype(np.float64) ** 2)])
-    around = so_far[np.minimum(high + 481, len(jump))] - so_far[np.maximum(high - 480, 0)]
-    return int(np.sum(jump[high] > 15 * (np.sqrt(around / 961) + 1e-4)))
+    found = 0
+    for here in sounding(audio):
+        begin = max(0, here.start - 480)
+        jump = np.abs(np.diff(audio[:, begin : here.stop + 482].mean(0), n=2))
+        high = np.flatnonzero(jump[: here.stop - begin] > 0.15)
+        high = high[high >= here.start - begin]
+        if not len(high):
+            continue
+        so_far = np.concatenate([[0.0], np.cumsum(jump.astype(np.float64) ** 2)])
+        around = so_far[np.minimum(high + 481, len(jump))] - so_far[np.maximum(high - 480, 0)]
+        found += int(np.sum(jump[high] > 15 * (np.sqrt(around / 961) + 1e-4)))
+    return found
 
 
 def compare_sections(audio: Audio, song: Song) -> list[tuple[str, float]]:

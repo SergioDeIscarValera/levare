@@ -25,6 +25,7 @@ from levare.still import stopped
 
 if TYPE_CHECKING:  # to name an instrument takes no arithmetic, and numpy is slow to load
     from levare.dsp import Audio
+    from levare.tape import Take
     from levare.touch import Hand
 
 RATE = 48_000
@@ -306,20 +307,15 @@ class Takes(Mapping[str, "Audio"]):
         self.paths, self.size = paths, size
 
     def __getitem__(self, name: str) -> "Audio":
-        import numpy as np
-        import soundfile
+        from levare.tape import whole
 
-        audio = np.zeros((2, self.size), np.float32)
-        with soundfile.SoundFile(self.paths[name]) as take:
-            at = 0
-            take.seek(round(LEAD_IN * RATE))
-            for block in take.blocks(1 << 15, dtype="float32", always_2d=True):
-                here = audio[:, at : at + len(block)]
-                # What is never written takes no memory.
-                if block.any():
-                    here[:] = block[: here.shape[1]].T
-                at += len(block)
-        return audio
+        return whole(self.tape(name))
+
+    def tape(self, name: str) -> "Take":
+        """The same, to be read a slice at a time."""
+        from levare.tape import Take
+
+        return Take(self.paths[name], round(LEAD_IN * RATE), self.size)
 
     def __iter__(self) -> Iterator[str]:
         return iter(self.paths)

@@ -14,19 +14,20 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy import ndimage, signal
+from scipy import ndimage
 
 from levare import taste
 from levare.clay import letters
-from levare.dsp import Audio, middle
+from levare.dsp import Audio, tops
 from levare.engine import RATE
 from levare.errors import LevareError
-from levare.files import load
+from levare.files import taped
 from levare.harmony import progression
 from levare.hear import Count, octave
 from levare.score import NAMES, Track
+from levare.tape import BLOCK
 from levare.taste import Key
-from levare.tones import HOP, SLOW
+from levare.tones import HOP, SLOW, slowed
 
 type Table = Any
 
@@ -94,10 +95,10 @@ def hum(
 ) -> Hummed:
     """The tune that somebody hums, sings or whistles alone. For who knows them: its tempo, the
     beats in a bar, a second where some bar begins and the key."""
-    audio = load(path) if audio is None else audio
-    if not audio.size or np.abs(audio).max() < 1e-3:
+    audio = taped(path) if audio is None else audio
+    if not audio.size or tops(audio, BLOCK).max() < 1e-3:
         raise LevareError(f"nothing sounds in {path}")
-    mono = signal.resample_poly(middle(audio), 1, SLOW).astype(np.float32)
+    mono = slowed(audio)
     sung = notes(mono)
     if len(sung) < FEWEST:
         raise LevareError(f"{len(sung)} notes are sung in {path}: a tune needs {FEWEST}")

@@ -5,19 +5,33 @@ from functools import lru_cache
 from typing import Any
 
 import numpy as np
-from scipy import ndimage
+from scipy import ndimage, signal
 
-from levare.dsp import Audio
+from levare.dsp import Audio, cut, near
 from levare.engine import RATE
+from levare.tape import BLOCK
 
 type Table = Any
 
 SLOW = 4  # the sound is looked at a quarter of its rate: six kilohertz hold all that is asked here
+AROUND = 16 * SLOW  # samples that decide one of those, on each side, and some more
 HOP = 120  # samples between two looks for something that begins: a hundredth of a second
 FRAMES = RATE / SLOW / HOP
 LONG, SHORT = 6144, 2048  # samples of a look at the harmony, and at the tune
 LOW, HIGH = 28, 100  # the pitches that are listened for
 FINE = 3  # and in how many parts each semitone is looked at
+
+
+def slowed(audio: Audio) -> Audio:
+    """Both channels as one, with one sample for each `SLOW`: a block at a time, each with what the
+    filter looks at on its sides."""
+    out = np.zeros(-(-audio.shape[1] // SLOW), np.float32)
+    for at in range(0, audio.shape[1], BLOCK):
+        if near(audio, at - AROUND, at + BLOCK + AROUND):
+            mono = cut(audio, at - AROUND, at + BLOCK + AROUND).mean(0)
+            place = out[at // SLOW : (at + BLOCK) // SLOW]
+            place[:] = signal.resample_poly(mono, 1, SLOW)[AROUND // SLOW :][: len(place)]
+    return out
 
 
 def onsets(mono: Audio) -> Table:

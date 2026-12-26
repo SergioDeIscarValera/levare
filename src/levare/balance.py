@@ -65,14 +65,11 @@ SPREADS = _spreads()
 
 def excites(audio: Audio) -> Table:
     """What a part stirs in each band of the ear, look by look. (bands, looks)"""
-    total: Table = 0.0
-    for channel in audio:
-        rows = [
-            np.add.reduceat(np.abs(some) ** 2 * WEIGHT, CUTS[:-1], axis=1)[:, : len(SPREADS)]
-            for some in spectra(channel, SIZE, around=True)
-        ]
-        total = total + np.concatenate(rows)
-    return (SPREADS @ total.T).astype(np.float32)
+    rows = [
+        np.add.reduceat(np.abs(some) ** 2 * WEIGHT, CUTS[:-1], axis=-1)[..., : len(SPREADS)].sum(0)
+        for some in spectra(audio, SIZE, around=True)
+    ]
+    return (SPREADS @ np.concatenate(rows).T).astype(np.float32)
 
 
 def shares(parts: Table, gains: Table | None = None) -> tuple[Table, Table]:

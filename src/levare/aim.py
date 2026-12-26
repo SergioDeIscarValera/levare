@@ -6,11 +6,12 @@ from pathlib import Path
 
 import numpy as np
 
-from levare.dsp import Audio, middle, spectra
+from levare.dsp import Audio, halves, spectra
 from levare.engine import RATE
 from levare.errors import LevareError
-from levare.files import ListenError, levels, load
+from levare.files import ListenError, levels, taped
 from levare.genres import SLOPES
+from levare.tape import wound
 
 CENTRES = 1000 * 2 ** (np.arange(-14, 13) / 3)  # hertz of each band
 BODY = (CENTRES > 100) & (CENTRES < 8000)  # where two curves are laid one on the other
@@ -30,7 +31,7 @@ class Aim:
     levels: dict[str, float] | None = None  # as `files.levels`
 
 
-def bands(audio: Audio) -> tuple[Audio, Audio]:
+def bands(audio: Audio | list[Audio]) -> tuple[Audio, Audio]:
     """Energy density in dB by third of an octave, 40 Hz to 16 kHz."""
     size = 16384
     power, count = np.zeros(size // 2 + 1), 0
@@ -66,15 +67,10 @@ def of_genre(genre: str) -> Aim:
     return Aim(genre, curve - 9 * np.clip(np.log2(60 / CENTRES), 0, None), slope)
 
 
-def halves(audio: Audio) -> Audio:
-    """What both speakers say, and what tells one from the other."""
-    return np.stack([middle(audio), (audio[0] - audio[1]) / 2])
-
-
 def spread(audio: Audio) -> tuple[Audio, Audio]:
     """The tone of all of it, and how far the sides are over the middle, in dB by band."""
-    both = halves(audio)
-    centre, sides = (10 ** (bands(both[i : i + 1])[1] / 10) for i in (0, 1))
+    both = wound(halves(audio))
+    centre, sides = (10 ** (bands([both[i]])[1] / 10) for i in (0, 1))
     return 10 * np.log10(centre + sides), 10 * np.log10(sides / centre)
 
 
@@ -87,7 +83,7 @@ def of_file(path: Path | str) -> Aim:
 
 @lru_cache(4)
 def _of_file(path: Path, _: int) -> Aim:
-    audio = load(path)
+    audio = taped(path)
     level = levels(path)
     if level["lufs"] < -60:
         raise ListenError(f"{path} is silent: nothing can sound like it")

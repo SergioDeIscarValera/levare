@@ -1,5 +1,8 @@
-"""Effects: functions of (audio, song), with audio as (2, samples). Any function like that fits."""
+"""Effects: functions of (audio, song), with audio as (2, samples). Any function like that fits: it
+is given an array and may do with it as it likes. The ones that are here work by slices, on a tape
+too, and give back what they were given."""
 
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
@@ -10,28 +13,33 @@ import numpy as np
 import soundfile
 from scipy import fft, signal
 
+from levare import engine
 from levare.dsp import (
-    BLOCK,
     HOP,
     REACH,
     Audio,
     bent,
     convolved,
-    cut,
     drawn,
+    each,
     filtered,
+    halves,
     middle,
     moving,
+    near,
     nearly_peak,
+    paired,
     power,
     shelf,
     silence,
     sounding,
+    together,
 )
 from levare.dynamics import compressor
 from levare.engine import RATE
 from levare.score import Song
 from levare.sounds import HOME
+from levare.tape import BLOCK, whole, wound
 
 type Effect = Callable[[Audio, Song], Audio]
 
@@ -53,8 +61,9 @@ def run(audio: Audio, chain: list[Effect], song: Song) -> Audio:
             audio = filtered(np.concatenate([e.sos for e in effects]), audio)  # type: ignore[attr-defined]
         else:
             for effect in effects:
-                audio = effect(audio, song).astype(np.float32, copy=False)
-    return audio
+                ours = getattr(effect, "__module__", "") == __name__
+                audio = effect(audio if ours else whole(audio), song)
+    return audio.astype(np.float32, copy=False) if isinstance(audio, np.ndarray) else audio
 
 
 def db(value: Any) -> Any:
@@ -92,6 +101,7 @@ def compress(
     """Threshold is measured from the peak of the part, so it holds whatever its level is."""
 
     def effect(audio: Audio, song: Song) -> Audio:
+        audio = wound(audio)
         peak = 20 * np.log10(nearly_peak(audio) + 1e-9)
         return compressor(audio, RATE, threshold + peak, ratio, attack, release)
 
@@ -102,13 +112,13 @@ def saturate(drive: float = 6.0, mix: float = 1.0, bias: float = 0.08) -> Effect
     """Tape-like: even and odd harmonics, made at twice the rate so that few fold back."""
 
     def effect(audio: Audio, song: Song) -> Audio:
+        audio = wound(audio)
         peak = nearly_peak(audio) + 1e-9
         push, rest = float(db(drive)) / peak, float(np.tanh(bias))
         wet = bent(audio, lambda wave: np.tanh(push * wave + bias) - rest)
         level = mix * peak * np.sqrt(power(audio) / peak**2 / (power(wet) + 1e-12))
-        for here in sounding(audio, wet):
-            wet[:, here] = np.float32(1 - mix) * audio[:, here] + np.float32(level) * wet[:, here]
-        return wet
+        dry, level = np.float32(1 - mix), np.float32(level)
+        return together(lambda _, some, hot: dry * some + level * hot, audio, wet)
 
     return effect
 
@@ -139,13 +149,13 @@ def tremolo(per_beat: float = 4.0, depth: float = 0.6) -> Effect:
     """The amplifier's: volume in time with the song."""
 
     def effect(audio: Audio, song: Song) -> Audio:
-        out = silence(audio)
-        for here in sounding(audio):
+        def shaken(here: slice, some: Audio) -> Audio:
             turns = np.arange(here.start, here.stop) / RATE * song.bpm / 60 * per_beat
             swing = np.cos((2 * np.pi * (turns % 1)).astype(np.float32))
             shape = 0.5 + 0.5 * np.tanh(1.8 * swing) / float(np.tanh(1.8))
-            out[:, here] = audio[:, here] * (1 - depth * (1 - shape))
-        return out
+            return some * (1 - depth * (1 - shape))
+
+        return each(audio, shaken)
 
     return effect
 
@@ -157,16 +167,20 @@ def echo(
 
     def effect(audio: Audio, song: Song) -> Audio:
         gap = round(beats * 60 / song.bpm * RATE)
+        audio = wound(audio)
         out, heard = silence(audio), middle(audio) if ping else audio
         sos = signal.butter(1, [180, cut], "band", fs=RATE, output="sos")
         level = 1.0
         for turn in range(1, 12):
             if level < 0.01 or turn * gap >= audio.shape[1]:
                 break
-            heard = filtered(sos, heard)
-            late = out[turn % 2 if ping else slice(None), turn * gap :]
-            for here in sounding(heard[..., : late.shape[-1]]):
-                late[..., here] += np.float32(level) * heard[..., here]
+            heard = wound(filtered(sos, heard))
+            side = turn % 2 if ping else slice(None)
+            for here in sounding(heard):
+                late = slice(here.start + turn * gap, min(here.stop + turn * gap, audio.shape[1]))
+                if late.stop > late.start:
+                    now = slice(here.start, late.stop - turn * gap)
+                    out[side, late] += np.float32(level) * heard[..., now]
             level *= feedback
         return out
 
@@ -175,15 +189,11 @@ def echo(
 
 def width(amount: float = 1.0, mono_below: float = 0.0) -> Effect:
     def effect(audio: Audio, song: Song) -> Audio:
-        mid, side = middle(audio), silence(audio[0])
-        for here in sounding(audio) if amount else ():
-            side[here] = (audio[0, here] - audio[1, here]) / 2 * amount
+        both = wound(halves(audio))
+        mid, side = both[0], each(both[1], lambda _, some: some * amount)
         if mono_below:
             side = filtered(signal.butter(2, mono_below, "high", fs=RATE, output="sos"), side)
-        out = silence(audio)
-        for here in sounding(mid, side):
-            out[:, here] = mid[here] + side[here], mid[here] - side[here]
-        return out
+        return halves(paired(mid, side), 1)
 
     return effect
 
@@ -196,13 +206,14 @@ def _late(wave: Audio, seconds: Callable[[Audio], Audio]) -> Audio:
         when = now - seconds(now / RATE) * RATE
         first = int(np.floor(when.min()))
         count = (int(when.max()) + 2 - first + HOP) // HOP * HOP
-        if not cut(wave, first - REACH, first + count + REACH).any():
+        if not near(wave, first - REACH, first + count + REACH):
             continue
         fine = drawn(wave, first, count, 2).reshape(-1)
         place = 2 * (when - first)
         index = place.astype(np.int64)
         part = (place - index).astype(np.float32)
-        out[now] = np.where(when < 0, 0, fine[index] * (1 - part) + fine[index + 1] * part)
+        late = np.where(when < 0, 0, fine[index] * (1 - part) + fine[index + 1] * part)
+        out[now[0] : now[-1] + 1] = late
     return out
 
 
@@ -215,8 +226,8 @@ def double(ms: float = 17.0, cents: float = 7.0) -> Effect:
             drift = np.sum([np.sin(turn * t) / turn for turn in turns], axis=0)
             return ms / 1000 + (2 ** (cents / 1200) - 1) / 2 * drift
 
-        mono = middle(audio)
-        return np.stack([mono, _late(mono, late)])
+        mono = wound(middle(audio))
+        return paired(mono, _late(mono, late))
 
     return effect
 
@@ -228,11 +239,9 @@ def chorus(hz: float = 0.5, ms: float = 1.5, mix: float = 0.5) -> Effect:
         def late(way: int) -> Callable[[Audio], Audio]:
             return lambda t: (7 + way * ms * np.sin(2 * np.pi * hz * t)) / 1000
 
-        out = silence(audio)
-        out[0], out[1] = _late(audio[0], late(1)), _late(audio[1], late(-1))
-        for here in sounding(audio, out):
-            out[:, here] = (1 - mix) * audio[:, here] + mix * out[:, here]
-        return out
+        audio = wound(audio)
+        wet = paired(_late(audio[0], late(1)), _late(audio[1], late(-1)))
+        return together(lambda _, some, other: (1 - mix) * some + mix * other, audio, wet)
 
     return effect
 
@@ -277,16 +286,14 @@ def swell(*points: tuple[float, float], bright: float = 0.15) -> Effect:
 
     def effect(audio: Audio, song: Song) -> Audio:
         times = [song.seconds(beat) for beat, _ in points]
-        lows = filtered(split, audio)
-        out = silence(audio)
-        for here in sounding(audio):
-            level = np.interp(
-                np.arange(here.start, here.stop) / RATE, times, [d for _, d in points]
-            )
-            low = lows[:, here]
-            high = audio[:, here] - low
-            out[:, here] = low * db(level) + high * db(level * (1 + bright))
-        return out
+        levels = [level for _, level in points]
+
+        def grown(here: slice, some: Audio, low: Audio) -> Audio:
+            level = np.interp(np.arange(here.start, here.stop) / RATE, times, levels)
+            return low * db(level) + (some - low) * db(level * (1 + bright))
+
+        audio = wound(audio)
+        return together(grown, audio, filtered(split, audio))
 
     return effect
 
@@ -308,21 +315,33 @@ def impulse(name: str) -> Audio:
 
 @lru_cache(maxsize=4)
 def spring_impulse(seconds: float = 2.6) -> Audio:
-    """A spring tank. A coil carries high notes slower than low ones, so each trip along it
-    comes back more smeared into a chirp: a chain of all-pass filters, once more for each trip."""
+    """A spring tank, made once and kept beside the takes: it takes longer than to play with it."""
+    kept = engine.CACHE.parent / "held" / f"spring-1-{round(seconds * RATE)}.npy"
+    if kept.is_file():
+        return np.asarray(np.load(kept))
+    made = _coiled(seconds)
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    fresh = kept.with_suffix(f".{os.getpid()}.npy")
+    np.save(fresh, made)
+    fresh.replace(kept)
+    return made
+
+
+def _coiled(seconds: float) -> Audio:
+    """A coil carries high notes slower than low ones, so each trip along it comes back more smeared
+    into a chirp: a chain of all-pass filters, once more for each trip."""
     size, turn = round(seconds * RATE), 0.62
     span = fft.next_fast_len(6 * size, real=True)
+    both = np.zeros((2, span // 2 + 1), np.complex128)
     # Each frequency by itself: a chain of filters is a power, and all the trips a geometric sum.
-    around = 2 * np.pi * np.arange(span // 2 + 1) / span
-    late = np.exp(-5j * around)
-    coil = ((turn + late) / (1 + turn * late)) ** 24
-    trips = [
-        -0.8 * coil * np.exp(-1j * around * round(trip * RATE))
-        for trip in (0.0331, 0.0419, 0.0353, 0.0402)
-    ]
-    heard = [trip * (1 - trip**28) / (1 - trip) for trip in trips]
-    left, right = heard[0] + heard[1], heard[2] + heard[3]
-    out = fft.irfft(np.stack([left, right]), span)[:, :size]
+    for at in range(0, both.shape[1], BLOCK):
+        around = 2 * np.pi * np.arange(at, min(at + BLOCK, both.shape[1])) / span
+        late = np.exp(-5j * around)
+        coil = ((turn + late) / (1 + turn * late)) ** 24
+        for i, back in enumerate((0.0331, 0.0419, 0.0353, 0.0402)):
+            trip = -0.8 * coil * np.exp(-1j * around * round(back * RATE))
+            both[i // 2, at : at + BLOCK] += trip * (1 - trip**28) / (1 - trip)
+    out = fft.irfft(both, span)[:, :size]
     # Above its limit the coil carries nothing.
     sos = signal.butter(6, [110, 4600], "band", fs=RATE, output="sos")
     out = signal.sosfilt(sos, out)

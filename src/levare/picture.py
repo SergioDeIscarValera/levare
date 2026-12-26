@@ -9,9 +9,10 @@ from levare.aim import Aim, bands, of_genre
 from levare.dsp import Audio, middle, spectra, tops
 from levare.ear import WINDOW, short_term
 from levare.engine import RATE
-from levare.files import load
+from levare.files import taped
 from levare.score import Song
 from levare.sheet import INK, Colour, Plot, Sheet, even_steps, heat
+from levare.tape import wound
 
 LEFT, WIDE = 56, 1128
 WAVE, MARK, ITS_OWN = (195, 195, 195), (37, 125, 224), (181, 23, 158)
@@ -107,9 +108,9 @@ def picture(
     to: Aim | None = None,
 ) -> Path:
     """`audio` is what the file holds, for who has it at hand, and `to` what it is to be like."""
-    audio = load(path) if audio is None else audio
+    audio = taped(path) if audio is None else audio
     sheet = Sheet(1200, 800)
-    span, mono = (0.0, audio.shape[1] / RATE), middle(audio)
+    span, mono = (0.0, audio.shape[1] / RATE), wound(middle(audio))
     wave = Plot(sheet, LEFT, 28, WIDE, 96, span, (-1, 1))
     loud = Plot(sheet, LEFT, 150, WIDE, 72, span, (-36, 0))
     pitch = Plot(sheet, LEFT, 250, WIDE, 236, span, (float(np.log10(30)), float(np.log10(16000))))
