@@ -60,6 +60,26 @@ def test_a_flash_is_a_cut_and_a_picture_that_moves_is_not() -> None:
     assert flash.second == pytest.approx(4, abs=0.05)
 
 
+def test_a_title_is_found_when_it_is_half_there_and_a_picture_that_moves_is_none() -> None:
+    dice = np.random.default_rng(2)
+    seen = np.zeros((300, eyes.HIGH, eyes.WIDE, 3))
+    words = np.zeros((eyes.HIGH, eyes.WIDE, 3))
+    words[13, 10:38] = 90
+    # Out of black in a second, and still for three.
+    seen[50:150] = np.linspace(0, 1, 25).tolist()[-1] * words
+    seen[50:75] = np.linspace(0, 1, 25)[:, None, None, None] * words
+    # A picture that never stops, and then one that comes over it and stays.
+    seen[150:260] = dice.uniform(0, 120, (110, eyes.HIGH, eyes.WIDE, 3))
+    seen[250:] = 200 - words
+    seen[200:250] += np.linspace(0, 1, 50)[:, None, None, None] * (200 - words - seen[200:250])
+    flat = seen.reshape(300, -1).astype(np.uint8)
+    found = eyes.titles(flat, 25, [Cut(6.0, 1.0)])
+    assert [cut.what for cut in found] == ["title", "title"]
+    assert found[0].second == pytest.approx(62 / 25, abs=0.1)
+    assert 8 < found[1].second < 10
+    assert eyes.titles(flat[150:200], 25, []) == []
+
+
 def brute(hits: list[Cut], bpm: float) -> float:
     """The least that it can cost, with no other freedom than to be on a beat or to be let go."""
     best = 1.0
@@ -121,7 +141,7 @@ def test_a_song_for_the_film_is_heard_where_it_is_seen(
     session.produce(song, desk, tmp_path, film=seen)
     said = capsys.readouterr().out
     last = max(seen.beats)
-    assert f"nothing begins with the cuts {last} on beat" in said
+    assert f"nothing begins with {last} on beat" in said
     assert f"[film] {tmp_path / 'a-clip.mp4'}" in said
     again, _ = eyes.frames(tmp_path / "a-clip.mp4")
     assert len(again) == 250
@@ -132,6 +152,20 @@ def test_a_song_for_the_film_is_heard_where_it_is_seen(
     assert tops[0] < 0.01 < min(tops[1:])
 
 
+def test_any_second_has_its_beat_and_what_was_let_go_is_told(clip: Path) -> None:
+    seen = film.spot(clip, 120)
+    song = seen.song("x")
+    song.track("a", Sfz("sine")).note(song.beat(1.0 - seen.way.start), "C4", 1)
+    assert seen.beat(seen.way.start) == pytest.approx(0)
+    for number, beat in seen.beats.items():
+        assert seen.beat(seen.cuts[number].second) == pytest.approx(beat, abs=0.1)
+    far = film.nearest(seen, song)
+    assert far[1] == pytest.approx(1, abs=0.01)
+    seen.way.beats[0] = None
+    said = [found.said for found in session._watched(seen, song)]
+    assert any(f"on no beat: 1 at beat {seen.beat(2.0):.2f}" in some for some in said)
+
+
 def test_what_it_says_of_a_film(
     clip: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -140,7 +174,7 @@ def test_what_it_says_of_a_film(
     monkeypatch.setattr("sys.argv", [*said, "--picture", str(sheet)])
     assert main() == 0
     out = capsys.readouterr().out
-    assert "0:10.0, 25 frames a second, 4 cuts. It has sound of its own." in out
+    assert "0:10.0, 25 frames a second, 3 cuts and 1 of yours. It has sound of its own." in out
     assert "\nsound " in out
     assert "  9.00 " in out
     assert "  2.00 " not in out

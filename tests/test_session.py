@@ -24,6 +24,48 @@ def piece():
     return song, desk
 
 
+def test_each_section_comes_out_as_loud_as_its_arc_says(studio):
+    for wishes in ({}, {"tune": 8, "low": 6}):
+        song, desk = piece()
+        song.sections = [("one", 0), ("two", 8)]
+        for name, wish in wishes.items():
+            desk.channels[name].heard = wish
+        # What is written says the contrary: the end is struck harder.
+        for note in song.tracks["tune"].notes:
+            note.velocity = 60 if note.start < 8 else 120
+        desk.arc = {"one": 0, "two": (-11, -7)}
+        done = mixdown(song, desk, engine.render(song, lambda _: None))
+        one, two = (level for _, level in ear.compare_sections(done.master, song))
+        assert two - one == pytest.approx(-9, abs=0.6)
+
+
+def test_an_arc_names_every_section_and_goes_alone(studio):
+    song, desk = piece()
+    takes = engine.render(song, lambda _: None)
+    for arc, scenes in (({"one": 0}, {}), ({"one": 0, "two": -3}, {"one": -1})):
+        desk.arc, desk.scenes = arc, scenes
+        with pytest.raises(ValueError, match="names every section"):
+            mixdown(song, desk, takes)
+
+
+def test_a_note_longer_than_its_recording_is_told(studio, monkeypatch):
+    song, _ = piece()
+    song.track("horn", Sfz("sine")).line(0, "C4:16")
+    known = {"keys": [48, 60, 72], "stops": [True, True, False], "lasts": [3.0, 5.0, 4.0]}
+    monkeypatch.setattr(session, "facts", lambda _: known)
+    (found,) = session._too_long(song)
+    assert found.said.startswith("horn holds C4 for 8 s, and there its recording stops at 5")
+
+
+def test_a_part_that_left_takes_its_files_with_it(studio, tmp_path):
+    song, desk = piece()
+    session.produce(song, desk, tmp_path / "out")
+    song.tracks.pop("low")
+    session.produce(song, desk, tmp_path / "out")
+    left = {path.name for path in (tmp_path / "out").rglob("*") if path.stem in ("low", "tune")}
+    assert left == {"tune.flac", "tune.mid"}
+
+
 def test_a_piece_comes_out_whole(studio, tmp_path, capsys):
     song, desk = piece()
     out = tmp_path / "out"

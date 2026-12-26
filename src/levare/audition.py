@@ -12,6 +12,7 @@ from levare.score import NAMES, Song
 from levare.sfz import inspect
 
 STRENGTHS = (40, 80, 115)
+DOWN = 10.0  # seconds that a key is held to know how long it sounds
 
 
 @dataclass
@@ -20,7 +21,6 @@ class Heard:
     cents: float | None  # off the written note; None when no pitch is clear
     onset: float  # milliseconds from the written start to the attack
     loud: tuple[float, ...]  # LUFS at each strength
-    lasts: float  # seconds until a held note falls 30 dB
 
 
 def fundamental(audio: Audio) -> float | None:
@@ -69,16 +69,38 @@ def audition(instrument: Instrument, keys: list[int] | None = None) -> list[Hear
     for index, key in enumerate(keys):
         takes = [audio[:, (index * 3 + t) * 4 * RATE :][:, : 4 * RATE] for t in range(3)]
         mono = takes[1].mean(0)
-        level = np.sqrt(np.convolve(mono**2, np.ones(480) / 480, "same"))
-        top = int(np.argmax(level))
         onset = np.argmax(np.abs(mono) > 0.1 * np.abs(mono).max()) / RATE * 1000
         start = round(onset / 1000 * RATE) + RATE // 12
         hz = fundamental(mono[start : start + RATE // 2])
         cents = None if hz is None else 1200 * np.log2(hz / 440) - 100 * (key - 69)
-        quiet = np.flatnonzero(level[top:] < level[top] / 31.6)
-        lasts = (quiet[0] if len(quiet) else 4 * RATE - top) / RATE
-        found.append(Heard(key, cents, onset, tuple(round(loudness(t), 1) for t in takes), lasts))
+        found.append(Heard(key, cents, onset, tuple(round(loudness(t), 1) for t in takes)))
     return found
+
+
+def holds(instrument: Instrument, keys: list[int]) -> dict[str, list[Any]]:
+    """For each key, how long it sounds while it is down, `DOWN` seconds at most, and whether it
+    stops, as a recording that comes to its end, or dies away little by little."""
+    song = Song("holds", 60)
+    track = song.track("solo", instrument)
+    for index, key in enumerate(keys):
+        track.note(index * (DOWN + 2), key, DOWN, 80)
+    song.end = len(keys) * (DOWN + 2)
+    audio = render(song, say=lambda _: None, raw=True)["solo"].mean(0)
+    hop = RATE // 100
+    lasts, stops = [], []
+    for index in range(len(keys)):
+        take = audio[round(index * (DOWN + 2) * RATE) :][: round(DOWN * RATE)]
+        level = np.sqrt((take[: len(take) // hop * hop].reshape(-1, hop) ** 2).mean(1)) + 1e-9
+        level = np.sqrt(np.convolve(level**2, np.ones(10) / 10, "same"))
+        there = np.flatnonzero(level > level.max() / 31.6)
+        end = int(there[-1]) + 1
+        lasts.append(round(end / 100, 1))
+        # What dies away begins at its loudest and has lost half of its decibels halfway.
+        half = level[: end // 2]
+        late, early = level[max(0, end - 100) : max(1, end - 60)].mean(), np.median(half)
+        still = early > half.max() / 2.2 and late > early / 2.8
+        stops.append(bool(150 < end < len(level) - 5 and still))
+    return {"lasts": lasts, "stops": stops}
 
 
 def octave_off(cents: list[float | None]) -> int:
@@ -102,24 +124,35 @@ def learn(instrument: Instrument) -> dict[str, Any]:
         "cents": [None if h.cents is None else round(h.cents + 100 * octave) for h in heard],
         "keys": [h.pitch for h in heard],
         "loud": [h.loud for h in heard],
-        "lasts": [round(h.lasts, 1) for h in heard],
+        **holds(instrument, [h.pitch for h in heard]),
     }
 
 
-def _lasts(seconds: float) -> str:
+def _lasts(seconds: float, stops: bool) -> str:
     """How long a note goes on while the key is held."""
-    return "holds as long as you want" if seconds >= 3.5 else f"dies away in {seconds} s"
+    if seconds > DOWN - 0.2:
+        return f"holds {DOWN:.0f} s and more"
+    return f"{'stops at' if stops else 'dies away in'} {seconds} s"
 
 
 def report(instrument: Instrument) -> str:
     found = facts(instrument)
     said = f"{instrument.path.name}: attack {found['attack']} ms, octave moved by {found['octave']}"
     lines = [said + f" (both made up for); LUFS at {STRENGTHS}"]
-    for key, cents, loud, lasts in zip(
-        found["keys"], found["cents"], found["loud"], found["lasts"], strict=True
-    ):
+    # An instrument that is out of tune is so in one key or by the same in all. One that is struck
+    # has overtones that belong to no note, and every key tells another thing.
+    clear = [cents for cents in found["cents"] if cents is not None]
+    struck = len(clear) > 2 and all(
+        sum(abs((one - other + 600) % 1200 - 600) < 50 for other in clear) <= len(clear) / 2
+        for one in clear
+    )
+    rows = zip(*(found[name] for name in ("keys", "cents", "loud", "lasts", "stops")), strict=True)
+    for key, cents, loud, lasts, stops in rows:
         off = "no clear pitch" if cents is None else f"{cents:+d} cents"
-        flag = "  <-- OUT OF TUNE" if cents is not None and abs(cents) > 25 else ""
+        wrong = cents is not None and abs(cents) > 25 and not struck
+        flag = "  <-- OUT OF TUNE" if wrong else ""
         name = f"{NAMES[key % 12]}{key // 12 - 1} ({key})"
-        lines.append(f"  key {name:10} {off:15} {loud}  {_lasts(lasts)}{flag}")
+        lines.append(f"  key {name:10} {off:15} {loud}  {_lasts(lasts, stops)}{flag}")
+    if struck:
+        lines.append("  Each key tells another pitch, as what is struck does: go by their names.")
     return "\n".join(lines)

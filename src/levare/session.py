@@ -15,12 +15,12 @@ from levare import atlas, balance, ear, feel
 from levare.dsp import BLOCK, Audio
 from levare.engine import RATE, Sfz, facts, render, unplayable
 from levare.errors import LevareError
-from levare.film import Film, dressed, missed
+from levare.film import Film, dressed, nearest
 from levare.hear import followed
 from levare.midi import whole
 from levare.mix import Desk, mixdown
 from levare.picture import picture
-from levare.score import Song
+from levare.score import NAMES, Song
 from levare.sounds import HOME, MANIFEST
 
 
@@ -87,14 +87,50 @@ def export_mp3(master: Path, title: str, ceiling: float) -> Path:
     return out
 
 
+SEEN = 0.07  # seconds: further from a cut than this, what begins is not with it
+
+
 def _watched(film: Film | None, song: Song) -> list[ear.Finding]:
-    """The cuts of the film that the music does not see."""
+    """What the music does not see of the film."""
     if not film or not film.beats:
         return []
-    if quiet := missed(film, song):
+    far = nearest(film, song)
+    out = []
+    if quiet := [n for n in film.beats if far[n] > SEEN]:
         places = ", ".join(f"{n} on beat {film.beats[n]:g}" for n in quiet)
-        return [ear.Finding("warn", "film", f"nothing begins with the cuts {places}")]
-    return [ear.Finding("ok", "film", f"something begins with each of its {len(film.beats)} cuts")]
+        out.append(ear.Finding("warn", "film", f"nothing begins with {places}"))
+    else:
+        worst = 1000 * max(far[n] for n in film.beats)
+        said = f"something begins with each of the {len(film.beats)} on a beat, {worst:.0f} ms away"
+        out.append(ear.Finding("ok", "film", f"{said} at most"))
+    if loose := [n for n in film.cuts if n not in film.beats]:
+        places = ", ".join(f"{n} at beat {film.beat(film.cuts[n].second):.2f}"
+                           + (", and something begins there" if far[n] <= SEEN else "")
+                           for n in loose)  # fmt: skip
+        out.append(ear.Finding("ok", "film", f"on no beat: {places}"))
+    return out
+
+
+def _too_long(song: Song) -> list[ear.Finding]:
+    """The notes that go on for longer than their recording does."""
+    out = []
+    for name, track in song.tracks.items():
+        if not isinstance(track.instrument, Sfz) or not track.notes or not track.instrument.tuned:
+            continue
+        known = facts(track.instrument)
+        keys, long = np.array(known["keys"]), dict[int, float]()
+        for note in track.notes:
+            near = int(np.abs(keys - note.pitch - track.instrument.transpose).argmin())
+            seconds = song.seconds(note.start + note.length) - song.seconds(note.start)
+            if known["stops"][near] and seconds > known["lasts"][near] + 0.5:
+                long[note.pitch] = max(seconds, long.get(note.pitch, 0))
+        if long:
+            pitch, most = max(long.items(), key=lambda said: said[1])
+            ends = known["lasts"][int(np.abs(keys - pitch - track.instrument.transpose).argmin())]
+            said = f"{name} holds {NAMES[pitch % 12]}{pitch // 12 - 1} for {most:.0f} s, and there"
+            said += f" its recording stops at {ends:.0f}. Play it again before that"
+            out.append(ear.Finding("warn", "long", said))
+    return out
 
 
 def _lowest(song: Song) -> float:
@@ -123,6 +159,7 @@ def read(
 ) -> bool:
     """What `produce` can say without playing anything: `levare feel` puts it in its place."""
     desk, found = fitted(song, desk), [*ear.score_findings(song), *_watched(film, song)]
+    found += _too_long(song)
     for name, track in song.tracks.items():
         if isinstance(track.instrument, Sfz):
             shift = track.instrument.transpose + facts(track.instrument)["octave"]
@@ -193,15 +230,22 @@ def produce(
             lambda low, high: balance.living(stirs, low, high),
         )  # fmt: skip
         if film:
-            waiting.append(pool.submit(dressed, film, master, path, max(how.lufs, -16)))
+            waiting.append(
+                pool.submit(dressed, film, master, path, max(how.lufs, -16), how.ceiling)
+            )
         if shelf:
             shelf.close(master.shape[1])
             (folder / "midi").mkdir(exist_ok=True)
+            # A part that is no longer in the piece would be taken for one that is.
+            for old in [*(folder / "stems").glob("*.flac"), *(folder / "midi").glob("*.mid")]:
+                if old.stem.removeprefix("return-") not in {*desk.channels, *desk.returns}:
+                    old.unlink()
             for part, track in song.tracks.items():
                 (folder / "midi" / f"{part}.mid").write_bytes(song.midi(track))
             (folder / f"{name}.mid").write_bytes(whole(song))
         done = [work.result() for work in waiting]
-        found = [*ear.score_findings(song), *_watched(film, song), *measured.result()]
+        found = [*ear.score_findings(song), *_watched(film, song), *_too_long(song)]
+        found += measured.result()
     wrong = balance.complaints(song, stirs, mixed.balance)
     found += [ear.Finding("warn", "balance", said) for said in wrong]
     _say(found)

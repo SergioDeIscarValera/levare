@@ -77,7 +77,7 @@ def _main() -> int:
     look.add_argument("--sounds", nargs="+", metavar="WORD", help="dark slow wide: best first")
     look.add_argument("--like", metavar="NAME", help="nearest to this one, or to a note in a file")
     look.add_argument("--many", type=int, default=20, help="how many of those, 20 unless told")
-    show = act.add_parser("show", help="keys, keyswitches and controls of an SFZ")
+    show = act.add_parser("show", help="keys, switches, controls and sound of an instrument")
     show.add_argument("name")
     alone = act.add_parser("audition", help="play an instrument alone and measure it")
     alone.add_argument("names", nargs="+", help="as `find` says them; a Surge patch is surge:NAME")
@@ -178,6 +178,15 @@ def _hum(said: argparse.Namespace) -> None:
         print(f"\n{said.song} plays it: levare run {said.song}")
 
 
+# What people ask for under a name that no instrument has.
+MADE_OF = {
+    "braam": "brass --sounds aggressive held dark",
+    "whoosh": "fx --sounds noisy moving",
+    "stinger": "fx --sounds percussive ringing",
+    "drop": "bass --sounds dark long",
+}
+
+
 def _find(said: argparse.Namespace) -> None:
     from levare.engine import PATCHES, SOUNDS, instruments
 
@@ -192,22 +201,37 @@ def _find(said: argparse.Namespace) -> None:
         print(atlas.table(some[: said.many]))
         return
     words = [word.lower() for word in said.words]
-    for root, suffix, mark in ((SOUNDS, ".sfz", ""), (PATCHES, ".fxp", "surge:")):
-        for name in instruments(root, suffix).values():
-            if all(word in name.lower() for word in words):
-                print(f"{mark}{name}")
+    names = [
+        f"{mark}{name}"
+        for root, suffix, mark in ((SOUNDS, ".sfz", ""), (PATCHES, ".fxp", "surge:"))
+        for name in instruments(root, suffix).values()
+    ]
+    found = [name for name in names if all(word in name.lower() for word in words)]
+    if words and names and not found:
+        way = next((MADE_OF[word] for word in words if word in MADE_OF), "WORD --sounds dark slow")
+        raise LevareError(f"nothing is called {' '.join(words)}. Ask by sound: levare find {way}")
+    for name in found:
+        print(name)
 
 
 def _show(said: argparse.Namespace) -> None:
-    from levare import engine
+    from levare import atlas, engine
     from levare.sfz import inspect, ranges
 
-    path = engine.find(said.name, engine.SOUNDS, ".sfz")
-    facts = inspect(path)
-    print(path.relative_to(engine.SOUNDS), f"{facts['regions']} regions")
-    print("keys:", ranges(facts["keys"]))
-    print("keyswitches:", facts["switches"] or "none")
-    print("controls:", facts["controls"] or "none")
+    if said.name.startswith("surge:"):
+        path = engine.find(said.name.removeprefix("surge:"), engine.PATCHES, ".fxp")
+        name = f"surge:{path.relative_to(engine.PATCHES)}"
+        print(f"{name}\nkeys: all of them, and it has no switches")
+    else:
+        path = engine.find(said.name, engine.SOUNDS, ".sfz")
+        name = engine.instruments(engine.SOUNDS, ".sfz")[path]
+        facts = inspect(path)
+        print(path.relative_to(engine.SOUNDS), f"{facts['regions']} regions")
+        print("keys:", ranges(facts["keys"]))
+        print("keyswitches:", facts["switches"] or "none")
+        print("controls:", facts["controls"] or "none")
+    if place := next((place for place in atlas.places() if place.name == name), None):
+        print(atlas.table([place]))
 
 
 def _audition(said: argparse.Namespace) -> None:
