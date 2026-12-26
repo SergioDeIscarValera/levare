@@ -1,0 +1,303 @@
+diff --git a/clients/sfizz_render.cpp b/clients/sfizz_render.cpp
+index 522fdb2..781a1e9 100644
+--- a/clients/sfizz_render.cpp
++++ b/clients/sfizz_render.cpp
+@@ -19,6 +19,9 @@
+ #include <optional>
+ #include <string_view>
+ #include <vector>
++#if defined(__GLIBC__)
++#include <malloc.h>
++#endif
+ 
+ #define LOG_ERROR(ostream) std::cerr  << ostream << '\n'
+ #define LOG_INFO(ostream) if (verbose) { std::cout << ostream << '\n'; }
+@@ -85,6 +88,10 @@ void floatToS16(int16_t* output, const float* input, size_t count)
+ 
+ int main(int argc, char** argv)
+ {
++#if defined(__GLIBC__)
++    // A sample that is let go leaves the memory, and no other waits for it in the heap
++    mallopt(M_MMAP_THRESHOLD, 1 << 18);
++#endif
+     cxxopts::Options options("sfizz-render", "Render a midi file through an SFZ file using the sfizz library.");
+ 
+     unsigned blockSize { 1024 };
+@@ -195,6 +202,7 @@ int main(int argc, char** argv)
+         synth.setSampleRate(sampleRate);
+         synth.setSampleQuality(sfz::Synth::ProcessMode::ProcessFreewheeling, quality);
+         synth.setNumVoices(polyphony);
++        synth.setPreloadSize(32);
+         synth.enableFreeWheeling();
+         // Opt-in text logging: buffer the synth's log messages and pump them
+         // to stderr once rendering is done (see the end of main).
+diff --git a/src/sfizz/Config.h b/src/sfizz/Config.h
+index 80c17ac..d983e1f 100644
+--- a/src/sfizz/Config.h
++++ b/src/sfizz/Config.h
+@@ -70,6 +70,7 @@ namespace config {
+     constexpr float ccRampTime { 128.0f / 48000.0f };
+     constexpr int maxCurves { 256 };
+     constexpr int fileChunkSize { 1024 };
++    constexpr size_t idleFrames { 4 << 20 }; // kept offline for a note that comes back
+     constexpr int processChunkSize { 16 };
+     constexpr unsigned int defaultAlignment { 16 };
+     constexpr int filtersInPool { maxVoices * 2 };
+diff --git a/src/sfizz/FilePool.cpp b/src/sfizz/FilePool.cpp
+index 587f617..45d25fc 100644
+--- a/src/sfizz/FilePool.cpp
++++ b/src/sfizz/FilePool.cpp
+@@ -503,6 +503,12 @@ sfz::FileDataHolder sfz::FilePool::getFilePromise(const std::shared_ptr<FileId>&
+     }
+ 
+     auto& fileData = preloaded->second;
++    if (canLoadNow) {
++        FileDataHolder holder { &fileData };
++        openFile(*fileId, fileData);
++        return holder;
++    }
++
+     const auto status = fileData.status.load();
+     const bool needsLoading = status == FileData::Status::Preloaded
+         || status == FileData::Status::GarbageCollecting;
+@@ -512,12 +518,6 @@ sfz::FileDataHolder sfz::FilePool::getFilePromise(const std::shared_ptr<FileId>&
+     if (!fileData.fullyLoaded && needsLoading) {
+         QueuedFileData queuedData { fileId, &fileData };
+         if (!filesToLoad->try_push(queuedData)) {
+-            if (canLoadNow) {
+-                FileDataHolder holder { &fileData };
+-                streamFile(*fileId, fileData);
+-                return holder;
+-            }
+-
+             // Play from the preloaded data rather than refusing the voice: the
+             // file is most likely queued already, by an earlier promise.
+             log(LogMessage::Warning, "Could not enqueue the file to load for %s (queue capacity %d)",
+@@ -566,6 +566,94 @@ void sfz::FilePool::loadingJob(const QueuedFileData& data) noexcept
+     streamFile(*id, *data.data);
+ }
+ 
++void sfz::FilePool::openFile(const FileId& id, FileData& data) noexcept
++{
++    if (data.fullyLoaded)
++        return;
++
++    openFiles.erase(std::remove(openFiles.begin(), openFiles.end(), id), openFiles.end());
++    openFiles.push_back(id);
++    if (data.status == FileData::Status::Done)
++        return;
++
++    closeIdleFiles();
++    std::error_code readError;
++    data.reader = createAudioReader(samplePath(id.filename()), id.isReverse(), &readError);
++    if (readError) {
++        log(LogMessage::Error, "Reading the file errored for %s with code %d: %s",
++            id.filename().c_str(), readError.value(), readError.message().c_str());
++        data.reader.reset();
++        return;
++    }
++
++    // The memory of what is never read is never touched, so it is not cleared either.
++    constexpr size_t padding = config::excessFileFrames;
++    const auto frames = static_cast<size_t>(data.reader->frames());
++    data.fileData.reset();
++    data.fileData.addChannels(data.reader->channels());
++    data.fileData.resize(frames);
++    for (size_t c = 0; c < data.fileData.getNumChannels(); ++c) {
++        float* first = data.fileData.channelWriter(c);
++        std::fill(first - padding, first, 0.0f);
++        std::fill(first + frames, first + frames + padding, 0.0f);
++    }
++    data.readFrames = 0;
++    data.availableFrames = frames;
++    data.status = FileData::Status::Done;
++}
++
++void sfz::FilePool::closeIdleFiles() noexcept
++{
++    size_t kept = 0;
++    for (auto it = openFiles.end(); it != openFiles.begin();) {
++        --it;
++        const auto found = preloadedFiles.find(*it);
++        if (found == preloadedFiles.end()) {
++            it = openFiles.erase(it);
++            continue;
++        }
++
++        FileData& data = found->second;
++        kept += data.readFrames;
++        if (kept <= config::idleFrames || data.readerCount != 0)
++            continue;
++
++        kept -= data.readFrames;
++        data.reader.reset();
++        data.fileData.reset();
++        data.readFrames = 0;
++        data.availableFrames = 0;
++        data.status = FileData::Status::Preloaded;
++        it = openFiles.erase(it);
++    }
++}
++
++void sfz::FileData::readUpTo(size_t frames) noexcept
++{
++    if (!reader || frames <= readFrames)
++        return;
++
++    constexpr size_t chunk = config::fileChunkSize;
++    const size_t total = fileData.getNumFrames();
++    const size_t numChannels = fileData.getNumChannels();
++    frames = min(total, (frames / chunk + 1) * chunk);
++    Buffer<float> block { chunk * numChannels };
++    while (readFrames < frames) {
++        const auto size = min(chunk, total - readFrames);
++        const auto got = static_cast<size_t>(reader->readNextBlock(block.data(), size));
++        for (size_t c = 0; c < numChannels; ++c) {
++            float* output = fileData.channelWriter(c) + readFrames;
++            for (size_t i = 0; i < got; ++i)
++                output[i] = block[i * numChannels + c];
++            if (got < size) // the file is shorter than it says
++                std::fill(output + got, output + total - readFrames, 0.0f);
++        }
++        readFrames = got < size ? total : readFrames + got;
++    }
++    if (readFrames == total)
++        reader.reset();
++}
++
+ void sfz::FilePool::streamFile(const FileId& id, FileData& data) noexcept
+ {
+     const fs::path file { samplePath(id.filename()) };
+diff --git a/src/sfizz/FilePool.h b/src/sfizz/FilePool.h
+index d206a31..7e970c7 100644
+--- a/src/sfizz/FilePool.h
++++ b/src/sfizz/FilePool.h
+@@ -27,6 +27,7 @@
+ #include "Config.h"
+ #include "Defaults.h"
+ #include "RTSemaphore.h"
++#include "AudioReader.h"
+ #include "AudioBuffer.h"
+ #include "AudioSpan.h"
+ #include "FileId.h"
+@@ -123,6 +124,11 @@ struct FileData
+     std::atomic<int> readerCount { 0 };
+     std::chrono::time_point<std::chrono::high_resolution_clock> lastViewerLeftAt;
+ 
++    // Offline, a file is read as far as somebody plays it and no further.
++    AudioReaderPtr reader;
++    size_t readFrames { 0 };
++    void readUpTo(size_t frames) noexcept;
++
+     LEAK_DETECTOR(FileData);
+ };
+ 
+@@ -418,6 +424,9 @@ private:
+      * another job loads it or has loaded it already.
+      */
+     void streamFile(const FileId& id, FileData& data) noexcept;
++    void openFile(const FileId& id, FileData& data) noexcept;
++    void closeIdleFiles() noexcept;
++    std::vector<FileId> openFiles; // the last one to be played is at the end
+     std::mutex loadingJobsMutex;
+     std::vector<std::future<void>> loadingJobs;
+     // Started at the end of the constructor, once every member they use exists
+diff --git a/src/sfizz/Voice.cpp b/src/sfizz/Voice.cpp
+index c084681..55875ea 100644
+--- a/src/sfizz/Voice.cpp
++++ b/src/sfizz/Voice.cpp
+@@ -1506,6 +1506,8 @@ void Voice::Impl::fillWithData(AudioSpan<float> buffer, int oversampling) noexce
+     const absl::Span<const int> indices = *indexBuffer;
+     const absl::Span<const float> coeffs = *coeffBuffer;
+     computePositions(*jumpBuffer, *indexBuffer, *coeffBuffer, oversampling);
++    // No interpolator looks further than that ahead of the last position
++    currentPromise_->readUpTo(static_cast<size_t>(max(0, int(sourcePosition_)) + indices[numSamples - 1]) + 128);
+     const bool firstFill = firstFill_;
+     firstFill_ = false;
+ 
+diff --git a/src/sfizz/modulations/ModMatrix.cpp b/src/sfizz/modulations/ModMatrix.cpp
+index 8285a8c..4bf1fd8 100644
+--- a/src/sfizz/modulations/ModMatrix.cpp
++++ b/src/sfizz/modulations/ModMatrix.cpp
+@@ -25,6 +25,15 @@ struct ModMatrix::Impl {
+     double sampleRate_ {};
+     uint32_t samplesPerBlock_ {};
+ 
++    // An instrument has thousands of regions, each with tens of these: they are
++    // given their room when somebody plays them.
++    float* ready(Buffer<float>& buffer) const
++    {
++        if (buffer.size() < samplesPerBlock_)
++            buffer.resize(samplesPerBlock_);
++        return buffer.data();
++    }
++
+     uint32_t numFrames_ {};
+     NumericId<Voice> currentVoiceId_ {};
+     NumericId<Region> currentRegionId_ {};
+@@ -121,11 +130,11 @@ void ModMatrix::setSamplesPerBlock(unsigned samplesPerBlock)
+     impl.samplesPerBlock_ = samplesPerBlock;
+ 
+     for (Impl::Source &source : impl.sources_) {
+-        source.buffer.resize(samplesPerBlock);
++        source.buffer.clear();
+         source.gen->setSamplesPerBlock(samplesPerBlock);
+     }
+     for (Impl::Target &target : impl.targets_)
+-        target.buffer.resize(samplesPerBlock);
++        target.buffer.clear();
+ }
+ 
+ ModMatrix::SourceId ModMatrix::registerSource(const ModKey& key, ModGenerator& gen)
+@@ -145,7 +154,6 @@ ModMatrix::SourceId ModMatrix::registerSource(const ModKey& key, ModGenerator& g
+     source.key = key;
+     source.gen = &gen;
+     source.bufferReady = false;
+-    source.buffer.resize(impl.samplesPerBlock_);
+ 
+     impl.sourceIndex_[key] = id.number();
+     if (key.region().number() > impl.maxRegionIdx_)
+@@ -171,7 +179,6 @@ ModMatrix::TargetId ModMatrix::registerTarget(const ModKey& key)
+     Impl::Target &target = impl.targets_.back();
+     target.key = key;
+     target.bufferReady = false;
+-    target.buffer.resize(impl.samplesPerBlock_);
+ 
+     impl.targetIndex_[key] = id.number();
+     if (key.region().number() > impl.maxRegionIdx_)
+@@ -332,7 +339,7 @@ void ModMatrix::endCycle()
+     for (auto idx: impl.sourceIndicesForGlobal_) {
+         Impl::Source& source = impl.sources_[idx];
+         if (!source.bufferReady) {
+-            absl::Span<float> buffer(source.buffer.data(), numFrames);
++            absl::Span<float> buffer(impl.ready(source.buffer), numFrames);
+             const ModGenerator::Discarded discarded = source.gen->generateDiscarded(source.key, {}, buffer);
+             source.bufferReady = discarded.filled;
+             source.constant = discarded.constant;
+@@ -380,7 +387,7 @@ void ModMatrix::endVoice()
+     for (auto idx: impl.sourceIndicesForRegion_[idNumber]) {
+         Impl::Source& source = impl.sources_[idx];
+         if (!source.bufferReady) {
+-            absl::Span<float> buffer(source.buffer.data(), numFrames);
++            absl::Span<float> buffer(impl.ready(source.buffer), numFrames);
+             // A discarded source which filled its buffer must not be generated
+             // a second time: a discarded LFO further in the loop reads its
+             // rate and phase targets, which this source may feed.
+@@ -422,7 +429,7 @@ Modulation ModMatrix::getModulation(TargetId targetId)
+     const int targetFlags = target.key.flags();
+ 
+     const uint32_t numFrames = impl.numFrames_;
+-    absl::Span<float> buffer(target.buffer.data(), numFrames);
++    absl::Span<float> buffer(impl.ready(target.buffer), numFrames);
+ 
+     // only accept per-voice targets of the same region
+     if ((targetFlags & kModIsPerVoice) && regionId != target.key.region())
+@@ -477,7 +484,7 @@ Modulation ModMatrix::getModulation(TargetId targetId)
+         }
+ 
+         if (useThisSource) {
+-            absl::Span<float> sourceBuffer(source.buffer.data(), numFrames);
++            absl::Span<float> sourceBuffer(impl.ready(source.buffer), numFrames);
+ 
+             // unless source is already done, process it
+             if (!source.bufferReady) {

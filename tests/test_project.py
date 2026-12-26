@@ -36,14 +36,12 @@ def test_the_sampler_is_built_from_commits_and_not_from_names_that_move():
     assert all(re.fullmatch("[0-9a-f]{40}", commit) for _, commit in install.PARTS.values())
 
 
-def test_the_sampler_is_told_to_load_little_and_a_change_in_it_is_noticed(tmp_path):
-    renderer = tmp_path / "sfizz_render.cpp"
-    renderer.write_text(f"setup {{ {install.HURRY} }}")
-    install._at_ease(renderer)
-    assert renderer.read_text() == f"setup {{ {install.AT_EASE} }}"
-    renderer.write_text("setup {}")
-    with pytest.raises(install.SetupError, match="sfizz has changed"):
-        install._at_ease(renderer)
+def test_what_is_changed_in_the_sampler_can_be_read_by_git():
+    run = subprocess.run(
+        ["git", "apply", "--numstat", install.PATCH], capture_output=True, text=True, check=True
+    )
+    changed = {line.split("\t")[2] for line in run.stdout.splitlines()}
+    assert {"clients/sfizz_render.cpp", "src/sfizz/FilePool.cpp"} < changed
 
 
 def test_a_sampler_made_in_another_way_is_built_again(tmp_path, monkeypatch):
