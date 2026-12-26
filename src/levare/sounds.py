@@ -23,6 +23,9 @@ LOCK = DATA / "lock.json"
 ROOT = Path(os.environ.get("LEVARE_HOME", Path.home() / ".local/share/levare"))
 HOME = ROOT / "sounds"
 HANDS = min(8, os.cpu_count() or 1)  # files that are packed at once: each takes its room
+FLAC_RATE = 655_350  # the most samples in a second that a FLAC may say
+# The pieces of a WAV that say where each turn of a wavetable begins, that a sampler looks for.
+WAVETABLES = (b"clm ", b"srge", b"srgo", b"uhWT")
 
 type Say = Callable[[str], object]  # where a long job tells how it goes
 
@@ -117,7 +120,6 @@ def pack(folder: Path) -> int:
 
 
 def _packed(path: Path) -> int:
-    import numpy as np
     import soundfile
 
     try:
@@ -126,9 +128,23 @@ def _packed(path: Path) -> int:
         return 0  # what macOS leaves beside a file has its name and no sound
     if said.format not in ("WAV", "WAVEX") or said.subtype not in ("PCM_16", "PCM_24"):
         return 0
-    was, fresh = path.stat(), path.with_suffix(".packing")
+    if not said.frames or said.channels > 8 or said.samplerate > FLAC_RATE:
+        return 0  # what a FLAC does not hold
+    if any(_chunk(path, name) for name in WAVETABLES):
+        return 0
+    was, fresh = path.stat(), path.with_name(f"{path.name}.packing")
+    try:
+        return _pack(path, fresh, was, said.subtype)
+    finally:
+        fresh.unlink(missing_ok=True)
+
+
+def _pack(path: Path, fresh: Path, was: os.stat_result, subtype: str) -> int:
+    import numpy as np
+    import soundfile
+
     wave, rate = soundfile.read(path, dtype="int32", always_2d=True)
-    soundfile.write(fresh, wave, rate, said.subtype, format="FLAC")
+    soundfile.write(fresh, wave, rate, subtype, format="FLAC")
     if loops := _chunk(path, b"smpl"):
         # Where a FLAC keeps what is not sound: after its first block, that is always there.
         whole, block = fresh.read_bytes(), b"riff" + loops

@@ -19,7 +19,7 @@ import threading
 import traceback
 import warnings
 from collections import deque
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Container, Iterable, Iterator
 from typing import Any
 
 from levare.errors import LevareError
@@ -104,26 +104,38 @@ class _Work:
             os.waitpid(self.pid, 0)
 
 
+def _travels(error: BaseException) -> BaseException:
+    """The error as it is, if it can be made again on the other side, or its words."""
+    try:
+        if type(pickle.loads(pickle.dumps(error))) is type(error):  # noqa: S301
+            return error
+    except Exception:  # noqa: S110
+        pass
+    words = RuntimeError(f"{type(error).__name__}: {error}")
+    for note in error.__notes__:
+        words.add_note(note)
+    return words
+
+
 def _do(work: Callable[[str], Any], name: str, to: socket.socket) -> None:
     """The whole life of one of them."""
     global _inside
     _inside, code = True, 1
     keep_the_room()
     try:
-        said: tuple[Any, Exception | None]
+        said: tuple[Any, BaseException | None]
         try:
             said = (work(name), None)
-        except Exception as error:
+        except (Exception, SystemExit) as error:
             # Where it failed is known here and nowhere else.
             error.add_note("".join(traceback.format_exception(error)).rstrip())
-            said = (None, error)
+            said = (None, _travels(error))
         out, files = io.BytesIO(), list[int]()
         try:
             _Pickler(out, files).dump(said)
         except Exception as error:
             out, files = io.BytesIO(), []
-            told = said[1] if said[1] is not None else error
-            _Pickler(out, files).dump((None, RuntimeError(f"{name}: {told!r}")))
+            _Pickler(out, files).dump((None, RuntimeError(f"{name}: {error!r}")))
         socket.send_fds(to, [struct.pack("<Q", out.tell())], files)
         to.sendall(out.getbuffer())
         for stream in (sys.stdout, sys.stderr):
@@ -134,24 +146,38 @@ def _do(work: Callable[[str], Any], name: str, to: socket.socket) -> None:
 
 
 def aside[Made](
-    work: Callable[[str], Made], names: Iterable[str], hands: int | None = None
+    work: Callable[[str], Made],
+    names: Iterable[str],
+    hands: int | None = None,
+    here: Container[str] = (),
 ) -> Iterator[tuple[str, Made]]:
     """What the work makes of each name, in order, by some processes at once. What it returns has to
-    be plain: tapes, arrays, numbers. Whoever runs threads gets it done here, one after another: a
-    process that is born among threads may wait for one that it does not have."""
+    be plain: tapes, arrays, numbers. The names that are to be done `here` stay in this process, for
+    what has to remember something from one to the next. Whoever runs threads gets all of it done
+    here, one after another: a process that is born among threads may wait for one that it does not
+    have."""
     names, hands = list(names), hands or HANDS
     if _inside or hands < 2 or len(names) < 2 or threading.active_count() > 1:
         yield from ((name, work(name)) for name in names)
         return
-    left, going, done = deque(names), dict[int, _Work](), dict[str, Any]()
+    left = deque(name for name in names if name not in here)
+    going, done = dict[int, _Work](), dict[str, Any]()
     try:
         with selectors.DefaultSelector() as ears:
+
+            def start() -> None:
+                while left and len(going) < hands:
+                    one = _Work(work, left.popleft())
+                    going[one.socket.fileno()] = one
+                    ears.register(one.socket, selectors.EVENT_READ, one)
+
             for name in names:
+                start()
+                if name in here:
+                    yield name, work(name)
+                    continue
                 while name not in done:
-                    while left and len(going) < hands:
-                        one = _Work(work, left.popleft())
-                        going[one.socket.fileno()] = one
-                        ears.register(one.socket, selectors.EVENT_READ, one)
+                    start()
                     for key, _ in ears.select():
                         if not key.data.listen():
                             ears.unregister(key.fileobj)

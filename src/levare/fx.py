@@ -39,7 +39,7 @@ from levare.engine import RATE
 from levare.errors import LevareError
 from levare.score import Song
 from levare.sounds import HOME
-from levare.tape import BLOCK, whole, wound
+from levare.tape import BLOCK, taped, whole, wound
 
 type Effect = Callable[[Audio, Song], Audio]
 
@@ -59,6 +59,12 @@ class Filter:
         return filtered(self.sos, audio)
 
 
+def ours(effect: Effect) -> bool:
+    """One of these, that takes audio on a tape and remembers nothing from one part to the next. One
+    that somebody wrote gets an array, and may have a noise that has to go on where it was."""
+    return getattr(effect, "__module__", "") == __name__
+
+
 def run(audio: Audio, chain: list[Effect], song: Song) -> Audio:
     for linear, effects in groupby(chain, lambda effect: isinstance(effect, Filter)):
         if linear:
@@ -66,8 +72,11 @@ def run(audio: Audio, chain: list[Effect], song: Song) -> Audio:
             audio = filtered(np.concatenate([e.sos for e in effects]), audio)  # type: ignore[attr-defined]
         else:
             for effect in effects:
-                ours = getattr(effect, "__module__", "") == __name__
-                audio = effect(audio if ours else whole(audio), song)
+                if ours(effect):
+                    audio = effect(audio, song)
+                else:
+                    out = np.asarray(effect(whole(audio), song), np.float32)
+                    audio = out if isinstance(audio, np.ndarray) else taped(out)
     return audio.astype(np.float32, copy=False) if isinstance(audio, np.ndarray) else audio
 
 

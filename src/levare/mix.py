@@ -15,7 +15,7 @@ from levare.balance import Balance, Wish, balanced, excites, looks
 from levare.dsp import Audio, bent, convolved, each, halves, sounding, tops
 from levare.dynamics import compressor, held, limiter
 from levare.engine import RATE
-from levare.fx import Effect, db, low_cut, run
+from levare.fx import Effect, db, low_cut, ours, run
 from levare.loudness import loudness
 from levare.score import Song
 from levare.tape import Tape, between, flowing, whole, wound
@@ -357,11 +357,20 @@ def mixdown(
     push: dict[str, Curve] = {}
     ready: dict[str, _Strip] = {}
 
+    # What passes by an effect that somebody wrote stays in this process: its noise goes on from one
+    # part to the next, and each process would begin with the same one.
+    chains = [
+        *((name, channel.fx) for name, channel in desk.channels.items()),
+        *desk.returns.items(),
+        *((BUS + name, bus.fx) for name, bus in desk.buses.items()),
+    ]
+    mine = {name for name, chain in chains if not all(map(ours, chain))}
+
     def each_of[Made](
         work: Callable[[str], Made], names: Iterable[str]
     ) -> Iterator[tuple[str, Made]]:
         # An array would have to travel from one process to another, and a tape does not.
-        return aside(work, names) if taped else ((name, work(name)) for name in names)
+        return aside(work, names, here=mine) if taped else ((name, work(name)) for name in names)
 
     def played(name: str) -> tuple[Audio, float]:
         """The part after its effects, and how loud it came out of them."""

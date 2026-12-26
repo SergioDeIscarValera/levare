@@ -56,6 +56,39 @@ def test_what_fails_there_fails_here() -> None:
     assert "in work" in "".join(told.value.__notes__)
 
 
+class OddError(Exception):
+    def __init__(self, what: str, where: str) -> None:
+        super().__init__(f"{what} in {where}")
+
+
+def test_an_error_that_cannot_travel_leaves_its_words() -> None:
+    def odd(name: str) -> str:
+        raise OddError("a hole", name)
+
+    with pytest.raises(RuntimeError, match="OddError: a hole in one") as told:
+        list(aside(odd, ["one", "two"]))
+    assert "in odd" in "".join(told.value.__notes__)
+
+    def leaves(name: str) -> str:
+        raise SystemExit(f"no {name}: write it first")
+
+    with pytest.raises(SystemExit, match="no one: write it first"):
+        list(aside(leaves, ["one", "two"]))
+
+
+def test_what_remembers_is_done_here_and_in_its_order() -> None:
+    told = []
+
+    def work(name: str) -> int:
+        told.append(name)
+        return os.getpid()
+
+    made = dict(aside(work, "abcd", here="bd"))
+    assert list(made) == ["a", "b", "c", "d"]
+    assert told == ["b", "d"]
+    assert {name for name, pid in made.items() if pid == os.getpid()} == {"b", "d"}
+
+
 def test_what_cannot_travel_is_said() -> None:
     with pytest.raises(RuntimeError, match=r"one: .*pickle"):
         list(aside(lambda _: threading.Lock(), ["one", "two"]))

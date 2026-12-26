@@ -163,6 +163,24 @@ def test_a_library_is_packed_to_the_bit_and_keeps_its_names_its_loops_and_its_ag
     assert sounds.pack(tmp_path) == 0
 
 
+def test_what_a_flac_cannot_hold_stays_as_it_is(tmp_path):
+    wave = np.ones((100, 1), np.int16)
+    soundfile.write(tmp_path / "empty.wav", wave[:0], 44100)
+    soundfile.write(tmp_path / "wide.wav", np.tile(wave, 9), 44100, format="WAVEX")
+    soundfile.write(tmp_path / "fast.wav", wave, 1_234_567)
+    soundfile.write(tmp_path / "table.wav", wave, 44100)
+    with (tmp_path / "table.wav").open("ab") as file:
+        file.write(b"clm \x04\0\0\x002048")
+    was = {path: path.read_bytes() for path in tmp_path.iterdir()}
+    assert sounds.pack(tmp_path) == 0
+    assert {path: path.read_bytes() for path in tmp_path.iterdir()} == was
+    # Two that differ only in how their ending is written do not trip on each other.
+    for name in ("a.wav", "a.WAV"):
+        soundfile.write(tmp_path / name, np.tile(wave, (99, 1)) * len(name), 44100, format="WAV")
+    assert sounds.pack(tmp_path) > 0
+    assert soundfile.info(tmp_path / "a.WAV").format == "FLAC"
+
+
 def test_a_plugin_state_is_in_the_alphabet_of_juce():
     # Read back from a state that Surge XT wrote itself.
     assert juce64(b"sub3\x86\xc4\x00\x00").startswith("8.yUmXyXH")

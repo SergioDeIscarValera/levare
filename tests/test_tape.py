@@ -1,3 +1,5 @@
+import errno
+import os
 import subprocess
 import sys
 
@@ -8,6 +10,7 @@ import soundfile
 from levare import engine, fx
 from levare.dsp import filtered, halves, middle, peaks_between, power, shelf, spectra, tops
 from levare.engine import RATE
+from levare.errors import LevareError
 from levare.loudness import energies, loudness
 from levare.mix import Channel, Desk, mixdown
 from levare.score import Song
@@ -98,7 +101,8 @@ def test_a_take_is_read_where_the_player_left_it(tmp_path, part):
 
 BENDS = {
     **{"cut": fx.low_cut(90), "bell": fx.bell(800, 4), "compress": fx.compress(-20, 4)},
-    **{"saturate": fx.saturate(6), "tremolo": fx.tremolo(), "echo": fx.echo()},
+    **{"saturate": fx.saturate(6), "leaning": fx.saturate(6, bias=0.5)},
+    **{"tremolo": fx.tremolo(), "echo": fx.echo()},
     **{"width": fx.width(1.4, 120), "double": fx.double(), "chorus": fx.chorus()},
     **{"space": fx.space("spring"), "sweep": fx.sweep((0, 400), (8, 4000))},
     "swell": fx.swell((0, -12), (8, 0)),
@@ -144,6 +148,22 @@ def test_an_effect_of_somebody_else_gets_an_array(part):
         song, Desk({"a": Channel(0, fx=[fx.bell(200, 3), mine])}), Takes(a=part), lambda *_: None
     )
     assert kinds == [np.ndarray]
+
+
+def test_a_disk_that_takes_less_is_asked_again_and_a_full_one_is_told(monkeypatch, tmp_path):
+    monkeypatch.setattr(engine, "CACHE", tmp_path)
+    wave, put = np.arange(1, 1001, dtype=np.float32), os.pwrite
+    monkeypatch.setattr(os, "pwrite", lambda file, data, at: put(file, data[:300], at))
+    tape = Tape((1, 1000))
+    tape[0, :] = wave
+    assert np.array_equal(tape[0, :], wave)
+
+    def full(*_):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(os, "pwrite", full)
+    with pytest.raises(LevareError, match=r"cannot take more audio \(No space left"):
+        tape[0, :] = wave
 
 
 def test_a_tape_closes_its_file(tmp_path):

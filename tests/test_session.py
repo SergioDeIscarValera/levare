@@ -117,6 +117,23 @@ def test_a_piece_comes_out_whole(studio, tmp_path, capsys):
     assert "2 to play" in said
 
 
+def test_the_noise_of_an_effect_goes_on_from_one_part_to_the_next(studio):
+    song, desk = piece()
+    luck, calls = np.random.default_rng(1), []
+
+    def hiss(audio, _):
+        calls.append(audio.shape)
+        return luck.normal(size=audio.shape)
+
+    desk.channels = {"tune": Channel(-8, fx=[hiss]), "low": Channel(-8, fx=[fx.low_cut(60), hiss])}
+    desk.channels["tune"].sends = {"air": 0}
+    desk.returns = {"air": [hiss]}
+    takes = engine.render(song, say=lambda _: None)
+    made = mixdown(song, desk, takes, lambda _, audio: wound(audio)).taken
+    assert len(calls) == 3
+    assert np.abs(np.corrcoef([made[name][0, :] for name in made]) - np.eye(3)).max() < 0.02
+
+
 def test_a_part_handed_over_is_the_one_that_was_kept(studio):
     song, desk = piece()
     desk.channels["tune"].sends = {"echo": -6}

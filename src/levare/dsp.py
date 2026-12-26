@@ -227,7 +227,9 @@ def _runs(wave: Audio, size: int, hop: int) -> Audio:
 
 def near(audio: Audio, start: int, stop: int) -> bool:
     """Whether anything sounds between two samples, that may lie outside."""
-    return sounds(audio, (..., slice(max(0, start), max(0, stop))))
+    here = (..., slice(max(0, start), max(0, stop)))
+    # A tape knows by the block, and a curve may not leave a silence as it was.
+    return sounds(audio, here) and (not isinstance(audio, Tape) or bool(audio[here].any()))
 
 
 def cut(audio: Audio, start: int, stop: int) -> Audio:

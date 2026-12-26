@@ -20,6 +20,7 @@ from typing import Any, Self
 import numpy as np
 
 from levare import engine
+from levare.errors import LevareError
 
 BLOCK = 1 << 15  # samples: of a size that the processor keeps at hand
 BYTES = 4  # in a sample
@@ -141,9 +142,20 @@ class Tape:
                 begin = max(start, block * BLOCK)
                 some = wave[begin - start : (block + 1) * BLOCK - start]
                 if self._heard[row, block] or some.any():
-                    place = (row * self._apart + begin) * self.dtype.itemsize
-                    os.pwrite(self._file.number, some.data, place)
+                    self._write(some, (row * self._apart + begin) * self.dtype.itemsize)
                     self._heard[row, block] = True
+
+    def _write(self, some: Array, place: int) -> None:
+        data = memoryview(some).cast("B")
+        try:
+            while data:  # a disk that is almost full takes a part of it, and says so the next time
+                done = os.pwrite(self._file.number, data, place)
+                data, place = data[done:], place + done
+        except OSError as error:
+            raise LevareError(
+                f"{engine.CACHE} cannot take more audio ({error.strerror}). A piece needs some room"
+                " there while it is mixed: up to a gigabyte for each minute, with twenty parts"
+            ) from error
 
     def __array__(self, dtype: Any = None, copy: bool | None = None) -> Array:
         everything: Array = self[..., :]
@@ -283,6 +295,13 @@ def sounds(audio: Any, key: Any) -> bool:
 def between(audio: Any, start: int, stop: int) -> Any:
     """From one sample to another, and still on its tape if it is on one."""
     return audio.between(start, stop) if isinstance(audio, Tape) else audio[..., start:stop]
+
+
+def taped(audio: Array) -> Tape:
+    """An array on a tape, so that it does not wait in memory."""
+    out = Tape(audio.shape)
+    out[..., :] = audio
+    return out
 
 
 def whole(audio: Any) -> Array:
