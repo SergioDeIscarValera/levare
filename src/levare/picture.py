@@ -5,10 +5,11 @@ from pathlib import Path
 
 import numpy as np
 
+from levare.aim import Aim, bands, of_genre
 from levare.dsp import Audio, middle, spectra, tops
-from levare.ear import WINDOW, load, short_term
+from levare.ear import WINDOW, short_term
 from levare.engine import RATE
-from levare.mix import bands, target
+from levare.files import load
 from levare.score import Song
 from levare.sheet import INK, Colour, Plot, Sheet, even_steps, heat
 
@@ -68,30 +69,43 @@ def _form(plot: Plot, notes: Audio) -> None:
         plot.fill(heat(2 * alike - 1))
 
 
-def _tone(sheet: Sheet, audio: Audio, left: int, top: int, wide: int, high: int) -> None:
+def _tone(
+    sheet: Sheet, audio: Audio, to: Aim | None, left: int, top: int, wide: int, high: int
+) -> None:
     centres, found = bands(audio)
-    curves = {"this piece": found} | {genre: target(centres, genre) for genre in GENRES}
+    against = (
+        {"the other": to.curve}
+        if to and to.sides is not None
+        else {genre: of_genre(genre).curve for genre in GENRES}
+    )
+    curves = {"this piece": found} | against
     curves = {name: curve - curve.mean() for name, curve in curves.items()}
     # A silent file has no tone, and would push the genres out of sight.
     low = max(-60, min(curve.min() for curve in curves.values()))
     top_ = min(40, max(curve.max() for curve in curves.values()))
     pitch = np.log10(centres)
     plot = Plot(sheet, left, top, wide, high, (pitch[0], pitch[-1]), (low - 2, top_ + 2))
-    plot.name("spectrum against genres, dB")
+    plot.name(f"spectrum against {to.name if to and to.sides is not None else 'genres'}, dB")
     plot.beside(even_steps(*plot.up, 7), lines=True)
     ticks = {"50": 50, "100": 100, "200": 200, "500": 500, "1k": 1e3, "2k": 2e3, "5k": 5e3}
     ticks |= {"10k Hz": 1e4}
     plot.below(np.log10(list(ticks.values())), list(ticks))
     for index, (name, curve) in reversed(list(enumerate(curves.items()))):
-        colour, dash = (GENRES[name], 4) if name in GENRES else (INK, 0)
+        colour, dash = (GENRES.get(name, MARK), 4) if name in against else (INK, 0)
         plot.line(pitch, curve, colour, 2 if dash else 3, dash)
         key = Plot(sheet, left + wide - 120, top + 12 + 20 * index, 26, 14, (0, 1), (0, 1))
         key.line(np.array([0, 1]), np.array([0.5, 0.5]), colour, 2 if dash else 3, dash)
         sheet.text(key.left + 34, key.top + 7, name)
 
 
-def picture(path: Path, out: Path, song: Song | None = None, audio: Audio | None = None) -> Path:
-    """`audio` is what the file holds, for who has it at hand."""
+def picture(
+    path: Path,
+    out: Path,
+    song: Song | None = None,
+    audio: Audio | None = None,
+    to: Aim | None = None,
+) -> Path:
+    """`audio` is what the file holds, for who has it at hand, and `to` what it is to be like."""
     audio = load(path) if audio is None else audio
     sheet = Sheet(1200, 800)
     span, mono = (0.0, audio.shape[1] / RATE), middle(audio)
@@ -117,6 +131,6 @@ def picture(path: Path, out: Path, song: Song | None = None, audio: Audio | None
     form.beside(even_steps(*span, 6))
     for plot, many in ((pitch, 12), (form, 6)):
         plot.below(even_steps(*span, many))
-    _tone(sheet, audio, 350, 530, 834, 236)
+    _tone(sheet, audio, to, 350, 530, 834, 236)
     sheet.save(out)
     return out

@@ -13,7 +13,7 @@ import numpy as np
 import soundfile
 from scipy import ndimage
 
-from levare import ear, feel
+from levare import feel, files
 from levare.dsp import Audio, middle
 from levare.dynamics import limiter
 from levare.engine import RATE
@@ -248,8 +248,8 @@ def spot(
 def _sound(path: Path) -> Audio | None:
     """What it sounds like, if anything is heard in it."""
     try:
-        audio = ear.load(path)
-    except ear.ListenError:
+        audio = files.load(path)
+    except files.ListenError:
         return None
     return audio if audio.size and np.abs(audio).max() > 0.003 else None
 

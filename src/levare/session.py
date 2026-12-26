@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import soundfile
 
-from levare import atlas, balance, ear, feel
+from levare import atlas, balance, ear, feel, files
 from levare.dsp import BLOCK, Audio
 from levare.engine import RATE, Sfz, facts, render, unplayable
 from levare.errors import LevareError
@@ -80,7 +80,7 @@ def export_mp3(master: Path, title: str, ceiling: float) -> Path:
         command: list[str | Path] = ["ffmpeg", "-v", "error", "-y", "-i", master]
         command += ["-af", f"volume={gain:.2f}dB", "-metadata", f"title={title}"]
         subprocess.run([*command, "-b:a", "320k", out], check=True)
-        over = ear.levels(out)["peak"] - ceiling
+        over = files.levels(out)["peak"] - ceiling
         if over <= 0:
             break
         gain -= over + 0.05
@@ -186,14 +186,14 @@ def produce(
     with ThreadPoolExecutor(3) as pool:
         waiting = [
             pool.submit(export_mp3, path, song.title, how.ceiling),
-            pool.submit(picture, path, folder / f"{name}.png", song, master),
+            pool.submit(picture, path, folder / f"{name}.png", song, master, how.aim),
         ]
         measured = pool.submit(
-            ear.measure, path, how.genre, how.lufs, how.ceiling, master, _lowest(song),
+            ear.measure, path, how.aim, how.loud, how.ceiling, master, _lowest(song),
             lambda low, high: balance.living(stirs, low, high),
         )  # fmt: skip
         if film:
-            waiting.append(pool.submit(dressed, film, master, path, max(how.lufs, -16)))
+            waiting.append(pool.submit(dressed, film, master, path, max(how.loud, -16)))
         if shelf:
             shelf.close(master.shape[1])
             (folder / "midi").mkdir(exist_ok=True)

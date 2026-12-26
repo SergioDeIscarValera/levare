@@ -19,10 +19,10 @@ from scipy import ndimage, signal
 from levare import feel, taste
 from levare.clay import letters
 from levare.dsp import Audio, middle
-from levare.ear import load
 from levare.engine import RATE
 from levare.errors import LevareError
 from levare.feel import FITS
+from levare.files import load
 from levare.lattice import Lattice
 from levare.score import CHORDS, NAMES, Note, Song, chord
 from levare.taste import KINDS, Key

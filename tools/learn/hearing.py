@@ -21,8 +21,8 @@ from scipy.special import logsumexp
 
 from levare import hear
 from levare.dsp import middle
-from levare.ear import load
 from levare.engine import RATE
+from levare.files import load
 from levare.lattice import Lattice
 from levare.score import CHORDS, chord
 from levare.tones import (
