@@ -60,7 +60,8 @@ def page(song: Song, first: int, last: int, parts: Sequence[str] = ()) -> str:
     size = song.beats_per_bar
     begin, end = (first - 1) * size, last * size
     tracks = {n: t for n, t in song.tracks.items() if not parts or n in parts}
-    tonal = [track.notes for track in song.tracks.values() if not kit(track)]
+    tonal = [track.notes for track in song.tracks.values()
+             if getattr(track.instrument, "tuned", True)]  # fmt: skip
     inside = home(song.key, [note for notes in tonal for note in notes])
     section = next((n for n, start in reversed(song.sections) if start <= begin + 0.01), "")
     out = [f"bars {first} to {last}{f', {section}' if section else ''}, "

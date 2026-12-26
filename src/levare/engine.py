@@ -40,8 +40,14 @@ CACHE_BYTES = 3 << 30
 WORKERS = int(os.environ.get("LEVARE_WORKERS", min(5, os.cpu_count() or 1)))
 VERSIONS = {"Sfz": "2", "Surge": "3"}  # of how each player is asked
 CATALOGUE = ROOT / "catalogue.json"
+RECORDS = "libraries.json"  # beside a record of one's own: what plays in it
 LEGATO = 0.8  # the play mode of Surge with one voice, that slides only between notes that touch
 LEAD_IN = 0.15  # seconds of room before the first beat, so that a slow attack can start early
+
+
+def records() -> Path:
+    """Where the records are that `chop` presses."""
+    return CACHE.parent / "records"
 
 
 class RenderError(LevareError):
@@ -61,6 +67,11 @@ class Sfz:
     @property
     def path(self) -> Path:
         return find(self.name, SOUNDS, ".sfz")
+
+    @property
+    def pressed(self) -> bool:
+        """Whether it is a record that Levare made: it is on time, and as loud as it was made."""
+        return self.name.startswith(str(records()))
 
 
 @dataclass(frozen=True)
@@ -218,6 +229,9 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
     lacks for a stronger note to be louder: all of it, or each of the pieces that are `struck`."""
     from levare.audition import hand, holds, learn, pieces
 
+    if isinstance(instrument, Sfz) and instrument.pressed:
+        return {"octave": 0, "attack": 0, "hand": []}
+
     # Without its transposition, which an audition would take for a wrong octave and undo.
     plain, tuned = replace(instrument, transpose=0), getattr(instrument, "tuned", True)
     known = json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {}
@@ -299,7 +313,7 @@ def played_from(song: Song, track: Track, kind: Instrument) -> Path:
     from levare.touch import evened
 
     path = (unending(kind) if outlasting(song, track) else None) or kind.path
-    if not isinstance(kind, Sfz):
+    if not isinstance(kind, Sfz) or kind.pressed:
         return path
     hands: dict[int | None, Hand] = {None: facts(kind)["hand"]}
     if not kind.tuned:
