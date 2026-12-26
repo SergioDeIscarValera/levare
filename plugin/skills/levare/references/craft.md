@@ -16,7 +16,7 @@
 - Something changes every 8 bars; something small every 4. An element leaves just before a big entrance.
 - One lead at a time. A second line plays in the holes of the first or moves with it in thirds and sixths.
 - Below 150 Hz only kick and bass. Pads live over 200 Hz.
-- Energy plan first, as `scenes` in dB: a quiet section sits 5 to 8 dB under the peak, a verse 1 to 3.
+- Energy plan first, as the `arc` of the desk, in LU under the loudest section: a quiet one at -5 to -8, a verse at -1 to -3. It comes out as you write it.
 - Fills lead into sections; a crash marks the first beat of the next.
 
 ## Playing
@@ -27,6 +27,7 @@
 - Strum in 10 to 30 ms, down on the beat and up off it. A last chord may take 60.
 - For drums that must feel human, write the kick and the snare, which belong to the piece, and have them played: `drums.play(beat, 8, kick=..., snare=..., fill=True)`. `steps` is for machines: house, techno, trap.
 - A line at one strength is a machine. `breathe(song, "lead")` gives it what players do, measured on 500,000 notes of theirs: more on the high notes, less on the last of a phrase, repeated notes let go, air between phrases (R). For every tune, and `style="jazz"` for a solo.
+- A bowed or blown recording comes to its end, some at 5 seconds: `levare audition` says when, and `levare feel` which notes are too long. Play them again before that, one part after another.
 - Bowed and blown parts also need hairpins over what they hold: `fx.swell((beat, -6), (beat + 8, 3))`, and notes that touch (`~`).
 - A soloist in jazz comes 25 ms late on the beat and in time off it, and swings less than the ride: 1.6 to 1 where the drums do 2 (R). `breathe(style="jazz")` and `swing=swinging(bpm)`.
 - Slow, solo or romantic: `song.sway` for the phrases and `song.ritard` for the end. A band with drums keeps its tempo until the last bar.
@@ -59,6 +60,7 @@
 | Genre | LUFS | genre= |
 | --- | --- | --- |
 | Classical, film | -18 to -16 | jazz |
+| Trailer | -14 to -12 | rock |
 | Jazz, folk, acoustic | -16 to -14 | jazz, folk |
 | Pop, rock, latin | -13 to -10 | pop, rock |
 | House, techno, trap | -10 to -8 | electronic, hiphop |
@@ -77,4 +79,4 @@ Streaming plays everything near -14, so louder only buys density. True peak at o
 | Lo-fi, hip hop | 70 to 92 | Rhodes, laid-back snare, swing in sixteenths, `saturate` on the bus |
 | House | 118 to 128 | four on the floor, off-beat hat, strong duck, `sweep` into the drop |
 | Techno | 128 to 142 | few notes, long `sweep`s, `echo` |
-| Film | free, `tempo` map | strings and brass, timpani, big hall, wide `scenes` |
+| Film | free, `spot` | strings and brass, timpani, big hall, a wide `arc`: [film.md](film.md) |

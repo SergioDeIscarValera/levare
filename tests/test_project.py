@@ -74,6 +74,20 @@ def test_a_reader_that_had_enough_gets_no_trace(asked, tmp_path):
     assert (done.returncode, done.stderr) == (141, "")
 
 
+def test_a_name_that_nothing_has_is_answered(tmp_path):
+    (tmp_path / "sounds").mkdir()
+    (tmp_path / "sounds" / "sine.sfz").touch()
+    for asked, said in (("sine", ""), ("braam", "find brass --sounds"), ("xyz", "find WORD")):
+        done = subprocess.run(
+            [sys.executable, "-m", "levare.cli", "find", asked],
+            env={**os.environ, "LEVARE_HOME": str(tmp_path)},
+            capture_output=True,
+            text=True,
+        )
+        assert done.returncode == bool(said)
+        assert said in done.stderr
+
+
 def test_every_library_is_pinned_by_its_hash_and_says_its_licence():
     manifest, lock = json.loads(sounds.MANIFEST.read_text()), json.loads(sounds.LOCK.read_text())
     assert set(manifest) == set(lock)

@@ -50,6 +50,7 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 - `heard` is how much the part is heard among the others, to the ear and not to the meter: 9 in front, 1 behind, two digits less half as loud. Levare finds the fader, and moves it 3 dB at most from section to section to keep it there. `heard={"": 4, "solo": 9}` asks for more in one section. In every channel or in none; the table of [craft.md](craft.md) has the digits of each genre
 - `Channel(level, ...)`, with a number in place of `heard`, is a fader set by hand: LU under the reference while the part plays
 - `Desk(channels, returns={"hall": [fx.space(...)]}, buses={"drums": Bus([fx])}, ducks={"bass": Duck("kick", 3)}, scenes={"verse": -2, "build": (-8, -1)}, master=Master(lufs, genre=, match=, drive=, fade=(beat, beat)))`
+- `scenes` moves the whole band by so many dB from what it was. `arc={"verse": -6, "build": (-8, -2), "chorus": 0}` says how loud each section comes out, in LU under the loudest, whoever plays in it: it names them all and goes alone, without `scenes`
 - `Master`: `match` is how far it goes, 0 to 1, to the spectrum of the genre, 3 dB at most; `drive` is dB into the limiter; `fade=(from, to)` in beats; `fx=[...]` goes before all that.
 - Every track needs a channel of its name. A return is as loud as what is sent to it, so a send of -10 is 10 dB under the dry part.
 
@@ -61,7 +62,7 @@ Each one goes in the list of a channel, a bus, a return or the master.
 `swell` is a hairpin on notes that are already held: strings, brass, pads. The highs grow a little more, as when somebody plays harder: `bright=0.3` for brass. `echo` and `space` are wet only: use them in returns. Any function of `(audio, song)` that returns the audio, an array of 2 by samples at 48 kHz, fits in the same lists.
 
 ## Produce (`levare.session`)
-`produce(song, desk, folder, lead="name" or ("name", ...))` leaves in the folder the WAV (24 bit), the MP3, the PNG, a MIDI file with all the parts, for a sequencer, `stems/`, `midi/` with each part alone in real time, and `credits.txt`.
+`produce(song, desk, folder, lead="name" or ("name", ...))` with `film=film` puts it on the film too: [film.md](film.md). It leaves in the folder the WAV (24 bit), the MP3, the PNG, a MIDI file with all the parts, for a sequencer, `stems/`, `midi/` with each part alone in real time, and `credits.txt`.
 
 ## A MIDI file (`levare.midi`)
 `levare see their.mid` names its parts and writes down its bars. `read` makes a `Song` of it, with its tempo, its bars and its sections. Each part needs an instrument; a track of drums has one already, a jazz kit.

@@ -8,7 +8,7 @@ is worked out once every HOP samples: a sixth of a millisecond, faster than any 
 import numpy as np
 from scipy import ndimage, signal
 
-from levare.dsp import Audio, peaks_between, tops, turned
+from levare.dsp import Audio, cut, peaks_between, tops, turned
 
 HOP = 8
 
@@ -34,11 +34,18 @@ def compressor(
 
 
 def limiter(
-    audio: Audio, rate: int, ceiling: float, look: float = 2.0, release: float = 80.0
+    audio: Audio,
+    rate: int,
+    ceiling: float,
+    look: float = 2.0,
+    release: float = 80.0,
+    heard: Audio | None = None,
 ) -> Audio:
     """Nothing over `ceiling` dBTP. It turns down `look` ms before a peak, and `release` is the
-    time in ms that it takes to give 10 dB back."""
-    need = 20 * np.log10(peaks_between(audio).astype(np.float64) + 1e-9) - ceiling
+    time in ms that it takes to give 10 dB back. The peaks may be those of `heard`, what a codec
+    made of that audio."""
+    peaks = peaks_between(audio if heard is None else cut(heard, 0, audio.shape[1]))
+    need = 20 * np.log10(peaks.astype(np.float64) + 1e-9) - ceiling
     reach = max(1, round(look / 1000 * rate / HOP))
     # The widest need inside the window, averaged over a narrower one, always covers its own peak,
     # also between two hops.
