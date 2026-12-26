@@ -94,6 +94,13 @@ Each one goes in the list of a channel, a bus, a return or the master.
 - `stems/` go round at the same place, so a game can bring parts in and out
 - Its last bar has to lead into its first one: write the pickup and the fill there. A `fade` of the master is left out
 
+`cues=True` makes a short piece of each section, for the moments of a game or a video: `song.form(("win", 3), ("miss", 1), ("prize", 2))`. They share the band, the desk and the master, and nothing of one is heard in the next:
+- `cues/win.wav` and `cues/win.ogg`, and so on: from the first beat of the section until the last of its tail is gone, some 60 dB under. Beat 6 of a section at 120 is at 3 s of its file, for a page that shows the name on the stroke
+- `NAME.wav` and `NAME.mp3` have them all with half a second of silence in between, and `NAME-cues.json` says for each its `start` and its `length` in seconds, its `lufs` and its `file`: one download for a page that plays them by the second
+- Write no rest at the end of a section: the band stops by itself until the room is quiet, 6 s at most. A note that is held over the end rings on for 3 s. What still rings after that fades, and `tails` warns
+- An upbeat belongs to its section: put it in the first bar, and not in the last one of the section before
+- `arc={"win": 0, "miss": -3}` says how loud each one is against the others. With `heard`, one digit for each part is enough
+
 ## A MIDI file (`levare.midi`)
 `levare see their.mid` names its parts and writes down its bars. `read` makes a `Song` of it, with its tempo, its bars and its sections. Each part needs an instrument; a track of drums has one already, a jazz kit.
 

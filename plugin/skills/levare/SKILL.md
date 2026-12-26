@@ -21,6 +21,7 @@ You cannot hear. Say what you measured, never that it sounds good: the person is
 | A song out of a tune that they hum, sing or whistle | `levare hum FILE --song NAME.py`, then go on from step 5: [clay.md](references/clay.md), `From a voice` |
 | Music for a film, a trailer, an advert, a video | `levare spot FILM --picture P.png`, open the picture, then [film.md](references/film.md) |
 | Music that goes round for ever: a game, a page, a stream | compose it, and `produce(..., loop="section")`: [api.md](references/api.md), `Produce` |
+| Short pieces for the moments of a game or a video: a win, a miss, a sting | a section for each in one song, and `produce(..., cues=True)`: the same place |
 | Their MIDI played by real instruments, or a song out of it | `levare see FILE.mid`, then [api.md](references/api.md), `A MIDI file` |
 | What a recording holds: tempo, key, chords, tune, form | `levare hear FILE`: [clay.md](references/clay.md), `From a recording` |
 | Something that sounds like a recording they give you | [clay.md](references/clay.md), `Like a recording` |
