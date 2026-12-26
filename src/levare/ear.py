@@ -14,9 +14,10 @@ from levare.engine import RATE
 from levare.files import levels, load
 from levare.guitarist import unheld
 from levare.loudness import energies, gated, loudness
-from levare.score import NAMES, Song
+from levare.score import NAMES, Song, Track
 
 FLAM = 0.035  # seconds: from here on two notes are not one
+RUB = 0.7  # seconds that two notes a semitone apart may sound together before it is said
 RANGE = 4.0  # LU: two pieces that breathe more or less the same differ by less
 WIDER = 5.0  # dB: and two that are as wide, by less than this
 THIN = -20.0  # dB under the centre: sides that nobody misses
@@ -184,6 +185,40 @@ def masking(parts: dict[str, Audio], lead: str) -> list[tuple[str, float]]:
     return sorted(found, key=lambda f: -f[1])
 
 
+def _rubs(song: Song, tonal: dict[str, Track]) -> list[str]:
+    """Two parts a semitone apart for long, wherever in the bar it begins. Not when one of them has
+    both notes, since that is the colour of its chord, nor when the one that came last is early for
+    the chord that follows: the others play it right after, and nobody the note that it rubbed."""
+    every = sorted(
+        (n.start, n.start + n.length, n.pitch, name) for name, t in tonal.items() for n in t.notes
+    )
+
+    def sounds(when: float) -> set[tuple[int, str]]:
+        return {(pitch, name) for a, b, pitch, name in every if a <= when < b}
+
+    out = []
+    for i, (_, end, x, one) in enumerate(every):
+        for start, stop, y, other in every[i + 1 :]:
+            if start >= end:
+                break
+            if one == other or abs(x - y) != 1:
+                continue
+            until = min(end, stop)
+            long = song.seconds(until) - song.seconds(start)
+            if long < RUB:
+                continue
+            now, then = sounds(start + 0.02), sounds(until + 0.25)
+            coloured = any({(x, name), (y, name)} <= now for name in (one, other))
+            early = any((p - y) % 12 == 0 and name != other for p, name in then) and not any(
+                (p - x) % 12 == 0 for p, _ in then
+            )
+            if not coloured and not early:
+                bar = int(start // song.beats_per_bar) + 1
+                names = [f"{NAMES[p % 12]}{p // 12 - 1}" for p in (x, y)]
+                out.append(f"bar {bar} {one} {names[0]} / {other} {names[1]}, {long:.1f} s")
+    return out
+
+
 def _flams(song: Song) -> list[str]:
     """What is written on the same beat and does not fall together: one part swings, and somebody
     forgot to tell the other."""
@@ -235,6 +270,8 @@ def score_findings(song: Song) -> list[Finding]:
             "warn" if clashes else "ok", "clashes", f"semitones on the one: {clashes[:8] or 'none'}"
         )
     )
+    if rubbed := _rubs(song, tonal):
+        out.append(Finding("warn", "rubs", f"semitones that are held: {'; '.join(rubbed[:6])}"))
     out += [Finding("warn", "flam", said) for said in _flams(song)]
     out += [Finding("warn", "hands", said) for said in unheld(song)]
     for name, track in song.tracks.items():

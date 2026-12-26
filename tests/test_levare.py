@@ -291,6 +291,29 @@ def test_a_piece_without_a_pitch_clashes_with_nobody():
         assert found.level == level
 
 
+def test_two_parts_that_rub_after_the_first_beat_are_told():
+    def rubs(guitar, harp, after="C4 E4"):
+        song = Song("t", 100)
+        for name in ("guitar", "harp"):
+            song.track(name, engine.Sfz(name))
+        for note in guitar:
+            song.tracks["guitar"].note(*note)
+        for note in harp:
+            song.tracks["harp"].note(*note)
+        song.tracks["guitar"].note(4, after.split(), 4)
+        song.end = 8
+        return [f.said for f in ear.score_findings(song) if f.check == "rubs"]
+
+    held = [(0, "G4", 4)]
+    (said,) = rubs(held, [(0.5, "F#4", 2)])
+    assert "bar 1 guitar G4 / harp F#4, 1.2 s" in said
+    assert not rubs(held, [(0.5, "F#4", 1)])  # it passes
+    assert not rubs(held, [(0.5, "F#5", 2)])  # a seventh is no semitone
+    assert not rubs([*held, (0, "F#4", 4)], [(0.5, "F#4", 2)])  # the colour of the chord
+    assert not rubs(held, [(2, "F#4", 1.9)], after="D4 F#4")  # early for the next one
+    assert rubs(held, [(2, "F#4", 1.9)], after="D4 F#4 G4")  # and the next one has both
+
+
 def test_a_loud_master_is_reached_under_a_kick_with_high_peaks():
     audio = noise(level=0.03)
     for start in range(0, audio.shape[1], RATE // 2):
