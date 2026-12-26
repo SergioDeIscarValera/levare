@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.15.0 (2026-12-26)
+
 - **A note can be held for longer than its recording.** A horn of 4.5 seconds holds for a minute: where a part asks for it, each sample is given a loop between two places where its wave is the same, and nothing is heard at the join. What fits in its recording plays as before, to the byte. `evals/held_notes.py` measures it on twelve instruments.
 - **A desk that does not fit is told before anybody plays**, in a sentence: a send to a return that is not there, which was silent until now, a bus, a duck, a section, a genre or a file in `like`. `levare feel` says it too.
 - `song.form` gives whole beats, so that `range(at["verse"], at["chorus"])` works, and does not take two sections with one name.
