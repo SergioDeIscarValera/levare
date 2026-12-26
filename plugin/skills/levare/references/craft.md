@@ -5,7 +5,9 @@
 ## Writing
 - Phrases of 4 bars, sections of 8 to 16. One or two motifs in a piece; vary one thing at a time: rhythm, pitch, register, harmony or instrument.
 - Generated music fails first on long-range repetition (R). Use `copy()` and shared strings, so that a return is exact and then ornamented.
-- A melody moves mostly by step, turns back after a leap, and has one peak in each section.
+- A melody moves mostly by step, turns back after a leap, and has one peak in each section. One note in four is the one before it again (R).
+- People lean over the bar line: one bar in ten begins half a beat early and holds over it (R). `push` for the band, a note of `1.5` on the last half beat for a tune.
+- A bar has the rhythm of the one before it one time in four, not every time (R). What comes back is the phrase, after one that was not it.
 - One or two chords a bar. Change the rate of harmony to change energy: slower is wider, faster pushes.
 - Inner voices move as little as they can: `voiced()`.
 - Tension comes from what is withheld: a bar without drums, a bass that stays on the fifth, a chord that waits for its root.
@@ -13,7 +15,7 @@
 - End on a cadence and let the last chord ring. Beats after it are part of the piece.
 
 ## Arranging
-- Something changes every 8 bars; something small every 4. An element leaves just before a big entrance.
+- Something changes every 8 bars; something small every 4. One or two parts at a time (R): a pad a bar before the chorus, a tambourine four bars into it. An element leaves just before a big entrance.
 - One lead at a time. A second line plays in the holes of the first or moves with it in thirds and sixths.
 - Below 150 Hz only kick and bass. Pads live over 200 Hz.
 - Energy plan first, as the `arc` of the desk, in LU under the loudest section: a quiet one at -5 to -8, a verse at -1 to -3. It comes out as you write it.

@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import soundfile
 
-from levare import atlas, balance, ear, feel, files
+from levare import atlas, balance, ear, feel, files, square
 from levare.dsp import BLOCK, Audio
 from levare.engine import (
     RATE,
@@ -179,6 +179,8 @@ def read(
     print(feel.told(song, feel.strips(song, lead, desk=desk)))
     if some := atlas.cast(song):
         print(f"\n{atlas.table(some)}")
+    if signs := square.told(song):
+        print(f"\n{signs}")
     return all(f.level != "fail" for f in found)
 
 

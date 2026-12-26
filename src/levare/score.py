@@ -78,6 +78,12 @@ def voiced(name: str, near: list[int], low: int = 48, high: int = 76) -> list[in
     )
 
 
+def lasts(said: str) -> float:
+    """The beats that a word of a line lasts, `1.5` or `1/3`, whatever its marks. Nothing is one."""
+    over, _, under = said.rstrip("!?~").partition("/")
+    return float(over or 1) / float(under or 1)
+
+
 @dataclass
 class Note:
     start: float
@@ -122,7 +128,7 @@ class Track:
         at = start
         for word in text.replace("|", " ").split():
             name, _, rest = word.partition(":")
-            beats = float(rest.rstrip("!?~") or 1)
+            beats = lasts(rest)
             if name != "-":
                 level = velocity + accent * rest.count("!") - 35 * rest.count("?")
                 keys = name.split("+")

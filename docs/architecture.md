@@ -27,6 +27,9 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `film.py` | the tempo that has the cuts fall on the beat, and the film with its music on |
 | `midi.py` | a MIDI file from anywhere as a `Song`, and a `Song` as one file for a sequencer |
 | `feel.py` | tension, distance, roughness, surprise: a digit for each bar |
+| `square.py`, `data/people.npz` | what gives away that a machine wrote a score, against the songs of people |
+| `rhythm.py`, `data/rhythms.npz` | when the notes of a tune begin, as people place them |
+| `band.py` | what all the parts do at once: come in before the bar, and stop |
 | `tones.py` | from a recording to what begins in each moment and which notes sound |
 | `hear.py`, `data/hearing.npz` | the beat, the key, the chords, the tune and the form of a recording, as the solver finds them |
 | `hum.py`, `data/humming.npz` | the notes, the rhythm and the bars that a voice alone meant |
@@ -64,6 +67,10 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 **Bars that answer each other are not a chain.** A bar that is another one again (`Echo`) is folded over it: the pair pays together, which gives a bound that nothing can beat, and the best folds are finished exactly. A canon goes a stretch at a time, with several lines side by side. There the count is the most there can be, and `why()` says "at most".
 
 **Taste is learnt, small, and measured on tunes it never saw.** A note costs 2.2 bits in folk, 2.4 in pop and 3.3 in jazz, where any note of the range would cost 5.2 and the last interval alone gives 3.4 to 3.7. A chord costs 1.9, 3.9 and 3.2 bits out of 8.2. It is a table of weights for what is true of a note, 28 KB, and not a network: it can be read, added to a solver, and it holds no tune.
+
+**What makes a piece simple was counted, not guessed.** Nine pieces that agents had written were set against 8,589 songs of the Lakh MIDI Dataset in some sixty numbers. What everybody would blame was not it: they change who plays at least as often as people do, and spread their notes as wide. What sets them apart is that they are square. Nothing at all began before its bar in five of the nine. Their tunes said a note again one time in seventeen, and people do one in four. Half of their bars had the rhythm of the bar before, and of people's one in four. Two or three parts came in at once, where people bring one or two. `square.py` counts the twelve things that were left, in a score and in the songs with the same code, and keeps of these only 21 quantiles, with drums and without. One song of people in three has no sign, and one in three has one.
+
+**A rhythm is a chain with its form given.** `rhythm.py` counts how long people wait until the next note, by the place in the bar, the wait before and the bars since the last breath: 1.95 bits a note in pop tunes it never saw, and 2.37 without looking at the place. A chain forgets, and would never bring a bar back. So the form is asked for, a letter for each bar; two hundred tunes are drawn with their bars back in their places, and one is taken by how likely it is to go from each bar to one that was known already. That choice leaves out the notes that lean over a bar line, since a known bar tends to begin on the one, so as many of them are asked for as people sing.
 
 **Breath is a table of eleven numbers for each style, not a network.** How loud a player plays a note, against the ones around it, was fitted to 195,547 notes of the Weimar Jazz Database and 307,394 of POP909: decibels for an octave of height, for twice the length, for the first and the last of a phrase. On players it never saw it tells 14 % of what they do in jazz and 7 % in pop: the rest is the person, the day and the noise of the measure, and no score holds it. So the shape is theirs, widened until it can be heard. The ends of the phrases are found with 93 % of the real ones and 85 % right, and 83 % and 74 % when the line has no rests. `tools/learn/breath.py` fits it all again, through the same code that plays.
 
@@ -143,6 +150,7 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 | `uv run python evals/held_notes.py` | twelve instruments hold a note for 20 seconds: whether it fades, and how much the sound moves where it goes round | after a change to `held.py` or to a library |
 | `uv run python evals/same_twice.py` | 64 instruments of both players, three times each and five at once: the same sound to the bit | after a change to the engine, to `still.py` or to a player |
 | `uv run python evals/heard_is_written.py` | plays the examples and listens to them as if they came from anybody | after a change to the hearing |
+| `uv run python evals/rhythms_are_sung.py` | draws 192 rhythms in each style and counts what falls between beats and before the bar, as it was counted in people | after a change to `rhythm.py` |
 | `uv run python evals/sung_is_written.py FOLDER` | 40 people who sing alone, against what two others wrote | after a change to `hum.py` |
 | `uv run python evals/digits_make_a_mix.py` | mixes the examples flat, by hand and from digits: how much of the tune is followed in each | after a change to the balance or to the desk |
 | `uv run python evals/sounds_like_it.py FOLDER` | masters each recording of a folder like three others: tone, width and loudness, before and after | after a change to `aim.py` or to the master |
