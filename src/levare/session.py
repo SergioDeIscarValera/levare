@@ -141,6 +141,17 @@ def _lowest(song: Song) -> float:
     return float(440 * 2 ** ((min(lows, default=0) - 69) / 12))
 
 
+def _playing(song: Song) -> tuple[Song, list[ear.Finding]]:
+    """The song without the parts that were left with nothing to play, as the toms when a `stop`
+    takes the only stroke they had."""
+    empty = [name for name, track in song.tracks.items() if not track.notes]
+    if len(empty) == len(song.tracks):
+        raise LevareError(f"{song.title} has no notes")
+    said = f"{', '.join(empty)} left with nothing to play, and out of the piece"
+    kept = {name: track for name, track in song.tracks.items() if name not in empty}
+    return replace(song, tracks=kept), [ear.Finding("warn", "notes", said)] if empty else []
+
+
 def _say(found: list[ear.Finding]) -> None:
     for finding in found:
         print(f"[{finding.level:4}] {finding.check}: {finding.said}")
@@ -155,7 +166,9 @@ def read(
     film: Film | None = None,
 ) -> bool:
     """What `produce` can say without playing anything: `levare feel` puts it in its place."""
-    desk, found = fitted(song, desk), [*ear.score_findings(song), *_watched(film, song)]
+    song, empty = _playing(song)
+    desk = fitted(song, desk)
+    found = [*empty, *ear.score_findings(song), *_watched(film, song)]
     found += [*_too_long(song), *_unanswered(song)]
     for name, track in song.tracks.items():
         if isinstance(track.instrument, Sfz):
@@ -226,6 +239,7 @@ class _Told(io.TextIOBase):
 def _produced(
     song: Song, desk: Desk, folder: Path, lead: str | Sequence[str], stems: bool, film: Film | None
 ) -> bool:
+    song, empty = _playing(song)
     desk = fitted(song, desk)
     begun = time.monotonic()
     takes = render(song)
@@ -287,7 +301,7 @@ def _produced(
             (folder / "midi" / f"{part}.mid").write_bytes(song.alone(track))
         (folder / f"{name}.mid").write_bytes(whole(song))
     done = dict(aside(lambda job: jobs[job](), jobs))
-    found = [*ear.score_findings(song), *_watched(film, song), *_too_long(song)]
+    found = [*empty, *ear.score_findings(song), *_watched(film, song), *_too_long(song)]
     found += [*_unanswered(song), *done["measure"]]
     wrong = balance.complaints(song, stirs, mixed.balance)
     found += [ear.Finding("warn", "balance", said) for said in wrong]

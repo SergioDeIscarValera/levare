@@ -18,7 +18,8 @@ import numpy as np
 import soundfile
 
 JUCE = ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+"
-SPAN = 1 << 17  # samples that are played at once, in blocks of the 8192 of the host
+SPAN = 1 << 17  # samples that are played at once
+BLOCK, FINE = 8192, 64  # those of the host in a turn. Of a wheel it only hears the last in each.
 DEFAULTS = '<?xml version="1.0" encoding="UTF-8"?>\n<defaults version="1"></defaults>\n'
 
 
@@ -96,7 +97,8 @@ def play(plugin: Any, job: dict[str, Any], rate: int) -> None:
     if job["set"]:
         turn(plugin, job["set"])
         plugin([], duration=0.05, sample_rate=rate)
-    size = sample(job["length"], rate)
+    moves = any(message.type in ("pitchwheel", "control_change") for _, message in events)
+    size, block = sample(job["length"], rate), FINE if moves else BLOCK
     with soundfile.SoundFile(job["out"], "w", rate, 2, "FLOAT") as out:
         for start in range(0, size, SPAN):
             stop, near = min(start + SPAN, size), []
@@ -105,7 +107,8 @@ def play(plugin: Any, job: dict[str, Any], rate: int) -> None:
                 near.append(message.copy(time=(at - start + 0.5) / rate))
             # From the middle of a sample to that of another, so that no rounding moves it.
             long = (stop - start + 0.5) / rate
-            out.write(plugin(near, duration=long, sample_rate=rate, reset=not start).T)
+            played = plugin(near, long, rate, buffer_size=block, reset=not start)
+            out.write(played.T)
 
 
 def sample(seconds: float, rate: int) -> int:

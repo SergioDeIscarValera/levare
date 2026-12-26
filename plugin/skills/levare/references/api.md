@@ -7,13 +7,13 @@ Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers. Velocity 1 to 127,
 - `at = song.form(("verse", 8), ("chorus", 8))` gives the first beat of each section. Names must differ.
 - `t = song.track("name", Sfz("...") or Surge("..."), late=ms, swing=ratio, grid=beats)`
 - `t.note(beat, "E4" or ["E3", "G3"], beats, velocity, shift=ms)`
-- `t.line(beat, "E4:1.5! G4:.5 -:1 | C4+E4:1? B3:2~", velocity)`: `!` accent, `?` ghost, `~` joined to the next, `-` rest, `+` together, `|` where a bar ends: it changes nothing, and the run says so when it is not there, `C4:1/3` a third of a beat
+- `t.line(beat, "E4:1.5! G4:.5 -:1 | C4+E4:1? B3:2~", velocity, gate=0.95)`: `gate` is how much of its beats a note sounds, all of them in a record of `chop`; `!` accent, `?` ghost, `~` joined to the next, `-` rest, `+` together, `|` where a bar ends: it changes nothing, and the run says so when it is not there, `C4:1/3` a third of a beat
 - `t.strum(beat, notes, beats, velocity, ms=16, up=False)`
-- `t.bend((beat, semitones), ...)`, up to 24 either way and the same in every instrument; `t.control(cc, (beat, value), ...)`; both are curves
+- `t.bend((beat, semitones), ...)`, up to 24 either way and the same in every instrument: `t.bend((b, 23), (b + 0.2, 0))` on an E1 is a kick that falls from 160 Hz to 41; `t.control(cc, (beat, value), ...)`; both are curves
 - `t.pedal(beat, beat, ...)` is the right foot of a pianist: down at the first, changed at each of the next, where the harmony changes, and up at the last
 - `t.copy(start, end, to)` brings a passage back
 - `t.notes` holds what is written, to be read or changed: `note.start`, `length` in beats, `pitch`, `velocity`, `shift` in ms
-- `swing=2` moves what is written on the half beat, `.5`, and what is on thirds stays: give the same to every part that plays with the drums, `Drums(song, "jazz", swing=2)` too. Without it they fall apart, and `levare feel` says so
+- `swing=2` moves what is written on the half beat, `.5`, and what is on thirds stays. `grid=0.5` moves the sixteenths, `.25` and `.75`, and leaves the eighths. Give the same to every part that plays with the drums, `Drums(song, "jazz", swing=2)` too. Without it they fall apart, and `levare feel` says so
 - Time that gives, once the form is there: `song.ritard(start, end, to=0.6)` ends a piece, `song.hold(beat, beats=1, times=2)` is a fermata, `song.sway(start, end, every=16, much=0.06)` is rubato, a phrase at a time. No drum loop under them
 - `chord("F#m7b5", octave)`, `voiced("Am9", near, low, high)`: near is the last voicing. With `wide=True` it parts the notes that rub: for chords of five notes or more, that closed are half a scale side by side
 
@@ -59,7 +59,7 @@ A hand on all the parts, once they are written and before `breathe`:
 - `loop(song, 0, 8, at["outro"])`: what is written in the first 8 beats goes round until there, the same to the last stroke, a take of `d.play` too. Write the loop, call it, and then what goes over it
 
 ## A record to cut up (`levare.chop`)
-- `record = chop(old, old_desk, 0, 1.5, 4, pitch=4)`: writes, plays and mixes some bars of another `Song`, with its own `Desk`, and hands them over as one instrument. `C2` plays them from beat 0, `C#2` from beat 1.5, `D2` from beat 4, each until its note ends or another begins: `song.track("record", record).line(0, "C2:8")` is all of it, and `"C2:1.5 D2:.5 C2:1 C#2:1"` is another tune out of the same bars
+- `record = chop(old, old_desk, 0, 1.5, 4, pitch=4)`: writes, plays and mixes some bars of another `Song`, with its own `Desk`, and hands them over as one instrument. `C2` plays them from beat 0, `C#2` from beat 1.5, `D2` from beat 4, each until its note ends or another begins. `tune=-25` leaves it a quarter of a semitone flat and in time, as a loop taken from vinyl: a bass that has to agree with it gets `t.bend((0, -0.25))`: `song.track("record", record).line(0, "C2:8")` is all of it, and `"C2:1.5 D2:.5 C2:1 C#2:1"` is another tune out of the same bars
 - With `pitch=4` the old band plays four semitones higher and faster, and the record turns slower until it is back in the tempo and the key that you wrote: heavier, darker, slower to speak, its drums too. It is what those samplers did
 - Give both songs one tempo, and `old.end`. It takes a second or two each time that the file is read. The key of a chop is no note: `feel` and `see` leave it out of the harmony, so think of what the bass plays under it
 

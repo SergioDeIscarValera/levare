@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import re
 import signal
 import sys
 from importlib import import_module
@@ -187,10 +188,12 @@ MADE_OF = {
     "whoosh": "fx --sounds noisy moving",
     "stinger": "fx --sounds percussive ringing",
     "drop": "bass --sounds dark long",
+    "flugelhorn": "trumpet --sounds dark soft",
 }
 
 
 def _find(said: argparse.Namespace) -> None:
+    from levare.drums import GM
     from levare.engine import PATCHES, SOUNDS, instruments
 
     if said.sounds or said.like:
@@ -209,8 +212,17 @@ def _find(said: argparse.Namespace) -> None:
         for root, suffix, mark in ((SOUNDS, ".sfz", ""), (PATCHES, ".fxp", "surge:"))
         for name in instruments(root, suffix).values()
     ]
-    found = [name for name in names if all(word in name.lower() for word in words)]
+    # At the start of a word if there is any there: a rim is no marimba, and a hat no what.
+    begins = [re.compile(rf"(?<![a-z]){re.escape(word)}") for word in words]
+    apart = {name: re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name).lower() for name in names}
+    found = [name for name in names if all(word.search(apart[name]) for word in begins)]
+    found = found or [name for name in names if all(word in name.lower() for word in words)]
     if words and names and not found:
+        if pieces := {*words, "_".join(words)} & GM.keys():
+            raise LevareError(
+                f"no instrument is called {' '.join(words)}: it is a piece of a kit. "
+                f'Drums(song, "vintage").hit("{pieces.pop()}", BEAT, VELOCITY)'
+            )
         way = next((MADE_OF[word] for word in words if word in MADE_OF), "WORD --sounds dark slow")
         raise LevareError(f"nothing is called {' '.join(words)}. Ask by sound: levare find {way}")
     for name in found:

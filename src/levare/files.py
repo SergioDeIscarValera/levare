@@ -21,8 +21,11 @@ class ListenError(LevareError):
 def _ours(path: Path) -> bool:
     """Whether it is as a render leaves it, and nobody has to translate it."""
     try:
+        with path.open("rb") as file:
+            if file.read(4) not in (b"RIFF", b"fLaC"):
+                return False  # who reads an MP3 here complains of its tags on the screen
         found = soundfile.info(path)
-    except soundfile.LibsndfileError:
+    except (OSError, soundfile.LibsndfileError):
         return False
     return found.format in ("WAV", "FLAC") and found.samplerate == RATE
 
