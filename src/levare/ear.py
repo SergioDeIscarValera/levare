@@ -200,8 +200,9 @@ def masking(parts: dict[str, Audio], lead: str) -> list[tuple[str, float]]:
     for name, part in parts.items():
         if name != lead:
             over = part[:, on][main] > own[main]
-            found.append((name, round(float(over.mean()) * 100)))
-    return sorted(found, key=lambda f: -f[1])
+            found.append((name, float(over.mean())))
+    # By what it is and not by what is said: two that round to the same are not equal.
+    return [(name, round(100 * share)) for name, share in sorted(found, key=lambda f: -f[1])]
 
 
 def _rubs(song: Song, tonal: dict[str, Track]) -> list[str]:
