@@ -173,7 +173,12 @@ def fitted(song: Song, desk: Desk) -> Desk:
             f"{', '.join(left)} without a channel in the desk: give one to each. A human drummer"
             f' brings the pieces that you do not name, and "-" keeps one silent.{also}'
         )
-    return replace(desk, channels={n: c for n, c in desk.channels.items() if n in song.tracks})
+    if wrong := desk.wrong(song):
+        raise LevareError(wrong)
+    _ = desk.master.aim  # a genre or a file that is not there
+    plays = {name: channel for name, channel in desk.channels.items() if name in song.tracks}
+    ducks = {n: duck for n, duck in desk.ducks.items() if n in plays and duck.by in plays}
+    return replace(desk, channels=plays, ducks=ducks)
 
 
 def produce(
