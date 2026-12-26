@@ -1,12 +1,13 @@
-"""What gives away that a machine wrote a piece, against thousands of songs that people made.
+"""Where a piece is unlike the songs that people make, against thousands of them.
 
 A program writes in squares: everybody comes in on the first beat, each bar has the rhythm of the
-one before it, no note is said twice and nothing comes before its time. None of it is wrong alone,
-and people do each of them now and then. All at once they are what a listener calls simple, or flat.
+one before it, no note is said twice and nothing comes before its time. Twelve such things are
+counted in the score, and each one is put among the songs of people, with drums or without them.
+It is a sign when nine of ten people are on the other side of it.
 
-So twelve things are counted in the score, and each one is put among the songs of people, with
-drums or without them. It is a sign when nine of ten people are on the other side of it. It is not a
-fault: a chorale has no syncopation. It is a question to be answered on purpose.
+It says what is rare and not what is bad. A listener who compared blind a song with three signs and
+the same one with its tune written again to have fewer chose by far the one with three: its tune was
+simpler, and it breathed.
 """
 
 from collections import Counter
@@ -36,7 +37,7 @@ LINE = 57  # A3: a part of one note at a time over it is a tune, or answers one
 
 @dataclass(frozen=True)
 class Sign:
-    many: bool  # a machine has too much of it, and not too little
+    many: bool  # too much of it is the sign, and not too little
     said: str
     cure: str
 
@@ -50,7 +51,7 @@ SIGNS = {
     "again": Sign(
         False,
         "the tunes hardly ever say a note twice",
-        "people do, one time in four: `=` in `mould`, and its style `pop`",
+        "people do, one time in four: `=` in `mould`",
     ),
     "copied": Sign(
         True,
@@ -75,7 +76,7 @@ SIGNS = {
     "beat": Sign(
         False,
         "the tunes walk on the beat",
-        "write between beats, or take a `rhythm` from people",
+        "begin a note between beats",
     ),
     "back": Sign(
         False,
@@ -289,7 +290,7 @@ def people() -> dict[str, Table]:
 
 
 def place(name: str, value: float, drums: bool) -> float:
-    """The share of the songs of people that look less like a machine in this."""
+    """The share of the songs of people that are on the usual side of it."""
     row = people()[name][int(drums)]
     ways = np.linspace(0, 1, len(row))
     below = float(np.mean([np.interp(value, row, ways), 1 - np.interp(-value, -row[::-1], ways)]))
@@ -304,7 +305,7 @@ def told(song: Song) -> str:
     drums = any(kit(track) and track.notes for track in song.tracks.values())
     signs = {n: place(n, v, drums) for n, (v, _) in some.items()}
     found = sorted((n for n in signs if signs[n] > FAR), key=lambda n: -signs[n])
-    head = f"square {len(found)} of {len(some)}: what a machine does and few people do"
+    head = f"square {len(found)} of {len(some)}: what few songs of people do, no fault by itself"
     out = [f"{head}. Most songs of theirs have none or one" if found else f"{head}, none"]
     for name in found:
         value, where = some[name]
