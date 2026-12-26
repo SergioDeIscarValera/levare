@@ -24,6 +24,17 @@ def piece():
     return song, desk
 
 
+def test_what_a_codec_throws_up_is_turned_down_where_it_is():
+    t = np.arange(2 * RATE) / RATE
+    audio = np.tile(0.5 * np.sin(2 * np.pi * 440 * t), (2, 1)).astype(np.float32)
+    heard = np.pad(audio, ((0, 0), (0, 700)))
+    heard[:, RATE : RATE + 200] *= 2
+    done = limiter(audio, RATE, -3, 20, 80, heard)
+    assert done.shape == audio.shape
+    assert np.abs(done[:, RATE : RATE + 200]).max() < 0.37
+    assert np.abs(done[:, : RATE // 2] - audio[:, : RATE // 2]).max() < 1e-6
+
+
 def test_each_section_comes_out_as_loud_as_its_arc_says(studio):
     for wishes in ({}, {"tune": 8, "low": 6}):
         song, desk = piece()

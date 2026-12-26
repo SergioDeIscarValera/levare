@@ -302,21 +302,17 @@ def dressed(film: Film, music: Audio, out: Path, lufs: float = -14, ceiling: flo
         whole = limiter(whole * db(lufs - loudness(whole)), RATE, ceiling - 0.1)
     with tempfile.TemporaryDirectory() as folder:
         plain = Path(folder) / "sound.wav"
-        soundfile.write(plain, whole.T, RATE, subtype="PCM_24")
         command: list[str | Path] = ["ffmpeg", "-v", "error", "-y", "-i", film.path, "-i", plain]
         command += ["-map", "0:V:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac"]
         command += ["-b:a", "256k", "-movflags", "+faststart"]
         for place in (out.with_suffix(".mp4"), out.with_suffix(".mkv")):
-            gain = 0.0
-            for _ in range(4):
-                run = subprocess.run(
-                    [*command, "-af", f"volume={gain:.2f}dB", place],
-                    check=False, capture_output=True, text=True,
-                )  # fmt: skip
-                # What the codec leaves out moves the peaks.
-                if run.returncode or (over := ear.levels(place)["peak"] - ceiling) <= 0:
+            for _ in range(5):
+                soundfile.write(plain, whole.T, RATE, subtype="PCM_24")
+                run = subprocess.run([*command, place], check=False, capture_output=True, text=True)
+                if run.returncode or ear.levels(place)["peak"] <= ceiling:
                     break
-                gain -= over + 0.05
+                # The codec throws up a peak here and there: only those moments are turned down.
+                whole = limiter(whole, RATE, ceiling - 0.3, 20, 80, ear.load(place))
             if not run.returncode:
                 return place
             place.unlink(missing_ok=True)

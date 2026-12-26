@@ -33,7 +33,7 @@ https://github.com/user-attachments/assets/70e4a8f9-fd05-4ad9-86a4-8e1299870b3c
 - **Music that can be felt as text.** `levare feel` reads a score in under a second and gives each bar a digit for its tension, its roughness, its surprise. An agent sees the shape of a piece before a note is played, and changes it.
 - **It sees what is played.** `levare see song.py chorus` writes down what every part does, in the words that the score is written with: the notes that the solver found, the chords as a pianist broke them, each stroke of the drummer, how hard and how late. An agent reads it, changes a word and writes it back.
 - **Any MIDI, by real players.** `levare see their.mid` reads a file from anywhere, swing included. Give its parts a sax, a double bass and a grand piano, and six seconds later it is mixed and mastered. And what you make goes out as one MIDI file that a sequencer opens in its bars.
-- **Music that lands on the cut.** `levare spot trailer.mp4` watches a film, finds its cuts and solves the tempo for them, bent by 3 % at most, as a film composer does with a click track. On documentaries cut by people, 93 % of the cuts fall on a beat, none further from it than a frame; the best steady tempo gets 57 %. The agent sees each shot with its bar under it, and the film comes back with its music on.
+- **Music that lands on the cut.** `levare spot trailer.mp4` watches a film, finds its cuts and its titles, and solves the tempo for them, bent by 3 % at most, as a film composer does with a click track. On documentaries cut by people, 93 % of the cuts fall on a beat, none further from it than a frame; the best steady tempo gets 57 %. The agent sees each shot with its bar under it, and the film comes back with its music on.
 - **A mix out of digits.** `heard=9` for the lead, `heard=3` for the pads, and an exact balance finds the faders for how the ear covers one sound with another, section by section. The three examples, mixed that way at the first try, let the tune through better than the faders that were set by hand.
 - **It can listen.** `levare hear song.mp3` writes down the tempo, the bars, the key, the chords, the tune and the form of any recording, in the same words that a score is written with, so what is heard can be moulded again. Two seconds, on the processor, with 3 KB of learnt weights.
 - **Hum it.** `levare hum idea.m4a --song idea.py` takes a tune that you sang into your telephone, out of tune and out of time, and writes the one you meant, with its bars, its key and its chords, and a band to play it. Against two people who wrote down the same 40 voices, it agrees with each of them as much as they agree with each other.
@@ -128,7 +128,7 @@ Three complete pieces are in [the examples of the skill](plugin/skills/levare/ex
 | `levare audition NAME` | plays it alone: tuning, attack, strength |
 | `levare feel SONG.py` | reads the score bar by bar, without playing it |
 | `levare see SONG.py [BARS or SECTION]` | writes down what each part plays, also of a MIDI file |
-| `levare spot FILM --picture P.png` | finds the cuts of a film, and the tempo that has them fall on the beat |
+| `levare spot FILM --picture P.png` | finds the cuts and the titles of a film, and the tempo that has them fall on the beat |
 | `levare hear FILE` | writes down the tempo, key, chords, tune and form of a recording |
 | `levare hum FILE --song NAME.py` | writes down a tune that somebody hums, and a first arrangement of it |
 | `levare run SONG.py` | plays, mixes, masters, measures and exports |
