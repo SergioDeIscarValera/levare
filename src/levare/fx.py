@@ -2,6 +2,7 @@
 is given an array and may do with it as it likes. The ones that are here work by slices, on a tape
 too, and give back what they were given."""
 
+import itertools
 import os
 from collections.abc import Callable
 from functools import cached_property, lru_cache
@@ -333,6 +334,62 @@ def impulse(name: str) -> Audio:
     return audio / np.sqrt((audio**2).sum(1).mean())
 
 
+EARLY = 0.08  # seconds: the walls that are told apart, and that say what place it is
+LONGEST = 15.0  # seconds that a space may last
+
+
+@lru_cache(maxsize=4)
+def _longer(name: str, by: float) -> Audio:
+    """A space whose tail takes so many times as long to die. What the walls say at first stays as
+    it was recorded. The tail is noise with the colour of its own, where each band falls at its own
+    pace, as in any room, and slower: it has no end where the recording had one."""
+    room = spring_impulse() if name == "spring" else impulse(name)
+    size, hop = 2048, 512
+    turns = np.hanning(size + 1)[:-1]
+    bins = np.fft.rfftfreq(size, 1 / RATE)
+    edges = np.searchsorted(bins, [0, *(88 * 2 ** (np.arange(16) / 2)), RATE])
+    frames = np.pad(room, ((0, 0), (size // 2, size)))
+    runs = np.lib.stride_tricks.sliding_window_view(frames, size, axis=1)[:, ::hop]
+    heard = np.fft.rfft(runs * turns, axis=2)
+    power = (np.abs(heard) ** 2).mean(0)
+    at = np.arange(len(power)) * hop / RATE
+    begin = int(np.searchsorted(at, EARLY))
+    level, fall, alike = np.zeros(len(bins)), np.ones(len(bins)), np.zeros(len(bins))
+    for low, high in itertools.pairwise(edges):
+        if high <= low:
+            continue
+        band = power[:, low:high].mean(1) + 1e-20
+        left = 10 * np.log10(np.cumsum(band[::-1])[::-1] / band.sum())
+        # From where it is a tail to where the recording has nothing but its own noise.
+        there = np.flatnonzero((np.arange(len(at)) >= begin) & (left > left[begin] - 20))
+        slope = -np.polyfit(at[there], left[there], 1)[0] if len(there) > 2 else 60 / EARLY
+        fall[low:high] = max(slope, 60 / LONGEST) / by  # dB in a second
+        level[low:high] = np.sqrt(band[begin : begin + 8].mean())
+        # As wide as it was: how much the two sides of the tail say the same.
+        left_, right = heard[:, begin : there[-1] + 1 if len(there) else begin + 8, low:high]
+        both = np.sqrt((np.abs(left_) ** 2).sum() * (np.abs(right) ** 2).sum()) + 1e-20
+        alike[low:high] = np.clip((left_ * right.conj()).sum().real / both, 0, 1)
+    long = min(LONGEST, 60 / fall[(bins > 100) & (bins < 10_000)].min())
+    count = int(long * RATE / hop) + 1
+    when = np.arange(count)[:, None] * hop / RATE
+    shape = level * 10 ** (-fall * np.maximum(0, when - EARLY) / 20)
+    luck = np.random.default_rng(1)
+    tail = np.zeros((2, count * hop + size), np.float32)
+    one, other = (luck.normal(size=(count, len(bins), 2)) @ [1, 1j] for _ in range(2))
+    for side, noise in zip(tail, (one, alike * one + np.sqrt(1 - alike**2) * other), strict=True):
+        waves = np.fft.irfft(noise * shape / np.sqrt(2), size, axis=1) * turns
+        for i, wave in enumerate(waves):
+            side[i * hop : i * hop + size] += wave
+    tail = tail[:, size // 2 :] / np.sqrt(1.5)  # as loud as one window, where three meet
+    out = np.zeros((2, max(tail.shape[1], room.shape[1])), np.float32)
+    # One gives way to the other while the walls blur, with the same power all the way.
+    a, b = round(EARLY / 2 * RATE), round(2 * EARLY * RATE)
+    turn = np.clip((np.arange(out.shape[1]) - a) / (b - a), 0, 1) * np.pi / 2
+    out[:, : room.shape[1]] = room * np.cos(turn[: room.shape[1]])
+    out[:, : tail.shape[1]] += tail * np.sin(turn[: tail.shape[1]])
+    return out / np.sqrt((out**2).sum(1).mean())
+
+
 @lru_cache(maxsize=4)
 def spring_impulse(seconds: float = 2.6) -> Audio:
     """A spring tank, made once and kept beside the takes: it takes longer than to play with it."""
@@ -375,11 +432,14 @@ def space(
     high: float = 9000.0,
     decay: float = 1.0,
 ) -> Effect:
-    """A reverb return, wet only. `name` is an impulse of the library, or 'spring'."""
+    """A reverb return, wet only. `name` is an impulse of the library, or 'spring'. With `decay` it
+    dies away in so many times as long: 0.5 is a drier room, and 3 makes a cathedral of a hall."""
 
     def effect(audio: Audio, song: Song) -> Audio:
         room = spring_impulse() if name == "spring" else impulse(name)
-        if decay != 1.0:
+        if decay > 1:
+            room = _longer(name, decay)
+        elif decay < 1:
             size = max(1, round(room.shape[1] * decay))
             room = room[:, :size] * np.linspace(1, 0, size) ** 1.5
         wet = convolved(audio, room, early=-round(predelay / 1000 * RATE))

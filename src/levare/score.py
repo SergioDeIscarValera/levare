@@ -170,6 +170,17 @@ class Track:
         self.controls.append((points[-1][0], number, points[-1][1]))
         return self
 
+    def pedal(self, *beats: float) -> "Track":
+        """The right foot of a pianist: down at the first beat, changed at each of the next ones and
+        up at the last. At a change it lets the old chord go as the new one is struck, and is down
+        again a moment later, so that nothing is cut and nothing is smeared."""
+        if len(beats) < 2 or any(b <= a for a, b in itertools.pairwise(beats)):
+            raise ValueError(f"{self.name}: a pedal takes the beat it goes down, and later ones")
+        for a, b in itertools.pairwise(beats):
+            self.controls += [(a, 64, 0), (a + min(0.15, (b - a) / 3), 64, 127)]
+        self.controls.append((beats[-1], 64, 0))
+        return self
+
     def bend(self, *points: tuple[float, float]) -> "Track":
         """A curve of (beat, semitones)."""
         for (a, x), (b, y) in itertools.pairwise(points):
