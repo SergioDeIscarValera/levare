@@ -104,7 +104,7 @@ def test_a_piece_comes_out_whole(studio, tmp_path, capsys):
     session.produce(song, desk, out, lead="tune")
     assert {p.name for p in out.iterdir()} == {
         *("a-piece.wav", "a-piece.mp3", "a-piece.png", "a-piece.mid"),
-        *("stems", "midi", "credits.txt"),
+        *("stems", "midi", "credits.txt", "report.txt"),
     }
     assert {p.name for p in (out / "stems").iterdir()} == {"tune.flac", "low.flac"}
     assert {p.name for p in (out / "midi").iterdir()} == {"tune.mid", "low.mid"}
@@ -113,6 +113,7 @@ def test_a_piece_comes_out_whole(studio, tmp_path, capsys):
     assert rate == RATE
     assert 8 < len(audio) / rate < 9
     said = capsys.readouterr().out
+    assert (out / "report.txt").read_text() == said
     assert "[ok  ] loudness: -18" in said
     assert "2 to play" in said
 

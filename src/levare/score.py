@@ -3,6 +3,7 @@
 import bisect
 import io
 import itertools
+import math
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
@@ -23,6 +24,8 @@ CHORDS = {
 type Pitches = int | str | Sequence[int | str]
 type Events = list[tuple[float, mido.Message]]  # each with its second
 
+USUAL, MOST = 2, 24  # semitones: where a wheel goes when nobody says, and where none goes past
+REACH = 101, 100, 6  # the controls that say it: which setting, in two parts, and its value
 TICKS = 9600  # to the second: MIDI is written at 60 bpm, so a tick is a tenth of a millisecond
 
 
@@ -53,8 +56,12 @@ def chord(name: str, octave: int = 3) -> list[int]:
     return ([pitch(f"{bass}{octave - 1}")] if bass else []) + notes
 
 
-def voiced(name: str, near: list[int], low: int = 48, high: int = 76) -> list[int]:
-    """The inversion of the chord that moves least from the one before."""
+def voiced(
+    name: str, near: list[int], low: int = 48, high: int = 76, wide: bool = False
+) -> list[int]:
+    """The inversion of the chord that moves least from the one before. `wide` spreads it: the
+    second, the third or both the second and the fourth from the top go an octave down where that
+    parts notes that rub. Closed, a thirteenth is six notes of the scale side by side."""
     classes = sorted({note % 12 for note in chord(name.partition("/")[0])})
     options = []
     for start in range(low, low + 12):
@@ -66,6 +73,14 @@ def voiced(name: str, near: list[int], low: int = 48, high: int = 76) -> list[in
             at += 1
         if notes[-1] <= high:
             options.append(notes)
+    if wide:
+        drops = [d for d in ((2,), (3,), (2, 4)) if max(d) <= len(classes)]
+        for top in range(low, high - 11):  # closed and over the reach, a drop may bring it in
+            close = [at for at in range(top, top + 12) if at % 12 in classes]
+            for drop in drops:
+                spread = sorted(at - 12 * (len(close) - i in drop) for i, at in enumerate(close))
+                if low <= spread[0] and spread[-1] <= high:
+                    options.append(spread)
     if not options:
         raise ValueError(f"no way to spread {name} between {low} and {high}: give it an octave")
     target = sorted(near) or [(low + high) // 2]
@@ -74,8 +89,18 @@ def voiced(name: str, near: list[int], low: int = 48, high: int = 76) -> list[in
         key=lambda o: (
             sum(min(abs(n - t) for t in target) for n in o)
             + abs(sum(o) / len(o) - sum(target) / len(target))
+            + (_rubs(o) if wide else 0)
         ),
     )
+
+
+def _rubs(notes: list[int]) -> float:
+    """What a voicing costs for its notes that are too near: three inside a major third, two that
+    are a semitone apart, or a semitone and an octave, and any two that are low and close."""
+    three = sum(c - a <= 4 for a, c in zip(notes, notes[2:], strict=False))
+    apart = [b - a for a, b in itertools.combinations(notes, 2)]
+    deep = sum(b - a < 5 and a < 50 for a, b in itertools.pairwise(notes))
+    return 6 * three + 2 * apart.count(1) + 5 * apart.count(13) + 3 * deep
 
 
 def lasts(said: str) -> float:
@@ -104,7 +129,6 @@ class Track:
     notes: list[Note] = field(default_factory=list)
     controls: list[tuple[float, int, float]] = field(default_factory=list)
     bends: list[tuple[float, float]] = field(default_factory=list)
-    bend_range: float = 2.0
 
     def note(
         self,
@@ -170,8 +194,37 @@ class Track:
         self.controls.append((points[-1][0], number, points[-1][1]))
         return self
 
+    def pedal(self, *beats: float) -> "Track":
+        """The right foot of a pianist: down at the first beat, changed at each of the next ones and
+        up at the last. At a change it lets the old chord go as the new one is struck, and is down
+        again a moment later, so that nothing is cut and nothing is smeared."""
+        if len(beats) < 2 or any(b <= a for a, b in itertools.pairwise(beats)):
+            raise ValueError(f"{self.name}: a pedal takes the beat it goes down, and later ones")
+        for a, b in itertools.pairwise(beats):
+            self.controls += [(a, 64, 0), (a + min(0.15, (b - a) / 3), 64, 127)]
+        self.controls.append((beats[-1], 64, 0))
+        return self
+
+    @property
+    def wide(self) -> int:
+        """How far its wheel has to go, in semitones: what is usual, or what its bends ask for."""
+        return max([USUAL, *(math.ceil(abs(semitones)) for _, semitones in self.bends)])
+
+    @property
+    def reach(self) -> list[mido.Message]:
+        """What tells a synth how far its wheel goes: the setting, which is the zero, and that."""
+        return [mido.Message("control_change", control=control, value=value)
+                for control, value in zip(REACH, (0, 0, self.wide), strict=True)]  # fmt: skip
+
     def bend(self, *points: tuple[float, float]) -> "Track":
-        """A curve of (beat, semitones)."""
+        """A curve of (beat, semitones), that stays where the last one leaves it. What there was
+        in its place, as the shakes of a player, gives way to it."""
+        if any(b < a for (a, _), (b, _) in itertools.pairwise(points)):
+            raise ValueError(f"{self.name}: a bend goes from each beat to a later one")
+        if any(abs(semitones) > MOST for _, semitones in points):
+            raise ValueError(f"{self.name}: a bend goes {MOST} semitones at most, up or down")
+        begin, end = points[0][0], points[-1][0]
+        self.bends = [(beat, x) for beat, x in self.bends if not begin <= beat <= end]
         for (a, x), (b, y) in itertools.pairwise(points):
             steps = max(1, round((b - a) * 48))
             self.bends += [(a + (b - a) * i / steps, x + (y - x) * i / steps) for i in range(steps)]
@@ -211,9 +264,8 @@ class Song:
         late: float = 0.0,
         swing: float = 1.0,
         grid: float = 1.0,
-        bend_range: float = 2.0,
     ) -> Track:
-        self.tracks[name] = Track(name, instrument, late, swing, grid, bend_range=bend_range)
+        self.tracks[name] = Track(name, instrument, late, swing, grid)
         return self.tracks[name]
 
     def bar(self, number: float) -> float:
@@ -317,11 +369,15 @@ class Song:
             message = mido.Message("control_change", control=number, value=level)
             found.append((max(0, self.seconds(beat) + late), 1, message))
         for beat, semitones in track.bends:
-            wheel = max(-8192, min(8191, round(semitones / track.bend_range * 8192)))
+            wheel = max(-8192, min(8191, round(semitones / track.wide * 8192)))
             found.append(
                 (max(0, self.seconds(beat) + late), 1, mido.Message("pitchwheel", pitch=wheel))
             )
         return [(at, message) for at, _, message in sorted(found, key=lambda e: e[:2])]
+
+    def alone(self, track: Track) -> bytes:
+        """A part for another program, that has to turn its wheel as far as this one."""
+        return self.midi(track, track.reach if track.wide != USUAL else ())
 
     def midi(
         self,

@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 import soundfile
 
-from levare import audition, ear, engine, files, mix, sounds
+from levare import audition, ear, engine, files, mix, sounds, surge
 from levare.audition import fundamental, octave_off
 from levare.engine import RATE
 from levare.score import Song, chord, pitch, voiced
@@ -47,6 +47,20 @@ def test_a_voicing_moves_little_and_keeps_the_chord():
     second = voiced("F", first)
     assert {n % 12 for n in second} == {5, 9, 0}
     assert sum(min(abs(a - b) for b in first) for a in second) <= 2
+
+
+def test_a_wide_voicing_parts_the_notes_that_rub():
+    near, wide = [], []
+    for name in ("Gm9", "D7#9", "G13", "Am11", "Bb13"):
+        near, wide = voiced(name, near), voiced(name, wide, wide=True)
+        assert {n % 12 for n in wide} == {n % 12 for n in chord(name)}
+        assert min(wide) >= 48
+        assert max(wide) <= 76
+        assert min(c - a for a, c in zip(wide, wide[2:], strict=False)) > 4
+    assert min(c - a for a, c in zip(near, near[2:], strict=False)) < 5
+    sharp, third = (next(n for n in voiced("D7#9", [], wide=True) if n % 12 == of) for of in (5, 6))
+    assert sharp > third
+    assert voiced("Am", [60, 64, 69], wide=True) == voiced("Am", [60, 64, 69])
 
 
 def test_a_tempo_change_moves_what_follows():
@@ -246,6 +260,21 @@ def test_the_ear_catches_what_is_wrong(heard):
     cut[:, 2 * RATE + 60 :] *= -1
     assert heard(cut)["clicks"] == "fail"
     assert heard(tone(200, level=0.5))["clicks"] == "ok"
+    kick = tone(200, level=0.5)
+    kick[:, : 2 * RATE + 60] *= 0.02  # driven, it is there at once, and that is how it strikes
+    assert heard(kick)["clicks"] == "ok"
+    gap = tone(200, level=0.5)
+    gap[:, 2 * RATE + 60 : 2 * RATE + 90] = 0
+    assert heard(gap)["clicks"] == "fail"
+
+
+def test_the_ear_says_when_each_click_happens(tmp_path):
+    cut = tone(200, level=0.5)
+    for second in (2, 3):
+        cut[:, second * RATE + 60 :] *= -1
+    soundfile.write(tmp_path / "x.wav", cut.T, RATE, subtype="FLOAT")
+    said = next(f.said for f in ear.measure(tmp_path / "x.wav") if f.check == "clicks")
+    assert said == "2 jumps in the wave, at 0:02.001, 0:03.001"
 
 
 def test_the_ear_reads_any_rate_and_format_alike(tmp_path):
@@ -371,3 +400,63 @@ def test_the_silence_after_the_last_note_is_cut():
     out = mix.mixdown(song, mix.Desk({"a": mix.Channel(0)}, master=mix.Master(-20)), takes)
     assert out.master.shape[1] / RATE == pytest.approx(2.4, abs=0.1)
     assert out.stems["a"].shape == out.master.shape
+
+
+class Synth:
+    """What a plugin is seen to do: it wakes with the settings of its patch, and forgets others."""
+
+    def __init__(self):
+        self.done = []
+        self.raw_state = b""
+
+    def __call__(self, events, duration, sample_rate, reset=True):
+        self.done.append(("plays" if events else "waits", dict(self.heard)))
+        return np.zeros((2, round(duration * sample_rate)), np.float32)
+
+    def __setattr__(self, name, value):
+        super().__setattr__(name, value)
+        if name == "raw_state":
+            self.heard = {}
+
+
+@pytest.mark.parametrize("asked", [[], [["a_volume", 0.3]]])
+def test_what_is_set_goes_on_top_of_the_patch_once_it_is_there(asked, tmp_path, monkeypatch):
+    def turn(plugin, wanted):
+        assert plugin.done, "the patch would land on it"
+        plugin.heard.update(wanted)
+
+    monkeypatch.setattr(surge, "turn", turn)
+    (tmp_path / "a.fxp").write_bytes(bytes(60) + b"sub3")
+    song = Song("t", 60)
+    song.track("lead", None).note(0, "C4", 1)
+    job = {"patch": tmp_path / "a.fxp", "set": asked, "midi": song.midi(song.tracks["lead"]).hex()}
+    synth = Synth()
+    surge.play(synth, job | {"out": tmp_path / "a.wav", "length": 1.0}, RATE)
+    assert [did for did, _ in synth.done] == ["waits"] * (2 if asked else 1) + ["plays"]
+    assert synth.done[-1][1] == dict(asked)
+
+
+def test_a_wrong_parameter_is_told_the_right_one():
+    known = ["a_filter_1_cutoff", "b_filter_1_cutoff", "a_pitch", "a_amp_eg_attack", "m1", ""]
+    assert surge.near("filter_cutoff", known).startswith("Near it: a_filter_1_cutoff, ")
+    assert surge.near("attack", known).startswith("Near it: a_amp_eg_attack, ")
+    assert "b_" not in surge.near("nothing", known)
+
+
+def test_a_glide_is_set_in_both_halves_and_nothing_is_set_without_it():
+    assert engine.Surge("x").settings == ()
+    slides = dict(engine.Surge("x", glide=125, set=(("m1", 0.5),)).settings)
+    assert slides == {
+        **{"a_play_mode": 0.8, "a_portamento": 0.5, "b_play_mode": 0.8, "b_portamento": 0.5},
+        "m1": 0.5,
+    }
+
+
+def test_a_pedal_is_changed_at_each_beat_and_let_go_at_the_last():
+    piano = Song("t", 60).track("piano", None).pedal(0, 4, 8)
+    assert piano.controls == [
+        (0, 64, 0), (0.15, 64, 127), (4, 64, 0), (4.15, 64, 127), (8, 64, 0)
+    ]  # fmt: skip
+    for wrong in ((0,), (4, 0), (0, 0)):
+        with pytest.raises(ValueError, match="a pedal takes the beat"):
+            piano.pedal(*wrong)

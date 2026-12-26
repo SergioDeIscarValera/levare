@@ -44,6 +44,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `held.py` | recordings with no end: where each one can go round, and the instrument made of them |
 | `engine.py` | names to instruments, and tracks to takes: which player, in parallel, and the cache |
 | `surge.py` | the process that hosts the Surge XT plugin |
+| `wheel.py` | how far the pitch wheel of each instrument goes, so that a bend is as many semitones as written |
 | `still.py` | an hour of the day that is always that of the score, so that a synth repeats itself |
 | `audition.py` | what an instrument does when it plays alone |
 | `atlas.py`, `data/atlas.npz` | how each instrument sounds, in ten digits, and the search by them |
@@ -114,6 +115,10 @@ Two people wrote down the 40 voices of vocadito, and they agree in 74 % of the n
 
 **A strength is a loudness.** All that was learnt here from people, a phrase, a comping hand, a guitarist, says how hard each note is, and counts on a law: twice as hard is 12 dB. A sampler does that by itself, and so do most libraries. Others bring each of their layers up to the same height, and a crescendo falls off a cliff where one layer ends and the next begins. So `audition` plays four keys on both sides of each edge, `touch.py` works out what is lacking at each strength, and writes the instrument again with a curve that the sampler reads for each note by itself. It is done only if what three keys lack is what the fourth lacks too: a timpani whose layers change from key to key is left as it was, and so are a piano, 2 dB from the law, and an organ, that does not answer to the hand. In a kit each piece is an instrument, so it has a curve of its own, measured the first time that it is struck. The strength still chooses the layer, so the colour is the one that was recorded.
 
+**What is asked of an instrument is checked in the sound.** For twenty versions `Surge(set=...)` changed nothing: the patch lands while the plugin runs, a moment after it is loaded, and brought back its own settings over what had been set. Nothing failed, because a wrong name was an error and a right one was silence. Bends had the same fault in another place. The wheel goes as far as whoever made the instrument liked, two semitones in most, five in the saxophone, twelve in some guitars, and Levare took all of them for two: a semitone was two and a half on the saxophone and six on a guitar. Now settings go in after the patch has landed, `wheel.py` writes the reach that the bends of a track need into the instrument, and two evaluations measure what comes out.
+
+**A longer room is made, not stretched.** `space(decay=3)` cannot slow a recording down, or every colour in it would fall, nor loop its tail. The first 80 thousandths stay as recorded, which is what tells one place from another, and the tail is noise, drawn band by band with the level, the fall and the width that the recording has there, and each fall made slower. It is what a tail is by then: too many echoes to be told apart.
+
 **A recording ends, a note does not.** Few of the free recordings of an orchestra have a loop: a horn stops at 4.5 seconds, whoever still holds the key. When a part asks for more, `held.py` gives each sample a way round. It takes the calm stretch between the attack and the end, and looks in it for two places where the last quarter of a second is the same wave, vibrato included. One melts into the other, by a law that depends on how alike they are, and what the note lost on the way is given back on the way. In the twelve instruments of `evals/held_notes.py` all 285 samples go round, and at the join the sound moves no more than it does by itself in one instant of a hundred. A note that dies away gets no loop. A part whose notes all fit in their recordings plays the original files.
 
 **An instrument is chosen by its sound.** A name like `Slewing Glass` tells a model little, and it cannot try three thousand of them. `tools/learn/atlas.py` plays them all, two notes at two strengths, and keeps ten measurements of each as a place among the rest, which is what a word like *dark* means. It takes six minutes once, and 78 KB for everybody.
@@ -160,6 +165,8 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 | `uv run python evals/sung_is_written.py FOLDER` | 40 people who sing alone, against what two others wrote | after a change to `hum.py` |
 | `uv run python evals/digits_make_a_mix.py` | mixes the examples flat, by hand and from digits: how much of the tune is followed in each | after a change to the balance or to the desk |
 | `uv run python evals/sounds_like_it.py FOLDER` | masters each recording of a folder like three others: tone, width and loudness, before and after | after a change to `aim.py` or to the master |
+| `uv run python evals/bends_land.py` | seven instruments whose wheels go from two semitones to twenty-four: a bend of so many is that many | after a change to `wheel.py`, to the engine or to a library |
+| `uv run python evals/settings_are_heard.py` | what is set on top of a patch changes its sound, and a glide takes its time | after a change to `surge.py`, or a new version of Surge |
 | `uv run python evals/named_can_play.py` | every instrument the skill names exists, sounds and is in tune | after a change to `sounds.md` or a library |
 
 ## Where it breaks

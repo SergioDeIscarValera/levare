@@ -20,6 +20,7 @@ from levare.tape import flowing
 
 FLAM = 0.035  # seconds: from here on two notes are not one
 RUB = 0.7  # seconds that two notes a semitone apart may sound together before it is said
+STRUCK = 2.0  # times louder in three thousandths: it is no click, but something that strikes
 RANGE = 4.0  # LU: two pieces that breathe more or less the same differ by less
 WIDER = 5.0  # dB: and two that are as wide, by less than this
 THIN = -20.0  # dB under the centre: sides that nobody misses
@@ -101,9 +102,9 @@ def measure(
         more = [f"; {to.name} has {to.levels['peak'] - to.levels['lufs']:.1f}",
                 f"; {to.name} has {to.levels['lra']}"]  # fmt: skip
         flat = abs(lra - to.levels["lra"]) > RANGE
-    said = f"peak to loudness {punch:.1f} dB, squashed under 8{more[0]}"
+    said = f"peak to loudness {punch:.1f} dB, and under 8 it is squashed{more[0]}"
     say(punch >= 8, "punch", said, "warn")
-    say(not flat, "dynamics", f"loudness range {lra} LU, flat under 3{more[1]}", "warn")
+    say(not flat, "dynamics", f"loudness range {lra} LU, and under 3 it is flat{more[1]}", "warn")
     power, sides = spread(audio)
     tilt = slope(power)
     say(abs(tilt - to.slope) <= 1.5, "tone",
@@ -128,7 +129,9 @@ def measure(
     say(side < -12, "bass", f"sides {side:.0f} dB under the centre below 110 Hz", "warn")
     say(abs(audio[:, -480:]).max() < 0.003, "ending", "the tail dies out before the file ends")
     clicks = _clicks(audio)
-    say(clicks == 0, "clicks", f"{clicks} jumps in the wave")
+    places = ", ".join(f"{int(at // 60)}:{at % 60:06.3f}" for at in clicks[:5])
+    also = f", at {places}{' and later' if len(clicks) > 5 else ''}" if clicks else ""
+    say(not clicks, "clicks", f"{len(clicks)} jumps in the wave{also}")
     return out
 
 
@@ -150,9 +153,11 @@ def _runs(
     return out
 
 
-def _clicks(audio: Audio) -> int:
-    """Lone jumps far above what the wave around them does: a cut sample, a dropped buffer."""
-    found = 0
+def _clicks(audio: Audio) -> list[float]:
+    """The seconds with lone jumps far above what the wave around them does: a cut sample, a dropped
+    buffer. One jump moves some samples, and is told once. Where it grows much louder at once it is
+    something struck: a kick through a distortion starts with a jump, and has to."""
+    found: list[float] = []
     for here in sounding(audio):
         begin = max(0, here.start - 480)
         jump = np.abs(np.diff(audio[:, begin : here.stop + 482].mean(0), n=2))
@@ -162,7 +167,13 @@ def _clicks(audio: Audio) -> int:
             continue
         so_far = np.concatenate([[0.0], np.cumsum(jump.astype(np.float64) ** 2)])
         around = so_far[np.minimum(high + 481, len(jump))] - so_far[np.maximum(high - 480, 0)]
-        found += int(np.sum(jump[high] > 15 * (np.sqrt(around / 961) + 1e-4)))
+        for at in begin + high[jump[high] > 15 * (np.sqrt(around / 961) + 1e-4)]:
+            before, after = (np.sqrt((side**2).mean()) if side.size else 0.0
+                             for side in (audio[:, max(0, at - 148) : at - 4],
+                                          audio[:, at + 6 : at + 150]))  # fmt: skip
+            struck = after > STRUCK * before
+            if not struck and (not found or at / RATE > found[-1] + 0.005):
+                found.append(int(at) / RATE)
     return found
 
 

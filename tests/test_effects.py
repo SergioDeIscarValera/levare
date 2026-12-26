@@ -78,3 +78,40 @@ def test_a_chorus_makes_a_mono_part_wide():
     noise = np.repeat(np.random.default_rng(1).normal(0, 0.1, (1, RATE)), 2, axis=0)
     left, right = fx.chorus()(noise, SONG)
     assert np.corrcoef(left, right)[0, 1] < 0.9
+
+
+@pytest.fixture
+def church(monkeypatch):
+    """A space that falls 60 dB in a second and a half, more slowly the lower it is."""
+    t = np.arange(round(1.2 * RATE)) / RATE  # the recording ends before its tail does
+    noise = np.random.default_rng(0).normal(size=(2, len(t))).astype(np.float32)
+    room = noise * 10 ** (-3 * t / 1.5)
+    room /= np.sqrt((room**2).sum(1).mean())
+    monkeypatch.setattr(fx, "impulse", lambda name: room)
+    return room
+
+
+def lasts(room):
+    """The seconds in which a tail falls 60 dB, from how it falls between 5 and 25."""
+    left = 10 * np.log10(np.cumsum((room**2).sum(0)[::-1])[::-1] / (room**2).sum() + 1e-12)
+    a, b = np.searchsorted(-left, [5, 25])
+    return 60 * (b - a) / RATE / 20
+
+
+@pytest.mark.parametrize("by", [1.5, 3.0])
+def test_a_room_lasts_as_many_times_longer_as_asked(church, by):
+    longer = fx._longer("church", by)
+    assert lasts(longer) == pytest.approx(by * 1.5, rel=0.1)
+    assert (longer**2).sum(1).mean() == pytest.approx(1, abs=0.01)
+    early = slice(0, round(fx.EARLY / 4 * RATE))  # what the walls say at first is the recording
+    said = [np.corrcoef(a[early], b[early])[0, 1] for a, b in zip(longer, church, strict=True)]
+    assert min(said) > 0.99
+    assert abs(np.corrcoef(*longer[:, RATE:])[0, 1]) < 0.1  # as wide as it was
+
+
+def test_a_longer_space_can_be_put_on_a_part(church):
+    dry = tone(440, seconds=0.5)
+    dry = np.pad(dry, ((0, 0), (0, 3 * RATE)))
+    plain, longer = (fx.space("church", 0, decay=by)(dry, SONG) for by in (1.0, 3.0))
+    late = slice(2 * RATE, 3 * RATE)
+    assert np.std(longer[:, late]) > 5 * np.std(plain[:, late])

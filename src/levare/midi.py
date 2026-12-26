@@ -16,7 +16,7 @@ import mido
 from levare import taste
 from levare.drums import GM, KITS, kit
 from levare.errors import LevareError
-from levare.score import Note, Song, Track
+from levare.score import MOST, REACH, USUAL, Note, Song, Track
 
 TICKS = 480  # in a beat
 DRUMS = 9  # the channel that plays a kit, whatever its program
@@ -93,6 +93,8 @@ def _parts(lane: mido.MidiTrack, ticks: float) -> Iterator[tuple[str, Track]]:
     """A part for each channel that plays in a track."""
     parts: dict[int, Track] = defaultdict(lambda: Track("", None))
     programs: dict[int, int] = {}
+    asked: dict[int, dict[int, int]] = defaultdict(dict)  # the last of each control of REACH
+    wide: dict[int, int] = defaultdict(lambda: USUAL)
     on: dict[tuple[int, int], list[tuple[float, int]]] = defaultdict(list)
     now, said = 0.0, " ".join(lane.name.replace("\0", " ").split())
 
@@ -111,8 +113,14 @@ def _parts(lane: mido.MidiTrack, ticks: float) -> Iterator[tuple[str, Track]]:
             programs.setdefault(message.channel, message.program)
         elif message.type == "control_change" and message.control in KEPT:
             parts[message.channel].controls.append((now, message.control, message.value))
+        elif message.type == "control_change" and message.control in REACH:
+            reach = asked[message.channel]
+            reach[message.control] = message.value
+            if message.control == REACH[2] and reach.get(REACH[0]) == reach.get(REACH[1]) == 0:
+                wide[message.channel] = message.value
         elif message.type == "pitchwheel":
-            parts[message.channel].bends.append((now, message.pitch / 8192 * 2))
+            far = message.pitch / 8192 * wide[message.channel]
+            parts[message.channel].bends.append((now, min(max(far, -MOST), MOST)))
     for channel, pitch in [key for key, begun in on.items() for _ in begun]:
         off(channel, pitch)
     playing = [channel for channel, track in parts.items() if track.notes]
@@ -189,6 +197,8 @@ def whole(song: Song) -> bytes:
         pieces = kit(track)
         channel = DRUMS if pieces else channels[number % len(channels)]
         events: list[tuple[float, Any]] = [(0, mido.MetaMessage("track_name", name=part))]
+        if track.wide != USUAL:  # who opens the file has to turn the wheel as far
+            events += [(0, message.copy(channel=channel)) for message in track.reach]
         for second, message in song.events(track):
             if pieces and message.type in ("note_on", "note_off"):
                 message = message.copy(note=GM.get(pieces.get(message.note, ""), message.note))
