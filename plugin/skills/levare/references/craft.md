@@ -23,7 +23,7 @@
 
 ## Playing
 - No random jitter: listeners rate it no better than the grid, often worse (R). Feel is steady: a snare 10 to 20 ms late is laid back, a part 5 to 10 ms late sits behind.
-- Swing falls as tempo rises: about 3:1 in a slow jazz, 2:1 around 120 to 150, near 1:1 over 250 (R). `swing=2.0`; for hip hop sixteenths `grid=0.5, swing=1.15 to 1.35`.
+- Swing falls as tempo rises: about 3:1 in a slow jazz, 2:1 around 120 to 150, near 1:1 over 250 (R). `swing=2.0`; for hip hop sixteenths `grid=0.5, swing=1.15 to 1.35`, and up to 2 where it has to sound drunk. `levare hear` measures the one of a record.
 - Ghost notes 25 to 45, body 70 to 95, accents 100 to 118. Hats alternate strong and weak.
 - Chords in blocks on the one are an exercise, not a part. `accompany(piano, beat, CHORDS, busy=3, broken=8)` plays them as a pianist did, and `busy` and `broken` are what changes from verse to chorus.
 - A guitar is not a piano: its chords have holes and doublings that nobody guesses. `pick(guitar, beat, CHORDS, "folk")` has a guitarist play them, `shapes(CHORDS)` gives the grips for a strum of your own. Strum in 10 to 30 ms, down on the beat and up off it. A last chord may take 60.
@@ -54,7 +54,7 @@
 
 - `levare run` ends with a table, `heard`: the digit of each part in each section, as it came out, and its fader. Read it as you would listen: who is in front, who is lost, who never lets the lead through.
 - Few things in front. When five parts ask for an 8 nobody gets it, and the run says by how much. Take a part out of that section before you turn it down.
-- `clear` counts what covers the lead, and no more: listeners have not found what it finds. Low where the lead has its 9, look at the register or the rhythm, and not at the level. Two hands of one piano share their octave by nature: leave it.
+- `clear` counts what covers the lead, and no more, as a tune that is written down again from the mix: it says nothing of a lead of one note, of a chord or of a record: listeners have not found what it finds. Low where the lead has its 9, look at the register or the rhythm, and not at the level. Two hands of one piano share their octave by nature: leave it.
 - With `level` in place of `heard`, by hand: lead -4, bass -7, kick and snare -10, chords -13, pads -14, hats -19.
 - Low cut everything but kick and bass. Cut before you boost; boosts under 4 dB.
 - Two or three spaces for the whole piece, not one for each part. Pre-delay 5 to 10 ms small, 25 to 60 large. Low cut the reverb at 200.
@@ -92,6 +92,7 @@ What a listener chose, of two that they liked, for "old school, boom bap, heavy"
 | Boom bap | 86 to 96 | the drums are the piece: one break, played once and looped, a kick and a snare that crack at 9, `sampler` on their bus. Two dark bars that hardly change, under `vinyl`, and a fat bass at 7 |
 | Hard rap of the west coast, 1990 to 1993 | 93 to 103 | the same, heavier: a bass riff that falls on the flat five or the flat second, horns that shout on that note, a `scratch` in the hooks. See below |
 | G-funk | 88 to 98 | a sine that whistles high with `glide`, a round synth bass, ninth chords on a Rhodes, clap over the snare |
+| Trap, slow | 60 to 75, or twice that | a loop of two bars, one with hardly anything low and one where all of it drops; a sub on the root for beats, a kick that falls on it from 150 Hz to 40 (`bend`), hats in sixteenths of all strengths, a dark chord that does not move, with no third |
 | House | 118 to 128 | four on the floor, off-beat hat, strong duck, `sweep` into the drop |
 | Techno | 128 to 142 | few notes, long `sweep`s, `echo` |
 | Hard techno | 150 to 170 | the kick is the piece: a synth kick through `saturate` on a bus with its rumble, that lets go before the next one; a hat off the beat, one shout of three or four notes, a flat second |
