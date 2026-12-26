@@ -238,7 +238,7 @@ def test_what_an_audition_learns_does_not_depend_on_who_asked_first(tmp_path, mo
 
     def learn(instrument):
         asked.append(instrument)
-        return {"octave": 12 - instrument.transpose, "attack": 0, "still": []}
+        return {"octave": 12 - instrument.transpose, "attack": 0, "still": [], "hand": []}
 
     monkeypatch.setattr(audition, "learn", learn)
     flute = engine.Sfz("flute.sfz")
@@ -262,19 +262,21 @@ def test_what_is_held_is_told_from_what_dies_away(monkeypatch):
 
 
 def test_a_drum_is_not_out_of_tune_and_a_flute_is(monkeypatch):
-    known = {"attack": 1, "octave": 0, "keys": [40, 50, 60, 70], "loud": [[]] * 4}
+    known = {"attack": 1, "octave": 0, "keys": [40, 50, 60, 70]}
+    known |= {"loud": [(-30, -20, -10)] * 4, "hand": [(40, -9.0), (80, -4.0), (115, 0.0)]}
     known |= {"lasts": [10.0, 5.0, 2.0, 10.0], "still": [False, True, False, False]}
     for cents, said, unsaid in (
         ([-53, 761, -1189, -1840], "go by their names", "OUT OF TUNE"),
         (
             [2, 41, -1, 1200],
-            "+41 cents       []  recorded for 5.0 s  <-- OUT OF TUNE",
+            "+41 cents       (-39.0, -24.0, -10.0)  recorded for 5.0 s  <-- OUT OF TUNE",
             "names",
         ),
     ):
         monkeypatch.setattr(audition, "facts", lambda _, cents=cents: known | {"cents": cents})
         told = audition.report(SimpleNamespace(path=Path("any.sfz")))
         assert said in told
+        assert "Recorded at uneven strengths" in told
         assert unsaid not in told
 
 

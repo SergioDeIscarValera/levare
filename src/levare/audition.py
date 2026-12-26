@@ -10,6 +10,9 @@ from levare.engine import RATE, Instrument, Sfz, facts, render, unending
 from levare.loudness import loudness
 from levare.score import NAMES, Song
 from levare.sfz import inspect
+from levare.touch import Hand, given, lacks, strengths
+
+type Table = Any
 
 STRENGTHS = (40, 80, 115)
 DOWN = 10.0  # seconds that a key is held to know how long it sounds
@@ -102,6 +105,41 @@ def holds(instrument: Instrument, keys: list[int]) -> dict[str, list[Any]]:
     return {"lasts": lasts, "still": still}
 
 
+def hand(instrument: Instrument, keys: list[int]) -> Hand:
+    """What the instrument lacks at each strength for a stronger hand to be louder as it should."""
+    # A synth answers as somebody designed it, and one key alone does not speak for the others.
+    if not isinstance(instrument, Sfz) or len(keys) < 2:
+        return []
+    strong = strengths(instrument.path)
+    return lacks(strong, np.stack(_struck(instrument, dict.fromkeys(keys, strong))))
+
+
+def pieces(kit: Sfz, keys: list[int]) -> dict[str, Hand]:
+    """The same for each of some pieces of a kit: they have layers of their own."""
+    asked = {key: strengths(kit.path, key=key) for key in keys}
+    # No stroke is like another, so each is heard three times.
+    loud = zip(asked, _struck(kit, asked, 3), strict=True)
+    return {str(key): lacks(asked[key], row[None]) for key, row in loud}
+
+
+def _struck(instrument: Sfz, asked: dict[int, list[int]], times: int = 1) -> list[Table]:
+    """How loud each key is at each of the strengths that are asked of it."""
+    song, each = Song("hand", 60), 2.0
+    for key, strong in asked.items():
+        track = song.track(str(key), instrument)
+        # From soft to loud, so that what still rings is under what is struck.
+        for index, strength in enumerate(np.repeat(strong, times).tolist()):
+            track.note(index * each, key, each / 2, strength)
+    takes, size, out = render(song, say=lambda _: None, raw=True), round(each * RATE), []
+    for key, strong in asked.items():
+        audio = takes[str(key)]
+        audio /= np.abs(audio).max()  # some are recorded so low that a meter takes them for silence
+        starts = range(0, len(strong) * times * size, size)
+        loud = [loudness(audio[:, at : at + round(0.7 * size)]) for at in starts]
+        out.append(np.reshape(loud, (len(strong), times)).mean(1))
+    return out
+
+
 def octave_off(cents: list[float | None]) -> int:
     """Semitones to add so that what is written is what sounds. Only when nearly every key tells
     the same: the extremes of a real instrument mislead, and a drum has no octave at all."""
@@ -140,6 +178,9 @@ def report(instrument: Instrument) -> str:
     found = facts(instrument)
     said = f"{instrument.path.name}: attack {found['attack']} ms, octave moved by {found['octave']}"
     lines = [said + f" (both made up for); LUFS at {STRENGTHS}"]
+    more = given(found["hand"], np.array(STRENGTHS))
+    if found["hand"]:
+        lines.append("  Recorded at uneven strengths: each note is given what it lacked.")
     # An instrument that is out of tune is so in one key or by the same in all. One that is struck
     # has overtones that belong to no note, and every key tells another thing.
     clear = [cents for cents in found["cents"] if cents is not None]
@@ -154,6 +195,7 @@ def report(instrument: Instrument) -> str:
         wrong = cents is not None and abs(cents) > 25 and not struck
         flag = "  <-- OUT OF TUNE" if wrong else ""
         name = f"{NAMES[key % 12]}{key // 12 - 1} ({key})"
+        loud = tuple(round(float(level), 1) for level in np.array(loud) + more)
         lines.append(f"  key {name:10} {off:15} {loud}  {_lasts(lasts, still, round_)}{flag}")
     if struck:
         lines.append("  Each key tells another pitch, as what is struck does: go by their names.")
