@@ -3,7 +3,7 @@
 import numpy as np
 import scipy
 
-from levare.dsp import Audio, cut, near, shared, shelf
+from levare.dsp import Audio, cut, near, shelf
 from levare.engine import RATE
 from levare.tape import wound
 
@@ -27,16 +27,14 @@ def energies(audio: Audio) -> Audio:
     audio = wound(audio)
     out = np.zeros(-(-audio.shape[1] // STEP))
 
-    def work(at: int) -> None:
+    for at in range(0, audio.shape[1], ROUND):
         # A tenth of a second before it is all that the filter remembers, to -300 dB.
         end = min(at + ROUND, len(out) * STEP)
         if not near(audio, at - STEP, end):
-            return
+            continue
         heard = scipy.signal.sosfilt(WEIGHTING, cut(audio, at - STEP, end))[:, STEP:]
         steps = heard.reshape(len(audio), -1, STEP)
         out[at // STEP :][: steps.shape[1]] = np.einsum("cst,cst->s", steps, steps)
-
-    shared(work, range(0, audio.shape[1], ROUND))
     return out / STEP
 
 

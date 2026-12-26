@@ -5,7 +5,6 @@ calmest stretch whose end sounds like its beginning, with one melted into the ot
 import hashlib
 import os
 import re
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -13,7 +12,7 @@ import numpy as np
 import scipy
 import soundfile
 
-from levare.dsp import HANDS
+from levare.aside import aside
 from levare.sfz import SAMPLE, placed
 
 type Table = Any
@@ -142,16 +141,15 @@ def endless(path: Path, folder: Path) -> Path | None:
     if any(OWN.search(line) for line in lines):
         none.touch()
         return None
-    with ThreadPoolExecutor(HANDS) as pool:
-        files = [place for place in dict.fromkeys(places) if place.is_file()]
-        ways = dict(zip(files, pool.map(lambda file: _kept(file, folder), files), strict=True))
+    files = [str(place) for place in dict.fromkeys(places) if place.is_file()]
+    ways = dict(aside(lambda file: _kept(Path(file), folder), files))
     # In a piano some soft string looks calm: it is not held for that.
     if sum(map(bool, ways.values())) <= len(ways) / 2:
         none.touch()
         return None
 
     def put(said: re.Match[str]) -> str:
-        return f"sample={ways.get(Path(said[1].strip())) or said[1].strip()}"
+        return f"sample={ways.get(str(Path(said[1].strip()))) or said[1].strip()}"
 
     text = [SAMPLE.sub(put, line) for line in lines]
     fresh = made.with_suffix(f".{os.getpid()}")

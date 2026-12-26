@@ -9,7 +9,8 @@ import numpy as np
 import scipy
 
 from levare.aim import BODY, CENTRES, Aim, of_genre, slope, spread
-from levare.dsp import Audio, filtered, middle, sounding, spectra
+from levare.balance import SIZE
+from levare.dsp import Audio, filtered, sounding
 from levare.engine import RATE
 from levare.files import levels, taped
 from levare.guitarist import unheld
@@ -174,18 +175,18 @@ def compare_sections(audio: Audio, song: Song) -> list[tuple[str, float]]:
     return found
 
 
-WINDOW = 4096
+WINDOW = SIZE  # samples: the one of the balance, so that one look serves both
 THIRDS = 200 * 2 ** (np.arange(0, 16) / 3)
 
 
-def presence(audio: Audio) -> Audio:
-    """The energy of a part by thirds of an octave where melodies live, window by window."""
-    starts = np.searchsorted(np.fft.rfftfreq(WINDOW, 1 / RATE), THIRDS)
-    found = []
-    for rows in spectra(middle(audio), WINDOW, around=True):
-        energy = np.abs(rows[:, starts[0] : starts[-1]] * (2 / WINDOW)) ** 2
-        found.append(np.add.reduceat(energy, starts[:-1] - starts[0], axis=1))
-    return np.concatenate(found).T
+EDGES = np.searchsorted(np.fft.rfftfreq(WINDOW, 1 / RATE), THIRDS)
+
+
+def presence(rows: Audio) -> Audio:
+    """The energy of a part by thirds of an octave where melodies live, from the spectra of its
+    windows. (windows, thirds)"""
+    energy = np.abs(rows[:, EDGES[0] : EDGES[-1]] * (2 / WINDOW)) ** 2
+    return np.add.reduceat(energy, EDGES[:-1] - EDGES[0], axis=1)
 
 
 def masking(parts: dict[str, Audio], lead: str) -> list[tuple[str, float]]:

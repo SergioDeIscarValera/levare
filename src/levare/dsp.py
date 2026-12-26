@@ -7,10 +7,7 @@ a filter in double. It may be an array or a tape: both are read by slices, and n
 of it at once.
 """
 
-import os
-from collections import deque
-from collections.abc import Callable, Iterable, Iterator
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable, Iterator
 from functools import lru_cache
 from typing import Any
 
@@ -21,21 +18,11 @@ from numpy.typing import NDArray
 from levare.engine import RATE
 from levare.tape import BLOCK, Block, Flow, Tape, Window, flowing, poured, sounds, wound
 
-HANDS = min(6, os.cpu_count() or 1)  # threads for one thing
 QUIET = 1e-9  # what is left in a filter when it is as good as silent: -180 dBFS
 HOP = 16  # samples that a resampler draws at once
 REACH = 10  # samples on each side that it looks at
 
 type Audio = NDArray[Any]  # (channels, samples), or the samples of one channel
-
-
-# For work that starts no other: whoever waits for it never holds up what it waits for.
-_hands = ThreadPoolExecutor(HANDS)
-
-
-def shared(work: Callable[[int], None], places: Iterable[int]) -> None:
-    """Does the work at each place, among HANDS threads: numpy and scipy let go while they add."""
-    deque(_hands.map(work, places), maxlen=0)
 
 
 def silence(like: Audio) -> Audio:
@@ -269,16 +256,14 @@ def bent(audio: Audio, curve: Callable[[Audio], Audio]) -> Audio:
     out = silence(audio)
     size = BLOCK // 2
 
-    def work(at: int) -> None:
+    for at in range(0, audio.shape[1], size):
         if not near(audio, at - 2 * HOP, at + size + 2 * HOP):
-            return
+            continue
         for i, wave in enumerate(audio):
             hot = curve(drawn(wave, at - 2 * HOP, size + 4 * HOP, 2).reshape(-1))
             hot = hot[4 * HOP - 2 * REACH :]
             runs = _runs(hot, 2 * HOP + 4 * REACH, 2 * HOP)[: size // HOP]
             out[i, at : at + size] = (runs @ _halving()).reshape(-1)[: audio.shape[1] - at]
-
-    shared(work, range(0, audio.shape[1], size))
     return out
 
 
@@ -306,15 +291,13 @@ def peaks_between(audio: Audio) -> Audio:
     size, half = audio.shape[1], HOP // 2
     out = np.zeros(-(-size // half), np.float32)
 
-    def work(at: int) -> None:
+    for at in range(0, size, BLOCK):
         if not near(audio, at - REACH, at + BLOCK + REACH):
-            return
+            continue
         place = out[at // half : (at + BLOCK) // half]
         for wave in audio:
             fine = np.abs(drawn(wave, at, BLOCK, 4)).reshape(-1, 4 * half)
             np.maximum(place, fine.T.copy().max(0)[: len(place)], out=place)
-
-    shared(work, range(0, size, BLOCK))
     return out
 
 

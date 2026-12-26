@@ -21,11 +21,6 @@ import numpy as np
 
 from levare import engine
 
-# Every thread of a program has a heap of its own, and gives back what it had only when it wants to.
-# What is worked on here are blocks that come and go, so a few heaps are enough for all of them.
-with suppress(OSError, AttributeError, TypeError):
-    ctypes.CDLL(None).mallopt(-8, 2)  # M_ARENA_MAX
-
 BLOCK = 1 << 15  # samples: of a size that the processor keeps at hand
 BYTES = 4  # in a sample
 
@@ -33,7 +28,15 @@ type Array = np.ndarray[Any, np.dtype[Any]]
 type Block = tuple[slice, Array | None]
 
 
-class _File:
+def keep_the_room() -> None:
+    """For a process that will soon be gone: what it lets go of serves it again, and does not go to
+    the system and come back clean each time. What is worked on here are blocks that come and go."""
+    with suppress(OSError, AttributeError, TypeError):
+        for what, size in ((-3, 1 << 25), (-1, 1 << 30)):  # M_MMAP_THRESHOLD, M_TRIM_THRESHOLD
+            ctypes.CDLL(None).mallopt(what, size)
+
+
+class File:
     """It is closed when nobody has a window on it any more."""
 
     def __init__(self, number: int) -> None:
@@ -44,18 +47,17 @@ class _File:
 
 
 class Tape:
-    """(channels, samples) in single precision, or the samples of one channel."""
+    """(channels, samples) or the samples of one channel, in single precision or as told."""
 
-    dtype = np.dtype(np.float32)
-
-    def __init__(self, shape: tuple[int, ...]) -> None:
+    def __init__(self, shape: tuple[int, ...], dtype: Any = np.float32) -> None:
+        self.dtype = np.dtype(dtype)
         engine.CACHE.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryFile(dir=engine.CACHE) as file:
             self._wind(shape, os.dup(file.fileno()))
-        os.truncate(self._file.number, len(self._heard) * self._apart * BYTES)
+        os.truncate(self._file.number, len(self._heard) * self._apart * self.dtype.itemsize)
 
     def _wind(self, shape: tuple[int, ...], file: int) -> None:
-        self.shape, self._file = shape, _File(file)
+        self.shape, self._file = shape, File(file)
         # Where this window begins: its first row and its first sample.
         self._row, self._start, self._apart = 0, 0, shape[-1]
         self._heard = np.zeros((shape[0] if len(shape) == 2 else 1, -(-shape[-1] // BLOCK)), bool)
@@ -114,7 +116,8 @@ class Tape:
     def _read(self, rows: range, start: int, out: Array) -> None:
         for row, place in zip(rows, out, strict=True):
             if self._speaks(row, start, start + len(place)):
-                os.preadv(self._file.number, [place.data], (row * self._apart + start) * BYTES)
+                begin = (row * self._apart + start) * self.dtype.itemsize
+                os.preadv(self._file.number, [place.data], begin)
             else:
                 place[:] = 0
 
@@ -124,7 +127,7 @@ class Tape:
         rows, start, stop = self._place(key)
         one = isinstance(rows, int)
         every = range(rows, rows + 1) if isinstance(rows, int) else rows
-        out: Array = np.empty((len(every), stop - start), np.float32)
+        out: Array = np.empty((len(every), stop - start), self.dtype)
         self._read(every, start, out)
         return out[0] if one else out
 
@@ -132,13 +135,13 @@ class Tape:
         rows, start, stop = self._place(key)
         every = range(rows, rows + 1) if isinstance(rows, int) else rows
         # A row that is not in one piece cannot be handed over as it is.
-        full = np.broadcast_to(np.asarray(value, np.float32), (len(every), stop - start))
+        full = np.broadcast_to(np.asarray(value, self.dtype), (len(every), stop - start))
         for row, wave in zip(every, np.ascontiguousarray(full), strict=True):
             for block in range(start // BLOCK, -(-stop // BLOCK)):
                 begin = max(start, block * BLOCK)
                 some = wave[begin - start : (block + 1) * BLOCK - start]
                 if self._heard[row, block] or some.any():
-                    place = (row * self._apart + begin) * BYTES
+                    place = (row * self._apart + begin) * self.dtype.itemsize
                     os.pwrite(self._file.number, some.data, place)
                     self._heard[row, block] = True
 
@@ -152,6 +155,7 @@ class Take(Tape):
     silence after its end: nothing is copied."""
 
     def __init__(self, path: Path, skip: int, size: int) -> None:
+        self.dtype = np.dtype(np.float32)
         self._wind((2, size), os.open(path, os.O_RDONLY))
         begin, end = _data(self._file.number)
         self._begin, self._frames = begin + skip * 2 * BYTES, (end - begin) // (2 * BYTES) - skip

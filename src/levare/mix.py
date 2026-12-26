@@ -1,8 +1,6 @@
 """The desk: levels in LU, sends, buses, ducking and a master that lands on its loudness."""
 
-from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -12,8 +10,9 @@ import scipy
 
 from levare import aim
 from levare.aim import BASS, BODY, CENTRES, EMPTY, Aim, bands, spread
+from levare.aside import aside
 from levare.balance import Balance, Wish, balanced, excites, looks
-from levare.dsp import HANDS, Audio, bent, convolved, each, halves, sounding, tops
+from levare.dsp import Audio, bent, convolved, each, halves, sounding, tops
 from levare.dynamics import compressor, held, limiter
 from levare.engine import RATE
 from levare.fx import Effect, db, low_cut, run
@@ -22,10 +21,11 @@ from levare.score import Song
 from levare.tape import Tape, between, flowing, whole, wound
 
 REFERENCE = -20.0  # LUFS a channel at level 0 plays at, before the master
+BUS = "bus "  # before its name, that may be the one of a return
 NEAR, ROUNDS = 0.5, 3  # LU that a section may be off its arc, and how many times it is put right
 
 type Curve = Callable[[slice], Audio]  # the gain over some of the samples
-type Taker = Callable[[str, Audio], object]
+type Taker = Callable[[str, Audio], Any]
 type Move = float | tuple[float, float]  # one value, or from one to another
 
 
@@ -200,10 +200,12 @@ class _Strip:
         return audio
 
 
-def _add(total: Audio, audio: Audio, level: float = 1.0) -> None:
+def _add(audio: Audio, *places: tuple[Audio, float]) -> None:
+    """The audio over what there is in some places, at a level in each, in one pass."""
     for here, some in flowing(audio):
         if some is not None:
-            total[:, here] += some * np.float32(level)
+            for place, level in places:
+                place[:, here] += some * np.float32(level)
 
 
 def _matched(audio: Audio, to: Aim, amount: float) -> Audio:
@@ -330,31 +332,16 @@ class Mixed:
     master: Audio
     stems: dict[str, Audio]  # as they sit in the mix, effects in and master out
     returns: dict[str, Audio]
+    taken: dict[str, Any]  # or what the taker made of each: a return is `return-` and its name
     balance: Balance | None = None  # what the faders came to, when they were asked for
-
-
-def _in_turn[Made](
-    pool: ThreadPoolExecutor, work: Callable[[str], Made], names: Iterable[str]
-) -> Iterator[tuple[str, Made]]:
-    """What the work makes of each name, in order. Two may wait for a slow one, and no more: each
-    takes its room."""
-    going: deque[tuple[str, Future[Made]]] = deque()
-    for name in names:
-        going.append((name, pool.submit(work, name)))
-        if len(going) == HANDS + 2:
-            first, made = going.popleft()
-            yield first, made.result()
-    while going:
-        first, made = going.popleft()
-        yield first, made.result()
 
 
 def mixdown(
     song: Song, desk: Desk, takes: Mapping[str, Audio], taker: Taker | None = None
 ) -> Mixed:
-    """Every channel through its effects to the master. With a `taker`, each stem and each return
-    is handed to it when it is done and let go, at its whole length: 20 parts of some minutes do
-    not have to be in memory together."""
+    """Every channel through its effects to the master. What was rendered is mixed on tapes, some
+    parts at once, each in a process of its own. With a `taker`, each stem and each return goes
+    to it there, at its whole length and to be heard once, and what it makes of it is in `taken`."""
     if set(desk.channels) != set(takes):
         raise ValueError(f"tracks and channels differ: {set(desk.channels) ^ set(takes)}")
     if wrong := desk.wrong(song):
@@ -368,33 +355,47 @@ def mixdown(
     scenes = [_scenes([desk.scenes.get(n, 0.0) for n in names], song)] if desk.scenes else []
     waits = bool(wishes or desk.arc)  # its faders come from what all of them sound like
     push: dict[str, Curve] = {}
-    done: dict[str, _Strip] = {}
-    kept: dict[str, Audio] = {}
+    ready: dict[str, _Strip] = {}
 
-    def strip(name: str) -> _Strip:
+    def each_of[Made](
+        work: Callable[[str], Made], names: Iterable[str]
+    ) -> Iterator[tuple[str, Made]]:
+        # An array would have to travel from one process to another, and a tape does not.
+        return aside(work, names) if taped else ((name, work(name)) for name in names)
+
+    def played(name: str) -> tuple[Audio, float]:
+        """The part after its effects, and how loud it came out of them."""
         channel = desk.channels[name]
         audio = wound(_panned(run(take(name), channel.fx, song), channel.pan))
-        heard = loudness(audio)
-        if not np.isfinite(heard):
+        loud = loudness(audio)
+        if not np.isfinite(loud):
             raise ValueError(f"channel {name} came out of its effects silent")
+        return audio, loud
+
+    def strip(name: str, audio: Audio, loud: float) -> _Strip:
+        channel = desk.channels[name]
         if wishes:  # its level and what moves it come later, over what is solved
-            return _Strip(audio, [(db(REFERENCE - heard), scenes)])
-        rides = [_curve(channel.ride, song)] if channel.ride else []
-        return _Strip(audio, [(db(REFERENCE + channel.level - heard), [*scenes, *rides])])
-
-    def give(name: str, audio: Audio) -> Audio:
-        audio = wound(audio)
-        if taker:
-            taker(name, audio)
+            faders = [(db(REFERENCE - loud), scenes)]
         else:
-            kept[name] = audio
-        return audio
-
-    def finish(name: str) -> _Strip:
-        part = done.pop(name) if name in done else strip(name)
+            rides = [_curve(channel.ride, song)] if channel.ride else []
+            faders = [(db(REFERENCE + channel.level - loud), [*scenes, *rides])]
         if name in push:
-            part.faders.append((1, [push[name]]))
-        return part
+            faders.append((1, [push[name]]))
+        return _Strip(audio, faders)
+
+    def handed(name: str, sound: Audio) -> Any:
+        return taker(name, sound) if taker else wound(sound)
+
+    def plain(name: str) -> tuple[Any, float, Any]:
+        """All of it: the part before its faders, how loud it is there, and what is made of it."""
+        if name in ready:
+            return None, 0.0, handed(name, ready[name].sound())
+        audio, loud = played(name)
+        return audio, loud, handed(name, strip(name, audio, loud).sound())
+
+    def stirred(name: str) -> tuple[Audio, float, Audio]:
+        audio, loud = (ready[name].audio, 0.0) if name in ready else played(name)
+        return audio, loud, excites((ready.get(name) or strip(name, audio, loud)).sound())
 
     def room() -> Any:
         return Tape((2, size)) if taped else np.zeros((2, size), np.float32)
@@ -403,53 +404,61 @@ def mixdown(
     groups = {c.bus: room() for c in desk.channels.values()}
     total = groups.pop("", None)
     total = room() if total is None else total
+    taken: dict[str, Any] = {}
 
-    def wet(name: str) -> Audio:
+    def wet(name: str) -> tuple[Audio, float, Any]:
         # A return is as loud as what was sent to it, so that a send reads in dB for any space.
         dry = loudness(sent[name])
-        out = wound(run(sent.pop(name), desk.returns[name], song))
+        out = wound(run(sent[name], desk.returns[name], song))
         heard = loudness(out)
         level = db(dry - heard) if np.isfinite(heard) else 1.0
-        return give(f"return-{name}", _ridden(out, level))
+        return out, level, handed(f"return-{name}", _ridden(out, level))
 
-    with ThreadPoolExecutor(HANDS) as pool:
-        # The ones that push others down come first, and a push is worked out in its order.
-        keys = {duck.by for duck in desk.ducks.values()}
-        done.update(_in_turn(pool, strip, [name for name in desk.channels if name in keys]))
-        for name, duck in desk.ducks.items():
-            push[name] = _ducking(done[duck.by].sound(), duck)
-            if name in done:
-                done[name].faders.append((1, [push.pop(name)]))
-        order = sorted(desk.channels, key=lambda name: name not in keys)
-        balance = None
-        if waits:
-            waiting = dict(_in_turn(pool, finish, order))
-            stirs = dict(_in_turn(pool, lambda name: excites(waiting[name].sound()), order))
-            found = balance = balanced(song, stirs, wishes) if wishes else None
-            arc = [_scenes(arched(song, stirs, desk.arc, found), song)] if desk.arc else []
+    def last(name: str) -> tuple[Audio, float, Any]:
+        """A return or a bus: none of them waits for another."""
+        if name in desk.returns:
+            return wet(name)
+        bus = desk.buses[name.removeprefix(BUS)]
+        return wound(run(groups[name.removeprefix(BUS)], bus.fx, song)), db(bus.gain), None
 
-            def placed(name: str) -> Audio:
-                part, rides = waiting.pop(name), [*arc]
-                if found:
-                    rides.append(_steps(found.rides[name], song))
-                    if desk.channels[name].ride:
-                        rides.append(_curve(desk.channels[name].ride, song))
-                part.faders.append((db(found.levels[name]) if found else 1, rides))
-                return give(name, part.sound())
-
-            parts = _in_turn(pool, placed, order)
-        else:
-            parts = _in_turn(pool, lambda name: give(name, finish(name).sound()), order)
-        for name, audio in parts:
-            channel = desk.channels[name]
-            _add(groups[channel.bus] if channel.bus else total, audio)
-            for where, level in channel.sends.items():
-                _add(sent[where], audio, db(level))
-        for _, audio in _in_turn(pool, wet, desk.returns):
-            _add(total, audio)
-    del audio
-    for bus in sorted(groups):
-        _add(total, run(groups.pop(bus), desk.buses[bus].fx, song), db(desk.buses[bus].gain))
+    # The ones that push others down come first, and a push is worked out in its order.
+    keys = {duck.by for duck in desk.ducks.values()}
+    for name, some in each_of(played, [name for name in desk.channels if name in keys]):
+        ready[name] = strip(name, *some)
+    for name, duck in desk.ducks.items():
+        push[name] = _ducking(ready[duck.by].sound(), duck)
+        if name in ready:
+            ready[name].faders.append((1, [push[name]]))
+    order = sorted(desk.channels, key=lambda name: name not in keys)
+    balance = None
+    if waits:
+        stirs = {}
+        for name, (audio, loud, stirs[name]) in each_of(stirred, order):
+            if name not in ready:
+                ready[name] = strip(name, audio, loud)
+        balance = balanced(song, stirs, wishes) if wishes else None
+        arc = [_scenes(arched(song, stirs, desk.arc, balance), song)] if desk.arc else []
+        for name, part in ready.items():
+            rides = [*arc]
+            if balance:
+                rides.append(_steps(balance.rides[name], song))
+                if desk.channels[name].ride:
+                    rides.append(_curve(desk.channels[name].ride, song))
+            part.faders.append((db(balance.levels[name]) if balance else 1, rides))
+    for name, (audio, loud, taken[name]) in each_of(plain, order):
+        channel = desk.channels[name]
+        part = ready.pop(name) if name in ready else strip(name, audio, loud)
+        places = [(groups[channel.bus] if channel.bus else total, 1.0)]
+        _add(part.sound(), *places, *((sent[to], db(level)) for to, level in channel.sends.items()))
+    del audio, part
+    for name, (audio, level, made) in each_of(
+        last, [*desk.returns, *(BUS + n for n in sorted(groups))]
+    ):
+        _add(audio, (total, level))
+        if name in desk.returns:
+            taken[f"return-{name}"] = made
+    sent.clear()
+    groups.clear()
     made = master(total, desk.master, song)
     for _ in range(ROUNDS if desk.arc else 0):
         # What the master holds down in the loud sections is asked for again.
@@ -459,12 +468,13 @@ def mixdown(
         total = wound(_ridden(total, 1, _scenes(miss, song)))
         made = master(total, desk.master, song)
     end = _last_sound(made)
-    kept = {name: whole(between(audio, 0, end)) for name, audio in kept.items()}
-    stems = {name: kept[name] for name in desk.channels if name in kept}
-    returns = {n: kept[f"return-{n}"] for n in desk.returns if f"return-{n}" in kept}
     made = between(made, 0, end)
-    # Who takes the stems one by one does not want all of the master at once either.
-    return Mixed(made if taker else whole(made), stems, returns, balance)
+    if taker:  # who takes the parts one by one does not want all of the master at once either
+        return Mixed(made, {}, {}, taken, balance)
+    kept = {name: whole(between(audio, 0, end)) for name, audio in taken.items()}
+    stems = {name: kept[name] for name in desk.channels}
+    returns = {name: kept[f"return-{name}"] for name in desk.returns}
+    return Mixed(whole(made), stems, returns, {}, balance)
 
 
 def _last_sound(audio: Audio, floor: float = -66.0, rest: float = 0.4) -> int:

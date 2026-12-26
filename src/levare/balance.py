@@ -66,13 +66,18 @@ def _weight() -> Table:
 
 def excites(audio: Audio) -> Table:
     """What a part stirs in each band of the ear, look by look. (bands, looks)"""
-    rows = [
-        np.add.reduceat(np.abs(some) ** 2 * _weight(), CUTS[:-1], axis=-1)[..., : len(SPREADS)].sum(
-            0
-        )
-        for some in spectra(audio, SIZE, around=True)
-    ]
-    return (SPREADS @ np.concatenate(rows).T).astype(np.float32)
+    return spread([banded(rows) for rows in spectra(audio, SIZE, around=True)])
+
+
+def banded(rows: Audio) -> Table:
+    """The energy that gets to the ear in each of its bands, from the spectra of some looks."""
+    energy = np.abs(rows) ** 2 * _weight()
+    return np.add.reduceat(energy, CUTS[:-1], axis=-1)[..., : len(SPREADS)].sum(0)
+
+
+def spread(looks: list[Table]) -> Table:
+    """And what each band stirs in its neighbours."""
+    return (SPREADS @ np.concatenate(looks).T).astype(np.float32)
 
 
 def shares(parts: Table, gains: Table | None = None) -> tuple[Table, Table]:

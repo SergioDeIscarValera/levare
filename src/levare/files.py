@@ -55,7 +55,7 @@ def taped(path: Path) -> Any:
     return out
 
 
-def save(path: Path, audio: Audio, subtype: str) -> None:
+def save(path: Path, audio: Audio, subtype: str = "PCM_16") -> None:
     """The audio in a file, a block at a time."""
     with soundfile.SoundFile(path, "w", RATE, len(audio), subtype) as file:
         for at in range(0, audio.shape[1], BLOCK):
