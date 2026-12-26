@@ -6,7 +6,7 @@ is worked out once every HOP samples: a sixth of a millisecond, faster than any 
 """
 
 import numpy as np
-from scipy import ndimage, signal
+import scipy
 
 from levare.dsp import Audio, cut, peaks_between, tops, turned
 from levare.tape import wound
@@ -29,7 +29,7 @@ def compressor(
     level = tops(audio, HOP).max(0).astype(np.float64)
     level = np.exp(held(np.log(level + 1e-9), 6000 / (steps * release)))
     keep = np.exp(-4000 / (steps * attack))
-    level = signal.lfilter([1 - keep], [1, -keep], level)
+    level = scipy.signal.lfilter([1 - keep], [1, -keep], level)
     over = np.maximum(level / 10 ** (threshold / 20), 1)
     return turned(audio, over ** (1 / ratio - 1), HOP)
 
@@ -51,7 +51,7 @@ def limiter(
     reach = max(1, round(look / 1000 * rate / HOP))
     # The widest need inside the window, averaged over a narrower one, always covers its own peak,
     # also between two hops.
-    need = ndimage.maximum_filter1d(np.maximum(need, 0), 2 * reach + 3)
+    need = scipy.ndimage.maximum_filter1d(np.maximum(need, 0), 2 * reach + 3)
     need = np.maximum(held(need, 10_000 * HOP / (release * rate)), 0)
     bell = np.hanning(2 * reach + 3)[1:-1]
     need = np.convolve(np.pad(need, reach, "edge"), bell / bell.sum(), "valid")

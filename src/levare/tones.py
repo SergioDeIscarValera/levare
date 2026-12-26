@@ -5,7 +5,7 @@ from functools import lru_cache
 from typing import Any
 
 import numpy as np
-from scipy import ndimage, signal
+import scipy
 
 from levare.dsp import Audio, cut, near
 from levare.engine import RATE
@@ -30,7 +30,7 @@ def slowed(audio: Audio) -> Audio:
         if near(audio, at - AROUND, at + BLOCK + AROUND):
             mono = cut(audio, at - AROUND, at + BLOCK + AROUND).mean(0)
             place = out[at // SLOW : (at + BLOCK) // SLOW]
-            place[:] = signal.resample_poly(mono, 1, SLOW)[AROUND // SLOW :][: len(place)]
+            place[:] = scipy.signal.resample_poly(mono, 1, SLOW)[AROUND // SLOW :][: len(place)]
     return out
 
 
@@ -54,7 +54,7 @@ def onsets(mono: Audio) -> Table:
     out = []
     for part in parts:
         mean = part.mean(1)
-        over = np.maximum(mean - ndimage.uniform_filter1d(mean, int(FRAMES)), 0)
+        over = np.maximum(mean - scipy.ndimage.uniform_filter1d(mean, int(FRAMES)), 0)
         out.append(over / (over.std() + 1e-9))
     return np.array(out)
 
@@ -124,7 +124,7 @@ def _voices(size: int, fade: float = 0.7) -> Table:
 
 def _above(spectrum: Table) -> Table:
     """What stands over the octave around it."""
-    return np.maximum(spectrum - ndimage.uniform_filter1d(spectrum, 12 * FINE, axis=1), 0)
+    return np.maximum(spectrum - scipy.ndimage.uniform_filter1d(spectrum, 12 * FINE, axis=1), 0)
 
 
 def explained(spectrum: Table, size: int, rounds: int = 40) -> Table:

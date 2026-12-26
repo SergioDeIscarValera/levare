@@ -1,7 +1,7 @@
 """How loud a thing is to a person, in LUFS: ITU-R BS.1770 and EBU R 128."""
 
 import numpy as np
-from scipy import signal
+import scipy
 
 from levare.dsp import Audio, cut, near, shared, shelf
 from levare.engine import RATE
@@ -32,7 +32,7 @@ def energies(audio: Audio) -> Audio:
         end = min(at + ROUND, len(out) * STEP)
         if not near(audio, at - STEP, end):
             return
-        heard = signal.sosfilt(WEIGHTING, cut(audio, at - STEP, end))[:, STEP:]
+        heard = scipy.signal.sosfilt(WEIGHTING, cut(audio, at - STEP, end))[:, STEP:]
         steps = heard.reshape(len(audio), -1, STEP)
         out[at // STEP :][: steps.shape[1]] = np.einsum("cst,cst->s", steps, steps)
 

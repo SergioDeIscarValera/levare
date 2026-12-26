@@ -14,10 +14,11 @@ where every wish is met or missed by the same amount.
 import itertools
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 
 import numpy as np
-from scipy import signal
+import scipy
 
 from levare.dsp import Audio, spectra
 from levare.engine import RATE
@@ -43,15 +44,9 @@ LOUDEST = 2.0  # LU: from here on it is not the fader that is wrong
 HERE = 0.08  # of its loudness: from here on a part plays in a section
 
 
-def _bands() -> tuple[Table, Table]:
-    """Where each band of the ear begins, one ERB each, and how the head and the ear weigh them."""
-    hertz = np.fft.rfftfreq(SIZE, 1 / RATE)
-    edges = (10 ** (np.arange(1, 40) / 21.4) - 1) / 0.00437
-    cuts = np.unique(np.searchsorted(hertz, edges))
-    return cuts[cuts > 0], np.abs(signal.sosfreqz(WEIGHTING, hertz, fs=RATE)[1]) ** 2
-
-
-CUTS, WEIGHT = _bands()
+HERTZ = np.fft.rfftfreq(SIZE, 1 / RATE)
+CUTS = np.unique(np.searchsorted(HERTZ, (10 ** (np.arange(1, 40) / 21.4) - 1) / 0.00437))
+CUTS = CUTS[CUTS > 0]  # where each band of the ear begins, one ERB each
 CENTRES = np.sqrt(CUTS[:-1] * CUTS[1:]) * RATE / SIZE  # hertz
 
 
@@ -63,10 +58,18 @@ def _spreads() -> Table:
 SPREADS = _spreads()
 
 
+@lru_cache
+def _weight() -> Table:
+    """How much of the energy at each frequency gets through the head and the ear."""
+    return np.abs(scipy.signal.sosfreqz(WEIGHTING, HERTZ, fs=RATE)[1]) ** 2
+
+
 def excites(audio: Audio) -> Table:
     """What a part stirs in each band of the ear, look by look. (bands, looks)"""
     rows = [
-        np.add.reduceat(np.abs(some) ** 2 * WEIGHT, CUTS[:-1], axis=-1)[..., : len(SPREADS)].sum(0)
+        np.add.reduceat(np.abs(some) ** 2 * _weight(), CUTS[:-1], axis=-1)[..., : len(SPREADS)].sum(
+            0
+        )
         for some in spectra(audio, SIZE, around=True)
     ]
     return (SPREADS @ np.concatenate(rows).T).astype(np.float32)

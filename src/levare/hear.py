@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 import numpy as np
-from scipy import ndimage
+import scipy
 
 from levare import feel, taste
 from levare.clay import letters
@@ -237,7 +237,7 @@ def speeds(begins: Table) -> Table:
             piece = (piece - piece.mean()) * window
             back = np.fft.irfft(np.abs(np.fft.rfft(piece, 2 * size)) ** 2)[:size]
             back = back / (back[0] + 1e-9) / np.maximum(own / own[0], 0.1)
-            back = ndimage.maximum_filter1d(back, 3)
+            back = scipy.ndimage.maximum_filter1d(back, 3)
             found.append(np.interp(lags, np.arange(size), back, right=0))
         out.append(np.concatenate(found, 1))
     usual = np.log2(SPEEDS / 110)[:, None]
@@ -265,7 +265,7 @@ def pulse(begins: Table, bpm: float | None = None) -> Table:
 
 def _on_the_beat(begins: Table, period: Table) -> Table:
     """Beats that fall where things begin and that keep the time between them."""
-    smooth = ndimage.gaussian_filter1d(begins, 2.0)
+    smooth = scipy.ndimage.gaussian_filter1d(begins, 2.0)
     score, back = smooth.copy(), np.full(len(begins), -1)
     for t in range(len(begins)):
         long = period[t]

@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy import ndimage
+import scipy
 
 from levare import taste
 from levare.clay import letters
@@ -190,7 +190,7 @@ def _risen(mono: Audio, many: int) -> Table:
     level = np.log10(level / (power.sum(1).max() + 1e-12) + 1e-6)
     out = np.zeros(many)
     out[3:-3] = np.maximum(level[6:] - level[:-6], 0).mean(1)
-    out = ndimage.maximum_filter1d(out, 5)
+    out = scipy.ndimage.maximum_filter1d(out, 5)
     return np.minimum(out / (np.percentile(out, 97) + 1e-9), 1.2)
 
 

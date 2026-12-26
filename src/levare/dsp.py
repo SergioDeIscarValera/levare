@@ -15,8 +15,8 @@ from functools import lru_cache
 from typing import Any
 
 import numpy as np
+import scipy
 from numpy.typing import NDArray
-from scipy import fft, signal
 
 from levare.engine import RATE
 from levare.tape import BLOCK, Block, Flow, Tape, Window, flowing, poured, sounds, wound
@@ -106,7 +106,7 @@ def filtered(sos: Audio, audio: Audio) -> Audio:
                 continue
             if some is None:
                 some = np.zeros((*audio.shape[:-1], here.stop - here.start), np.float32)
-            out, memory = signal.sosfilt(sos, some, zi=memory)
+            out, memory = scipy.signal.sosfilt(sos, some, zi=memory)
             ringing = np.abs(memory).max() > QUIET
             if not ringing:
                 memory[:] = 0
@@ -145,7 +145,7 @@ def moving(stages: Audio, audio: Audio, hop: int) -> Audio:
                 yield here, None
                 continue
             if (turn == turn[0]).all():
-                out, memory = signal.sosfilt(turn[0], audio[:, here], zi=memory)
+                out, memory = scipy.signal.sosfilt(turn[0], audio[:, here], zi=memory)
             else:
                 wave = cut(audio, here.start, here.start + len(turn) * hop)
                 wave = wave.reshape(len(audio), -1, hop).transpose(2, 0, 1).astype(np.float64)
@@ -196,11 +196,11 @@ def convolved(audio: Audio, taps: Audio, early: int = 0) -> Audio:
     length = taps.shape[-1]
     span = max(1 << 13, 1 << (4 * length - 1).bit_length())
     step = span - length + 1
-    response = fft.rfft(np.atleast_2d(taps).astype(np.float32), span)
+    response = scipy.fft.rfft(np.atleast_2d(taps).astype(np.float32), span)
     audio = wound(audio)
     out = silence(audio)
     for here in sounding(audio, size=step):
-        wet = fft.irfft(fft.rfft(audio[:, here], span) * response, span)
+        wet = scipy.fft.irfft(scipy.fft.rfft(audio[:, here], span) * response, span)
         start = max(0, here.start - early)
         stop = min(here.stop - early + length - 1, audio.shape[1])
         if stop > start:
@@ -212,7 +212,7 @@ def convolved(audio: Audio, taps: Audio, early: int = 0) -> Audio:
 def _drawing(up: int) -> Audio:
     """What draws `up` samples for each one: a run of HOP and its neighbours times this matrix. The
     low-pass is the one of scipy's resample_poly, and a matrix is five times faster."""
-    taps = up * signal.firwin(2 * REACH * up + 1, 1 / up, window=("kaiser", 5.0))
+    taps = up * scipy.signal.firwin(2 * REACH * up + 1, 1 / up, window=("kaiser", 5.0))
     out = np.zeros((HOP + 2 * REACH, HOP * up), np.float32)
     for column in range(HOP * up):
         for row in range(HOP + 2 * REACH):
@@ -225,7 +225,7 @@ def _drawing(up: int) -> Audio:
 @lru_cache
 def _halving() -> Audio:
     """The way back from twice the rate."""
-    taps = signal.firwin(4 * REACH + 1, 1 / 2, window=("kaiser", 5.0))
+    taps = scipy.signal.firwin(4 * REACH + 1, 1 / 2, window=("kaiser", 5.0))
     out = np.zeros((2 * HOP + 4 * REACH, HOP), np.float32)
     for column in range(HOP):
         out[2 * column : 2 * column + len(taps), column] = taps
@@ -360,7 +360,7 @@ def spectra(wave: Audio, size: int, flat: bool = False, around: bool = False) ->
     """Windows of `size` samples, each half over the last, as spectra: some at a time, a row each,
     of one channel or of each of them. `flat` takes out the mean of each window; `around` centres
     the first on the first sample and goes on past the last."""
-    window = signal.get_window("hann", size).astype(np.float32)
+    window = scipy.signal.get_window("hann", size).astype(np.float32)
     half, many, long = size // 2, max(1, 8 * BLOCK // size), wave.shape[-1]
     count = -(-long // half) + 1 if around else (long - size) // half + 1
     seen: Any = Window(wave) if isinstance(wave, Flow) else wave
@@ -376,4 +376,4 @@ def spectra(wave: Audio, size: int, flat: bool = False, around: bool = False) ->
         if flat:
             rows -= rows.mean(-1, keepdims=True)
         rows *= window
-        yield fft.rfft(rows, overwrite_x=True)
+        yield scipy.fft.rfft(rows, overwrite_x=True)

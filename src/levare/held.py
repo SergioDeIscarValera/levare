@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 import numpy as np
+import scipy
 import soundfile
-from scipy import signal
 
 from levare.dsp import HANDS
 from levare.sfz import SAMPLE, placed
@@ -53,7 +53,7 @@ def looped(audio: Table, rate: int) -> Loop | None:
     else:
         return None
     wave = audio.mean(1)
-    small = signal.resample_poly(wave, 1, SLOW)
+    small = scipy.signal.resample_poly(wave, 1, SLOW)
     size = round(min(SAME * rate, (last - first) / 4) / SLOW)
     best, found = -9.0, None
     for end in np.linspace(first + 0.6 * (last - first), last, 24):
@@ -62,7 +62,7 @@ def looped(audio: Table, rate: int) -> Loop | None:
         before = small[first // SLOW : int(end - 0.4 * (last - first)) // SLOW]
         if len(before) < size + 8:
             continue
-        shared = signal.fftconvolve(before, after[::-1], "valid")
+        shared = scipy.signal.fftconvolve(before, after[::-1], "valid")
         power = np.maximum(np.convolve(before**2, np.ones(size), "valid"), 1e-12)
         own = float((after**2).sum()) + 1e-12
         alike = shared / np.sqrt(power * own)

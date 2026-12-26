@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy import signal
+import scipy
 
 from levare import aim
 from levare.aim import BASS, BODY, CENTRES, EMPTY, Aim, bands, spread
@@ -234,7 +234,7 @@ def _toned(audio: Audio, gains: Audio) -> Audio:
     grid = np.linspace(0, RATE / 2, 2049)
     at, bend = np.log2(np.maximum(grid, 20)), np.log2(CENTRES)
     taps = [
-        signal.firwin2(4097, grid, db(np.interp(at, bend, row)), fs=RATE)
+        scipy.signal.firwin2(4097, grid, db(np.interp(at, bend, row)), fs=RATE)
         for row in np.atleast_2d(gains)
     ]
     return convolved(audio, np.stack(taps), early=2048)

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy import signal
+import scipy
 
 from levare.aim import BODY, CENTRES, Aim, of_genre, slope, spread
 from levare.dsp import Audio, filtered, middle, sounding, spectra
@@ -46,7 +46,7 @@ def short_term(audio: Audio) -> tuple[Audio, Audio]:
 def _sides(audio: Audio) -> tuple[float, float, float]:
     """How alike both speakers are, what is lost when they are one, in dB, and how far the sides
     are over the centre in the bass."""
-    low = filtered(signal.butter(4, 110, "low", fs=RATE, output="sos"), audio)
+    low = filtered(scipy.signal.butter(4, 110, "low", fs=RATE, output="sos"), audio)
     sums, both, deep = np.zeros(2), np.zeros((2, 2)), np.zeros((2, 2))
     for (_, some), (_, bass) in zip(flowing(audio), flowing(low), strict=True):
         if some is not None:
