@@ -110,3 +110,14 @@ def test_what_is_not_music_is_refused(what: bytes, tmp_path: Path) -> None:
     (tmp_path / "t.mid").write_bytes(what)
     with pytest.raises(LevareError):
         midi.read(tmp_path / "t.mid")
+
+
+def test_a_key_that_is_none_does_not_stop_a_file(tmp_path: Path) -> None:
+    path = tmp_path / "t.mid"
+    whole = midi.whole(band())
+    said = whole.index(b"\xff\x59\x02")
+    for wrong in (b"\xfb\xff", b"\x0c\x5f", b"\x00\x02"):
+        path.write_bytes(whole[: said + 3] + wrong + whole[said + 5 :])
+        read = midi.read(path)
+        assert read.key == ""
+        assert list(read.tracks) == list(band().tracks)

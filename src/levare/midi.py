@@ -3,6 +3,7 @@
 
 import cmath
 import io
+import re
 from collections import defaultdict
 from collections.abc import Iterator
 from contextlib import suppress
@@ -21,6 +22,9 @@ TICKS = 480  # in a beat
 DRUMS = 9  # the channel that plays a kit, whatever its program
 PEDAL, WHEEL, SWELL = 64, 1, 11
 KEPT = (PEDAL, WHEEL, SWELL)  # what a hand moves while it plays: the rest is the mixer of others
+# A key with more than seven sharps or flats, or neither major nor minor, as one file in five
+# hundred says. It goes under the name of what each program writes for itself, that nobody reads.
+_NO_KEY = re.compile(rb"\xff\x59(?=.(?:[\x08-\xf8]|.[^\0\1]))", re.S)
 # The keys of General MIDI that a kit here has under another one.
 ALIKE = {35: 36, 43: 41, 45: 41, 47: 48, 50: 48, 52: 57, 59: 51, 70: 82, 80: 81}
 # The sixteen families of eight programs in General MIDI.
@@ -34,7 +38,8 @@ def read(path: Path) -> Song:
     """A MIDI file as a song: its parts with their notes where they were played, the tempo, the
     bars and the sections if it names them. Whoever takes it gives each part its instrument."""
     try:
-        file = mido.MidiFile(path, clip=True)
+        kept = _NO_KEY.sub(b"\xff\x7f", path.read_bytes())
+        file = mido.MidiFile(file=io.BytesIO(kept), clip=True)
     except (OSError, EOFError, ValueError, KeyError, IndexError) as error:
         raise LevareError(f"{path} is not a MIDI file that can be read: {error}") from error
     if file.type == 2 or file.ticks_per_beat <= 0:
