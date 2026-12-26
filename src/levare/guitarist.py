@@ -426,7 +426,7 @@ def _played(
                 continue  # two strings on one note
             at = int(tick) + piece.start
             # Nothing rings into the next chord of the piece.
-            rings = float(max(TICKS // 16, min(long, piece.end - at + TICKS // 16)))
+            rings = float(max(TICKS // 16, min(long, piece.end - at + TICKS // 32)))
             out.append((at, wait, keys[i], rings, hard))
     return out
 

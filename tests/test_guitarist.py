@@ -74,7 +74,7 @@ def test_the_chord_is_there_and_nothing_rings_into_the_next():
             own = sum(long[tone] for tone in tones(name))
             assert own > 0.8 * sum(long.values())
         ends = max(note.start + note.length for note in track.notes)
-        assert ends <= 32.1
+        assert ends <= 32.05
 
 
 def test_the_passages_are_whole():
