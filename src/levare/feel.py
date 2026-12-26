@@ -297,8 +297,10 @@ def _planned(song: Song, desk: Desk | None, bars: int) -> Table:
         ends = [start for _, start in song.sections[1:]] + [song.end]
         for (name, start), end in zip(song.sections, ends, strict=True):
             a, b = round(start / size), round(end / size)
-            scene = desk.scenes.get(name, 0.0)
+            scene = desk.arc.get(name, desk.scenes.get(name, 0.0))
             planned[a:b] += np.linspace(*scene, b - a) if isinstance(scene, tuple) else scene
+            if desk.arc and b > a:
+                planned[a:b] -= 10 * np.log10(np.mean(10 ** (planned[a:b] / 10)))
     return _digit(planned, planned.max() - 24, planned.max())
 
 

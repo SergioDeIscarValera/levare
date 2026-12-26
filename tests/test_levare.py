@@ -2,6 +2,8 @@ import io
 import subprocess
 import zipfile
 from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
 
 import mido
 import numpy as np
@@ -225,7 +227,7 @@ def test_what_an_audition_learns_does_not_depend_on_who_asked_first(tmp_path, mo
 
     def learn(instrument):
         asked.append(instrument)
-        return {"octave": 12 - instrument.transpose, "attack": 0}
+        return {"octave": 12 - instrument.transpose, "attack": 0, "stops": []}
 
     monkeypatch.setattr(audition, "learn", learn)
     flute = engine.Sfz("flute.sfz")
@@ -235,6 +237,41 @@ def test_what_an_audition_learns_does_not_depend_on_who_asked_first(tmp_path, mo
     assert len(asked) == 1
     engine.facts(replace(flute, switch=24))
     assert len(asked) == 2
+
+
+def test_what_stops_is_told_from_what_dies_away_and_from_what_holds(monkeypatch):
+    t = np.arange(12 * RATE) / RATE
+    wave = np.sin(2 * np.pi * 300 * t) * (t < 10)
+    horn = wave * np.clip((5 - t) / 0.3, 0, 1)
+    played = np.concatenate([horn, wave * np.exp(-t), wave])
+    monkeypatch.setattr(audition, "render", lambda *_, **__: {"solo": np.stack([played, played])})
+    found = audition.holds(engine.Sfz("any"), [40, 50, 60])
+    assert found["stops"] == [True, False, False]
+    assert found["lasts"] == pytest.approx([5, 3.4, 10], abs=0.2)
+
+
+def test_a_drum_is_not_out_of_tune_and_a_flute_is(monkeypatch):
+    known = {"attack": 1, "octave": 0, "keys": [40, 50, 60, 70], "loud": [[]] * 4}
+    known |= {"lasts": [10.0, 5.0, 2.0, 10.0], "stops": [False, True, False, False]}
+    for cents, said, unsaid in (
+        ([-53, 761, -1189, -1840], "go by their names", "OUT OF TUNE"),
+        ([2, 41, -1, 1200], "+41 cents       []  stops at 5.0 s  <-- OUT OF TUNE", "names"),
+    ):
+        monkeypatch.setattr(audition, "facts", lambda _, cents=cents: known | {"cents": cents})
+        told = audition.report(SimpleNamespace(path=Path("any.sfz")))
+        assert said in told
+        assert unsaid not in told
+
+
+def test_a_piece_without_a_pitch_clashes_with_nobody():
+    song = Song("t", 60)
+    song.track("horns", engine.Sfz("h")).note(0, "A4", 4)
+    for tuned, level in ((True, "warn"), (False, "ok")):
+        song.tracks.pop("boom", None)
+        song.track("boom", engine.Sfz("b", tuned=tuned)).note(0, "Bb4", 4)
+        song.end = 4
+        (found,) = [f for f in ear.score_findings(song) if f.check == "clashes"]
+        assert found.level == level
 
 
 def test_a_loud_master_is_reached_under_a_kick_with_high_peaks():

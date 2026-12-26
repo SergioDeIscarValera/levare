@@ -186,7 +186,7 @@ def _prune(needed: set[Path]) -> None:
 
 def facts(instrument: Instrument) -> dict[str, Any]:
     """What an audition found: the octave it is off by, and how long it takes to speak."""
-    from levare.audition import learn
+    from levare.audition import holds, learn
 
     # Without its transposition, which an audition would take for a wrong octave and undo.
     plain = replace(instrument, transpose=0)
@@ -197,8 +197,9 @@ def facts(instrument: Instrument) -> dict[str, Any]:
     if settings:
         key += f" {json.dumps(settings, sort_keys=True)}"
     old = known.get(key)
-    if old is None or ("way" not in old and any(abs(c or 0) > 100 for c in old.get("cents", ()))):
-        known[key] = learn(plain)
+    strange = old and "way" not in old and any(abs(c or 0) > 100 for c in old.get("cents", ()))
+    if not old or strange or "stops" not in old:
+        known[key] = learn(plain) if strange or not old else old | holds(plain, old["keys"])
         # Whole or not at all: another piece may be reading it.
         fresh = CATALOGUE.with_suffix(f".{os.getpid()}")
         fresh.write_text(json.dumps(known, indent=1, sort_keys=True) + "\n")
