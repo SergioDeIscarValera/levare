@@ -6,6 +6,7 @@ Write what you know and leave holes. A solver looks at every melody there can be
 from levare.clay import fit, mould, moved
 from levare.harmony import progression, voices
 from levare.laws import Canon, Echo, Height, Leaps, OnChord, Peak, Repeats
+from levare.rhythm import rhythm
 
 tune = mould(
     "E4:1.5 _:.5 _ _ | _:3 -:1 | _:1.5 _:.5 _ _ | _ *:2 B4 | _:1.5 _:.5 _ _ | _:3 -:1 | _ _ _ v | E4:4",
@@ -22,12 +23,21 @@ print(tune.why())  # how many obey, how free each note was, a digit for each bar
 
 In 3/4, `beats=3` in each of these functions; in 6/8, `beats=3` with eighths of `.5`. `upbeat=1` when it begins a beat before the bar.
 
-**You own** the rhythm, the form, the first idea and the laws. **It owns** the notes between them. Rhythm is half of a tune: write it with care, and repeat it.
+**You own** the rhythm, the form, the first idea and the laws. **It owns** the notes between them.
+
+## Rhythm
+Rhythm is half of a tune, and the half that a program writes worst: all on the beat, each bar like the last. `rhythm("abac abad", "pop", busy=4, seed=0)` gives you one as people sing them, with its holes, ready for `mould`:
+
+```
+_:1.5 _:.5 _:.5 _:.5 _:.5 _:.5 | _:.5 _:1.5 _:.5 _:1 _:.5 | _:1.5 _:.5 _:.5 _:.5 _:.5 _:.5 | _:2.5 -:.5 _:.5 _:.5 | ...
+```
+
+A letter for each bar: the same letter is the same rhythm, so `Echo` can answer it. A space ends a phrase with a breath, and what comes after may begin before its bar. `-` is a silent bar. `busy` 0 to 9. Styles `pop`, `folk`, which has `beats=3` too, and `jazz`, with thirds of a beat. Print five seeds, say them aloud in your head, keep the one that you remember, and then change a word: it is text. A note may last over the bar line, `D5:1.5` on the last half beat, and that is what makes a tune lean forward.
 
 ## Holes
 `_` any note, `*` one of the chord, `1 3 5 7` that one of the chord, `E` any E, `E4/G4` one of them, `^` higher than the last, `v` lower, `^^ vv` by a leap, `=` the same. Lengths, marks and rests as in `Track.line`.
 
-`style`: `folk` sings, `pop` stays close, `jazz` wanders, and `walk` is a double bass. `heat`: 0 is the likeliest line, and the dullest; 0.5 to 0.8 is a tune; over 1 is a surprise. `seed` for another one.
+`style`: `pop` sings, and says one note in four again; `folk` is a fiddle, that runs and seldom does; `jazz` wanders, and `walk` is a double bass. `heat`: 0 is the likeliest line, and the dullest; 0.5 to 0.8 is a tune; over 1 is a surprise. `seed` for another one.
 
 ## Laws
 | Law | Says |
@@ -131,3 +141,13 @@ away    0323 0033  0133 0233 0133 0232  3300 2232
 ```
 
 A digit for each bar: `away` from home, `rough` in the ear, `new` in the lead, `high` in its range, `busy`, `loud`, and `tension`, all together. Look for the shape: a piece climbs, falls and climbs higher. A flat row is a flat piece. `new` at 0 for eight bars is a loop; over 6 for eight is a stranger. `rough` over 6 down low is mud. `levare run` adds `clear`: how much of the tune an ear that does not know the piece can follow in the mix, 9 for all, `-` where there is none. Under 4 for some bars, the tune is lost there: thin out what plays at its height, or bring it up. A chordal or a doubled lead reads low by itself.
+
+Under the rows, `square` says what gives away that a machine wrote it: twelve things counted in the score and in 8,589 songs of people. A sign is what nine of ten of them do not do. Two of three songs of theirs have none or one; what an agent writes at the first try has three or four.
+
+```
+square 3 of 12: what a machine does and few people do. Most songs of theirs have none or one
+  block   2.8 parts, people 1.2 to 2.4 parts: parts come and go all at the same time (8 of 12 at bar 49). one brings the next: ...
+  again   6%, people 8% to 45%: the tunes hardly ever say a note twice (harmonica). people do, one time in four: ...
+```
+
+It is a question and not a fault: a chorale has no syncopation, and a lullaby stays on the beat. Leave a sign that you mean.

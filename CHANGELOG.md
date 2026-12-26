@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **`levare feel` says what gives away that a machine wrote it.** Twelve things are counted in the score and in 8,589 songs that people made. What agents write turned out to be square: nothing comes in before its bar, no note is said twice, each bar has the rhythm of the last, and the whole band changes on the same line. Each sign says how much there is, what people do, where it is worst and what to do.
+- **`rhythm("abac abad", "pop")` gives a tune its rhythm**, learnt from how people place their notes, in pop, folk and jazz. A letter for each bar, a breath after each phrase. It leaves the beat, leans over the bar line and shares out its notes as they do, and `mould` finds the pitches.
+- **`push` and `stop` lay a hand on the whole band**: all of it comes in half a beat before a bar and holds over it, or is quiet for a beat but for one.
+- A note may last a fraction of a beat, `C4:1/3`, in every text that has notes.
+- A MIDI file whose key is written wrong, one in five hundred, is read and no longer stops with an error.
+
 ## 0.18.0 (2026-12-26)
 
 - **A stronger note is louder, in every instrument and by as much.** Free libraries level each of their layers, so in the blue bass a note of strength 64 came out 11 dB under one of 63, and in two of the examples the bass was softer where it was written harder. Now each instrument is measured at some twenty strengths, once, and each note is given what it lacks: twice the strength is 12 dB, as in a piano. In the ten that needed it, of the nineteen that the skill names, the notes were 5.0 dB off what was written and are 1.4. Organs and harpsichords do not answer to the hand, and the timpani, whose layers change from key to key, are left as they were.
