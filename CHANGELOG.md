@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.14.0 (2026-12-26)
+
 - **`Master(like="theirs.mp3")`** takes a piece to the tone, the width and the loudness of a file, in place of a genre: 6 dB at most, the middle and the sides each on its own, and the bass never wider.
 - **`levare check FILE --like OTHER`** measures one file against another: tone, bands, width, dynamics and loudness, with both spectra in the picture. In `levare run` with `like`, each band that is far says which parts live there.
 - `levare hear` says how many LU each section is under the loudest one, as an `arc` takes them.
