@@ -53,6 +53,7 @@ https://github.com/user-attachments/assets/70e4a8f9-fd05-4ad9-86a4-8e1299870b3c
 - **A desk, not a pile of files.** Levels in loudness units, sends, buses, ducking, a dynamic for each section, a guitar amplifier, tape, echoes in time, real rooms and a spring tank worked out from its physics. The master reaches its loudness under a true-peak ceiling.
 - **An ear.** `levare check` measures loudness, true peak, dynamics, tone against its genre, phase, mono, clicks and the ending of any audio file, and draws a picture an agent can read.
 - **Loops with no seam.** `produce(..., loop=("verse", "chorus"))` makes music for a game or a page that goes round for ever: what rings at the end of a turn rings on in the next one, and the jump is where both sound the same.
+- **A win, a miss, a prize.** `produce(..., cues=True)` makes a short piece of each section, played by one band and mixed as one record. Each comes out in a file of its own with all of its tail, and a JSON says where it is in the file that has them all.
 - **Quick to change.** The two-minute reference piece, 19 parts, takes 11 s from nothing on 16 threads. Takes are kept, so after a change only that part plays again. All of it fits in 300 MB of memory.
 
 <div align="center">

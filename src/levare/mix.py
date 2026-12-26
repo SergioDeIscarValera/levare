@@ -133,9 +133,7 @@ def _gain(level: Audio) -> Audio:
 
 
 def _curve(points: Sequence[tuple[float, float]], song: Song) -> Curve:
-    points = song.along(points)
-    times = [song.seconds(beat) for beat, _ in points]
-    levels = [level for _, level in points]
+    times, levels = zip(*song.timed(points), strict=True)
     return lambda here: _gain(np.interp(np.arange(here.start, here.stop) / RATE, times, levels))
 
 
@@ -144,7 +142,8 @@ def _scenes(levels: Iterable[Move], song: Song) -> Curve:
     points = []
     for (_, start), end, level in zip(song.sections, ends, levels, strict=True):
         first, last = _both(level)
-        points += [(start - 0.05 if start else 0, first), (end - 0.1, last)]
+        soon, late = (min(song.leads, beats) for beats in (0.05, 0.1))
+        points += [(start - soon if start else 0, first), (end - late, last)]
     return _curve(points, song)
 
 
@@ -158,9 +157,10 @@ def _moved(level: Move, by: float) -> Move:
 
 
 def _steps(rides: list[float], song: Song) -> Curve:
-    """A fader that gets to its place in each section during the last beat of the one before."""
+    """A fader that gets to its place in each section during the last beat of the one before, or
+    at once where they are pieces apart."""
     starts = [start for _, start in song.sections] or [0.0]
-    ends = [start - 1 for start in starts[1:]] + [song.end]
+    ends = [start - song.leads for start in starts[1:]] + [song.end]
     places = zip(starts, ends, rides, strict=True)
     return _curve([(b, ride) for a, z, ride in places for b in (a, max(a, z))], song)
 
@@ -320,9 +320,8 @@ def arched(
 
 def off_arc(song: Song, made: Audio, arc: Mapping[str, Move]) -> list[float]:
     """How many LU each section lacks to be where the arc wants it, against the loudest."""
-    starts = [round(song.seconds(start) * RATE) for _, start in song.sections]
-    ends = [*starts[1:], round(song.seconds(song.end) * RATE)]
-    loud = np.array([loudness(between(made, a, b)) for a, b in zip(starts, ends, strict=True)])
+    spans = [[round(at * RATE) for at in span] for span in song.spans()]
+    loud = np.array([loudness(between(made, a, b)) for a, b in spans])
     aims = _aims(song, arc)
     miss = aims - (loud - loud[aims.argmax()])
     return [float(some) if np.isfinite(some) else 0.0 for some in miss]
