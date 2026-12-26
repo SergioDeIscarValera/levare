@@ -1,13 +1,16 @@
 """From a song file to a finished piece: render, mix, master, measure, export."""
 
+import io
 import json
 import subprocess
+import sys
 import time
 from collections.abc import Callable, Sequence
+from contextlib import redirect_stdout
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 import numpy as np
 
@@ -187,10 +190,35 @@ def produce(
     stems: bool = True,
     film: Film | None = None,
 ) -> bool:
-    """Writes the piece in the folder and says what it measures. True when nothing failed. With a
-    film, that film with the music on it too."""
-    folder = Path(folder)
+    """Writes the piece in the folder and says what it measures, on the screen and in `report.txt`.
+    True when nothing failed. With a film, that film with the music on it too."""
+    folder, told = Path(folder), _Told(sys.stdout)
     folder.mkdir(parents=True, exist_ok=True)
+    try:
+        with redirect_stdout(told):
+            return _produced(song, desk, folder, lead, stems, film)
+    finally:
+        (folder / "report.txt").write_text(told.kept.getvalue())
+
+
+class _Told(io.TextIOBase):
+    """What is said, on its way to the screen: whoever comes back later does not have to play all of
+    it again to read it."""
+
+    def __init__(self, screen: TextIO) -> None:
+        self.screen, self.kept = screen, io.StringIO()
+
+    def write(self, text: str) -> int:
+        self.kept.write(text)
+        return self.screen.write(text)
+
+    def flush(self) -> None:
+        self.screen.flush()
+
+
+def _produced(
+    song: Song, desk: Desk, folder: Path, lead: str | Sequence[str], stems: bool, film: Film | None
+) -> bool:
     desk = fitted(song, desk)
     begun = time.monotonic()
     takes = render(song)
