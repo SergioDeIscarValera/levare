@@ -16,7 +16,7 @@ import numpy as np
 
 from levare import atlas, balance, ear, feel, files, square
 from levare.aside import aside
-from levare.dsp import Audio, each, spectra
+from levare.dsp import Audio, each, settled, spectra
 from levare.engine import (
     RATE,
     RECORDS,
@@ -287,7 +287,7 @@ def _produced(
         }
 
     mixed = mixdown(song, desk, takes, taker)
-    how, master = desk.master, mixed.master
+    how, master = desk.master, settled(mixed.master)
     print(f"[mix] played in {played - begun:.0f} s, mixed in {time.monotonic() - played:.0f} s")
     joined = seam(song, master) if isinstance(song, Round) else None
     if joined:
@@ -320,7 +320,7 @@ def _produced(
         (folder / "stems").mkdir(exist_ok=True)
         (folder / "midi").mkdir(exist_ok=True)
         for part, some in mixed.taken.items():
-            file, wave = folder / "stems" / f"{part}.flac", some["stem"]
+            file, wave = folder / "stems" / f"{part}.flac", settled(some["stem"])
             wave = joined.sew(wave) if joined else between(wave, 0, master.shape[1])
             jobs[f"stem {part}"] = partial(files.save, file, wave)
         # A part that is no longer in the piece would be taken for one that is.
