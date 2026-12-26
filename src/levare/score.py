@@ -3,6 +3,7 @@
 import bisect
 import io
 import itertools
+import math
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
@@ -23,6 +24,7 @@ CHORDS = {
 type Pitches = int | str | Sequence[int | str]
 type Events = list[tuple[float, mido.Message]]  # each with its second
 
+USUAL, MOST = 2, 24  # semitones: where a wheel goes when nobody says, and where none goes past
 TICKS = 9600  # to the second: MIDI is written at 60 bpm, so a tick is a tenth of a millisecond
 
 
@@ -104,7 +106,6 @@ class Track:
     notes: list[Note] = field(default_factory=list)
     controls: list[tuple[float, int, float]] = field(default_factory=list)
     bends: list[tuple[float, float]] = field(default_factory=list)
-    bend_range: float = 2.0
 
     def note(
         self,
@@ -181,8 +182,20 @@ class Track:
         self.controls.append((beats[-1], 64, 0))
         return self
 
+    @property
+    def wide(self) -> int:
+        """How far its wheel has to go, in semitones: what is usual, or what its bends ask for."""
+        return max([USUAL, *(math.ceil(abs(semitones)) for _, semitones in self.bends)])
+
     def bend(self, *points: tuple[float, float]) -> "Track":
-        """A curve of (beat, semitones)."""
+        """A curve of (beat, semitones), that stays where the last one leaves it. What there was
+        in its place, as the shakes of a player, gives way to it."""
+        if any(b < a for (a, _), (b, _) in itertools.pairwise(points)):
+            raise ValueError(f"{self.name}: a bend goes from each beat to a later one")
+        if any(abs(semitones) > MOST for _, semitones in points):
+            raise ValueError(f"{self.name}: a bend goes {MOST} semitones at most, up or down")
+        begin, end = points[0][0], points[-1][0]
+        self.bends = [(beat, x) for beat, x in self.bends if not begin <= beat <= end]
         for (a, x), (b, y) in itertools.pairwise(points):
             steps = max(1, round((b - a) * 48))
             self.bends += [(a + (b - a) * i / steps, x + (y - x) * i / steps) for i in range(steps)]
@@ -222,9 +235,8 @@ class Song:
         late: float = 0.0,
         swing: float = 1.0,
         grid: float = 1.0,
-        bend_range: float = 2.0,
     ) -> Track:
-        self.tracks[name] = Track(name, instrument, late, swing, grid, bend_range=bend_range)
+        self.tracks[name] = Track(name, instrument, late, swing, grid)
         return self.tracks[name]
 
     def bar(self, number: float) -> float:
@@ -328,7 +340,7 @@ class Song:
             message = mido.Message("control_change", control=number, value=level)
             found.append((max(0, self.seconds(beat) + late), 1, message))
         for beat, semitones in track.bends:
-            wheel = max(-8192, min(8191, round(semitones / track.bend_range * 8192)))
+            wheel = max(-8192, min(8191, round(semitones / track.wide * 8192)))
             found.append(
                 (max(0, self.seconds(beat) + late), 1, mido.Message("pitchwheel", pitch=wheel))
             )

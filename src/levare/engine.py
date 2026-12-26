@@ -23,6 +23,7 @@ from levare.score import NAMES, Song, Track
 from levare.sfz import inspect, plays, ranges
 from levare.sounds import HOME, ROOT, Say
 from levare.still import stopped
+from levare.wheel import bent, turned
 
 if TYPE_CHECKING:  # to name an instrument takes no arithmetic, and numpy is slow to load
     from levare.dsp import Audio
@@ -367,6 +368,10 @@ def render(song: Song, say: Say = print, raw: bool = False) -> Takes:
         midi = song.midi(track, first, events)
         last = max(at for at, _ in events)
         path = kind.path if raw else played_from(song, track, kind)
+        if track.bends and isinstance(kind, Surge):
+            kind = replace(kind, set=(*kind.set, *turned(path, track.wide)))
+        elif track.bends:
+            path = bent(path, track.wide, CACHE.parent / "held")
         changed = path.stat().st_mtime_ns
         whose = type(kind).__name__
         asked = asdict(kind)
