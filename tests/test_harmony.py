@@ -5,11 +5,13 @@ import itertools
 import numpy as np
 import pytest
 
-from levare import feel
-from levare.clay import ClashError, changes, mould, moved, root
+from levare import feel, taste
+from levare.clay import ClashError, changes, letters, mould, moved, root
+from levare.guitarist import shapes
 from levare.harmony import progression, voices
 from levare.laws import Canon, Leaps, Repeats
-from levare.score import CHORDS, NAMES, Note, Song, Track, pitch
+from levare.pianist import accompany
+from levare.score import CHORDS, COUNTED, NAMES, Note, Song, Track, pitch, spelled, voiced
 
 
 def test_what_is_written_stays_and_the_holes_are_what_they_say():
@@ -77,10 +79,36 @@ def test_the_top_voice_sings_the_tune():
     assert [NAMES[n % 12] for n in sung[-1]] == ["E", "G", "A", "F", "G"]
 
 
+@pytest.mark.parametrize("kind", COUNTED)
+def test_a_kind_that_nobody_counted_is_played_as_it_is_written(kind):
+    said = f"G{kind}"
+    assert progression(f"C | {said} | _ | C", "C").split(" | ")[1] == said
+    classes = {(7 + step) % 12 for step in CHORDS[kind]}
+    assert {note % 12 for note in voiced(said, [60])} == classes
+    sung = [pitch(line.split(" | ")[1].split(":")[0]) for line in voices(f"C | {said} | C")]
+    assert {note % 12 for note in sung} <= classes
+    piano = Song("t", 100).track("piano", None)
+    accompany(piano, 0, f"C | {said} | C | {said}")
+    assert {n.pitch % 12 for n in piano.notes if 4 <= n.start < 7} <= classes
+    assert shapes(said)
+
+
+@pytest.mark.parametrize("minor", [0, 1])
+def test_no_key_is_written_with_two_marks_on_a_note(minor):
+    """A flat major was told as G# major, with its chords of E#m and its B#."""
+    for tonic in range(12):
+        inside = taste.key(f"{spelled(tonic, minor)} {('major', 'minor')[minor]}")
+        assert inside.tonic == tonic
+        seven = (0, 2, 3, 5, 7, 8, 10) if minor else (0, 2, 4, 5, 7, 9, 11)
+        scale = [letters(inside)[(tonic + step) % 12] for step in seven]
+        assert sorted(name[0] for name in scale) == list("ABCDEFG")
+        assert max(map(len, scale)) <= 2
+
+
 def test_no_way_is_said():
     with pytest.raises(ClashError):
         voices("C | G", ranges=("C2 D2", "C2 D2"))
-    with pytest.raises(ValueError, match="kind of chord"):
+    with pytest.raises(ValueError, match="not a kind for a hole"):
         progression("_foo", "C")
 
 

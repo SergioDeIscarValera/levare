@@ -25,7 +25,7 @@ from typing import Any
 
 import mido
 
-from levare.score import CHORDS, STEPS
+from levare.score import CHORDS, COUNTED, STEPS
 
 type Tune = dict[str, Any]
 
@@ -50,7 +50,7 @@ def step(name: str) -> int:
 
 def quality(said: str) -> str | None:
     said = SAME.get(said.partition("/")[0], said.partition("/")[0])
-    return said if said in CHORDS else None
+    return COUNTED.get(said, said) if said in CHORDS else None
 
 
 def abc(path: Path) -> Iterator[Tune]:

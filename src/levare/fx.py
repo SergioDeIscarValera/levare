@@ -217,7 +217,7 @@ def scratch(*beats: float, strokes: Sequence[tuple[float, float, float]] = STROK
     def effect(audio: Audio, song: Song) -> Audio:
         audio = wound(audio)
         out, size = silence(audio), audio.shape[1]
-        for beat in beats:
+        for beat in song.repeated(beats):
             start, now = round(song.seconds(beat) * RATE), beat
             under = cut(audio, start, start + round(far * RATE) + 2)
             for long, a, b in strokes:
@@ -410,9 +410,9 @@ def sweep(*points: tuple[float, float], resonance: float = 0.2, high: bool = Fal
         return np.stack(pairs, axis=1)
 
     def effect(audio: Audio, song: Song) -> Audio:
-        times = [song.seconds(beat) for beat, _ in points]
-        starts = np.arange(0, audio.shape[1], hop)
-        hz = np.exp(np.interp(starts / RATE, times, np.log([hz for _, hz in points])))
+        way = song.along([(beat, float(np.log(hz))) for beat, hz in points])
+        starts, times = np.arange(0, audio.shape[1], hop), [song.seconds(beat) for beat, _ in way]
+        hz = np.exp(np.interp(starts / RATE, times, [level for _, level in way]))
         return moving(stages(np.tan(np.pi * np.minimum(hz, 0.45 * RATE) / RATE)), audio, hop)
 
     return effect
@@ -425,8 +425,8 @@ def swell(*points: tuple[float, float], bright: float = 0.15) -> Effect:
     split = scipy.signal.butter(1, 1500 / (RATE / 2), output="sos")
 
     def effect(audio: Audio, song: Song) -> Audio:
-        times = [song.seconds(beat) for beat, _ in points]
-        levels = [level for _, level in points]
+        way = song.along(points)
+        times, levels = [song.seconds(beat) for beat, _ in way], [level for _, level in way]
 
         def grown(here: slice, some: Audio, low: Audio) -> Audio:
             level = np.interp(np.arange(here.start, here.stop) / RATE, times, levels)

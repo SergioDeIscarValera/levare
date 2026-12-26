@@ -1,6 +1,6 @@
 """The desk: levels in LU, sends, buses, ducking and a master that lands on its loudness."""
 
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -132,7 +132,8 @@ def _gain(level: Audio) -> Audio:
     return np.exp((level * (np.log(10) / 20)).astype(np.float32))
 
 
-def _curve(points: list[tuple[float, float]], song: Song) -> Curve:
+def _curve(points: Sequence[tuple[float, float]], song: Song) -> Curve:
+    points = song.along(points)
     times = [song.seconds(beat) for beat, _ in points]
     levels = [level for _, level in points]
     return lambda here: _gain(np.interp(np.arange(here.start, here.stop) / RATE, times, levels))
