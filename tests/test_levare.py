@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 import soundfile
 
-from levare import audition, ear, engine, mix, sounds
+from levare import audition, ear, engine, files, mix, sounds
 from levare.audition import fundamental, octave_off
 from levare.engine import RATE
 from levare.score import Song, chord, pitch, voiced
@@ -205,7 +205,7 @@ def test_the_ear_reads_any_rate_and_format_alike(tmp_path):
         ["ffmpeg", "-v", "error", "-i", tmp_path / "a.wav", tmp_path / "c.m4a"], check=True
     )
     for name in ("a.wav", "b.wav", "mono.flac", "c.m4a"):
-        audio = ear.load(tmp_path / name)
+        audio = files.load(tmp_path / name)
         assert audio.shape[1] / RATE == pytest.approx(3, abs=0.05), name
         assert fundamental(audio[0, RATE : 2 * RATE]) == pytest.approx(440, rel=0.001), name
 

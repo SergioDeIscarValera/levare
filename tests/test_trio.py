@@ -224,5 +224,5 @@ def test_who_lives_where():
     assert balance.living(parts, 2500, 2500) == "flute"
     centres = np.array([50.0, 63, 80, 100, 500, 800])
     gap = np.array([-12.0, -9, -2, 8, 9, 0])
-    runs = ear._runs(centres, gap, 55)
+    runs = ear._runs(centres, gap, 55, 7)
     assert runs == [(50, 63, -12), (100, 500, 9)]

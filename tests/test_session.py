@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import soundfile
 
-from levare import ear, engine, fx, session
+from levare import ear, engine, files, fx, session
 from levare.dynamics import limiter
 from levare.engine import RATE, RenderError, Sfz
 from levare.mix import Channel, Desk, Duck, Master, mixdown
@@ -130,8 +130,8 @@ def test_the_mp3_stays_under_the_ceiling_of_its_master(tmp_path):
     soundfile.write(master, limiter(np.tanh(4 * hiss), RATE, -1.1).T, RATE, subtype="PCM_24")
     plain = tmp_path / "plain.mp3"
     subprocess.run(["ffmpeg", "-v", "error", "-i", master, "-b:a", "320k", plain], check=True)
-    assert ear.levels(plain)["peak"] > -1
-    assert -1.5 < ear.levels(session.export_mp3(master, "Hot", -1))["peak"] <= -1
+    assert files.levels(plain)["peak"] > -1
+    assert -1.5 < files.levels(session.export_mp3(master, "Hot", -1))["peak"] <= -1
 
 
 def test_only_the_part_that_changed_is_played_again(studio):

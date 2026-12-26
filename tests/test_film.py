@@ -9,7 +9,7 @@ import pytest
 import soundfile
 from scipy import ndimage
 
-from levare import ear, eyes, film, session
+from levare import eyes, files, film, session
 from levare.cli import main
 from levare.engine import RATE, Sfz
 from levare.errors import LevareError
@@ -145,7 +145,7 @@ def test_a_song_for_the_film_is_heard_where_it_is_seen(
     assert f"[film] {tmp_path / 'a-clip.mp4'}" in said
     again, _ = eyes.frames(tmp_path / "a-clip.mp4")
     assert len(again) == 250
-    sound = ear.load(tmp_path / "a-clip.mp4")
+    sound = files.load(tmp_path / "a-clip.mp4")
     assert sound.shape[1] / RATE == pytest.approx(10, abs=0.05)
     # Nothing before the first cut, then the music, and its own beep is still there.
     tops = [np.abs(sound[0, round(a * RATE) : round(b * RATE)]).max() for a, b in PLACES]

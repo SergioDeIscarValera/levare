@@ -11,7 +11,8 @@ from pathlib import Path
 import numpy as np
 from scipy import signal
 
-from levare import engine
+from levare import aim, engine
+from levare.aim import BASS, BODY, CENTRES, EMPTY, Aim, bands, halves, spread
 from levare.balance import Balance, Wish, balanced, excites, looks
 from levare.dsp import (
     HANDS,
@@ -20,13 +21,11 @@ from levare.dsp import (
     convolved,
     silence,
     sounding,
-    spectra,
     tops,
 )
 from levare.dynamics import compressor, held, limiter
 from levare.engine import RATE
 from levare.fx import Effect, db, low_cut, run
-from levare.genres import SLOPES
 from levare.loudness import loudness
 from levare.score import Song
 
@@ -66,13 +65,22 @@ class Duck:
 
 @dataclass
 class Master:
-    lufs: float = -12.0
+    lufs: float | None = None  # -12, or as loud as `like`
     ceiling: float = -1.0
     genre: str = "pop"
-    match: float = 0.5  # how much of the way to the spectrum of the genre, at most 3 dB
+    match: float | None = None  # how much of the way: half to a genre, and all to `like`
     drive: float = 1.5
     fx: list[Effect] = field(default_factory=list)
     fade: tuple[float, float] | None = None  # beats
+    like: Path | str | None = None  # a file to sound like, instead of a genre
+
+    @property
+    def aim(self) -> Aim:
+        return aim.of_file(self.like) if self.like else aim.of_genre(self.genre)
+
+    @property
+    def loud(self) -> float:
+        return aim.loudness_of(self.aim) if self.lufs is None else self.lufs
 
 
 @dataclass
@@ -163,51 +171,46 @@ def _add(total: Audio, audio: Audio, level: float = 1.0) -> None:
         total[:, here] += audio[:, here] * np.float32(level)
 
 
-def bands(audio: Audio) -> tuple[Audio, Audio]:
-    """Energy density in dB by third of an octave, 40 Hz to 16 kHz."""
-    size = 16384
-    power, count = np.zeros(size // 2 + 1), 0
-    for channel in audio:
-        for rows in spectra(channel, size, flat=True):
-            power += (np.abs(rows) ** 2).sum(0, dtype=np.float64)
-            count += len(rows)
-    # The scale of a density: over the energy of the window, and both halves of the spectrum in one.
-    power *= 2 / (RATE * size * 3 / 8) / max(1, count)
-    freqs = np.arange(size // 2 + 1) * RATE / size
-    centres = 1000 * 2 ** (np.arange(-14, 13) / 3)
-    found = [
-        10
-        * np.log10(power[(freqs >= c / 2 ** (1 / 6)) & (freqs < c * 2 ** (1 / 6))].mean() + 1e-20)
-        for c in centres
-    ]
-    return centres, np.array(found)
+def _matched(audio: Audio, to: Aim, amount: float) -> Audio:
+    """The audio with the tone of a genre, 3 dB at most, or with the tone and the width of a file,
+    6 dB at most."""
+    if to.sides is None:
+        gap = to.curve - bands(audio)[1]
+        return _toned(audio, np.clip(_smooth(gap - gap[BODY].mean(), 5) * amount, -3, 3))
+    now, sides = spread(audio)
+    wanted = np.where(sides < EMPTY, sides, np.minimum(to.sides, 0))
+    # Of a tone, what is in the middle is the rest of what is at the sides.
+    middles = [10 * np.log10(1 + 10 ** (over / 10)) for over in (sides, wanted)]
+    gap = to.curve - now
+    tone = _smooth(gap - gap[BODY].mean() + middles[0] - middles[1], 3)
+    wider = _smooth(wanted - sides, 3)
+    wider = np.where(CENTRES < BASS, np.minimum(wider, 0), wider)
+    tone, wider = (np.clip(moves * amount, -6, 6) for moves in (tone, wider))
+    centre, side = _toned(halves(audio), np.stack([tone, tone + wider]))
+    return np.stack([centre + side, centre - side])
 
 
-def target(centres: Audio, genre: str) -> Audio:
-    """The curve of the genre in density: its slope to 4 kHz, steeper above, off below 60 Hz."""
-    slope = SLOPES[genre]
-    octaves = np.log2(centres / 100)
-    curve = slope * np.clip(octaves, 0, np.log2(40))
-    curve += (slope - 3.5) * np.clip(np.log2(centres / 4000), 0, None)
-    return curve - 9 * np.clip(np.log2(60 / centres), 0, None)
+def _smooth(gap: Audio, many: int) -> Audio:
+    return np.convolve(np.pad(gap, many // 2, "edge"), np.ones(many) / many, "valid")
 
 
-def _matched(audio: Audio, genre: str, amount: float) -> Audio:
-    centres, now = bands(audio)
-    gap = target(centres, genre) - now
-    middle = (centres > 100) & (centres < 8000)
-    gap = np.convolve(np.pad(gap - gap[middle].mean(), 2, "edge"), np.ones(5) / 5, "valid")
-    gap = np.clip(gap * amount, -3, 3)
+def _toned(audio: Audio, gains: Audio) -> Audio:
+    """The audio with so many dB more in each band, or in each band of each channel."""
     grid = np.linspace(0, RATE / 2, 2049)
-    gains = np.interp(np.log2(np.maximum(grid, 20)), np.log2(centres), gap)
-    taps = signal.firwin2(4097, grid, db(gains), fs=RATE)
-    return convolved(audio, taps, early=2048)
+    at, bend = np.log2(np.maximum(grid, 20)), np.log2(CENTRES)
+    taps = [
+        signal.firwin2(4097, grid, db(np.interp(at, bend, row)), fs=RATE)
+        for row in np.atleast_2d(gains)
+    ]
+    return convolved(audio, np.stack(taps), early=2048)
 
 
 def master(audio: Audio, how: Master, song: Song) -> Audio:
     audio = run(audio, [low_cut(28, 1), *how.fx], song)
-    if how.match:
-        audio = _matched(audio, how.genre, how.match)
+    to, loud = how.aim, how.loud
+    match = (1.0 if how.like else 0.5) if how.match is None else how.match
+    if match:
+        audio = _matched(audio, to, match)
     if how.fade:
         ends = [round(song.seconds(beat) * RATE) for beat in how.fade]
 
@@ -224,10 +227,10 @@ def master(audio: Audio, how: Master, song: Song) -> Audio:
         glued[:, here] /= peak
         if how.drive:
             glued[:, here] = np.tanh(glued[:, here] * push) / push
-    gain = how.lufs - loudness(glued)
+    gain = loud - loudness(glued)
     for _ in range(12):
         out = limiter(_rounded(glued, gain, how.ceiling), RATE, how.ceiling - 0.1)
-        miss = how.lufs - loudness(out)
+        miss = loud - loudness(out)
         if abs(miss) < 0.1 or gain > 30:
             break
         # What the limiter takes back has to be asked for again, and then some.

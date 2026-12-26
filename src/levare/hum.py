@@ -19,9 +19,9 @@ from scipy import ndimage, signal
 from levare import taste
 from levare.clay import letters
 from levare.dsp import Audio, middle
-from levare.ear import load
 from levare.engine import RATE
 from levare.errors import LevareError
+from levare.files import load
 from levare.harmony import progression
 from levare.hear import Count, octave
 from levare.score import NAMES, Track

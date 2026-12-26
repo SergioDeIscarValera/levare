@@ -42,6 +42,8 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `loudness.py` | LUFS, as BS.1770 and EBU R 128 define it |
 | `fx.py`, `dynamics.py` | the effects, all functions of `(audio, song)` |
 | `mix.py` | channels, sends, buses, ducks, scenes and the master |
+| `aim.py`, `genres.py` | what a master goes towards and is measured against: a genre, or a file |
+| `files.py` | any audio file, as samples and as a meter reads it |
 | `ear.py` | the measurements and the checks on the score |
 | `picture.py`, `sheet.py` | the picture, and the sheet it is drawn on |
 | `session.py` | `produce`: all of it, in order |
@@ -99,6 +101,8 @@ Two people wrote down the 40 voices of vocadito, and they agree in 74 % of the n
 
 **An arc is what comes out, and not what is turned.** An agent that writes "the snow at -13" means how loud it is heard, and 13 dB less on every fader is another thing when three play there and twenty in the battle: one blind agent spent three renders on it. With `arc` the desk adds up what the parts stir in each section, moves each one to its place before the reverbs, so that a tail is never cut, then measures the master and asks again for what the limiter held down. Eleven sections of a trailer, from 0 to -18, came out within 0.3 LU.
 
+**A reference is a curve and a width, by thirds of an octave.** A genre is one slope; a file says much more, so `like` may go twice as far. `aim.py` hears it once: how loud the middle is in each band, and how far under it the sides are. The master moves the middle and the sides each with a filter of its own, so the width of the highs can change and the bass stays where it was: under 120 Hz nothing is widened, and a part with no sides gets none. What a codec cut away over 10 kHz is not taken for a wish. Over 42 pairs of finished recordings, from Chopin to electronic, the tone goes from 7.0 dB apart to 3.7 and the width from 5.3 to 2.3; between two of the same kind, to 1 or 2 dB. The rest is who plays, which no filter gives.
+
 **Levels are loudness.** A channel at -8 is 8 LU under the reference while it plays, whatever its samples were recorded at. A return is as loud as what is sent to it. So the numbers in a desk mean the same in every piece.
 
 **A take is kept by what made it**: the instrument, its settings, the date of its file and the MIDI. A silent take is an error and is never kept.
@@ -124,6 +128,7 @@ Two people wrote down the 40 voices of vocadito, and they agree in 74 % of the n
 | `uv run python evals/heard_is_written.py` | plays the examples and listens to them as if they came from anybody | after a change to the hearing |
 | `uv run python evals/sung_is_written.py FOLDER` | 40 people who sing alone, against what two others wrote | after a change to `hum.py` |
 | `uv run python evals/digits_make_a_mix.py` | mixes the examples flat, by hand and from digits: how much of the tune is followed in each | after a change to the balance or to the desk |
+| `uv run python evals/sounds_like_it.py FOLDER` | masters each recording of a folder like three others: tone, width and loudness, before and after | after a change to `aim.py` or to the master |
 | `uv run python evals/named_can_play.py` | every instrument the skill names exists, sounds and is in tune | after a change to `sounds.md` or a library |
 
 ## Where it breaks

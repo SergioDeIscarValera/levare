@@ -12,7 +12,7 @@ from typing import Any
 import numpy as np
 import soundfile
 
-from levare import ear, hear, session
+from levare import files, hear, session
 from levare.engine import RATE, render
 from levare.mix import mixdown
 from levare.score import Song, chord
@@ -118,7 +118,7 @@ def main(folder: Path | None) -> bool:
         song, desk, leads = written(path)
         kept = folder / f"{path.stem}.wav" if folder else None
         if kept and kept.exists():
-            master = ear.load(kept)
+            master = files.load(kept)
         else:
             master = mixdown(song, desk, render(song), lambda *_: None).master
             if kept:

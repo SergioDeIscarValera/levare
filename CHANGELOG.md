@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.14.0 (2026-12-26)
+
+- **`Master(like="theirs.mp3")`** takes a piece to the tone, the width and the loudness of a file, in place of a genre: 6 dB at most, the middle and the sides each on its own, and the bass never wider.
+- **`levare check FILE --like OTHER`** measures one file against another: tone, bands, width, dynamics and loudness, with both spectra in the picture. In `levare run` with `like`, each band that is far says which parts live there.
+- `levare hear` says how many LU each section is under the loudest one, as an `arc` takes them.
+
 ## 0.13.0 (2026-12-26)
 
 - **`levare spot FILM`** looks at a film, finds its cuts and the titles that come in without one, and solves the tempo that has them fall on the beat: which bar and beat each is on, with the tempo bent by 3 % at most between them, and what other tempos would do. For each bar, how much moves, how light it is and how loud its own sound is. `--picture` draws what is seen after each cut and along the long shots, with its bar.
