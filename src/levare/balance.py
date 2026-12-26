@@ -36,6 +36,7 @@ ROUNDS = 200
 NEAR = 0.05  # digits: near enough
 EVERY = 4  # looks: one of so many is enough to find the faders
 TOP, STEP = -4.0, 2.0  # LU of a 9 when it plays alone, and how much less each digit under it is
+RISE, FALL = 0.1, 0.75  # seconds: how the loudness of all of it comes to the ear, and leaves it
 RIDES = 3.0  # dB that a fader moves by itself from one section to another
 OWN = 12.0  # and when it was asked to
 LOST = 1  # the digit of what might as well not be there
@@ -81,9 +82,20 @@ def spread(looks: list[Table]) -> Table:
     return (SPREADS @ np.concatenate(looks).T).astype(np.float32)
 
 
-def shares(parts: Table, gains: Table | None = None) -> tuple[Table, Table]:
+def stays(loud: Table, every: int = 1) -> Table:
+    """The loudness that each look is heard against: its own, or what stays in the ear of the ones
+    before. Between two strokes of a drum a whisper is alone, and nobody takes it for the lead."""
+    rise, fall = (1 - np.exp(-every * SIZE / 2 / RATE / long) for long in (RISE, FALL))
+    left, out = float(loud[0]), []
+    for now in loud.tolist():
+        left += (rise if now > left else fall) * (now - left)
+        out.append(max(now, left))
+    return np.array(out)
+
+
+def shares(parts: Table, gains: Table | None = None, every: int = 1) -> tuple[Table, Table]:
     """For each part, the share of the loudness that is its own while it plays, and how much of
-    what it would be alone comes through. (parts, bands, looks)"""
+    what it would be alone comes through. (parts, bands, looks), one look out of so many."""
     if gains is not None:
         parts = parts * gains[:, None, None].astype(np.float32)
     whole = parts.sum(0) + 1e-20
@@ -91,7 +103,7 @@ def shares(parts: Table, gains: Table | None = None) -> tuple[Table, Table]:
     loud = whole**GROWS
     adds = (loud - np.maximum(whole - parts, 0) ** GROWS).sum(1)
     there = alone.sum(1) + 1e-20
-    return (alone * adds / loud.sum(0)).sum(1) / there, adds.sum(1) / there
+    return (alone * adds / stays(loud.sum(0), every)).sum(1) / there, adds.sum(1) / there
 
 
 def digits(share: Table) -> Table:
