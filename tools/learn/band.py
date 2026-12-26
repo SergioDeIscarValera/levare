@@ -293,7 +293,7 @@ def play(said: Said, luck: Random, out: Path) -> None:
     )
     master = mixdown(song, desk, render(song, lambda *_: None), lambda *_: None).master
     said["seconds"] = [round(song.seconds(b), 4) for b in range(BEATS + 1)]
-    soundfile.write(out.with_suffix(".flac"), master.T, RATE, subtype="PCM_16")
+    soundfile.write(out.with_suffix(".flac"), np.asarray(master).T, RATE, subtype="PCM_16")
     said = {k: v for k, v in said.items() if k not in ("piano", "bridge")}
     out.with_suffix(".json").write_text(json.dumps(said))
 

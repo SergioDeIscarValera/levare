@@ -120,7 +120,7 @@ def main(folder: Path | None) -> bool:
         if kept and kept.exists():
             master = files.load(kept)
         else:
-            master = mixdown(song, desk, render(song), lambda *_: None).master
+            master = np.asarray(mixdown(song, desk, render(song), lambda *_: None).master)
             if kept:
                 soundfile.write(kept, master.T, RATE)
         found = hear.hear(path, master)

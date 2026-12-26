@@ -15,14 +15,12 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy import signal
 from scipy.optimize import minimize
 from scipy.special import logsumexp
 
 from levare import hear
-from levare.dsp import middle
 from levare.engine import RATE
-from levare.files import load
+from levare.files import taped
 from levare.lattice import Lattice
 from levare.score import CHORDS, chord
 from levare.tones import (
@@ -35,6 +33,7 @@ from levare.tones import (
     gathered,
     onsets,
     pitches,
+    slowed,
 )  # fmt: skip
 
 type Table = Any
@@ -171,8 +170,7 @@ def one_tune(row: Any, weights: Table) -> tuple[float, Table, int]:
 
 def begun(path: Path) -> dict[str, Any]:
     said = json.loads(path.read_text())
-    mono = signal.resample_poly(middle(load(path.with_suffix(".flac"))), 1, SLOW)
-    mono = mono.astype(np.float32)
+    mono = slowed(taped(path.with_suffix(".flac")))
     begins = onsets(mono)
     _, wide, _ = pitches(mono, LONG, 480)
     _, narrow, _ = pitches(mono, SHORT, 240)

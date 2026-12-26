@@ -1,12 +1,12 @@
 # Third parties
 
-This repository holds code, text and three scores. It holds no sample, no impulse response, no synth and no patch: `levare setup` downloads them from their authors to your computer.
+This repository holds code, text and three scores. It holds no sample, no impulse response, no synth and none of its sounds: `levare setup` downloads them from their authors to your computer.
 
 ## Programs
 
 | Program | Licence | How it is used |
 | --- | --- | --- |
-| [sfizz](https://github.com/sfztools/sfizz) | BSD-2-Clause | built from its source with one line changed, run as a program |
+| [sfizz](https://github.com/sfztools/sfizz) | BSD-2-Clause | built from its source with the changes of [`sfizz.patch`](src/levare/data/sfizz.patch), which are under its same licence, and run as a program |
 | [Surge XT](https://surge-synthesizer.github.io/) | GPL-3.0 | downloaded from its release, optional |
 | [pedalboard](https://github.com/spotify/pedalboard) | GPL-3.0 | the host of Surge XT, optional: installed by you with the `synths` extra, and run as a program of its own |
 | [FFmpeg](https://ffmpeg.org/) | LGPL or GPL, by its build | the one of your system, run as a program |

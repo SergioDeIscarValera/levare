@@ -35,6 +35,8 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `hum.py`, `data/humming.npz` | the notes, the rhythm and the bars that a voice alone meant |
 | `sketch.py`, `data/arrangement.py` | the song file that `levare hum --song` writes |
 | `balance.py` | how much each part is heard among the others, and the faders that make it so |
+| `tape.py` | audio that waits on the disk and is worked on by blocks |
+| `aside.py` | processes that do one thing each and give all their memory back |
 | `drums.py` | the kits by the name of each piece |
 | `drummer.py` | the human performance that comes nearest to a pattern, and what its hands do there |
 | `sfz.py` | what an SFZ can play and what it answers to: keys, keyswitches, controls |
@@ -130,9 +132,13 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 
 **Silence is free.** Most of a part is silence, and silence is exact zeros. Everything in `dsp.py` goes a block at a time and leaves a silent block as it was born: memory that is never written is never taken, and a take keeps its silences as holes in the file. An effect of your own is welcome to do the same, with `sounding` and `silence`.
 
-**Nothing waits in memory.** `mixdown` hands each stem over as soon as the desk is done with it, and lets it go. Three parts are mixed at once and five are played at once, because more of them wait for the memory and not for the processor: they cost gigabytes and save half a second.
+**Nothing waits in memory.** A part lies on a `Tape`, a file without a name that the system keeps in the memory that nobody else wants. An effect reads a block of it, and what comes out is a `Flow`: the next effect takes the block from there, so a whole channel goes over its audio once and holds a quarter of a second of it. `wound` puts a flow back on a tape for who has to look at it twice, as a meter does before a fader. Nineteen parts of two minutes are played, mixed and mastered inside 300 MB, where they took 1,260, and every stem and every master is the same to the last bit. An array is still welcome in every effect, and gives an array back.
 
-**No compiled code of ours, but for a clock.** `still.py` has twenty lines of C, because nothing else can stand between a plugin and the hour. One line of sfizz is changed as it is built, so that it does not read the start of thousands of samples that nobody plays. The rest stays as it is: the loops that matter already run in C, in numpy, scipy, libsndfile and the players. The filters written in C++ were three times faster and a whole piece only 8 % faster, which does not pay for a second engine that has to say the same as the first.
+**Each part is mixed in a process of its own**, four at once. Six threads were as slow as one and burnt twice the processor: the sums are short, and between them all wait for the same lock. A process born from this one knows all that it knows at no cost, takes nothing with it when it ends, and hands its tape back by its open file. An effect that somebody wrote is run here, one part after another: its noise has to go on from where it was, and every process would begin with the same. More than four wait for the memory, and more than five players do too.
+
+**The sounds are packed.** A WAV is kept as FLAC, checked against the original sample by sample, in half the disk: 7 GB in place of 15. It keeps its name, because the maps ask for it by that name and the sampler looks at what is inside, and it keeps its loop points, that go in a block of their own.
+
+**No compiled code of ours, but for a clock.** `still.py` has twenty lines of C, because nothing else can stand between a plugin and the hour. And sfizz is patched as it is built, in `data/sfizz.patch`: it is made to play live, and holds ready what somebody may play next. Here all the notes are known, so it reads each sample as far as it is played and lets go of the ones that are over: a fifth of the memory, and the same bits. The rest stays as it is: the loops that matter already run in C, in numpy, scipy, libsndfile and the players. The filters written in C++ were three times faster and a whole piece only 8 % faster, which does not pay for a second engine that has to say the same as the first.
 
 **Few things to trust.** Each library that is installed is one more to watch for faults, so what a few lines can do is done here: loudness, and the picture, which would bring nine libraries for one PNG.
 

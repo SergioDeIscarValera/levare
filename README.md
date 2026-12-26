@@ -52,7 +52,7 @@ https://github.com/user-attachments/assets/70e4a8f9-fd05-4ad9-86a4-8e1299870b3c
 - **Human drummers who play your pattern.** Write the kick and the snare: `drums.play(at["verse"], 8, kick="X..x..x...x.....", fill=True)` finds, among 500 performances of the Groove MIDI Dataset, the bars where somebody played nearly that, and lays yours with their strength, their time, their ghost notes and their fill, on any kit.
 - **A desk, not a pile of files.** Levels in loudness units, sends, buses, ducking, a dynamic for each section, a guitar amplifier, tape, echoes in time, real rooms and a spring tank worked out from its physics. The master reaches its loudness under a true-peak ceiling.
 - **An ear.** `levare check` measures loudness, true peak, dynamics, tone against its genre, phase, mono, clicks and the ending of any audio file, and draws a picture an agent can read.
-- **Quick to change.** The two-minute reference piece, 19 parts, takes 11 s from nothing on 16 threads. Takes are kept, so after a change only that part plays again.
+- **Quick to change.** The two-minute reference piece, 19 parts, takes 11 s from nothing on 16 threads. Takes are kept, so after a change only that part plays again. All of it fits in 300 MB of memory.
 
 <div align="center">
 <img src="docs/readme/session.svg" width="100%" alt="The session of Thirty Minutes Away, surf noir: nineteen parts as lanes, from the lead guitar to the cymbals, each with the instrument that played it, its waveform and its level on the desk. 2:01, -12.5 LUFS, -1.5 dBTP, 11 seconds from nothing on 16 threads.">
@@ -64,11 +64,11 @@ You need Linux on x86_64, [uv](https://docs.astral.sh/uv/), git, a C++ compiler 
 
 ```bash
 uv tool install "levare[synths] @ git+https://github.com/SergioDeIscarValera/levare"
-levare setup        # builds the sampler and downloads the sounds: 15 GB, no sudo
+levare setup        # builds the sampler and downloads the sounds: 7 GB, no sudo
 ```
 
 > [!TIP]
-> Only want to try it? `levare setup salamander` brings one grand piano, under 1 GB. `levare setup core` leaves out the sax and the instruments of the world, and needs 9 GB.
+> Only want to try it? `levare setup salamander` brings one grand piano, under 1 GB. `levare setup core` leaves out the sax and the instruments of the world, and needs 5 GB.
 
 Then give the skill to Claude Code:
 
@@ -155,7 +155,6 @@ Form, rhythm, colour and the laws of a tune belong to the agent. The notes that 
 - **A bar line cannot be hummed.** `levare hum` gets the notes. Where the bars fall it guesses right two times in five, and has the right answer among the four that it offers two times in three: tell it whether you count in three or in four.
 - **It does not sing.** There is no voice yet; it was tried, and waits on [its own branch](docs/architecture.md#the-voice).
 - **Slow bows still speak late.** Attacks are corrected up to 60 ms. Write a slower one earlier, with `late=-30`.
-- **Memory.** 20 parts of two minutes take up to 1.5 GB.
 
 ## Questions
 

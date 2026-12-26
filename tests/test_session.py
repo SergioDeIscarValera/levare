@@ -2,17 +2,20 @@
 
 import json
 import subprocess
+from functools import partial
 
 import numpy as np
 import pytest
 import soundfile
 
 from levare import ear, engine, files, fx, held, session
+from levare.dsp import each
 from levare.dynamics import limiter
 from levare.engine import RATE, RenderError, Sfz
 from levare.errors import LevareError
 from levare.mix import Channel, Desk, Duck, Master, mixdown
 from levare.score import Song
+from levare.tape import Tape, between, wound
 
 
 # It takes the arguments of sfizz_render and plays each note as a sine.
@@ -114,30 +117,47 @@ def test_a_piece_comes_out_whole(studio, tmp_path, capsys):
     assert "2 to play" in said
 
 
+def test_the_noise_of_an_effect_goes_on_from_one_part_to_the_next(studio):
+    song, desk = piece()
+    luck, calls = np.random.default_rng(1), []
+
+    def hiss(audio, _):
+        calls.append(audio.shape)
+        return luck.normal(size=audio.shape)
+
+    desk.channels = {"tune": Channel(-8, fx=[hiss]), "low": Channel(-8, fx=[fx.low_cut(60), hiss])}
+    desk.channels["tune"].sends = {"air": 0}
+    desk.returns = {"air": [hiss]}
+    takes = engine.render(song, say=lambda _: None)
+    made = mixdown(song, desk, takes, lambda _, audio: wound(audio)).taken
+    assert len(calls) == 3
+    assert np.abs(np.corrcoef([made[name][0, :] for name in made]) - np.eye(3)).max() < 0.02
+
+
 def test_a_part_handed_over_is_the_one_that_was_kept(studio):
     song, desk = piece()
     desk.channels["tune"].sends = {"echo": -6}
     desk.returns = {"echo": [fx.echo()]}
     desk.ducks = {"low": Duck("tune")}
     takes = engine.render(song, say=lambda _: None)
-    handed = {}
-    alone = mixdown(song, desk, takes, handed.__setitem__)
+    alone = mixdown(song, desk, takes, lambda _, audio: wound(audio))
     whole = mixdown(song, desk, takes)
     assert alone.stems == alone.returns == {}
     assert np.array_equal(alone.master, whole.master)
     kept = whole.stems | {f"return-{name}": audio for name, audio in whole.returns.items()}
-    assert set(handed) == set(kept) == {"tune", "low", "return-echo"}
+    assert set(alone.taken) == set(kept) == {"tune", "low", "return-echo"}
     for name, audio in kept.items():
-        assert np.array_equal(handed[name][:, : audio.shape[1]], audio), name
+        assert np.array_equal(alone.taken[name][:, : audio.shape[1]], audio), name
 
 
 @pytest.mark.parametrize("end", [70_000, 90_000, 99_000])
-def test_a_stem_ends_with_its_master_even_before_its_last_note(tmp_path, end):
+def test_a_stem_ends_with_its_master_and_leaves_room_over_it(tmp_path, monkeypatch, end):
     audio = np.random.default_rng(1).normal(0, 0.1, (2, 100_000)).astype(np.float32)
-    stems = session.Stems(tmp_path / "stems", sure=90_000)
-    stems.take("part", audio)
-    stems.close(end)
-    written, rate = soundfile.read(tmp_path / "stems" / "part.flac")
+    monkeypatch.setattr(engine, "CACHE", tmp_path)
+    tape = Tape(audio.shape, np.int16)
+    each(audio, partial(session._halved, tape))
+    files.save(tmp_path / "part.flac", between(tape, 0, end))
+    written, rate = soundfile.read(tmp_path / "part.flac")
     assert rate == RATE
     assert np.allclose(written, audio[:, :end].T / 2, atol=2 / 32768)
 

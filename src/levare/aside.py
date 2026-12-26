@@ -1,0 +1,188 @@
+"""Work that is done aside, by processes that are born for one thing and leave nothing behind.
+
+Threads do not help here. Each sum is short, and between one and the next all of them wait for the
+same lock: six threads took as long as one, and twice the processor. A process born from this one
+has all that it knows at no cost, works on its own, and gives back all of its memory as it goes.
+What it made comes back by a socket. The audio does not: it stays on its tape, and what comes back
+is the file itself, that has no name.
+"""
+
+import io
+import os
+import pickle
+import selectors
+import signal
+import socket
+import struct
+import sys
+import threading
+import traceback
+import warnings
+from collections import deque
+from collections.abc import Callable, Container, Iterable, Iterator
+from typing import Any
+
+from levare.errors import LevareError
+from levare.tape import File, keep_the_room
+
+HANDS = min(4, os.cpu_count() or 1)  # processes at once
+FILES = 253  # that one message can hand over
+
+_inside = False  # one of them does not start others
+
+
+class _Pickler(pickle.Pickler):
+    def __init__(self, out: io.BytesIO, files: list[int]) -> None:
+        super().__init__(out, protocol=pickle.HIGHEST_PROTOCOL)
+        self.files = files
+
+    def persistent_id(self, some: Any) -> int | None:
+        if not isinstance(some, File):
+            return None
+        self.files.append(some.number)
+        return len(self.files) - 1
+
+
+class _Unpickler(pickle.Unpickler):
+    def __init__(self, data: bytes, files: list[File]) -> None:
+        super().__init__(io.BytesIO(data))
+        self.files = files
+
+    def persistent_load(self, at: int) -> File:
+        return self.files[at]
+
+
+class _Work:
+    """One of them, seen from here."""
+
+    def __init__(self, work: Callable[[str], Any], name: str) -> None:
+        self.name = name
+        self.socket, there = socket.socketpair()
+        for stream in (sys.stdout, sys.stderr):
+            stream.flush()
+        with warnings.catch_warnings():
+            # The threads that it may see are those of the algebra under numpy, which knows of this.
+            warnings.simplefilter("ignore", DeprecationWarning)
+            self.pid = os.fork()
+        if not self.pid:
+            self.socket.close()
+            _do(work, name, there)
+        there.close()
+        self.size, self.data = -1, bytearray()
+        self.files: list[File] = []
+
+    def listen(self) -> bool:
+        """Takes some of what it says. False when it has said all."""
+        if self.size < 0:
+            head, files, *_ = socket.recv_fds(self.socket, 8, FILES)
+            self.files = [File(number) for number in files]
+            if len(head) == 8:
+                (self.size,) = struct.unpack("<Q", head)
+                return True
+        elif some := self.socket.recv(1 << 20):
+            self.data += some
+            return True
+        return False
+
+    def end(self) -> Any:
+        self.socket.close()
+        _, code = os.waitpid(self.pid, 0)
+        self.pid = 0
+        if len(self.data) != self.size:
+            code = os.waitstatus_to_exitcode(code)
+            how = signal.Signals(-code).name if code < 0 else f"code {code}"
+            raise LevareError(f"the process of {self.name} was cut ({how}): is there memory left?")
+        made, error = _Unpickler(bytes(self.data), self.files).load()
+        if error is not None:
+            raise error
+        return made
+
+    def stop(self) -> None:
+        if self.pid:
+            self.socket.close()
+            os.kill(self.pid, signal.SIGKILL)
+            os.waitpid(self.pid, 0)
+
+
+def _travels(error: BaseException) -> BaseException:
+    """The error as it is, if it can be made again on the other side, or its words."""
+    try:
+        if type(pickle.loads(pickle.dumps(error))) is type(error):  # noqa: S301
+            return error
+    except Exception:  # noqa: S110
+        pass
+    words = RuntimeError(f"{type(error).__name__}: {error}")
+    for note in error.__notes__:
+        words.add_note(note)
+    return words
+
+
+def _do(work: Callable[[str], Any], name: str, to: socket.socket) -> None:
+    """The whole life of one of them."""
+    global _inside
+    _inside, code = True, 1
+    keep_the_room()
+    try:
+        said: tuple[Any, BaseException | None]
+        try:
+            said = (work(name), None)
+        except (Exception, SystemExit) as error:
+            # Where it failed is known here and nowhere else.
+            error.add_note("".join(traceback.format_exception(error)).rstrip())
+            said = (None, _travels(error))
+        out, files = io.BytesIO(), list[int]()
+        try:
+            _Pickler(out, files).dump(said)
+        except Exception as error:
+            out, files = io.BytesIO(), []
+            _Pickler(out, files).dump((None, RuntimeError(f"{name}: {error!r}")))
+        socket.send_fds(to, [struct.pack("<Q", out.tell())], files)
+        to.sendall(out.getbuffer())
+        for stream in (sys.stdout, sys.stderr):
+            stream.flush()
+        code = 0
+    finally:
+        os._exit(code)
+
+
+def aside[Made](
+    work: Callable[[str], Made],
+    names: Iterable[str],
+    hands: int | None = None,
+    here: Container[str] = (),
+) -> Iterator[tuple[str, Made]]:
+    """What the work makes of each name, in order, by some processes at once. What it returns has to
+    be plain: tapes, arrays, numbers. The names that are to be done `here` stay in this process, for
+    what has to remember something from one to the next. Whoever runs threads gets all of it done
+    here, one after another: a process that is born among threads may wait for one that it does not
+    have."""
+    names, hands = list(names), hands or HANDS
+    if _inside or hands < 2 or len(names) < 2 or threading.active_count() > 1:
+        yield from ((name, work(name)) for name in names)
+        return
+    left = deque(name for name in names if name not in here)
+    going, done = dict[int, _Work](), dict[str, Any]()
+    try:
+        with selectors.DefaultSelector() as ears:
+
+            def start() -> None:
+                while left and len(going) < hands:
+                    one = _Work(work, left.popleft())
+                    going[one.socket.fileno()] = one
+                    ears.register(one.socket, selectors.EVENT_READ, one)
+
+            for name in names:
+                start()
+                if name in here:
+                    yield name, work(name)
+                    continue
+                while name not in done:
+                    start()
+                    for key, _ in ears.select():
+                        if not key.data.listen():
+                            ears.unregister(key.fileobj)
+                            done[key.data.name] = going.pop(key.fd).end()
+                yield name, done.pop(name)
+    finally:
+        for one in going.values():
+            one.stop()

@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.20.0 (2026-12-26)
+
+**Run `levare setup` once more after this one.** It builds the sampler again and packs the sounds that you have, without downloading them: some four minutes. Until then everything works, and takes the room that it took.
+
+- **A piece is made in a quarter of the memory, and is the same piece.** Nineteen parts of two minutes, from nothing, went from 1,260 MB to under 300, and no longer grow with the number of parts. Every stem and every master of the three examples comes out the same to the last bit. It is made inside 300 MB with nothing to spare; the version before stopped at three times that.
+- **The sounds take half the disk**: 7 GB in place of 15, and 5 in place of 9 for `core`. Each file was read back and compared with the original, and all 320 instruments play the same.
+- The sampler reads each recording as far as it is played, and a synth hands over its take in pieces.
+- `levare check` takes 95 MB and not 319. Each command loads what it uses and nothing else: `show` and `feel` answer in half the time.
+- A script that loads numpy before levare no longer has sixteen threads that burn the processor while they wait for each other.
+- If a part cannot be mixed for lack of memory, it says which one.
+
 ## 0.19.1 (2026-12-26)
 
 - **The advice on tunes was wrong, and is put right.** 0.19.0 told an agent to take the rhythm of its tune from `rhythm` and to answer every sign of `square`. One of the songs was written again that way and compared blind with itself: the listener chose the first by far. Its tune had 27 notes where the new one had 38, and breathed. Now the skill asks for a motif written by hand, short, with a long note and a rest, and `square` says what is rare and does not call it a fault.

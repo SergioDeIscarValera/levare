@@ -261,7 +261,7 @@ def _audition(said: argparse.Namespace) -> None:
 def _check(said: argparse.Namespace) -> bool:
     from levare import aim, ear, files
 
-    audio = files.load(said.file)
+    audio = files.taped(said.file)
     to = aim.of_file(said.like) if said.like else aim.of_genre(said.genre)
     found = ear.measure(said.file, to, audio=audio)
     for finding in found:

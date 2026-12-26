@@ -219,9 +219,9 @@ def cast(song: Song) -> list[Place]:
 
 def _of_a_file(path: Path) -> tuple[Table, Table, Table]:
     from levare.audition import fundamental
-    from levare.files import load
+    from levare.files import taped
 
-    audio = load(path)[:, : int(WHOLE * RATE)]
+    audio = taped(path)[:, : int(WHOLE * RATE)]
     if not audio.size or np.abs(audio).max() < 1e-4:
         raise LevareError(f"nothing sounds in {path}")
     audio = np.pad(audio, ((0, 0), (0, int(WHOLE * RATE) - audio.shape[1])))

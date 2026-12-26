@@ -12,6 +12,7 @@ import zipfile
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from levare.errors import LevareError
@@ -21,6 +22,10 @@ MANIFEST = DATA / "manifest.json"
 LOCK = DATA / "lock.json"
 ROOT = Path(os.environ.get("LEVARE_HOME", Path.home() / ".local/share/levare"))
 HOME = ROOT / "sounds"
+HANDS = min(8, os.cpu_count() or 1)  # files that are packed at once: each takes its room
+FLAC_RATE = 655_350  # the most samples in a second that a FLAC may say
+# The pieces of a WAV that say where each turn of a wavetable begins, that a sampler looks for.
+WAVETABLES = (b"clm ", b"srge", b"srgo", b"uhWT")
 
 type Say = Callable[[str], object]  # where a long job tells how it goes
 
@@ -106,6 +111,67 @@ def add_maps(folder: Path, maps: dict[str, str]) -> None:
     mark.write_text(maps["commit"])
 
 
+def pack(folder: Path) -> int:
+    """Every WAV of whole numbers in a folder as a FLAC, to the bit, and says how many bytes that
+    leaves free. It keeps its name, that the maps say: who opens it looks at what it holds."""
+    paths = [path for path in folder.rglob("*") if path.suffix.lower() == ".wav"]
+    with ThreadPoolExecutor(HANDS) as pool:
+        return sum(pool.map(_packed, paths))
+
+
+def _packed(path: Path) -> int:
+    import soundfile
+
+    try:
+        said = soundfile.info(path)
+    except soundfile.LibsndfileError:
+        return 0  # what macOS leaves beside a file has its name and no sound
+    if said.format not in ("WAV", "WAVEX") or said.subtype not in ("PCM_16", "PCM_24"):
+        return 0
+    if not said.frames or said.channels > 8 or said.samplerate > FLAC_RATE:
+        return 0  # what a FLAC does not hold
+    if any(_chunk(path, name) for name in WAVETABLES):
+        return 0
+    was, fresh = path.stat(), path.with_name(f"{path.name}.packing")
+    try:
+        return _pack(path, fresh, was, said.subtype)
+    finally:
+        fresh.unlink(missing_ok=True)
+
+
+def _pack(path: Path, fresh: Path, was: os.stat_result, subtype: str) -> int:
+    import numpy as np
+    import soundfile
+
+    wave, rate = soundfile.read(path, dtype="int32", always_2d=True)
+    soundfile.write(fresh, wave, rate, subtype, format="FLAC")
+    if loops := _chunk(path, b"smpl"):
+        # Where a FLAC keeps what is not sound: after its first block, that is always there.
+        whole, block = fresh.read_bytes(), b"riff" + loops
+        mark = bytes([whole[4] & 0x80 | 2]) + len(block).to_bytes(3, "big")
+        fresh.write_bytes(
+            b"fLaC" + bytes([whole[4] & 0x7F]) + whole[5:42] + mark + block + whole[42:]
+        )
+    if not np.array_equal(soundfile.read(fresh, dtype="int32", always_2d=True)[0], wave):
+        raise SoundError(f"{path} did not come out of its FLAC as it went in")
+    # It is the same recording: what was learnt of it is still true.
+    os.utime(fresh, ns=(was.st_atime_ns, was.st_mtime_ns))
+    fresh.replace(path)
+    return was.st_size - path.stat().st_size
+
+
+def _chunk(path: Path, wanted: bytes) -> bytes:
+    """One of the pieces that a WAV is made of, with its name and its size, or nothing."""
+    with path.open("rb") as file:
+        file.seek(12)
+        while len(head := file.read(8)) == 8:
+            size = int.from_bytes(head[4:], "little")
+            if head[:4] == wanted:
+                return head + file.read(size)
+            file.seek(size + size % 2, 1)
+    return b""
+
+
 def fetch(name: str, entry: dict[str, Any], locked: str | None, say: Say = print) -> str:
     """Leaves the library in its folder and returns its hash. A hash that moved is refused."""
     folder = HOME / name
@@ -146,7 +212,7 @@ def fetch_all(wanted: list[str]) -> list[str]:
     if odd := set(wanted) - set(manifest) - {e["set"] for e in manifest.values()}:
         raise SystemExit(f"no such library or set: {sorted(odd)}; there are {sorted(manifest)}")
     chosen = [n for n, e in manifest.items() if n in wanted or e["set"] in wanted]
-    failed, done = [], 0
+    failed, done, packing = [], 0, Lock()
 
     def one(name: str) -> str:
         mark = HOME / name / ".sha256"
@@ -160,6 +226,12 @@ def fetch_all(wanted: list[str]) -> list[str]:
                 target.write_text(f"{line}\n{text}")
         if maps := manifest[name].get("maps"):
             add_maps(HOME / name, maps)
+        packed = HOME / name / ".packed"
+        with packing:
+            if not packed.exists():
+                if freed := pack(HOME / name) >> 20:
+                    print(f"[sounds] {name}: packed, {freed} MB less for the same bits")
+                packed.touch()
         return found
 
     with ThreadPoolExecutor(4) as pool:

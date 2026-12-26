@@ -14,17 +14,18 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 import numpy as np
-from scipy import ndimage, signal
+import scipy
 
 from levare import feel, taste
 from levare.clay import letters
-from levare.dsp import Audio, middle
+from levare.dsp import Audio, tops
 from levare.engine import RATE
 from levare.errors import LevareError
 from levare.feel import FITS
-from levare.files import load
+from levare.files import taped
 from levare.lattice import Lattice
 from levare.score import CHORDS, NAMES, Note, Song, chord
+from levare.tape import BLOCK
 from levare.taste import KINDS, Key
 from levare.tones import (
     FRAMES,
@@ -32,13 +33,13 @@ from levare.tones import (
     LONG,
     LOW,
     SHORT,
-    SLOW,
     between,
     explained,
     folded,
     gathered,
     onsets,
     pitches,
+    slowed,
 )  # fmt: skip
 
 type Table = Any
@@ -179,12 +180,12 @@ def hear(
 ) -> Heard:
     """What is played in a recording. For who knows them, `one` is a second where some bar begins
     and `bpm` its tempo."""
-    audio = load(path) if audio is None else audio
-    if not audio.size or np.abs(audio).max() < 1e-3:
+    audio = taped(path) if audio is None else audio
+    if not audio.size or tops(audio, BLOCK).max() < 1e-3:
         raise LevareError(f"nothing sounds in {path}")
     if audio.shape[1] < SHORTEST * RATE:
         raise LevareError(f"{path} lasts less than {SHORTEST} seconds: too little to have a beat")
-    mono = signal.resample_poly(middle(audio), 1, SLOW).astype(np.float32)
+    mono = slowed(audio)
     begins = onsets(mono)
     cents, spectrum, times = pitches(mono, LONG, 480)
     beats, notes, half, meter, first, odds = _counted(begins, spectrum, times, one, bpm)
@@ -236,7 +237,7 @@ def speeds(begins: Table) -> Table:
             piece = (piece - piece.mean()) * window
             back = np.fft.irfft(np.abs(np.fft.rfft(piece, 2 * size)) ** 2)[:size]
             back = back / (back[0] + 1e-9) / np.maximum(own / own[0], 0.1)
-            back = ndimage.maximum_filter1d(back, 3)
+            back = scipy.ndimage.maximum_filter1d(back, 3)
             found.append(np.interp(lags, np.arange(size), back, right=0))
         out.append(np.concatenate(found, 1))
     usual = np.log2(SPEEDS / 110)[:, None]
@@ -264,7 +265,7 @@ def pulse(begins: Table, bpm: float | None = None) -> Table:
 
 def _on_the_beat(begins: Table, period: Table) -> Table:
     """Beats that fall where things begin and that keep the time between them."""
-    smooth = ndimage.gaussian_filter1d(begins, 2.0)
+    smooth = scipy.ndimage.gaussian_filter1d(begins, 2.0)
     score, back = smooth.copy(), np.full(len(begins), -1)
     for t in range(len(begins)):
         long = period[t]
@@ -564,7 +565,7 @@ def _tune(notes: Table) -> list[tuple[float, float, int]]:
 def followed(song: Song, lead: list[Note], audio: Audio) -> list[int]:
     """How much of its tune somebody who has never heard the piece would follow in the mix: a
     digit for each bar, 9 for all of it, and -1 where there is no tune, or too little to tell."""
-    mono = signal.resample_poly(middle(audio), 1, SLOW).astype(np.float32)
+    mono = slowed(audio)
     quarter = np.arange(round(song.end * 4) + 1) / 4
     _, spectrum, times = pitches(mono, SHORT, 240)
     edges = np.array([song.seconds(beat) for beat in quarter])
@@ -623,10 +624,9 @@ def _dressed(
     """The colour and the harmony of each bar."""
     chroma = folded(notes[: many * meter]).reshape(many, -1)
     edges = np.r_[beats[::meter][:many], beats[min(many * meter, len(beats) - 1)]]
-    mono = middle(audio)
     colour = []
     for a, b in itertools.pairwise(edges):
-        piece = mono[int(a * RATE) : max(int(b * RATE), int(a * RATE) + 8192)]
+        piece = audio[:, int(a * RATE) : max(int(b * RATE), int(a * RATE) + 8192)].mean(0)
         rows = np.lib.stride_tricks.sliding_window_view(np.pad(piece, (0, 8192)), 4096)[::4096]
         power = (np.abs(np.fft.rfft(rows * np.hanning(4096), axis=1)) ** 2).mean(0)
         cuts = np.geomspace(4, 1500, 13).astype(int)

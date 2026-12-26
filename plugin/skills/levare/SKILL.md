@@ -11,7 +11,7 @@ You cannot hear. Say what you measured, never that it sounds good: the person is
 
 ## Before the first piece
 
-`levare sounds` lists the libraries that are here. If there is no such command, read [setup.md](references/setup.md): the install takes a while and 15 GB, so say so and ask before you start it.
+`levare sounds` lists the libraries that are here. If there is no such command, read [setup.md](references/setup.md): the install takes a while and 7 GB, so say so and ask before you start it.
 
 ## Which way
 
@@ -37,7 +37,7 @@ Ask at most one question, and only if the genre or the use cannot be guessed. Ot
 4. **Write** `NAME.py` in the folder of the person. Start from [thirty_minutes_away.py](examples/thirty_minutes_away.py), a band with an orchestra, or [after_the_job.py](examples/after_the_job.py), electronic with filters, echoes and a human drummer. [api.md](references/api.md) is the reference. Form first, then one motif, then everything out of that motif. Write the motif yourself: a bar or two that somebody could hum after hearing it once, with a long note and a rest. Say it three times, and change how it ends. What grows out of it, an answer, a second voice, the same idea over other chords, is for `mould` to find, as [clay.md](references/clay.md) says. [one_thread.py](examples/one_thread.py) is made that way, from its canon to its bass. When no idea comes, `rhythm("abac abad")` is a place to start.
 5. **Breathe.** `breathe(song, "lead")` on every part that sings: it leans on the notes as a player does. `fx.swell` where strings or brass hold, `song.ritard` at the end if there is no drummer.
 6. **Feel.** `levare feel NAME.py` reads the score in a second and gives each bar a digit for its tension, surprise, height. `levare see NAME.py chorus` writes down what everybody plays there, `mould` and the pianist and the drummer too: read it as you would a score, for what two parts do at once. `feel` ends with `square`: where the piece is unlike 8,589 songs of people. It is news and not an order: a tune that works stays as it is. Shape the piece here, where a change costs nothing.
-7. **Produce.** `levare run NAME.py` plays, mixes, masters, measures and draws. Takes are kept: only the parts you change are played again. It takes up to 1.5 GB of memory with 20 parts; where other work shares the machine, put `systemd-run --user --scope -q -p MemoryMax=3G` before it.
+7. **Produce.** `levare run NAME.py` plays, mixes, masters, measures and draws. Takes are kept: only the parts you change are played again. It takes some 300 MB of memory, whatever the number of parts.
 8. **Listen the way you can.** Read every `warn` and `fail`, the rows of digits and the table `heard`, which says who is in front in each section, then open the PNG. Once it is nearly done, `levare hear` your own MP3: if it does not write down your tune, a listener may not find it either. Fix **one** family of faults and run again: notes, then arrangement, then who is heard, then tone, then master. Four or five rounds. If a round is worse, go back.
 9. **Hand over** the MP3, and offer the WAV, the stems and the MIDI, which are beside it: `NAME.mid` is all of it, for a sequencer. Name whoever `credits.txt` names. Ask for one thing: what bothers them, and at which second.
 
