@@ -105,7 +105,7 @@ BENDS = {
     **{"tremolo": fx.tremolo(), "echo": fx.echo()},
     **{"width": fx.width(1.4, 120), "double": fx.double(), "chorus": fx.chorus()},
     **{"space": fx.space("spring"), "sweep": fx.sweep((0, 400), (8, 4000))},
-    "swell": fx.swell((0, -12), (8, 0)),
+    **{"swell": fx.swell((0, -12), (8, 0)), "sampler": fx.sampler(), "vinyl": fx.vinyl()},
 }
 
 

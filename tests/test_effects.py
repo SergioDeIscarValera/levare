@@ -6,6 +6,7 @@ import pytest
 from levare import dsp, dynamics, fx
 from levare.audition import fundamental
 from levare.engine import RATE
+from levare.errors import LevareError
 
 SONG = types.SimpleNamespace(seconds=lambda beat: beat / 2, bpm=120)
 
@@ -115,3 +116,46 @@ def test_a_longer_space_can_be_put_on_a_part(church):
     plain, longer = (fx.space("church", 0, decay=by)(dry, SONG) for by in (1.0, 3.0))
     late = slice(2 * RATE, 3 * RATE)
     assert np.std(longer[:, late]) > 5 * np.std(plain[:, late])
+
+
+def lines(audio, *hertz):
+    """How loud each of some frequencies is, in dB."""
+    some = audio[0, RATE // 2 : RATE // 2 + RATE]
+    seen = np.abs(np.fft.rfft(some * np.hanning(RATE))) / (RATE / 4)
+    return [20 * np.log10(seen[round(hz) - 2 : round(hz) + 3].max() + 1e-9) for hz in hertz]
+
+
+def test_a_sampler_leaves_the_images_that_no_filter_took_out():
+    pace = 26_040 * 2 ** (-5 / 12)
+    here, image = lines(fx.sampler()(tone(1000), SONG), 1000, pace - 1000)
+    assert here == pytest.approx(lines(tone(1000), 1000)[0], abs=0.5)
+    assert image - here == pytest.approx(20 * np.log10(1000 / (pace - 1000)), abs=1)
+    assert lines(fx.sampler()(tone(14_000), SONG), 14_000)[0] < -50  # over what it can take in
+    assert lines(fx.sampler(pitch=0)(tone(9000), SONG), 9000)[0] > -20
+
+
+def test_a_sampler_counts_in_few_steps():
+    out = fx.sampler(bits=4)(tone(200), SONG)
+    assert len(np.unique(out)) <= 17
+    assert len(np.unique(fx.sampler(bits=12)(tone(200), SONG))) > 1000
+    assert not fx.sampler()(np.zeros((2, RATE), np.float32), SONG).any()
+    for wrong in ({"bits": 1}, {"pitch": -24}, {"rate": 500}):
+        with pytest.raises(LevareError, match="a sampler of"):
+            fx.sampler(**wrong)
+
+
+def test_the_dust_lies_where_the_record_plays():
+    size = 30 * RATE
+    loop = np.zeros((2, size), np.float32)
+    loop[:, 4 * RATE : 24 * RATE] = tone(300, seconds=20)
+    dust = fx.vinyl(-30)(loop, SONG) - loop
+    assert not dust[:, : 2 * RATE].any()
+    assert not dust[:, 27 * RATE :].any()
+    here = slice(5 * RATE, 23 * RATE)
+    under = 20 * np.log10(np.std(dust[:, here]) / np.std(loop[:, here]))
+    assert under == pytest.approx(-30, abs=1.5)
+    turns = round(8 * 1.8 * RATE)  # and each eight turns it is the same
+    a, b = dust[:, 5 * RATE : 8 * RATE], dust[:, 5 * RATE + turns : 8 * RATE + turns]
+    assert np.allclose(a, b, atol=1e-6)
+    assert not np.allclose(fx.vinyl(-30, seed=1)(loop, SONG) - loop, dust, atol=1e-4)
+    assert not fx.vinyl()(np.zeros((2, RATE), np.float32), SONG).any()

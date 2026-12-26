@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.22.0 (2026-12-26)
+
+- **`fx.sampler()` is the sound of the first samplers**, the ones that hip hop of 1990 was made on: 12 bits, 26 kHz, a record taken in too fast and played back slow, and the images that no filter took out. It is for a kit or a loop that has to be dirty and not only darker.
+- **`fx.vinyl()` is the record that the loop came from**: its pops and its hiss, the same every eight turns, where the loop plays.
+
 ## 0.21.0 (2026-12-26)
 
 Six pieces were made to order with this skill, two each of a piano, a hard techno and a beat for a rapper, and whoever made them wrote down where they stumbled. This is what they found.
