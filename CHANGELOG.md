@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.17.0 (2026-12-26)
+
 - A desk where every part is over the reference is not mixed: whoever writes `Channel(8)` for a digit is told that it is `Channel(heard=8)`.
 - **The same score is the same sound, to the bit.** A synth was a little different each time that it was played again, some tenths of a decibel up or down, because Surge XT draws its chances from the hour. Now it takes them from the score. The parts for synths are played again once. `evals/same_twice.py` plays 64 instruments three times.
 - **A guitar alone has the root in the bass.** `pick` moves the thumb to the string where the root of each chord is, as people do: eight chords of ten begin with it, nine in folk and in rock, and it was six. With `low="D3"`, when somebody else has the bass, it chooses as before. `own={"G": "320033"}` gives it your grips.
