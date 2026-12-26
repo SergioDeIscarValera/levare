@@ -1,6 +1,6 @@
 """Listens with numbers and a picture: what can be wrong in a piece without anybody hearing it."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -20,6 +20,7 @@ from levare.tape import flowing
 
 FLAM = 0.035  # seconds: from here on two notes are not one
 RUB = 0.7  # seconds that two notes a semitone apart may sound together before it is said
+ALONE = 8.0  # times what the wave around it does: a jump of a part, where the mix has one
 STRUCK = 2.0  # times louder in three thousandths: it is no click, but something that strikes
 RANGE = 4.0  # LU: two pieces that breathe more or less the same differ by less
 WIDER = 5.0  # dB: and two that are as wide, by less than this
@@ -77,10 +78,11 @@ def measure(
     audio: Audio | None = None,
     lowest: float = 0,
     who: Callable[[float, float], str] | None = None,
+    takes: Mapping[str, Any] | None = None,
 ) -> list[Finding]:
     """Against a genre, pop when nobody says, or against another file. `audio` is what the file
-    holds, for who has it at hand. Nothing is missed under the `lowest` note, in hertz, and `who`
-    says which parts live between two frequencies."""
+    holds, for who has it at hand. Nothing is missed under the `lowest` note, in hertz, `who` says
+    which parts live between two frequencies, and in `takes` is each of them as it was played."""
     audio = taped(path) if audio is None else audio
     to = to or of_genre("pop")
     out = []
@@ -128,8 +130,8 @@ def measure(
     say(lost < 3, "mono", f"a phone speaker loses {lost:.1f} dB", "warn")
     say(side < -12, "bass", f"sides {side:.0f} dB under the centre below 110 Hz", "warn")
     say(abs(audio[:, -480:]).max() < 0.003, "ending", "the tail dies out before the file ends")
-    clicks = _clicks(audio)
-    places = ", ".join(f"{int(at // 60)}:{at % 60:06.3f}" for at in clicks[:5])
+    clicks = _blamed(_clicks(audio), takes or {})
+    places = ", ".join(f"{int(at // 60)}:{at % 60:06.3f}{whose}" for at, whose in clicks[:5])
     also = f", at {places}{' and later' if len(clicks) > 5 else ''}" if clicks else ""
     say(not clicks, "clicks", f"{len(clicks)} jumps in the wave{also}")
     return out
@@ -169,12 +171,37 @@ def _clicks(audio: Audio) -> list[float]:
         around = so_far[np.minimum(high + 481, len(jump))] - so_far[np.maximum(high - 480, 0)]
         for at in begin + high[jump[high] > 15 * (np.sqrt(around / 961) + 1e-4)]:
             before, after = (np.sqrt((side**2).mean()) if side.size else 0.0
-                             for side in (audio[:, max(0, at - 148) : at - 4],
+                             for side in (audio[:, max(0, at - 148) : max(0, at - 4)],
                                           audio[:, at + 6 : at + 150]))  # fmt: skip
             struck = after > STRUCK * before
             if not struck and (not found or at / RATE > found[-1] + 0.005):
                 found.append(int(at) / RATE)
     return found
+
+
+def _blamed(clicks: list[float], takes: Mapping[str, Any]) -> list[tuple[float, str]]:
+    """The same with the parts that jump there by themselves, but for the ones that are how a clap
+    or a shaker begins: in the middle of a loud band nobody would know them for something struck."""
+    out = []
+    for at in clicks:
+        begin = max(0, round(at * RATE) - 960)
+        whose = []
+        for name, take in takes.items():
+            wave = take[:, begin : begin + 1920].mean(0)
+            jump = np.abs(np.diff(wave, n=2))
+            near = max(0, round(at * RATE) - begin - 8)
+            top = near + int(jump[near : near + 16].argmax()) if len(jump) > near else 0
+            if not len(jump) or jump[top] < ALONE * (np.sqrt((jump**2).mean()) + 1e-4):
+                continue
+            before, after = (np.sqrt((side**2).mean()) if side.size else 0.0
+                             for side in (wave[max(0, top - 148) : max(0, top - 4)],
+                                          wave[top + 6 : top + 150]))  # fmt: skip
+            whose.append((name, bool(after > STRUCK * before)))
+        if not any(struck for _, struck in whose):
+            names = " and ".join(name for name, _ in whose)
+            said = names or "in no part as it was played, so an effect made it"
+            out.append((at, f" ({said})" if takes else ""))
+    return out
 
 
 def compare_sections(audio: Audio, song: Song) -> list[tuple[str, float]]:

@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
+from unicodedata import combining, normalize
 
 import soundfile
 
@@ -16,6 +17,14 @@ from levare.tape import BLOCK, Tape, whole
 
 class ListenError(LevareError):
     pass
+
+
+def named(title: str) -> str:
+    """The name of the files of a piece, that any server and any system takes: its title without its
+    accents. A title in another alphabet stays as it is."""
+    plain = "".join(c for c in normalize("NFKD", title.lower()) if not combining(c))
+    kept = plain if plain.isascii() else title.lower()
+    return "".join(c if c.isalnum() else "-" for c in kept).strip("-") or "piece"
 
 
 def _ours(path: Path) -> bool:

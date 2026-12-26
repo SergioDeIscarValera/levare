@@ -277,6 +277,41 @@ def test_the_ear_says_when_each_click_happens(tmp_path):
     assert said == "2 jumps in the wave, at 0:02.001, 0:03.001"
 
 
+def test_a_click_has_a_name_and_an_attack_is_none():
+    """A clap in the middle of a loud band jumps as a cut sample does, and that is how it begins."""
+    cut, clap = tone(200, level=0.5), np.zeros((2, 6 * RATE), np.float32)
+    cut[:, 2 * RATE + 60 :] *= -1
+    ring = np.arange(RATE // 2) / RATE
+    clap[:, 3 * RATE : 3 * RATE + len(ring)] = 0.5 * np.cos(1800 * ring) * np.exp(-20 * ring)
+    takes = {"pad": cut, "claps": clap}
+    at, said = zip(*ear._blamed([2 + 60 / RATE, 3.0, 4.0], takes), strict=True)
+    assert at == (2 + 60 / RATE, 4.0)
+    assert said == (" (pad)", " (in no part as it was played, so an effect made it)")
+    assert ear._blamed([4.0], {}) == [(4.0, "")]
+
+
+def test_a_piece_that_begins_with_a_blow_has_no_click(heard):
+    blow = np.zeros((2, 6 * RATE), np.float32)
+    ring = np.arange(RATE) / RATE
+    blow[:, :RATE] = np.cos(1500 * ring + 0.6) * np.exp(-9 * ring) * 0.8
+    assert heard(blow)["clicks"] == "ok"
+
+
+@pytest.mark.parametrize(
+    ("title", "name"),
+    [
+        ("Gran Plató", "gran-plato"),
+        ("Señor Pingüino, 2", "senor-pinguino--2"),
+        ("A Piece", "a-piece"),
+        ("Ночь", "ночь"),
+        ("がくや", "がくや"),
+        ("?", "piece"),
+    ],
+)
+def test_a_file_has_a_name_that_any_server_takes(title, name):
+    assert files.named(title) == name
+
+
 def test_the_ear_reads_any_rate_and_format_alike(tmp_path):
     """A file at 44.1 kHz used to be measured as if it were at 48: all of it a tone too high."""
     for name, rate in (("a.wav", RATE), ("b.wav", 44_100), ("mono.flac", 22_050)):
