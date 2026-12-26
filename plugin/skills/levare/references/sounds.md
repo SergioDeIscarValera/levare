@@ -41,4 +41,6 @@ bright quick held tail noise bell rough moves wide touch
 
 Real spaces for `fx.space()`: Voxengo ("Musikvereinsaal", "Masonic Lodge", "Nice Drum Room", "Scala Milan Opera Hall", "French 18th Century Salon", "St Nicolaes Church") and EchoThief, plus `"spring"`. Cabinets: "Direct Cabinet N1" to "N4"; N3 is the all-rounder, N4 is bright and full.
 
+How long they last, in seconds: "Masonic Lodge" 0.5, "Nice Drum Room" 0.6, "Scala Milan Opera Hall" 0.9, "Musikvereinsaal" 1.4, "Parking Garage" 2.3, "LittlefieldLobby" 3.0, "SquareVictoriaDome" 3.2, "St Nicolaes Church" 3.3, "Large Bottle Hall" 3.8, "Large Wide Echo Hall" 4.6, "On a Star" 5.2. A hall that has to last longer: `fx.space("Musikvereinsaal", decay=2.5)`.
+
 `levare sounds` lists the libraries with their licences, and `levare sounds NAME` downloads one.

@@ -49,6 +49,20 @@ def test_a_voicing_moves_little_and_keeps_the_chord():
     assert sum(min(abs(a - b) for b in first) for a in second) <= 2
 
 
+def test_a_wide_voicing_parts_the_notes_that_rub():
+    near, wide = [], []
+    for name in ("Gm9", "D7#9", "G13", "Am11", "Bb13"):
+        near, wide = voiced(name, near), voiced(name, wide, wide=True)
+        assert {n % 12 for n in wide} == {n % 12 for n in chord(name)}
+        assert min(wide) >= 48
+        assert max(wide) <= 76
+        assert min(c - a for a, c in zip(wide, wide[2:], strict=False)) > 4
+    assert min(c - a for a, c in zip(near, near[2:], strict=False)) < 5
+    sharp, third = (next(n for n in voiced("D7#9", [], wide=True) if n % 12 == of) for of in (5, 6))
+    assert sharp > third
+    assert voiced("Am", [60, 64, 69], wide=True) == voiced("Am", [60, 64, 69])
+
+
 def test_a_tempo_change_moves_what_follows():
     song = Song("t", 120, tempo=[(0, 120), (4, 60)])
     assert song.seconds(4) == pytest.approx(2.0)

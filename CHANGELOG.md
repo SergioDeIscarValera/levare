@@ -4,6 +4,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+Six pieces were made to order with this skill, two each of a piano, a hard techno and a beat for a rapper, and whoever made them wrote down where they stumbled. This is what they found.
+
+**Two things sound another way, and a piece that uses them will change when it is played again**: what is set on a Surge patch, and bends on some instruments.
+
+- **`Surge(set=...)` had never been heard.** The patch landed a moment later and wiped it. Twenty settings out of twenty did nothing; now each is where it was put. A piece that has some will sound as it was meant to, which nobody has heard yet.
+- **A bend is as many semitones as you write, in any instrument, up to 24.** On the tenor saxophone a semitone was two and a half, on some guitars six and on others it went up in place of down, and past two it stopped without a word. Vibrato from `breathe(shakes=True)` was as wide. `bend_range=` is gone from `song.track`: nobody has to know. A bend also takes the place of the vibrato under it.
+- **`Surge(..., glide=120)`** slides between the notes that touch: a whistle, an acid bass, a siren.
+- **`track.pedal(0, 4, 8)`** is the right foot of a pianist.
+- **`fx.space(name, decay=3)`** makes a room last three times as long. Over 1 it used to stop with an error.
+- **`voiced("G13", near, wide=True)`** parts the notes that rub, as a pianist does with chords of five notes or more.
+- `levare run` leaves what it said in `report.txt`.
+- A fader found from a digit goes 6 LU up at most. A part that hardly sounds asked once for 80, and the others went down to let it. The run says that it does not get to its digit.
+- `clicks` says when each one happens, and no longer takes the strike of a distorted kick for one.
+- `levare see` shows the rests that it hid, names a chord by the only third that sounds, and takes the lowest part for the bass: a hand of roots and fifths under a tune was major whatever the tune said.
+- A parameter that Surge does not have is answered with the ones near it.
+- The skill has digits for the mix of hip hop, a line for boom bap, G-funk and hard techno, and how long each hall lasts.
+
 ## 0.20.0 (2026-12-26)
 
 **Run `levare setup` once more after this one.** It builds the sampler again and packs the sounds that you have, without downloading them: some four minutes. Until then everything works, and takes the room that it took.

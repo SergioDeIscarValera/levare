@@ -93,7 +93,7 @@ def church(monkeypatch):
 
 def lasts(room):
     """The seconds in which a tail falls 60 dB, from how it falls between 5 and 25."""
-    left = 10 * np.log10(np.cumsum((room**2).sum(0)[::-1])[::-1] / (room**2).sum())
+    left = 10 * np.log10(np.cumsum((room**2).sum(0)[::-1])[::-1] / (room**2).sum() + 1e-12)
     a, b = np.searchsorted(-left, [5, 25])
     return 60 * (b - a) / RATE / 20
 

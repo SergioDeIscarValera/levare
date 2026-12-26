@@ -9,7 +9,7 @@
 - People lean over the bar line: one bar in ten begins half a beat early and holds over it (R). `push` for the band, a note of `1.5` on the last half beat for a tune.
 - A bar has the rhythm of the one before it one time in four, not every time (R). What comes back is the phrase, after one that was not it.
 - One or two chords a bar. Change the rate of harmony to change energy: slower is wider, faster pushes.
-- Inner voices move as little as they can: `voiced()`.
+- Inner voices move as little as they can: `voiced()`, and `wide=True` for ninths, elevenths and thirteenths.
 - Tension comes from what is withheld: a bar without drums, a bass that stays on the fifth, a chord that waits for its root.
 - Before the chorus: shorter fragments, faster harmony, away from the tonic. The chorus is louder than the verse (R).
 - End on a cadence and let the last chord ring. Beats after it are part of the piece.
@@ -33,26 +33,27 @@
 - Bowed and blown parts also need hairpins over what they hold: `fx.swell((beat, -6), (beat + 8, 3))`, and notes that touch (`~`).
 - A soloist in jazz comes 25 ms late on the beat and in time off it, and swings less than the ride: 1.6 to 1 where the drums do 2 (R). `breathe(style="jazz")` and `swing=swinging(bpm)`.
 - Slow, solo or romantic: `song.sway` for the phrases and `song.ritard` for the end. A band with drums keeps its tempo until the last bar.
-- Bends into a note from a semitone below are what makes a guitar or a sax speak: `bend()`.
+- Bends into a note from a semitone below are what makes a guitar or a sax speak: `bend()`. A synth that leads slides: `glide=` in its `Surge`, on the notes that you tie.
+- A piano that rings has its pedal: `pedal()`, changed with the harmony. Two hands are two tracks: `breathe` the one that sings.
 
 ## Mixing: say how much each part is heard
 `Channel(heard=9)`. The digits are what matters, not the decibels, and Levare finds the faders:
 
-| Part | Rock, pop, film | House, techno | Jazz, chamber |
-| --- | --- | --- | --- |
-| Lead or solo | 9 | 7 | 9 |
-| Bass | 7 | 8 | 7 to 8 |
-| Kick | 7 | 9 | 5 |
-| Snare, clap | 6 | 7 | 5 to 6 |
-| Hats, cymbals | 3 | 6, 4 | 4 to 5 |
-| Second voice, answers | 4 to 6 | 6 to 7 | 8 |
-| Chords: keys, guitars, organ | 4 | 6 | 6 |
-| Brass, percussion, toms | 4 to 5 | 6 | 4 |
-| Pads, strings behind | 2 to 3 | 6 | 4 |
+| Part | Rock, pop, film | House, techno | Hip hop | Jazz, chamber |
+| --- | --- | --- | --- | --- |
+| Lead or solo | 9 | 7 | 7, and 5 under a voice | 9 |
+| Bass | 7 | 8 | 8 | 7 to 8 |
+| Kick | 7 | 9 | 9 | 5 |
+| Snare, clap | 6 | 7 | 8, 6 | 5 to 6 |
+| Hats, cymbals | 3 | 6, 4 | 5, 2 | 4 to 5 |
+| Second voice, answers | 4 to 6 | 6 to 7 | 6 | 8 |
+| Chords: keys, guitars, organ | 4 | 6 | 5 | 6 |
+| Brass, percussion, toms | 4 to 5 | 6 | 4 | 4 |
+| Pads, strings behind | 2 to 3 | 6 | 3 | 4 |
 
 - `levare run` ends with a table, `heard`: the digit of each part in each section, as it came out, and its fader. Read it as you would listen: who is in front, who is lost, who never lets the lead through.
 - Few things in front. When five parts ask for an 8 nobody gets it, and the run says by how much. Take a part out of that section before you turn it down.
-- `clear` low where the lead has its 9: it is the register or the rhythm, not the level. Move the others out of its octave.
+- `clear` counts what covers the lead, and no more: listeners have not found what it finds. Low where the lead has its 9, look at the register or the rhythm, and not at the level. Two hands of one piano share their octave by nature: leave it.
 - With `level` in place of `heard`, by hand: lead -4, bass -7, kick and snare -10, chords -13, pads -14, hats -19.
 - Low cut everything but kick and bass. Cut before you boost; boosts under 4 dB.
 - Two or three spaces for the whole piece, not one for each part. Pre-delay 5 to 10 ms small, 25 to 60 large. Low cut the reverb at 200.
@@ -67,7 +68,7 @@
 | Pop, rock, latin | -13 to -10 | pop, rock |
 | House, techno, trap | -10 to -8 | electronic, hiphop |
 
-Streaming plays everything near -14, so louder only buys density. True peak at or under -1 dBTP (R). Keep peak to loudness over 8 dB.
+Streaming plays everything near -14, so louder only buys density. True peak at or under -1 dBTP (R). Keep peak to loudness over 8 dB, but in hard techno, which is a wall: 7 is what it sounds like.
 
 ## Starting points
 | Genre | BPM | Bones |
@@ -79,6 +80,9 @@ Streaming plays everything near -14, so louder only buys density. True peak at o
 | Jazz, blues | 120 to 220 | `walk`, `comp` and `drums.play(style="jazz")` under a head, some solos and the head again; the lead rests every four bars |
 | Jazz ballad | 60 to 90 | piano or Rhodes, upright, soft drums (ghost notes, `sidestick`, `hat_pedal`), sax |
 | Lo-fi, hip hop | 70 to 92 | Rhodes, laid-back snare, swing in sixteenths, `saturate` on the bus |
+| Boom bap | 86 to 94 | two bars of piano or strings that never change, a hard snare on two and four, a dusty kit, swing in sixteenths |
+| G-funk | 88 to 98 | a sine that whistles high with `glide`, a round synth bass, ninth chords on a Rhodes, clap over the snare |
 | House | 118 to 128 | four on the floor, off-beat hat, strong duck, `sweep` into the drop |
 | Techno | 128 to 142 | few notes, long `sweep`s, `echo` |
+| Hard techno | 150 to 170 | the kick is the piece: a synth kick through `saturate` on a bus with its rumble, that lets go before the next one; a hat off the beat, one shout of three or four notes, a flat second |
 | Film | free, `spot` | strings and brass, timpani, big hall, a wide `arc`: [film.md](film.md) |

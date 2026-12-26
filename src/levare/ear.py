@@ -102,9 +102,9 @@ def measure(
         more = [f"; {to.name} has {to.levels['peak'] - to.levels['lufs']:.1f}",
                 f"; {to.name} has {to.levels['lra']}"]  # fmt: skip
         flat = abs(lra - to.levels["lra"]) > RANGE
-    said = f"peak to loudness {punch:.1f} dB, squashed under 8{more[0]}"
+    said = f"peak to loudness {punch:.1f} dB, and under 8 it is squashed{more[0]}"
     say(punch >= 8, "punch", said, "warn")
-    say(not flat, "dynamics", f"loudness range {lra} LU, flat under 3{more[1]}", "warn")
+    say(not flat, "dynamics", f"loudness range {lra} LU, and under 3 it is flat{more[1]}", "warn")
     power, sides = spread(audio)
     tilt = slope(power)
     say(abs(tilt - to.slope) <= 1.5, "tone",

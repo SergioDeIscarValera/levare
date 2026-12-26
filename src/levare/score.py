@@ -55,8 +55,12 @@ def chord(name: str, octave: int = 3) -> list[int]:
     return ([pitch(f"{bass}{octave - 1}")] if bass else []) + notes
 
 
-def voiced(name: str, near: list[int], low: int = 48, high: int = 76) -> list[int]:
-    """The inversion of the chord that moves least from the one before."""
+def voiced(
+    name: str, near: list[int], low: int = 48, high: int = 76, wide: bool = False
+) -> list[int]:
+    """The inversion of the chord that moves least from the one before. `wide` spreads it: the
+    second, the third or both the second and the fourth from the top go an octave down where that
+    parts notes that rub. Closed, a thirteenth is six notes of the scale side by side."""
     classes = sorted({note % 12 for note in chord(name.partition("/")[0])})
     options = []
     for start in range(low, low + 12):
@@ -68,6 +72,14 @@ def voiced(name: str, near: list[int], low: int = 48, high: int = 76) -> list[in
             at += 1
         if notes[-1] <= high:
             options.append(notes)
+    if wide:
+        drops = [d for d in ((2,), (3,), (2, 4)) if max(d) <= len(classes)]
+        for top in range(low, high - 11):  # closed and over the reach, a drop may bring it in
+            close = [at for at in range(top, top + 12) if at % 12 in classes]
+            for drop in drops:
+                spread = sorted(at - 12 * (len(close) - i in drop) for i, at in enumerate(close))
+                if low <= spread[0] and spread[-1] <= high:
+                    options.append(spread)
     if not options:
         raise ValueError(f"no way to spread {name} between {low} and {high}: give it an octave")
     target = sorted(near) or [(low + high) // 2]
@@ -76,8 +88,18 @@ def voiced(name: str, near: list[int], low: int = 48, high: int = 76) -> list[in
         key=lambda o: (
             sum(min(abs(n - t) for t in target) for n in o)
             + abs(sum(o) / len(o) - sum(target) / len(target))
+            + (_rubs(o) if wide else 0)
         ),
     )
+
+
+def _rubs(notes: list[int]) -> float:
+    """What a voicing costs for its notes that are too near: three inside a major third, two that
+    are a semitone apart, or a semitone and an octave, and any two that are low and close."""
+    three = sum(c - a <= 4 for a, c in zip(notes, notes[2:], strict=False))
+    apart = [b - a for a, b in itertools.combinations(notes, 2)]
+    deep = sum(b - a < 5 and a < 50 for a, b in itertools.pairwise(notes))
+    return 6 * three + 2 * apart.count(1) + 5 * apart.count(13) + 3 * deep
 
 
 def lasts(said: str) -> float:
