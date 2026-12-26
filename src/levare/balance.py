@@ -11,7 +11,6 @@ every part for what it lacks is an average, no fader can run away, and there is 
 where every wish is met or missed by the same amount.
 """
 
-import itertools
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
@@ -126,10 +125,8 @@ def solved(parts: Table, wishes: Table) -> tuple[Table, float]:
 
 def looks(song: Song, many: int) -> list[slice]:
     """The looks that fall in each section."""
-    starts = [start for _, start in song.sections] or [0.0]
-    edges = [round(song.seconds(beat) * RATE * 2 / SIZE) for beat in [*starts, song.end]]
-    return [slice(min(a, many - 1), max(min(b, many), min(a, many - 1) + 1))
-            for a, b in itertools.pairwise(edges)]  # fmt: skip
+    spans = [[round(at * RATE * 2 / SIZE) for at in span] for span in song.spans()]
+    return [slice(min(a, many - 1), max(min(b, many), min(a, many - 1) + 1)) for a, b in spans]
 
 
 def playing(parts: Table, where: list[slice]) -> Table:

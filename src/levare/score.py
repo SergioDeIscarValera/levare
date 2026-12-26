@@ -7,6 +7,7 @@ import math
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
+from typing import ClassVar
 
 import mido
 
@@ -32,6 +33,7 @@ COUNTED = {
 }  # fmt: skip
 type Pitches = int | str | Sequence[int | str]
 type Events = list[tuple[float, mido.Message]]  # each with its second
+type Points = Sequence[tuple[float, float]]  # of a curve: a beat, or a second, and its value
 
 USUAL, MOST = 2, 24  # semitones: where a wheel goes when nobody says, and where none goes past
 FINE = 4  # steps in each semitone of a bend, at least: fewer are heard as steps
@@ -371,16 +373,32 @@ class Song:
         done = sum((steps[i + 1][0] - steps[i][0]) * 60 / steps[i][1] for i in range(last))
         return done + (beat - steps[last][0]) * 60 / steps[last][1]
 
-    # What a `Round` answers in another way: a part of it is heard again after its end.
+    def lasts(self, note: Note) -> float:
+        """The seconds that a note is held."""
+        return self.seconds(note.start + note.length) - self.seconds(note.start)
+
+    # What a `Round` answers in another way, because a part of it is heard again after its end, and
+    # an `Apart`, whose sections wait for each other.
+
+    leads: ClassVar[float] = 1.0  # beats before a section when a fader goes towards it
 
     @property
     def stops(self) -> float:
         """The beat that it is played to."""
         return self.end
 
-    def along(self, points: Sequence[tuple[float, float]]) -> Sequence[tuple[float, float]]:
+    def spans(self) -> list[tuple[float, float]]:
+        """From which second to which each section goes, or all of it where there are none."""
+        edges = [*([beat for _, beat in self.sections] or [0.0]), self.end]
+        return [*itertools.pairwise(self.seconds(beat) for beat in edges)]
+
+    def along(self, points: Points) -> Points:
         """The (beat, value) points of a curve, for as long as it is played."""
         return points
+
+    def timed(self, points: Points) -> Points:
+        """The same curve in seconds."""
+        return [(self.seconds(beat), value) for beat, value in self.along(points)]
 
     def repeated(self, beats: Sequence[float]) -> Sequence[float]:
         """The beats where something happens that was asked for at some."""

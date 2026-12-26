@@ -300,7 +300,7 @@ def outlasting(song: Song, track: Track) -> dict[int, tuple[float, float]]:
     if not any(known.get("still", ())):
         return {}
     for note in track.notes:
-        asked = song.seconds(note.start + note.length) - song.seconds(note.start)
+        asked = song.lasts(note)
         key = note.pitch + kind.transpose + known["octave"]
         near = min(range(len(known["keys"])), key=lambda i: abs(known["keys"][i] - key))
         # In the last half second the player is letting go.
