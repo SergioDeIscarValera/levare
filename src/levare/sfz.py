@@ -12,6 +12,8 @@ HEADER = re.compile(r"<(\w+)>")
 DEFINE = re.compile(r"#define\s+(\$\w+)\s+(\S+)")
 INCLUDE = re.compile(r'#include\s+"([^"]+)"')
 OPCODE = re.compile(r"(\w+)=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
+CC = re.compile(r"\b(?!label_|set_)\w*cc(\d+)=")
+ALWAYS = {7, 10, 64, 66}  # level, place and pedals, which the sampler answers for every instrument
 
 
 def _lines(path: Path, root: Path, defines: dict[str, str], depth: int = 0) -> Iterator[str]:
@@ -37,6 +39,19 @@ def _lines(path: Path, root: Path, defines: dict[str, str], depth: int = 0) -> I
                 yield part.strip()
 
 
+def plays(path: Path) -> bool:
+    """Whether it finds its first sample. Some files are a part of others, and alone are silent."""
+    folder = ""
+    for line in _lines(path, path.parent, {}):
+        for name, value in OPCODE.findall(line):
+            if name == "default_path":
+                folder = value.strip()
+            elif name == "sample" and value.strip() != "*silence":
+                file = path.parent / (folder + value.strip()).replace("\\", "/")
+                return value.startswith("*") or file.is_file()  # *sine, that the sampler makes
+    return False
+
+
 def resolved(path: Path) -> list[str]:
     """The lines of an SFZ with what it includes and what it defines in their place."""
     return list(_lines(path, path.parent, {}))
@@ -46,6 +61,7 @@ class Facts(TypedDict):
     keys: set[int]
     switches: dict[int, str]  # the label of each keyswitch
     controls: dict[int, str]  # the label of each CC
+    answers: set[int]  # the CCs that change something
     regions: int
 
 
@@ -66,6 +82,7 @@ def inspect(path: Path) -> Facts:
     keys: set[int] = set()
     switches: dict[int, str] = {}
     controls: dict[int, str] = {}
+    answers = set(ALWAYS)
     regions = 0
     here = "global"
 
@@ -88,6 +105,7 @@ def inspect(path: Path) -> Facts:
 
     for line in _lines(path, path.parent, {}):
         at = 0
+        answers.update(map(int, CC.findall(line)))
         for part in [*(HEADER.finditer(line) if "<" in line else ()), None]:
             chunk = line[at : part.start() if part else len(line)]
             for name, value in OPCODE.findall(chunk):
@@ -101,7 +119,7 @@ def inspect(path: Path) -> Facts:
                     levels[level] = {}
                 at = part.end()
     close()
-    return {"keys": keys, "switches": switches, "controls": controls, "regions": regions}
+    return Facts(keys=keys, switches=switches, controls=controls, answers=answers, regions=regions)
 
 
 def ranges(keys: set[int]) -> str:

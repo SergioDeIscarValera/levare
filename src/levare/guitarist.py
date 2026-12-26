@@ -38,6 +38,8 @@ TICKS = 96  # to a beat
 BAR = 16  # sixteenths
 MANY = 160  # grips of each chord that are taken on to look for the way
 NEAR = 0.5  # for each fret away from where it was asked for, as the learnt ones below
+LOST = 12  # the column of `looks` that says that the bass is another note
+ALONE = 3.0  # when nobody else has the bass, against another note than the one of the chord there
 
 
 def fingers(some: Table, wide: int = WIDE) -> Table:
@@ -284,6 +286,7 @@ def pick(
     velocity: float = 78,
     take: int = 0,
     bpm: float = 0,
+    own: dict[str, str] | None = None,
     **wishes: int,
 ) -> Take:
     """Plays those chords on a guitar, in bars of four, with the right hand of somebody who played
@@ -291,8 +294,9 @@ def pick(
 
     It is the one that comes nearest to the wishes, a digit each, `busy=3, full=8`, to `bpm`, and
     that changes its chords where these do. The left hand is new: what it holds can be held, with
-    four fingers, and is what people choose. `low="G3"` leaves the low strings to a bass. `take`
-    1, 2... is the next nearest."""
+    four fingers, and is what people choose, or what `own={"G": "320003"}` says. Each chord has its
+    root in the bass, unless `low="G3"` leaves the low strings to somebody else. `take` 1, 2... is
+    the next nearest."""
     for wish in wishes:
         if wish not in TRAITS:
             raise LevareError(f"no wish called {wish}: there are {', '.join(TRAITS)}")
@@ -310,7 +314,7 @@ def pick(
     index = sorted(there, key=lambda i: cost[i])[take % len(there)]
     one = some[index]
     pieces = _pieces(one, said, size, pitch(low))
-    left = _left(pieces, pitch(low))
+    left = _left(pieces, pitch(low), {name: _read(name, how) for name, how in (own or {}).items()})
     level = velocity / np.median(one.notes[:, 6])
     for piece, grip in zip(pieces, left, strict=True):
         for tick, wait, key, long, hard in _played(piece, grip, said):
@@ -373,23 +377,54 @@ def _pieces(one: Passage, said: list[tuple[int, str]], size: int, low: int) -> l
     return out
 
 
-def _left(pieces: list[_Piece], low: int) -> Table:
-    """What the left hand holds in each piece. A string that nobody plays is not held."""
-    weights = everybody()[2][0, :-2]
+def _read(name: str, how: str) -> Table:
+    """The frets of `x32010`, or of `x-10-12-12-11-x`."""
+    frets = how.split("-") if "-" in how else list(how)
+    if len(frets) != len(OPEN) or not all(f in "xX" or f.isdecimal() for f in frets):
+        raise LevareError(f"{name} as {how!r}: a grip is a fret for each of the six strings, or x")
+    grip = np.array([QUIET if f in "xX" else int(f) for f in frets], np.int8)
+    if (grip < 0).all() or grip.max() > FRETS or fingers(grip[None])[0] > FINGERS:
+        raise LevareError(f"{name} as {how}: no left hand holds it")
+    return grip
+
+
+def _left(pieces: list[_Piece], low: int, own: dict[str, Table]) -> Table:
+    """What the left hand holds in each piece. A string that nobody plays is not held, but the thumb
+    goes to the string where the bass of the chord is, if the bass is left to this guitar."""
+    weights = everybody()[2][0, :-2].copy()
+    solo = low <= OPEN[0]
+    weights[LOST] -= ALONE * solo
     ways, alone = [], []
     for piece in pieces:
-        some = grips(piece.name)
-        some = some[(some[:, piece.struck == 0] == QUIET).all(1)]
-        if not len(some):  # silence
-            some = np.full((1, 6), QUIET, np.int8)
-            ways.append(some)
+        if not piece.struck.any():  # silence
+            ways.append(np.full((1, 6), QUIET, np.int8))
             alone.append(np.zeros(1))
             continue
-        over = ((some < 0) | (OPEN + some >= low)).all(1)
-        some = some[over] if over.any() else some
-        cost = -looks(some, piece.name, piece.struck) @ weights
-        ways.append(some)
-        alone.append(cost + NEAR * np.abs(_first(some) - _first(piece.main[None])[0]))
+        every = own[piece.name][None] if piece.name in own else grips(piece.name)
+        thumb = int(np.flatnonzero(piece.struck)[0])
+        some, cost = [], []
+        for string in range(3) if solo and thumb < 3 else (thumb,):
+            struck = piece.struck.copy()
+            if string != thumb:
+                struck[string] += struck[thumb]
+                struck[:string] = 0
+            if piece.name in own:
+                here = np.where(struck > 0, every, QUIET)
+            else:
+                here = every[(every[:, struck == 0] == QUIET).all(1)]
+            if string != thumb:
+                here = here[here[:, string] >= 0]
+            here = here[(here >= 0).any(1)]
+            some.append(here)
+            cost.append(-looks(here, piece.name, struck) @ weights)
+        found, against = np.concatenate(some), np.concatenate(cost)
+        if not len(found):
+            raise LevareError(f"nothing of {piece.name} is on the strings that this passage plays")
+        over = ((found < 0) | (OPEN + found >= low)).all(1)
+        if over.any():
+            found, against = found[over], against[over]
+        ways.append(found)
+        alone.append(against + NEAR * np.abs(_first(found) - _first(piece.main[None])[0]))
     return held(ways, alone)
 
 
@@ -403,11 +438,14 @@ def _played(
     # On the way to the chord anything that the piece has, but not what grinds against it.
     tones = own | {tone for tone in tones if (tone - 1) % 12 not in own}
     out = []
+    bass, thumb = int(np.argmax(grip >= 0)), int(np.argmax(piece.struck > 0))
     for tick in np.unique(piece.notes[:, 1]):
         stroke = piece.notes[piece.notes[:, 1] == tick]
+        beside = stroke[:, 4] - piece.main[stroke[:, 3]]
+        stroke = _thumbed(np.column_stack([stroke, beside]), thumb, bass)
         stroke = stroke[grip[stroke[:, 3]] >= 0]
         strings = stroke[:, 3]
-        off = stroke[:, 4] - piece.main[strings]
+        off = stroke[:, 7]
         frets = grip[strings].astype(int)
         if len(stroke) > 2 and len({*off.tolist()}) == 1 and 0 < abs(off[0]) < 3:
             new = np.maximum(frets + off, 0)  # the whole hand comes from a fret aside
@@ -421,7 +459,7 @@ def _played(
         if len(new) and fingers(hand)[0] > FINGERS:
             new = frets
         keys = (OPEN[strings] + new).tolist()
-        for i, (_, _, wait, _, _, long, hard) in enumerate(stroke.tolist()):
+        for i, (_, _, wait, _, _, long, hard, _) in enumerate(stroke.tolist()):
             if keys[i] in keys[:i]:
                 continue  # two strings on one note
             at = int(tick) + piece.start
@@ -429,6 +467,16 @@ def _played(
             rings = float(max(TICKS // 16, min(long, piece.end - at + TICKS // 32)))
             out.append((at, wait, keys[i], rings, hard))
     return out
+
+
+def _thumbed(stroke: Table, thumb: int, bass: int) -> Table:
+    """A stroke with its lowest string on the one where the bass of the chord is now. A strum goes
+    through both; the thumb alone plays one or the other."""
+    if bass == thumb or bass > 2 or thumb not in stroke[:, 3] or bass in stroke[:, 3]:
+        return stroke
+    moved = stroke.copy()
+    moved[stroke[:, 3] == thumb, 3] = bass
+    return np.concatenate([moved[:1], stroke]) if bass < thumb and len(stroke) > 2 else moved
 
 
 def _near(key: int, off: int, fret: int, tones: set[int]) -> int:

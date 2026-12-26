@@ -4,7 +4,7 @@ import mido
 import pytest
 
 from levare import drummer
-from levare.drums import Drums, grooves
+from levare.drums import GM, KITS, Drums, grooves
 from levare.errors import LevareError
 from levare.score import Song
 
@@ -117,6 +117,20 @@ def test_somebody_else_and_a_style():
     assert takes[3] == takes[0]
     assert drums.play(0, 2, "jazz", kick=ROCK[KICK]).drummer == "cat"
     assert "hits=" not in repr(drums.play(0, 2))
+
+
+def test_a_performance_on_other_pieces(drummers):
+    song = Song("t", 120)
+    row = grooves("jazz")[0]
+    drums = Drums(song, "vintage")
+    drums.groove(row["midi_filename"], 0, 4, pieces={"ride": "shaker", "kick": ""})
+    assert set(song.tracks) == {"snare", "percussion"}
+    assert {n.pitch for n in song.tracks["percussion"].notes} == {GM["shaker"]}
+    # The kit has no shaker: it is lent one.
+    assert song.tracks["percussion"].instrument == KITS["jazz-full"][0]
+    assert Drums(song, "rock", {"percussion": "jazz"}).kits["percussion"] == KITS["jazz"]
+    with pytest.raises(LevareError, match="a kit has no cajon: there are kick"):
+        drums.groove(row["midi_filename"], 0, 4, pieces={"ride": "cajon"})
 
 
 def test_what_cannot_be_played():

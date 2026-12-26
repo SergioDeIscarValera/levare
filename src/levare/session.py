@@ -13,7 +13,16 @@ import soundfile
 
 from levare import atlas, balance, ear, feel, files
 from levare.dsp import BLOCK, Audio
-from levare.engine import RATE, Sfz, facts, outlasting, played_from, render, unplayable
+from levare.engine import (
+    RATE,
+    Sfz,
+    facts,
+    outlasting,
+    played_from,
+    render,
+    unanswered,
+    unplayable,
+)
 from levare.errors import LevareError
 from levare.film import Film, dressed, nearest
 from levare.hear import followed
@@ -118,9 +127,19 @@ def _too_long(song: Song) -> list[ear.Finding]:
         kind, long = track.instrument, outlasting(song, track)
         if long and isinstance(kind, Sfz) and played_from(song, track, kind) == kind.path:
             pitch, (asked, lasts) = max(long.items(), key=lambda said: said[1])
-            said = f"{name} holds {NAMES[pitch % 12]}{pitch // 12 - 1} for {asked:.0f} s, and there"
-            said += f" its recording stops at {lasts:.0f}. Play it again before that"
+            said = f"{name} holds {NAMES[pitch % 12]}{pitch // 12 - 1} for {asked:.1f} s, and its"
+            said += f" recording is good for {lasts:.1f}. Play it again before that"
             out.append(ear.Finding("warn", "long", said))
+    return out
+
+
+def _unanswered(song: Song) -> list[ear.Finding]:
+    """The curves that nobody hears."""
+    out = []
+    for name, track in song.tracks.items():
+        if said := unanswered(track):
+            hint = ". `fx.swell` in its channel makes a held note grow" if track.controls else ""
+            out.append(ear.Finding("warn", "controls", f"{name}: {said}{hint}"))
     return out
 
 
@@ -150,7 +169,7 @@ def read(
 ) -> bool:
     """What `produce` can say without playing anything: `levare feel` puts it in its place."""
     desk, found = fitted(song, desk), [*ear.score_findings(song), *_watched(film, song)]
-    found += _too_long(song)
+    found += [*_too_long(song), *_unanswered(song)]
     for name, track in song.tracks.items():
         if isinstance(track.instrument, Sfz):
             shift = track.instrument.transpose + facts(track.instrument)["octave"]
@@ -241,7 +260,7 @@ def produce(
             (folder / f"{name}.mid").write_bytes(whole(song))
         done = [work.result() for work in waiting]
         found = [*ear.score_findings(song), *_watched(film, song), *_too_long(song)]
-        found += measured.result()
+        found += [*_unanswered(song), *measured.result()]
     wrong = balance.complaints(song, stirs, mixed.balance)
     found += [ear.Finding("warn", "balance", said) for said in wrong]
     _say(found)

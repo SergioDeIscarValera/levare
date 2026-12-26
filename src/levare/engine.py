@@ -18,8 +18,9 @@ import mido
 
 from levare.errors import LevareError
 from levare.score import NAMES, Song, Track
-from levare.sfz import inspect, ranges
+from levare.sfz import inspect, plays, ranges
 from levare.sounds import HOME, ROOT, Say
+from levare.still import stopped
 
 if TYPE_CHECKING:  # to name an instrument takes no arithmetic, and numpy is slow to load
     from levare.dsp import Audio
@@ -32,7 +33,7 @@ PATCHES = ROOT / "surge" / "share" / "surge-xt"
 CACHE = Path.home() / ".cache" / "levare" / "takes"
 CACHE_BYTES = 3 << 30
 WORKERS = int(os.environ.get("LEVARE_WORKERS", min(5, os.cpu_count() or 1)))
-VERSION = "2"
+VERSIONS = {"Sfz": "2", "Surge": "3"}  # of how each player is asked
 CATALOGUE = ROOT / "catalogue.json"
 LEAD_IN = 0.15  # seconds of room before the first beat, so that a slow attack can start early
 
@@ -90,7 +91,8 @@ def instruments(root: Path, suffix: str) -> dict[Path, str]:
             parts.add((path.parent / name.replace("\\", "/")).resolve())
     # A part includes from the folder of the instrument, so its own includes resolve elsewhere.
     loose = {p.name for p in parts}
-    return {p: n for p, n in paths.items() if p not in parts and p.name not in loose}
+    whole = {p: n for p, n in paths.items() if p not in parts and p.name not in loose}
+    return {p: n for p, n in whole.items() if plays(p)}
 
 
 def find(name: str, root: Path, suffix: str) -> Path:
@@ -115,13 +117,14 @@ def _shifted(message: mido.Message, by: int) -> mido.Message:
 
 
 def _played(
-    command: list[str | Path], asked: str | None = None
+    command: list[str | Path], asked: str | None = None, around: dict[str, str] | None = None
 ) -> subprocess.CompletedProcess[str]:
     """Runs a player to its end, for as long as the longest piece could need."""
     try:
         return subprocess.run(
-            command, input=asked, check=False, capture_output=True, text=True, timeout=900
-        )
+            command, input=asked, env=around,
+            check=False, capture_output=True, text=True, timeout=900,
+        )  # fmt: skip
     except FileNotFoundError:
         raise RenderError("the players are not installed: run `levare setup`") from None
     except subprocess.TimeoutExpired:
@@ -147,7 +150,10 @@ def _surge(kind: Surge, midi: bytes, length: float, out: Path) -> None:
         **{"patch": str(kind.path), "set": kind.set, "midi": midi.hex(), "length": length},
         **{"out": str(out), "home": str(ROOT / "surge" / "home")},
     }
-    run = _played([sys.executable, "-m", "levare.surge", SURGE, str(RATE)], json.dumps(asked))
+    around = stopped(ROOT / "bin", f"{kind}".encode() + midi)
+    run = _played(
+        [sys.executable, "-m", "levare.surge", SURGE, str(RATE)], json.dumps(asked), around
+    )
     if "No module named 'pedalboard'" in run.stderr:
         raise RenderError("synths need the `synths` extra of levare: see its README")
     if run.returncode:
@@ -222,8 +228,21 @@ def unplayable(track: Track, shift: int) -> str:
     return f"{track.instrument.name} cannot play {said}, only {ranges({k - shift for k in keys})}"
 
 
+def unanswered(track: Track) -> str:
+    """The controls that are sent to an instrument that does nothing with them, if any."""
+    kind = track.instrument
+    if not isinstance(kind, Sfz):
+        return ""
+    answers = inspect(kind.path)["answers"]
+    sent = {number for _, number, _ in track.controls} | {number for number, _ in kind.controls}
+    if not (lost := sorted(sent - answers)):
+        return ""
+    said = " and ".join(f"CC {number}" for number in lost)
+    return f"{kind.name} does nothing with {said}: `levare show` says what it answers to"
+
+
 def outlasting(song: Song, track: Track) -> dict[int, tuple[float, float]]:
-    """The notes that are held for longer than their recording: how long, and how long that is."""
+    """The notes that are held for longer than their recording is good for: how long, and that."""
     kind = track.instrument
     if not isinstance(kind, Sfz) or not kind.tuned or not track.notes:
         return {}
@@ -234,10 +253,10 @@ def outlasting(song: Song, track: Track) -> dict[int, tuple[float, float]]:
         asked = song.seconds(note.start + note.length) - song.seconds(note.start)
         key = note.pitch + kind.transpose + known["octave"]
         near = min(range(len(known["keys"])), key=lambda i: abs(known["keys"][i] - key))
-        lasts = known["lasts"][near]
-        # A player lets go of the last half second.
-        if known["still"][near] and asked > max(lasts - 0.5, out.get(note.pitch, (0.0, 0.0))[0]):
-            out[note.pitch] = asked, lasts
+        # In the last half second the player is letting go.
+        good = known["lasts"][near] - 0.5
+        if known["still"][near] and asked > max(good, out.get(note.pitch, (0.0, 0.0))[0]):
+            out[note.pitch] = asked, good
     return out
 
 
@@ -311,7 +330,8 @@ def render(song: Song, say: Say = print, raw: bool = False) -> Takes:
         last = max(at for at, _ in events)
         path = kind.path if raw else played_from(song, track, kind)
         changed = path.stat().st_mtime_ns
-        said = json.dumps([VERSION, type(kind).__name__, asdict(kind), changed], sort_keys=True)
+        whose = type(kind).__name__
+        said = json.dumps([VERSIONS[whose], whose, asdict(kind), changed], sort_keys=True)
         digest = hashlib.sha256(said.encode() + str(path).encode() + midi).hexdigest()[:32]
         jobs[name] = (kind, path, midi, last + 6.0, CACHE / f"{digest}.wav")
     fresh = {name: job for name, job in jobs.items() if not job[4].exists()}

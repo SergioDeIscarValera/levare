@@ -14,7 +14,7 @@ from levare.score import Song
 from levare.sheet import INK, Colour, Plot, Sheet, even_steps, heat
 
 LEFT, WIDE = 56, 1128
-WAVE, MARK = (195, 195, 195), (37, 125, 224)
+WAVE, MARK, ITS_OWN = (195, 195, 195), (37, 125, 224), (181, 23, 158)
 GENRES: dict[str, Colour] = {
     "electronic": (37, 125, 224),
     "rock": (244, 114, 48),
@@ -73,11 +73,12 @@ def _tone(
     sheet: Sheet, audio: Audio, to: Aim | None, left: int, top: int, wide: int, high: int
 ) -> None:
     centres, found = bands(audio)
-    against = (
-        {"the other": to.curve}
-        if to and to.sides is not None
-        else {genre: of_genre(genre).curve for genre in GENRES}
-    )
+    if to and to.sides is not None:
+        what, inks, against = to.name, {"the other": MARK}, {"the other": to.curve}
+    else:
+        own = {to.name: ITS_OWN} if to and to.name not in GENRES else {}
+        what, inks = "genres", GENRES | own
+        against = {genre: of_genre(genre).curve for genre in inks}
     curves = {"this piece": found} | against
     curves = {name: curve - curve.mean() for name, curve in curves.items()}
     # A silent file has no tone, and would push the genres out of sight.
@@ -85,13 +86,13 @@ def _tone(
     top_ = min(40, max(curve.max() for curve in curves.values()))
     pitch = np.log10(centres)
     plot = Plot(sheet, left, top, wide, high, (pitch[0], pitch[-1]), (low - 2, top_ + 2))
-    plot.name(f"spectrum against {to.name if to and to.sides is not None else 'genres'}, dB")
+    plot.name(f"spectrum against {what}, dB")
     plot.beside(even_steps(*plot.up, 7), lines=True)
     ticks = {"50": 50, "100": 100, "200": 200, "500": 500, "1k": 1e3, "2k": 2e3, "5k": 5e3}
     ticks |= {"10k Hz": 1e4}
     plot.below(np.log10(list(ticks.values())), list(ticks))
     for index, (name, curve) in reversed(list(enumerate(curves.items()))):
-        colour, dash = (GENRES.get(name, MARK), 4) if name in against else (INK, 0)
+        colour, dash = (inks[name], 4) if name in inks else (INK, 0)
         plot.line(pitch, curve, colour, 2 if dash else 3, dash)
         key = Plot(sheet, left + wide - 120, top + 12 + 20 * index, 26, 14, (0, 1), (0, 1))
         key.line(np.array([0, 1]), np.array([0.5, 0.5]), colour, 2 if dash else 3, dash)

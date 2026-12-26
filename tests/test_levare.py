@@ -14,7 +14,7 @@ from levare import audition, ear, engine, files, mix, sounds
 from levare.audition import fundamental, octave_off
 from levare.engine import RATE
 from levare.score import Song, chord, pitch, voiced
-from levare.sfz import inspect
+from levare.sfz import ALWAYS, inspect, plays
 from levare.surge import juce64
 
 
@@ -107,6 +107,17 @@ def test_an_sfz_says_its_keys_through_includes_and_defines(tmp_path):
     assert facts["keys"] == set(range(60, 65))
     assert facts["switches"] == {24: "Long"}
     assert facts["controls"] == {1: "Bow"}
+    assert facts["answers"] == ALWAYS
+    (tmp_path / "bow.sfz").write_text(
+        "<control> default_path=sounds/ label_cc2=Air set_cc3=5\n"
+        "<global> cutoff_oncc1=99 <region> locc100=64 sample=a.wav key=60\n"
+    )
+    assert inspect(tmp_path / "bow.sfz")["answers"] == ALWAYS | {1, 100}
+    # A file whose samples are not where it says is a part of another: alone it is silent.
+    assert not plays(tmp_path / "bow.sfz")
+    (tmp_path / "sounds").mkdir()
+    (tmp_path / "sounds" / "a.wav").touch()
+    assert plays(tmp_path / "bow.sfz")
 
 
 def test_an_archive_cannot_write_outside_its_library(tmp_path):

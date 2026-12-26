@@ -23,11 +23,11 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 - `Surge("Pads/Name", set=(("parameter", 0..1),), transpose=0)`
 - `d = Drums(song, "vintage", {"kick": "rock"}, late=0)`: tracks `kick snare hats toms cymbals percussion`, each one there once it is played, as `d.kick` or `song.tracks["kick"]`, and each with its channel. A human drummer adds the ones that you do not name: give channels to all, the ones that do not play do no harm
 - `d.steps(beat, step=0.25, kick="X...x...", snare="....X..g")`: `X` 112, `x` 92, `o` 70, `g` 34
-- Pieces, for `steps` and `hit`: `kick snare rimshot sidestick hat hat_open hat_pedal tom_high tom_mid tom_low crash crash2 ride bell splash`, and in the jazz and vintage kits also `tambourine cowbell bongo_high bongo_low conga conga_mute conga_low cabasa shaker claves guiro triangle`. There are no brushes: ghost notes, `sidestick` and `hat_pedal` stand in for them
+- Pieces, for `steps` and `hit`: `kick snare rimshot sidestick hat hat_open hat_pedal tom_high tom_mid tom_low crash crash2 ride bell splash`, and `tambourine cowbell bongo_high bongo_low conga conga_mute conga_low cabasa shaker claves guiro triangle`, which the vintage and the rock kit borrow from `jazz-full`. There are no brushes: ghost notes, `sidestick` and `hat_pedal` stand in for them
 - `d.hit("crash", beat, velocity)`
 - `d.play(beat, bars, kick="X..x..x...x.....", snare="....X.......X...")`: a human drummer plays that. Out of 500 performances it takes the bars that come nearest and lays your pattern with their hands: strength, time, ghost notes. Lanes that you do not write are up to the drummer; `hat="-"` keeps one silent. `style="funk"` asks for a kind, `fill=True` leaves the last two beats to them, `take=1` is somebody else, `step=1/3` is for triplets. It returns who it was and `fit`, how much of yours they had played too: under 0.7 the feel is a guess. `kick snare rimshot sidestick hat hat_open hat_pedal tom_* crash ride bell`, one bar long or several, in 4/4
 - Swing, played by a person: `d.play(beat, 12, style="jazz", step=1/3, ride="X..X.xX..X.x", hat_pedal="...X.....X..", fill=True)`: three steps to a beat, so it needs no `swing=`. The kick and the snare are left to them, who comment as they like
-- `grooves("funk", 90, 110)` lists human performances; `d.groove(row["midi_filename"], at, beats, start=0, gain=1)`
+- `grooves("funk", 90, 110)` lists human performances; `d.groove(row["midi_filename"], at, beats, start=0, gain=1, pieces={"ride": "hat", "kick": ""})` lays one, with the ride on the hat and no kick
 
 ## A jazz trio (`levare.trio`)
 - `bass.line(at["solo"], walk("Dm7 | G7 | Cmaj7 | A7", "C", low="E1", high="G3", skips=2, heat=0.6, seed=0))`: a bass that walks, learnt from 48 lines of double bass players. The root when a chord arrives, a way to the next one, and after the last chord it leads to the first. `skips` are the light notes between beats, for every eight bars. Another `seed` for each chorus. It is a line of `mould`: `.again(...)`, `.others(5)`. `beats=3` for a waltz. Then `breathe(song, "bass")`
@@ -42,7 +42,9 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 
 ## A guitarist (`levare.guitarist`)
 - `pick(track, beat, "Am7 | D9 | Gmaj7 | C G/B", "folk", bpm=90)`: somebody plays your chords on a guitar, in the style of `bossa funk jazz rock folk`. The right hand, its strokes, its time and its strength, is one of 180 accompaniments of six guitarists. The left hand is worked out: every grip can be held with four fingers, and is the one that people choose
-- Wishes, a digit from 0 to 9: `busy=3, full=8, off=5, held=7, high=2`. `full` 0 plucks the strings one by one and 9 strums them all, `high` is where on the neck. `take=1` is the next that fits; `low="D3"` leaves the low end to a bass
+- Wishes, a digit from 0 to 9: `busy=3, full=8, off=5, held=7, high=2`. `full` 0 plucks the strings one by one and 9 strums them all, `high` is where on the neck. `take=1` is the next that fits
+- Each chord has its root in the bass. `low="D3"` leaves the low end to a bass, and with it that care
+- `own={"G": "320033", "Cadd9": "x32033"}` gives it your grips for those chords
 - It returns who it was, their digits and the grips, `[("Am7", "5x555x"), ...]`
 - `shapes("C | G | Am | F")` gives the grips alone and their pitches, for `strum`: `for (at_, _), (tab, keys) in zip(changes(CHORDS), shapes(CHORDS)): guitar.strum(beat + at_, keys, 4, 80)`. `shapes(CHORDS, 4)` uses the four high strings, `fret=7` goes up the neck
 - `levare feel` names a chord on a guitar that no left hand can hold

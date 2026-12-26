@@ -34,10 +34,11 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `balance.py` | how much each part is heard among the others, and the faders that make it so |
 | `drums.py` | the kits by the name of each piece |
 | `drummer.py` | the human performance that comes nearest to a pattern, and what its hands do there |
-| `sfz.py` | what an SFZ can play: keys, keyswitches, controls |
+| `sfz.py` | what an SFZ can play and what it answers to: keys, keyswitches, controls |
 | `held.py` | recordings with no end: where each one can go round, and the instrument made of them |
 | `engine.py` | names to instruments, and tracks to takes: which player, in parallel, and the cache |
 | `surge.py` | the process that hosts the Surge XT plugin |
+| `still.py` | an hour of the day that is always that of the score, so that a synth repeats itself |
 | `audition.py` | what an instrument does when it plays alone |
 | `atlas.py`, `data/atlas.npz` | how each instrument sounds, in ten digits, and the search by them |
 | `dsp.py` | the arithmetic under the desk, by blocks: filters, convolution, oversampling, peaks, spectra |
@@ -79,7 +80,7 @@ The cuts are found by fifteen weights over pictures of 48 by 27 pixels: how far 
 
 **A left hand is a rhythm and a grip.** The rhythm cannot be computed: when a pianist comments on a solo is theirs. So `comp` takes it from 1,294 recordings of trios, 4,332 passages of eight bars with a solo over them, 360 of them kept, farthest first. The keys can: each chord has some tens of ways to be held without its root, and `trio.py` finds the row of them that moves the hand least, exactly. What falls half a beat before a chord belongs to it, as there: the last half of the bar is where those hands come down most.
 
-**A guitar is two hands, and only one can be copied.** What the right hand does, which strings, when and how hard, is a person's: `guitarist.py` keeps it whole from the 180 accompaniments of GuitarSet, where each string had a pickup of its own. What the left hand does depends on the chords, so it is worked out. All the grips of a chord are listed, up to the 14th fret, and those that ask for more than four fingers or more than three frets are left out: of 18,797 strokes that people played, 98.8 % are inside that rule. Among the ones left, people choose by habit, and habit was fitted as a choice among many: what each grip lacks of the chord, what it has in the bass, how wide it is, how far the hand goes and which strings stay. For a player who was left out of the fit, the first of 233 grips is the one that was held 65 % of the times, and it is among the first five 89 %. Without knowing which strings will be struck, 23 % and 59 % out of 684. The row of grips for a whole passage is the best one of all, by the same solver as everything else. A stroke that comes before its chord belongs to it, as there, and a note beside the grip stays beside it, in tune. `tools/learn/guitarists.py` does it all again.
+**A guitar is two hands, and only one can be copied.** What the right hand does, which strings, when and how hard, is a person's: `guitarist.py` keeps it whole from the 180 accompaniments of GuitarSet, where each string had a pickup of its own. What the left hand does depends on the chords, so it is worked out. All the grips of a chord are listed, up to the 14th fret, and those that ask for more than four fingers or more than three frets are left out: of 18,797 strokes that people played, 98.8 % are inside that rule. Among the ones left, people choose by habit, and habit was fitted as a choice among many: what each grip lacks of the chord, what it has in the bass, how wide it is, how far the hand goes and which strings stay. For a player who was left out of the fit, the first of 233 grips is the one that was held 65 % of the times, and it is among the first five 89 %. Without knowing which strings will be struck, 23 % and 59 % out of 684. The row of grips for a whole passage is the best one of all, by the same solver as everything else. A stroke that comes before its chord belongs to it, as there, and a note beside the grip stays beside it, in tune. Those six people had the root under the rest in six chords of ten. A guitar alone is asked for more: its thumb may go to another of the three low strings, and eight of ten begin with it. `tools/learn/guitarists.py` does it all again.
 
 **A swell is on the desk, not in the notes.** A note that is already sounding cannot be struck harder, and most free samples have no control for it. `fx.swell` turns the level, and the highs a little more: 1.1 times in strings and 1.3 in brass, which is what the samples do from their soft layers to their loud ones.
 
@@ -94,6 +95,8 @@ A pulse can be counted in six ways, each with seven places for the bar, and sinc
 Two people wrote down the 40 voices of vocadito, and they agree in 74 % of the notes. Levare agrees with them in 74 %. Of six tunes that everybody knows, sung there by who they may be, 63 % of the notes are right if the voice is rounded to the nearest semitone and 81 % as meant. On 195 phrases that it never saw, sung by a machine that errs like a person, it goes from 75 to 94 % of the notes, and finds the rhythm of 90 %, the tempo in 73 %, the key in 72 % (90 % if A minor counts for C major), the bars in 38 % and the right bars among the four that it offers in 65 %. A bar line is not in the voice: somebody who counts along has to say it, so the command says its doubt first.
 
 **Each player is a process of its own.** sfizz and Surge XT are called as programs, with a MIDI file in and a WAV out. A plugin that crashes loses its take and nothing else.
+
+**The same score is the same sound, to the bit.** sfizz repeats itself. Surge XT draws its chances from the hour of the day, so a pad came out as another one each time, some tenths of a decibel up or down, and nobody could say what a change had changed. Now the hour that it is told is a number made of its own score: `still.py` stands in front of the clock of the system for that process alone. Two parts that play almost the same get two hours, or they would sound as one.
 
 **The code is MIT, so nothing GPL is imported.** The effects are written here with numpy and scipy, from published formulas. Surge XT needs a plugin host, `pedalboard`, which is GPL-3: it is an optional extra, only `surge.py` loads it, and only when run as a separate program. A test fails if any module imports it.
 
@@ -119,7 +122,7 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 
 **Nothing waits in memory.** `mixdown` hands each stem over as soon as the desk is done with it, and lets it go. Three parts are mixed at once and five are played at once, because more of them wait for the memory and not for the processor: they cost gigabytes and save half a second.
 
-**No compiled code of ours.** One line of sfizz is changed as it is built, so that it does not read the start of thousands of samples that nobody plays. The rest stays as it is: the loops that matter already run in C, in numpy, scipy, libsndfile and the players. The filters written in C++ were three times faster and a whole piece only 8 % faster, which does not pay for a second engine that has to say the same as the first.
+**No compiled code of ours, but for a clock.** `still.py` has twenty lines of C, because nothing else can stand between a plugin and the hour. One line of sfizz is changed as it is built, so that it does not read the start of thousands of samples that nobody plays. The rest stays as it is: the loops that matter already run in C, in numpy, scipy, libsndfile and the players. The filters written in C++ were three times faster and a whole piece only 8 % faster, which does not pay for a second engine that has to say the same as the first.
 
 **Few things to trust.** Each library that is installed is one more to watch for faults, so what a few lines can do is done here: loudness, and the picture, which would bring nine libraries for one PNG.
 
@@ -134,6 +137,7 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 | `levare run evals/from_nothing.py` | a small piece with both players: every note of the piano is heard back, and the master has no fault | in CI, after an install in an empty Ubuntu: when the installer or the engine changes, and every month |
 | `uv run python evals/written_is_heard.py` | plays the reference piece and hears each note back: pitch and time | after a change to the engine, the audition or a library |
 | `uv run python evals/held_notes.py` | twelve instruments hold a note for 20 seconds: whether it fades, and how much the sound moves where it goes round | after a change to `held.py` or to a library |
+| `uv run python evals/same_twice.py` | 64 instruments of both players, three times each and five at once: the same sound to the bit | after a change to the engine, to `still.py` or to a player |
 | `uv run python evals/heard_is_written.py` | plays the examples and listens to them as if they came from anybody | after a change to the hearing |
 | `uv run python evals/sung_is_written.py FOLDER` | 40 people who sing alone, against what two others wrote | after a change to `hum.py` |
 | `uv run python evals/digits_make_a_mix.py` | mixes the examples flat, by hand and from digits: how much of the tune is followed in each | after a change to the balance or to the desk |
