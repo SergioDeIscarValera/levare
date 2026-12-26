@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **`levare spot FILM`** looks at a film, finds its cuts and solves the tempo that has them fall on the beat: which bar and beat each cut is on, with the tempo bent by 3 % at most between them, and what other tempos would do. For each bar, how much moves, how light it is and how loud its own sound is. `--picture` draws what is seen after each cut, with its bar.
+- In a score, **`film = spot("clip.mp4")`** gives `film.song("Title", "D minor")`, with that tempo and that length, and `film.beats[3]`, the beat of the third cut. `produce(..., film=film)` also leaves the film with the music on it, under its own sound where it has any, and `levare feel` and `levare run` name the cuts that the music does not see.
+- A song without sections is produced, and does not end in a traceback.
+
 ## 0.12.0 (2026-12-26)
 
 - **`levare see SONG.py chorus`** writes down what each part plays, bar by bar, in the same words that a score is written with: the notes that `mould` found, the chords as a pianist broke them, the steps of the drummer. Under each line, a digit for the strength of each note, how late it falls and how much it swings. Over all of them, the chords that sound. What it prints can be changed and written back.

@@ -51,6 +51,16 @@ def _main() -> int:
     look_.add_argument("song", type=Path, help="a song file, or any MIDI file")
     look_.add_argument("where", nargs="*", help="a bar, the first and the last, or a section")
     look_.add_argument("--parts", nargs="+", default=[], metavar="NAME", help="only these")
+    spot = act.add_parser("spot", help="find the cuts of a film and the tempo that they fall on")
+    spot.add_argument("film", type=Path)
+    spot.add_argument("--bpm", type=float, nargs="+", default=[70, 160], metavar="N",
+                      help="near this tempo, or between two")  # fmt: skip
+    spot.add_argument("--beats", type=int, default=4, help="beats in a bar")
+    spot.add_argument("--at", type=float, nargs="+", default=[], metavar="SECOND",
+                      help="where something happens that is no cut")  # fmt: skip
+    spot.add_argument("--without", type=int, nargs="+", default=[], metavar="CUT",
+                      help="cuts that do not matter, by their number")  # fmt: skip
+    spot.add_argument("--picture", type=Path, help="what is seen after each cut, as a PNG")
     tell = act.add_parser("hear", help="write down the beat, chords, tune and form of a recording")
     tell.add_argument("file", type=Path)
     tell.add_argument("--one", type=float, metavar="SECOND", help="where some bar begins")
@@ -135,6 +145,18 @@ def _see(said: argparse.Namespace) -> None:
 
     session.produce = show
     _run(said)
+
+
+def _spot(said: argparse.Namespace) -> None:
+    from levare import film
+
+    if len(said.bpm) > 2:
+        raise LevareError("--bpm takes a tempo, or the lowest and the highest")
+    pace = (min(said.bpm), max(said.bpm)) if len(said.bpm) == 2 else said.bpm[0]
+    seen = film.spot(said.film, pace, said.beats, said.at, said.without)
+    print(seen)
+    if said.picture:
+        print(f"\n{film.sheet(seen, said.picture)}")
 
 
 def _hear(said: argparse.Namespace) -> None:

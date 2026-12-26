@@ -15,6 +15,7 @@ from levare import atlas, balance, ear, feel
 from levare.dsp import BLOCK, Audio
 from levare.engine import RATE, Sfz, facts, render, unplayable
 from levare.errors import LevareError
+from levare.film import Film, dressed, missed
 from levare.hear import followed
 from levare.midi import whole
 from levare.mix import Desk, mixdown
@@ -86,6 +87,16 @@ def export_mp3(master: Path, title: str, ceiling: float) -> Path:
     return out
 
 
+def _watched(film: Film | None, song: Song) -> list[ear.Finding]:
+    """The cuts of the film that the music does not see."""
+    if not film or not film.beats:
+        return []
+    if quiet := missed(film, song):
+        places = ", ".join(f"{n} on beat {film.beats[n]:g}" for n in quiet)
+        return [ear.Finding("warn", "film", f"nothing begins with the cuts {places}")]
+    return [ear.Finding("ok", "film", f"something begins with each of its {len(film.beats)} cuts")]
+
+
 def _lowest(song: Song) -> float:
     """The frequency where the lowest part lives, but for its few deepest notes: under it there is
     nothing to miss."""
@@ -103,10 +114,15 @@ def _say(found: list[ear.Finding]) -> None:
 
 
 def read(
-    song: Song, desk: Desk, folder: Path | str, lead: str | Sequence[str] = (), stems: bool = True
+    song: Song,
+    desk: Desk,
+    folder: Path | str,
+    lead: str | Sequence[str] = (),
+    stems: bool = True,
+    film: Film | None = None,
 ) -> bool:
     """What `produce` can say without playing anything: `levare feel` puts it in its place."""
-    desk, found = fitted(song, desk), ear.score_findings(song)
+    desk, found = fitted(song, desk), [*ear.score_findings(song), *_watched(film, song)]
     for name, track in song.tracks.items():
         if isinstance(track.instrument, Sfz):
             shift = track.instrument.transpose + facts(track.instrument)["octave"]
@@ -133,9 +149,15 @@ def fitted(song: Song, desk: Desk) -> Desk:
 
 
 def produce(
-    song: Song, desk: Desk, folder: Path | str, lead: str | Sequence[str] = (), stems: bool = True
+    song: Song,
+    desk: Desk,
+    folder: Path | str,
+    lead: str | Sequence[str] = (),
+    stems: bool = True,
+    film: Film | None = None,
 ) -> bool:
-    """Writes the piece in the folder and says what it measures. True when nothing failed."""
+    """Writes the piece in the folder and says what it measures. True when nothing failed. With a
+    film, that film with the music on it too."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     desk = fitted(song, desk)
@@ -170,18 +192,21 @@ def produce(
             ear.measure, path, how.genre, how.lufs, how.ceiling, master, _lowest(song),
             lambda low, high: balance.living(stirs, low, high),
         )  # fmt: skip
+        if film:
+            waiting.append(pool.submit(dressed, film, master, path, max(how.lufs, -16)))
         if shelf:
             shelf.close(master.shape[1])
             (folder / "midi").mkdir(exist_ok=True)
             for part, track in song.tracks.items():
                 (folder / "midi" / f"{part}.mid").write_bytes(song.midi(track))
             (folder / f"{name}.mid").write_bytes(whole(song))
-        for work in waiting:
-            work.result()
-        found = ear.score_findings(song) + measured.result()
+        done = [work.result() for work in waiting]
+        found = [*ear.score_findings(song), *_watched(film, song), *measured.result()]
     wrong = balance.complaints(song, stirs, mixed.balance)
     found += [ear.Finding("warn", "balance", said) for said in wrong]
     _say(found)
+    if film:
+        print(f"[film] {done[-1]}")
     rows = feel.strips(song, lead, master)
     if tune := [note for part in feel.leads(lead) for note in song.tracks[part].notes]:
         rows["clear"] = followed(song, tune, master)

@@ -25,7 +25,7 @@ def written(path: Path) -> tuple[Song, Any, Any]:
     """The song, the desk and the leads, without playing anything."""
     said: dict[str, Any] = {}
 
-    def keep(song: Song, desk: Any, folder: Any, lead: Any = (), stems: bool = True) -> bool:
+    def keep(song: Song, desk: Any, folder: Any, lead: Any = (), *_: Any, **__: Any) -> bool:
         said.update(song=song, desk=desk, lead=[lead] if isinstance(lead, str) else lead)
         return True
 
