@@ -12,6 +12,7 @@
 | Twang guitar | `Sfz("EGuitarFSBS-clean bridge 20260807")` | into `amp()` |
 | Clean and low guitar | `Sfz("emily_clean")` | goes down to A1, so it does the baritone lines |
 | Archtop | `Sfz("Shinyguitar/Programs/main.sfz")` | jazz; CC 101 is the tone, CC 110 mutes |
+| Acoustic guitar | `Sfz("Shinyguitar/Programs/main.sfz", controls=((100, 115),))` | the same one through a microphone: folk, strums |
 | Second electric | `Sfz("07-black_twang")` | E2 to D6; `08-black_staccato` for muted parts. The green one is 26 cents sharp at the bottom |
 | Distorted guitar | `Sfz("EGuitarFSBS-dist1")` | fifths, twice, hard to each side |
 | Nylon | `Sfz("SpanishClassicalGuitar")` | small, fine in a mix |

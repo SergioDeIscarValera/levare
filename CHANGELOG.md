@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## Unreleased
+
+- **`pick(guitar, at["verse"], "Am7 | D9 | Gmaj7 | Cmaj7", "bossa")`** has a guitarist play your chords, in bossa, funk, jazz, rock or folk. The strokes are of six people, 180 accompaniments, with their time and their strength. The left hand is solved on the neck, and no grip asks for more than four fingers.
+- **`shapes("C | G | Am | F")`** gives the grips that people choose, `x3201x 32003x x0221x`, and their pitches, for a strum of your own.
+- `levare feel` and `levare run` name a chord written for a guitar that no left hand can hold.
+- `levare audition` says that a note goes round after its recording only when it does.
+
 ## 0.15.0 (2026-12-26)
 
 - **A note can be held for longer than its recording.** A horn of 4.5 seconds holds for a minute: where a part asks for it, each sample is given a loop between two places where its wave is the same, and nothing is heard at the join. What fits in its recording plays as before, to the byte. `evals/held_notes.py` measures it on twelve instruments.

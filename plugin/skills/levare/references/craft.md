@@ -24,7 +24,7 @@
 - Swing falls as tempo rises: about 3:1 in a slow jazz, 2:1 around 120 to 150, near 1:1 over 250 (R). `swing=2.0`; for hip hop sixteenths `grid=0.5, swing=1.15 to 1.35`.
 - Ghost notes 25 to 45, body 70 to 95, accents 100 to 118. Hats alternate strong and weak.
 - Chords in blocks on the one are an exercise, not a part. `accompany(piano, beat, CHORDS, busy=3, broken=8)` plays them as a pianist did, and `busy` and `broken` are what changes from verse to chorus.
-- Strum in 10 to 30 ms, down on the beat and up off it. A last chord may take 60.
+- A guitar is not a piano: its chords have holes and doublings that nobody guesses. `pick(guitar, beat, CHORDS, "folk")` has a guitarist play them, `shapes(CHORDS)` gives the grips for a strum of your own. Strum in 10 to 30 ms, down on the beat and up off it. A last chord may take 60.
 - For drums that must feel human, write the kick and the snare, which belong to the piece, and have them played: `drums.play(beat, 8, kick=..., snare=..., fill=True)`. `steps` is for machines: house, techno, trap.
 - A line at one strength is a machine. `breathe(song, "lead")` gives it what players do, measured on 500,000 notes of theirs: more on the high notes, less on the last of a phrase, repeated notes let go, air between phrases (R). For every tune, and `style="jazz"` for a solo.
 - A bowed or blown note lasts as long as you write it: past the end of its recording it goes round. A soloist still has to breathe: after 8 to 10 seconds, let them, or hand the note to another part. A section of strings needs no air.

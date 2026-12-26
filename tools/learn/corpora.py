@@ -8,6 +8,7 @@ The folder holds what the README of each corpus says how to get:
     pop909/                  POP909, github.com/music-x-lab/POP909-Dataset (MIT)
     jazz/wjazzd.db           the Weimar Jazz Database, jazzomat.hfm-weimar.de (ODbL 1.0)
     billboard/               the McGill Billboard annotations 2.0, ddmal.ca (CC0)
+    guitarset/               GuitarSet, doi.org/10.5281/zenodo.3371780 (CC BY 4.0)
     jsb/                     the chorales of Bach, github.com/czhuang/JSB-Chorales-dataset
 and gets `tunes.json` and `changes.json`.
 """
