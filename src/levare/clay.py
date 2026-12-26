@@ -31,7 +31,7 @@ from levare.laws import (
     degree,
     undegree,
 )
-from levare.score import CHORDS, NAMES, STEPS, parted, pitch
+from levare.score import CHORDS, NAMES, STEPS, lasts, parted, pitch
 from levare.taste import Key
 
 MEMBERS = {"1": (0,), "3": (3, 4, 2, 5), "5": (7, 6, 8), "7": (10, 11, 9)}
@@ -236,8 +236,8 @@ def _words(text: str, upbeat: float) -> list[Word]:
     out, at = [], -upbeat
     for said in text.replace("|", " ").split():
         what, _, rest = said.partition(":")
-        beats = float(rest.rstrip("!?~") or 1)
-        out.append(Word(what, beats, rest.lstrip("0123456789."), at))
+        beats = lasts(rest)
+        out.append(Word(what, beats, rest.lstrip("0123456789./"), at))
         at += beats
     return out
 
