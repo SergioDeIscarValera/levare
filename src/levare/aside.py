@@ -25,7 +25,7 @@ from typing import Any
 from levare.errors import LevareError
 from levare.tape import File, keep_the_room
 
-HANDS = min(6, os.cpu_count() or 1)  # processes at once
+HANDS = min(4, os.cpu_count() or 1)  # processes at once
 FILES = 253  # that one message can hand over
 
 _inside = False  # one of them does not start others

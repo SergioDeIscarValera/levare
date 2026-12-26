@@ -162,7 +162,7 @@ def setup(sets: list[str], say: Say = print) -> int:
         raise SetupError(f"install these first, with the system's package manager: {lacking}")
     synths = find_spec("pedalboard") is not None
     # One builds while the other downloads. The sounds are the longest and wait for both: a computer
-    # that cannot build says so before it brings 15 GB.
+    # that cannot build says so before it brings all of them.
     with ThreadPoolExecutor(2) as pool:
         going = []
         if not sampler_is_ready():
