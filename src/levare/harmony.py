@@ -10,7 +10,7 @@ from levare import taste
 from levare.clay import ClashError, changes, letters, name, root
 from levare.lattice import NEVER, Lattice
 from levare.laws import Table, classes
-from levare.score import CHORDS, STEPS, Track, pitch
+from levare.score import CHORDS, COUNTED, STEPS, Track, pitch
 from levare.taste import KINDS, Key
 
 MOST = 72  # chords that are weighed in each place: the likeliest there
@@ -143,7 +143,8 @@ def _open(said: str, inside: Key, kinds: Sequence[str]) -> Table:
     said = said.partition("/")[0]
     if "_" not in said:
         root_, kind = root(said)
-        return np.where((_from(inside) == root_) & (KINDS.index(kind) == DRESS), 0.0, NEVER)
+        dress = KINDS.index(COUNTED.get(kind, kind))
+        return np.where((_from(inside) == root_) & (dress == DRESS), 0.0, NEVER)
     head, _, tail = said.partition("_")
     good = np.ones(len(ROOTS), bool)
     if head:
@@ -152,7 +153,7 @@ def _open(said: str, inside: Key, kinds: Sequence[str]) -> Table:
         good &= _from(inside) == classes(head)
     if tail:
         if tail not in KINDS:
-            raise ValueError(f"not a kind of chord: {tail!r}. There are {', '.join(KINDS)}")
+            raise ValueError(f"not a kind for a hole: {tail!r}. There are {', '.join(KINDS)}")
         good &= KINDS.index(tail) == DRESS
     elif kinds:
         good &= np.isin(DRESS, [KINDS.index(kind) for kind in kinds])

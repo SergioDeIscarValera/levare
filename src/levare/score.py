@@ -20,6 +20,15 @@ CHORDS = {
     "madd9": (0, 3, 7, 14), "9": (0, 4, 7, 10, 14), "maj9": (0, 4, 7, 11, 14),
     "m9": (0, 3, 7, 10, 14), "7b9": (0, 4, 7, 10, 13), "7#9": (0, 4, 7, 10, 15),
     "13": (0, 4, 7, 10, 14, 21), "m11": (0, 3, 7, 10, 14, 17),
+    "9sus4": (0, 5, 7, 10, 14), "13sus4": (0, 5, 7, 10, 14, 21), "69": (0, 4, 7, 9, 14),
+    "m69": (0, 3, 7, 9, 14), "maj13": (0, 4, 7, 11, 14, 21), "m13": (0, 3, 7, 10, 14, 21),
+    "7b5": (0, 4, 6, 10), "7#5": (0, 4, 8, 10), "7#11": (0, 4, 7, 10, 18),
+    "maj7#11": (0, 4, 7, 11, 18), "7b13": (0, 4, 7, 10, 20),
+}  # fmt: skip
+# What people do was counted with fewer kinds. These go by the nearest of those.
+COUNTED = {
+    "9sus4": "7sus4", "13sus4": "7sus4", "69": "6", "m69": "m6", "maj13": "maj9", "m13": "m11",
+    "7b5": "7", "7#5": "7", "7#11": "9", "maj7#11": "maj7", "7b13": "7",
 }  # fmt: skip
 type Pitches = int | str | Sequence[int | str]
 type Events = list[tuple[float, mido.Message]]  # each with its second
@@ -39,6 +48,11 @@ def pitch(name: int | str) -> int:
         raise ValueError(f"not a note: {name}")
     step, marks, octave = found.groups()
     return STEPS[step.lower()] + marks.count("#") - marks.count("b") + 12 * (int(octave) + 1)
+
+
+def spelled(step: int, minor: int = 0) -> str:
+    """How the key on one of the twelve notes is written: with fewer marks, and none twice."""
+    return NAMES[step] if minor else {"C#": "Db", "G#": "Ab"}.get(NAMES[step], NAMES[step])
 
 
 def parted(name: str) -> tuple[str, str]:
@@ -356,6 +370,21 @@ class Song:
         last = max(0, bisect.bisect_right(starts, beat) - 1)
         done = sum((steps[i + 1][0] - steps[i][0]) * 60 / steps[i][1] for i in range(last))
         return done + (beat - steps[last][0]) * 60 / steps[last][1]
+
+    # What a `Round` answers in another way: a part of it is heard again after its end.
+
+    @property
+    def stops(self) -> float:
+        """The beat that it is played to."""
+        return self.end
+
+    def along(self, points: Sequence[tuple[float, float]]) -> Sequence[tuple[float, float]]:
+        """The (beat, value) points of a curve, for as long as it is played."""
+        return points
+
+    def repeated(self, beats: Sequence[float]) -> Sequence[float]:
+        """The beats where something happens that was asked for at some."""
+        return beats
 
     def played(self, track: Track) -> list[tuple[float, float, int, int]]:
         """(on, off, pitch, velocity) in seconds, with the feel applied and no pitch over itself."""

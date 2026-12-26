@@ -1,5 +1,3 @@
-import types
-
 import numpy as np
 import pytest
 
@@ -9,7 +7,7 @@ from levare.engine import RATE
 from levare.errors import LevareError
 from levare.score import Song
 
-SONG = types.SimpleNamespace(seconds=lambda beat: beat / 2, bpm=120)
+SONG = Song("t", 120)
 
 
 def tone(hz, seconds=2.0, level=0.2):

@@ -70,9 +70,6 @@ def test_a_whisper_between_two_strokes_is_not_in_front() -> None:
     in_front, behind = balance.digits(balance.shares(parts)[0])
     assert in_front > 9
     assert behind < 4
-    # One look out of four finds the same.
-    some = balance.digits(balance.shares(parts[:, :, ::4], every=4)[0])
-    assert some == pytest.approx([in_front, behind], abs=0.7)
 
 
 def test_what_stays_in_the_ear_comes_fast_and_leaves_slowly() -> None:
@@ -113,6 +110,22 @@ def test_a_fader_moves_a_little_by_itself_and_much_when_asked(
         song, stirs, {"lead": 8, "pad": {"": 3, "chorus": 8}, "bass": 6, "hats": 4}
     )
     assert asked.rides["pad"][1] - asked.rides["pad"][0] > 5
+
+
+def test_a_fader_is_for_where_a_part_is_played_out(song: Song, stirs: dict[str, Table]) -> None:
+    """The toms of a loud fill came out two digits over what was asked, for the four soft strokes
+    that they had in another section."""
+    wishes = {"lead": 8, "pad": 5, "bass": 6, "hats": 4}
+    loud = dict(stirs, hats=stirs["pad"][::-1].copy())
+    half = loud["hats"].shape[1] // 2
+    even = balance.balanced(song, loud, wishes).levels["hats"]
+    loud["hats"][:, half:] /= 100  # 20 dB softer in the chorus
+    level = balance.balanced(song, loud, wishes).levels["hats"]
+    assert even < level < even + 7
+    parts = np.stack([loud[name] for name in wishes])
+    assert balance.strength(parts, balance.looks(song, 2 * half))[3] == pytest.approx(
+        [1, 0.25], abs=0.05
+    )
 
 
 def test_the_desk_gives_each_part_its_digit(song: Song, band: dict[str, Table]) -> None:

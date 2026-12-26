@@ -23,7 +23,7 @@ import numpy as np
 from levare import balance, taste
 from levare.dsp import Audio
 from levare.mix import Channel, Desk
-from levare.score import NAMES, Note, Song
+from levare.score import Note, Song, spelled
 from levare.taste import Key
 
 type Table = Any
@@ -117,7 +117,7 @@ def home(said: str, notes: list[Note]) -> Key:
             for minor in range(2)
         ]
         _, tonic, minor = max(fit)
-        return taste.key(f"{NAMES[tonic]} {('major', 'minor')[minor]}")
+        return taste.key(f"{spelled(tonic, minor)} {('major', 'minor')[minor]}")
 
 
 def _drum(name: str) -> bool:

@@ -24,7 +24,7 @@ from levare.errors import LevareError
 from levare.files import taped
 from levare.harmony import progression
 from levare.hear import Count, octave
-from levare.score import NAMES, Track
+from levare.score import Track, spelled
 from levare.tape import BLOCK
 from levare.taste import Key
 from levare.tones import HOP, SLOW, slowed
@@ -242,10 +242,8 @@ def meant(sung: Table, inside: Key | None = None) -> tuple[Table, Key]:
     write there."""
     ways, keys = in_each_key(sung, inside)
     if inside is None:
-        tonic, minor = keys[int((homes(sung, ways, keys) @ known()["home"]).argmax())]
-        name = NAMES[tonic]
-        sharp = {"Db": "C#", "Ab": "G#"} if minor else {"C#": "Db"}
-        inside = taste.key(f"{sharp.get(name, name)} {('major', 'minor')[minor]}")
+        found = keys[int((homes(sung, ways, keys) @ known()["home"]).argmax())]
+        inside = taste.key(f"{spelled(*found)} {('major', 'minor')[found[1]]}")
     return ways[keys.index((inside.tonic, inside.minor))][1], inside
 
 

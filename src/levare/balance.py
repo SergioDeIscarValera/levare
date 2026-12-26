@@ -34,7 +34,6 @@ FRONT = 0.28  # the share of what gets a 9
 UP, DOWN = 10.0, 25.0  # decibels that a sound loses, from one band to the next, as it covers them
 ROUNDS = 200
 NEAR = 0.05  # digits: near enough
-EVERY = 4  # looks: one of so many is enough to find the faders
 TOP, STEP = -4.0, 2.0  # LU of a 9 when it plays alone, and how much less each digit under it is
 RISE, FALL = 0.1, 0.75  # seconds: how the loudness of all of it comes to the ear, and leaves it
 RIDES = 3.0  # dB that a fader moves by itself from one section to another
@@ -82,10 +81,10 @@ def spread(looks: list[Table]) -> Table:
     return (SPREADS @ np.concatenate(looks).T).astype(np.float32)
 
 
-def stays(loud: Table, every: int = 1) -> Table:
+def stays(loud: Table) -> Table:
     """The loudness that each look is heard against: its own, or what stays in the ear of the ones
     before. Between two strokes of a drum a whisper is alone, and nobody takes it for the lead."""
-    rise, fall = (1 - np.exp(-every * SIZE / 2 / RATE / long) for long in (RISE, FALL))
+    rise, fall = (1 - np.exp(-SIZE / 2 / RATE / long) for long in (RISE, FALL))
     left, out = float(loud[0]), []
     for now in loud.tolist():
         left += (rise if now > left else fall) * (now - left)
@@ -93,9 +92,9 @@ def stays(loud: Table, every: int = 1) -> Table:
     return np.array(out)
 
 
-def shares(parts: Table, gains: Table | None = None, every: int = 1) -> tuple[Table, Table]:
+def shares(parts: Table, gains: Table | None = None) -> tuple[Table, Table]:
     """For each part, the share of the loudness that is its own while it plays, and how much of
-    what it would be alone comes through. (parts, bands, looks), one look out of so many."""
+    what it would be alone comes through. (parts, bands, looks)"""
     if gains is not None:
         parts = parts * gains[:, None, None].astype(np.float32)
     whole = parts.sum(0) + 1e-20
@@ -103,7 +102,7 @@ def shares(parts: Table, gains: Table | None = None, every: int = 1) -> tuple[Ta
     loud = whole**GROWS
     adds = (loud - np.maximum(whole - parts, 0) ** GROWS).sum(1)
     there = alone.sum(1) + 1e-20
-    return (alone * adds / stays(loud.sum(0), every)).sum(1) / there, adds.sum(1) / there
+    return (alone * adds / stays(loud.sum(0))).sum(1) / there, adds.sum(1) / there
 
 
 def digits(share: Table) -> Table:
@@ -142,6 +141,15 @@ def playing(parts: Table, where: list[slice]) -> Table:
     return np.where(found < HERE, 0, found)
 
 
+def strength(parts: Table, where: list[slice]) -> Table:
+    """How loud each part is in each section while it sounds, and not while it waits, against the
+    section where it is loudest. (parts, sections)"""
+    alone = (parts**GROWS).sum(1)
+    found = np.stack([(alone[:, here] ** 2).sum(1) / (alone[:, here].sum(1) + 1e-20)
+                      for here in where], 1)  # fmt: skip
+    return found / (found.max(1, keepdims=True) + 1e-20)
+
+
 def heard(song: Song, parts: Mapping[str, Table]) -> dict[str, list[int]]:
     """A digit for each part in each section, and -1 where it does not play."""
     stirred = np.stack(list(parts.values()))
@@ -165,10 +173,8 @@ def balanced(song: Song, parts: Mapping[str, Table], wishes: Mapping[str, Wish])
     Each section has its best balance. The faders stand in the middle of all of them, and go
     towards the one that sounds: `RIDES` dB at most, unless that part has a wish of its own there.
     """
-    stirred = np.stack([parts[name][:, ::EVERY] for name in wishes])
-    where = looks(song, parts[next(iter(wishes))].shape[1])
-    where = [slice(here.start // EVERY, max(here.stop // EVERY, here.start // EVERY + 1))
-             for here in where]  # fmt: skip
+    stirred = np.stack([parts[name] for name in wishes])
+    where = looks(song, stirred.shape[2])
     there = playing(stirred, where)
     names = [name for name, _ in song.sections] or [""]
     asked = np.array([[_wish(wish, name) for name in names] for wish in wishes.values()])
@@ -188,7 +194,10 @@ def balanced(song: Song, parts: Mapping[str, Table], wishes: Mapping[str, Wish])
         if not (high := best > MOST).any():
             break
         best[high] = MOST
-    faders = (best * there).sum(1) / there.sum(1)
+    # A fader is for where its part is played out: the few soft strokes of a fill, somewhere else,
+    # were meant to be soft.
+    out = there * strength(stirred, where)
+    faders = (best * out).sum(1) / out.sum(1)
     most = np.array([OWN if isinstance(wish, dict) else RIDES for wish in wishes.values()])
     rides = np.where(there > 0, best - faders[:, None], 0)
     rides = np.clip(rides, -most[:, None], most[:, None])

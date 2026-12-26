@@ -14,7 +14,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from levare.score import CHORDS, STEPS
+from levare.score import CHORDS, COUNTED, STEPS
 
 type Table = NDArray[Any]
 
@@ -58,13 +58,13 @@ WALKS = {
 
 
 # The same for a chord. The choices are the twelve roots, counted from the tonic, by the kinds.
-KINDS = tuple(CHORDS)
+KINDS = tuple(kind for kind in CHORDS if kind not in COUNTED)
 FAMILIES = ("major", "minor", "seventh", "diminished", "augmented", "suspended", "bare")
 FAMILY = np.array(
     [
         6 if kind == "5" else 5 if "sus" in kind else 4 if kind == "aug" else 3 if 3 in steps
         and 6 in steps else 1 if 3 in steps else 2 if 10 in steps else 0
-        for kind, steps in CHORDS.items()
+        for kind, steps in ((kind, CHORDS[kind]) for kind in KINDS)
     ]
 )  # fmt: skip
 MOVES = {

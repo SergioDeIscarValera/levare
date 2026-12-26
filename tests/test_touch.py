@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from levare import touch
-from levare.sfz import placed
+from levare.sfz import damped, placed, resolved, sections
 
 STRONG = [16, 32, 48, 63, 64, 80, 96, 112, 127]
 LAW = touch.LAW * np.log10(np.array(STRONG) / 127)
@@ -80,3 +80,22 @@ def test_each_piece_of_a_kit_has_a_curve_and_the_ones_that_nobody_strikes_are_no
     assert "bell.wav" not in text
     assert kick.split("<")[0].split()[-1] == "gain_curvecc131=20"
     assert all(one.split("<")[0].split()[-1] == "gain_curvecc131=21" for one in (hat, open_))
+
+
+def test_a_hand_on_an_instrument_stops_all_of_it(tmp_path):
+    """A vibraphone that rings for fifteen seconds, and a gong that nothing stops."""
+    path = tmp_path / "bells.sfz"
+    path.write_text(
+        "<group> ampeg_release=15 ampeg_attack=0.004\n<region> sample=a.wav key=60\n"
+        "<group>\n<region> sample=b.wav key=61 loop_mode=one_shot\n"
+    )
+    made = damped(path, 0.3, tmp_path / "held")
+    text = "\n".join(resolved(made))
+    assert next(header for header, *_ in sections(text)) == "global"
+    assert text.count("ampeg_release=") == 1
+    assert "ampeg_release=0.3" in text
+    assert "one_shot" not in text
+    assert "ampeg_attack=0.004" in text
+    assert f"sample={tmp_path / 'b.wav'}" in text
+    assert damped(path, 0.3, tmp_path / "held") == made
+    assert damped(path, 0.5, tmp_path / "held") != made
