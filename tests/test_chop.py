@@ -53,12 +53,23 @@ def test_the_band_plays_higher_and_faster_and_the_record_turns_slower(asked) -> 
     assert song.bpm == 90  # and the song is as it was
     assert inspect(record.path)["keys"] == {36, 37, 38}
     said = record.path.read_text()
-    assert "transpose=-4" in said
+    assert "transpose=-4 tune=0" in said
     places = [round(fast.seconds(beat) * RATE) for beat in (0, 4, 6)]
     assert [int(word[7:]) for word in said.split() if word.startswith("offset=")] == places
     wave, rate = soundfile.read(record.path.parent / "record.wav")
     assert rate == RATE
     assert len(wave) / RATE == pytest.approx(song.seconds(8) / pace, abs=0.5)
+
+
+def test_a_record_out_of_tune_still_keeps_the_time(asked) -> None:
+    song, desk = old()
+    record = chop.chop(song, desk, tune=-30)
+    pace = 2 ** (0.3 / 12)
+    assert asked[0].bpm == pytest.approx(90 * pace)
+    assert asked[0].tracks["horns"].notes[0].pitch == song.tracks["horns"].notes[0].pitch
+    assert "transpose=0 tune=-30" in record.path.read_text()
+    with pytest.raises(LevareError, match="50 hundredths"):
+        chop.chop(song, desk, tune=70)
 
 
 def test_a_record_is_pressed_once_and_nothing_has_to_be_learnt_of_it(asked, monkeypatch) -> None:
@@ -73,6 +84,8 @@ def test_a_record_is_pressed_once_and_nothing_has_to_be_learnt_of_it(asked, monk
     assert not Sfz("salamander").pressed
     beat = Song("beat", 90)
     beat.track("record", first).line(0, "C2:8")
+    assert beat.tracks["record"].notes[0].length == 8  # to the next one: no hole between two
+    assert Song("a", 90).track("b", Sfz("b")).line(0, "C2:8").notes[0].length == 7.6
     monkeypatch.setattr(session, "MANIFEST", first.path.parent / "manifest.json")
     session.MANIFEST.write_text(json.dumps({"grooves": {"credit": "A Drummer", "licence": "CC"}}))
     assert session.to_credit(beat) == ["A Drummer (CC)"]

@@ -98,6 +98,18 @@ def test_a_part_that_left_takes_its_files_with_it(studio, tmp_path):
     assert left == {"tune.flac", "tune.mid"}
 
 
+def test_a_part_left_with_nothing_to_play_is_told_and_goes(studio, tmp_path, capsys):
+    song, desk = piece()
+    song.tracks["low"].notes.clear()
+    assert session.produce(song, desk, tmp_path / "out", stems=False)
+    said = capsys.readouterr().out
+    assert "[warn] notes: low left with nothing to play, and out of the piece" in said
+    assert "low" in song.tracks  # what the person wrote is as it was
+    song.tracks["tune"].notes.clear()
+    with pytest.raises(LevareError, match="A Piece has no notes"):
+        session.produce(song, desk, tmp_path / "out")
+
+
 def test_a_piece_comes_out_whole(studio, tmp_path, capsys):
     song, desk = piece()
     out = tmp_path / "out"

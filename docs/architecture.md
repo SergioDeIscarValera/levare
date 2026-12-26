@@ -33,6 +33,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `chop.py` | some bars played and mixed as a record, and the instrument that plays it from any beat |
 | `tones.py` | from a recording to what begins in each moment and which notes sound |
 | `hear.py`, `data/hearing.npz` | the beat, the key, the chords, the tune and the form of a recording, as the solver finds them |
+| `loops.py`, `data/strokes.npz` | the bars that a beat goes round in a recording, with its kick, its snare, its hats and its swing |
 | `hum.py`, `data/humming.npz` | the notes, the rhythm and the bars that a voice alone meant |
 | `sketch.py`, `data/arrangement.py` | the song file that `levare hum --song` writes |
 | `balance.py` | how much each part is heard among the others, and the faders that make it so |
@@ -97,6 +98,8 @@ The cuts are found by fifteen weights over pictures of 48 by 27 pixels: how far 
 **A swell is on the desk, not in the notes.** A note that is already sounding cannot be struck harder, and most free samples have no control for it. `fx.swell` turns the level, and the highs a little more: 1.1 times in strings and 1.3 in brass, which is what the samples do from their soft layers to their loud ones.
 
 **Hearing is composing backwards.** To write a tune the solver adds up what each note costs after the ones before it. To hear one it does the same, and the cost of a note is how little it is there. So the tempo, the chords and the melody of a recording come out of the same `lattice.py`, each as the one best path, and what people usually play, `taste.py`, helps to hear a chord through the noise. First the spectrum is explained as a sum of notes, each with its overtones and none below zero: what is left over is nobody's note.
+
+**A loop is heard by what comes back.** Whoever raps over a beat hides it, but never twice in the same place. So each sixteenth of the loop is the middle one of all the times that it goes round, and the voice is gone without anybody taking it out. Who is struck there is a logit on how much ten bands rise and how loud they are, taught by `tools/learn/beats.py` with 200 loops made for it, of any kit, bass and balance, pressed hard, and one in five with no kit at all: of the ones it never heard it finds 83 % of the kicks, 65 % of the snares and 98 % of the hats, and is right in 78, 67 and 89 % of what it says. In the finished mixes of ten other pieces, 82, 53 and 78 %, right in 69, 64 and 91 %: a kick is taken for a bass that begins with it, and a rim under the hats is not heard. The same signs were tried to choose between the ways to count a recording. They mended the beats and broke the tunes, from 77 % to 64, and were thrown away.
 
 **The ear went to school.** What a beat, a downbeat, a chord or a tune looks like is not written by hand. Levare's own band plays pop songs of POP909, folk tunes of the Nottingham collection and solos of the Weimar Jazz Database, some of them as house, with other instruments, drummers, keys and balances each time, so the answer is known to the note, and `tools/learn/hearing.py` finds the weights that make the right answers likely: a conditional logit, along the whole chain where there is one. The problem has one best answer, takes seven minutes for 464 recordings, and leaves 3 KB.
 
@@ -168,7 +171,7 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 | `uv run python evals/sung_is_written.py FOLDER` | 40 people who sing alone, against what two others wrote | after a change to `hum.py` |
 | `uv run python evals/digits_make_a_mix.py` | mixes the examples flat, by hand and from digits: how much of the tune is followed in each | after a change to the balance or to the desk |
 | `uv run python evals/sounds_like_it.py FOLDER` | masters each recording of a folder like three others: tone, width and loudness, before and after | after a change to `aim.py` or to the master |
-| `uv run python evals/bends_land.py` | seven instruments whose wheels go from two semitones to twenty-four: a bend of so many is that many | after a change to `wheel.py`, to the engine or to a library |
+| `uv run python evals/bends_land.py` | seven instruments whose wheels go from two semitones to twenty-four: a bend of so many is that many, and on its way down it is where it was written | after a change to `wheel.py`, to the engine or to a library |
 | `uv run python evals/records_turn_true.py` | presses a record at its pace and four semitones faster: when it plays, each note is the one that was written, and nothing comes late | after a change to `chop.py`, or a new version of sfizz |
 | `uv run python evals/settings_are_heard.py` | what is set on top of a patch changes its sound, and a glide takes its time | after a change to `surge.py`, or a new version of Surge |
 | `uv run python evals/named_can_play.py` | every instrument the skill names exists, sounds and is in tune | after a change to `sounds.md` or a library |

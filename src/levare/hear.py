@@ -8,7 +8,7 @@ it says so: `evals/heard_is_written.py` measures how good it is on pieces it nev
 """
 
 import itertools
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -24,6 +24,7 @@ from levare.errors import LevareError
 from levare.feel import FITS
 from levare.files import taped
 from levare.lattice import Lattice
+from levare.loops import Loop
 from levare.score import CHORDS, NAMES, Note, Song, chord
 from levare.tape import BLOCK
 from levare.taste import KINDS, Key
@@ -54,8 +55,10 @@ HEARD = ("", "m", "7", "maj7", "m7", "m7b5", "dim", "sus4")  # the chords that c
 CHOICES = [(root, kind) for root in range(12) for kind in HEARD]
 SUNG = np.arange(52, 89)  # the pitches that a tune is looked for in
 NEAR = 0.06  # octaves of tempo: what somebody taps and what it is
+DEEP = 52 - LOW  # the pitches where a bass is looked for, E3 the last
 TOLD = 1.5  # beats of tune in a bar: with less, nobody can say if it is followed
 SHORTEST = 6  # seconds that there have to be
+FAST = 125  # beats in a minute, from where a loop may be felt at half the tempo
 DOUBT = 0.05  # the chance from which another way to count is worth a word
 FAR = 0.15  # how much two sections part for each step that their sounds are apart
 LEAPS = (0, 1, 2, 3, 4, 5, 7, 9, 12)  # semitones: from here on, another weight
@@ -86,6 +89,7 @@ class Heard:
     sure: float = 1.0  # how likely it is that the beats and the bars are these
     others: tuple["Count", ...] = ()  # what else they could be, the likeliest first
     under: tuple[float, ...] = ()  # LU of each section under the loudest: an `arc` for a desk
+    loops: tuple[Loop | None, ...] = ()  # the beat that each section goes round, if it does
 
     @property
     def bpm(self) -> float:
@@ -134,6 +138,7 @@ class Heard:
         """All of it, to read."""
         marks = [(letter, (bar - 1) * float(self.meter)) for letter, bar in self.sections]
         shape = Song("", self.bpm, beats_per_bar=self.meter, sections=marks)
+        slow = self.bpm > FAST and any(self.loops)
         minutes, seconds = divmod(round(self.seconds), 60)
         concert = 440 * 2 ** (self.cents / 1200)
         tuned = "" if abs(self.cents) < 8 else f", tuned to A = {concert:.0f} Hz"
@@ -147,6 +152,7 @@ class Heard:
                 f"--bpm {o.bpm:.0f} --one {o.one:.2f}"
                 for o in self.others
             ),
+            *([f"If it is felt slow, half of it: --bpm {self.bpm / 2:.0f}"] if slow else []),
             "",
             feel.told(shape, self.rows),
         ]
@@ -159,6 +165,8 @@ class Heard:
                 f"  chords  {self.harmony(first, last)}",
             ]
             out.append(f"  tune    {self.melody(first, last)}")
+            if self.loops and (loop := self.loops[i]) and loop not in self.loops[:i]:
+                out += loop.told(self.meter)
         return "\n".join(out)
 
 
@@ -200,7 +208,30 @@ def hear(
         *(audio.shape[1] / RATE, beats, meter, first, half, inside, cents, changes, tune),
         *(sections, rows, odds[0].chance, tuple(o for o in odds[1:4] if o.chance > DOUBT)),
         under=_under(audio, [beats[first + (bar - 1) * meter] for _, bar in sections]),
+        loops=_loops(audio, notes[first:], beats[first:], meter, sections),
     )
+
+
+def _loops(
+    audio: Audio, notes: Table, beats: Table, meter: int, sections: list[tuple[str, int]]
+) -> tuple[Loop | None, ...]:
+    """The beat of each section, and the bass that goes round with it."""
+    from levare import loops
+
+    look = loops.levels(audio)
+    edges = [(bar - 1) * meter for _, bar in sections] + [len(notes) // meter * meter]
+    out = []
+    for a, b in itertools.pairwise(edges):
+        found = loops.loop(look, beats[a : b + 1], meter, notes[a:b])
+        if found:
+            turns = notes[a:b][: (b - a) // (found.bars * meter) * found.bars * meter]
+            low = np.median(turns.reshape(-1, found.bars * meter, notes.shape[1]), 0)[:, :DEEP]
+            there = low.max(1) > 0.25 * low.max()
+            names = [NAMES[(LOW + i) % 12] + str((LOW + i) // 12 - 1) for i in low.argmax(1)]
+            bass = tuple(name if on else "-" for name, on in zip(names, there, strict=True))
+            found = replace(found, bass=bass)
+        out.append(found)
+    return tuple(out)
 
 
 def _under(audio: Audio, starts: Table) -> tuple[float, ...]:

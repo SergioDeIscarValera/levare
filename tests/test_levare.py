@@ -418,7 +418,7 @@ class Synth:
         self.done = []
         self.raw_state = b""
 
-    def __call__(self, events, duration, sample_rate, reset=True):
+    def __call__(self, events, duration, sample_rate, buffer_size=8192, reset=True):
         self.done.append(("plays" if events else "waits", dict(self.heard)))
         return np.zeros((2, round(duration * sample_rate)), np.float32)
 

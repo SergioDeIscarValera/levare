@@ -4,6 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.24.0 (2026-12-26)
+
+Seven songs were given as references for beats, and four pieces made after the first two. This is where whoever made them stumbled.
+
+**One thing sounds another way**: a bend or a `control` on a Surge patch.
+
+- **A bend on a synth goes where it is written.** The host of the plugin only heard the wheel once in each sixth of a second, so a fall of two tenths was two steps, and a vibrato almost none. It hears it 750 times a second now, and a wide bend has as many steps as it needs. A kick whose pitch falls from 160 Hz to 41 is a line. Samplers were always right.
+- **`levare hear` writes down the beat of a recording**: how many bars it takes to come back, the kick, the snare and the hats in sixteenths, with how loud each is, the bass, and how much it swings. Whoever sings or raps over it is left out. At a fast tempo it says how to count it at half.
+- **`chop(tune=-25)`** leaves a record a hair out of tune, as the ones that loops are taken from, and in time. In a line of a record each note lasts until the next one: it left a hole of a twentieth between two.
+- A part that is left with no notes, as the toms after a `stop`, is told and goes. It stopped the run.
+- `levare find rim` finds rims and no marimbas, `find hat` no `What`, and the name of a drum is answered with how to strike it.
+- An MP3 given as a reference no longer fills the screen with complaints about its tags.
+- The skill explains `grid`, `gate` and what `clear` does not say, and has a row for slow trap.
+
 ## 0.23.0 (2026-12-26)
 
 Two of the six pieces made to order were beats for a rapper, and were refused: smooth, where heavy was meant. This is what the next two needed, and what the one that was chosen did.

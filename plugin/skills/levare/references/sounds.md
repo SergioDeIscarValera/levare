@@ -7,7 +7,7 @@
 | Grand piano | `Sfz("salamander")` | 16 strengths; the best sound here |
 | Rhodes | `Sfz("jRhodes3d-st.sfz")` | add `tremolo` and light `saturate` |
 | Drums | `Drums(song, "vintage" / "jazz" / "jazz-full" / "rock")` | mix kits: `{"kick": "rock"}`. The rock kick has the real low end. All of them play bongos, congas, claves, shaker, guiro, tambourine |
-| Electric bass | `Sfz("05-darkblack_pluck")`, `Sfz("03-babyblue_all")` | `01-darkblack_keysw` has staccato, ghost |
+| Electric bass | `Sfz("05-darkblack_pluck")` from B1, `Sfz("03-babyblue_all")` from E1 | `01-darkblack_keysw` has staccato, ghost |
 | Upright bass | `Sfz("d_smolken_rubner_bass_pizz")`, `..._arco` | up to C4 |
 | Twang guitar | `Sfz("EGuitarFSBS-clean bridge 20260807")` | into `amp()` |
 | Clean and low guitar | `Sfz("emily_clean")` | goes down to A1, so it does the baritone lines |

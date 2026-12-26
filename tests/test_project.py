@@ -95,8 +95,16 @@ def test_a_reader_that_had_enough_gets_no_trace(asked, tmp_path):
 
 def test_a_name_that_nothing_has_is_answered(tmp_path):
     (tmp_path / "sounds").mkdir()
-    (tmp_path / "sounds" / "sine.sfz").write_text("<region> sample=*sine\n")
-    for asked, said in (("sine", ""), ("braam", "find brass --sounds"), ("xyz", "find WORD")):
+    for name in ("sine", "Marimba", "xRimshots", "What Now"):
+        (tmp_path / "sounds" / f"{name}.sfz").write_text("<region> sample=*sine\n")
+    for asked, said, found in (
+        ("sine", "", "sine.sfz"),
+        ("rim", "", "xRimshots.sfz"),  # and no marimba
+        ("hat", "", "What Now.sfz"),  # for want of a better one
+        ("braam", "find brass --sounds", ""),
+        ("sidestick", 'Drums(song, "vintage").hit("sidestick"', ""),
+        ("xyz", "find WORD", ""),
+    ):
         done = subprocess.run(
             [sys.executable, "-m", "levare.cli", "find", asked],
             env={**os.environ, "LEVARE_HOME": str(tmp_path)},
@@ -105,6 +113,7 @@ def test_a_name_that_nothing_has_is_answered(tmp_path):
         )
         assert done.returncode == bool(said)
         assert said in done.stderr
+        assert done.stdout.split("\n")[0] == found
 
 
 def test_every_library_is_pinned_by_its_hash_and_says_its_licence():

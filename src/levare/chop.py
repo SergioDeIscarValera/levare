@@ -23,7 +23,7 @@ FIRST = 36  # C2, the key of the first cut
 MOST = 20  # records that are kept: another edit of the song makes another
 
 
-def chop(song: Song, desk: Desk, *cuts: float, pitch: int = 0) -> Sfz:
+def chop(song: Song, desk: Desk, *cuts: float, pitch: int = 0, tune: float = 0) -> Sfz:
     """The record of a song, to be played from the beats in `cuts`: C2 is the first of them, C#2 the
     next, and so on. A key plays until its note ends or another begins, and goes on over the next
     cut if it is held: with no cuts, C2 for as long as it lasts is the loop as it was.
@@ -31,16 +31,21 @@ def chop(song: Song, desk: Desk, *cuts: float, pitch: int = 0) -> Sfz:
     With `pitch` the band plays so many semitones higher and as much faster, and the record is
     turned slower until it is back: the notes and the tempo are the ones that are written, and all
     of it sounds bigger, darker and slower to speak, the drums too. 3 to 5 is what the old samplers
-    did for want of room."""
+    did for want of room.
+
+    With `tune`, in hundredths of a semitone, it stays that much out of tune, as nearly every loop
+    that was taken from vinyl, and still keeps the time."""
     cuts = cuts or (0.0,)
     if len(cuts) > 128 - FIRST or min(cuts) < 0 or (song.end and max(cuts) >= song.end):
         raise LevareError(f"a cut is a beat of the record, from 0 to {song.end:g}: {cuts}")
     if not isinstance(pitch, int) or abs(pitch) > 12:
         raise LevareError(f"a record goes 12 semitones up or down at most, and whole ones: {pitch}")
-    fast = _faster(song, pitch)
+    if abs(tune) > 50:
+        raise LevareError(f"a record is 50 hundredths out of tune at most, up or down: {tune}")
+    fast = _faster(song, pitch, tune)
     made = mixdown(fast, fitted(fast, desk), render(fast, lambda *_: None)).master
     name = re.sub(r"\W+", "-", song.title.lower()).strip("-") or "record"
-    said = json.dumps([cuts, pitch, sorted(libraries(song))]).encode()
+    said = json.dumps([cuts, pitch, tune, sorted(libraries(song))]).encode()
     folder = records() / f"{name}-{hashlib.sha256(made.tobytes() + said).hexdigest()[:16]}"
     path = folder / f"{name}.sfz"
     if path.is_file():
@@ -50,7 +55,8 @@ def chop(song: Song, desk: Desk, *cuts: float, pitch: int = 0) -> Sfz:
     soundfile.write(folder / "record.wav", made.T, RATE, subtype="PCM_24")
     (folder / RECORDS).write_text(json.dumps(sorted(libraries(song))))
     lines = [
-        f"<group> sample=record.wav loop_mode=no_loop group=1 off_by=1 transpose={-pitch}",
+        "<group> sample=record.wav loop_mode=no_loop group=1 off_by=1",
+        f"transpose={-pitch} tune={tune:g}",
         "ampeg_attack=0.002 ampeg_release=0.012",
     ]
     for key, beat in enumerate(cuts, FIRST):
@@ -65,9 +71,9 @@ def chop(song: Song, desk: Desk, *cuts: float, pitch: int = 0) -> Sfz:
     return Sfz(str(path), tuned=False)
 
 
-def _faster(song: Song, by: int) -> Song:
-    """The song so many semitones up, and as much faster."""
-    pace = 2 ** (by / 12)
+def _faster(song: Song, by: int, off: float) -> Song:
+    """The song so many semitones up, and as much faster as its record will be turned slower."""
+    pace = 2 ** ((by - off / 100) / 12)
 
     def turned(track: Track) -> Track:
         up = by if getattr(track.instrument, "tuned", True) else 0

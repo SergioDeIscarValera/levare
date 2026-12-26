@@ -64,7 +64,7 @@ When nothing obeys, the error names the fewest things that cannot live together.
 ## Chords and voices
 - `progression("Em | _ | A_ _7 | B7", key, style)`: `_` any chord, `A_` any on A, `_7` any seventh. `style="jazz"` finds its own two-five-ones.
 - `progression("_ _ | _ _", key, style, melody=tune)`: new chords under a tune that you have. Print six seeds and choose.
-- `voices(chords, ranges=("E2 C4", "C3 G4", "G3 D5", "C4 A5"), top="")`: a line for each voice from the bass up, that move as little as can be, with no parallels. For strings, choirs and brass.
+- `voices(chords, ranges=("E2 C4", "C3 G4", "G3 D5", "C4 A5"), top="")`: a line for each voice from the bass up, that move as little as can be, with no parallels. `top="G4:4 | G4:4"` is a line for the highest one, and the others go under it: a note that never moves while the chords do. For strings, choirs and brass.
 - A walking bass: `walk(chords, key)`, in [api.md](api.md). It is `mould` with `style="walk"`, for when you want holes in it: `mould("1 _ _ _ | _ _ 5 _", chords, key, "walk", low="E1", high="G3")`
 
 ## From a recording
@@ -80,6 +80,18 @@ B, bars 9 to 24, 0 LU
   chords  Em | Em | C | B7 | Em | G | Am | B7 ...
   tune    E5:1.5 G5:.5 F#5:1 E5:1 | ...
 ```
+
+Where a beat goes round, each section says it too, in sixteenths, with whoever sings or raps over it left out:
+
+```
+  beat    comes back every 2 bars, its sixteenths swing 1.6
+  kick    9... ...9 9... .... | ..9. .9.. 9... ....
+  snare   .... 9... .... 9... | .... 9... .... 9...
+  hats    9.6. 9.5. 9.6. 9.5. | 9.6. 9.5. 9.6. 9.5.
+  bass    F#1  F#1  C#2  -    | G1   G1   G1   F#1
+```
+
+9 is the loudest stroke of its kind and each digit less 3 dB: `X` in `steps` from 8 up, `o` for 5 or 6. Trust the hats and where the big strokes fall. It hears eight kicks of ten and takes some notes of the bass for one; of the snares it misses half, the rims and the ghosts. A swing is told only when its strokes agree. The bass is the lowest note of each beat, and now and then its octave. In a score, `ref.loops`.
 
 The chords go as they are into `mould`, `progression` and `voices`, and the tune into `track.line`, `mould` and `fit`. In a score: `ref = hear("ref.mp3")`, from `levare.hear`; then `ref.bpm`, `ref.key.letter`, `ref.harmony(9, 16)`, `ref.melody(9, 16)`, `ref.sections`, `ref.rows`.
 
