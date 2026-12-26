@@ -170,8 +170,11 @@ def test_a_full_cache_lets_go_of_the_old_takes_and_not_of_this_piece(studio, mon
     engine.render(song, say=lambda _: None)
     monkeypatch.setattr(engine, "CACHE_BYTES", 1)
     song.tracks["low"].note(12, "G2", 1)
+    # One that another piece took away between the look and the reading.
+    (engine.CACHE / "gone.wav").symlink_to("nowhere")
     takes = engine.render(song, say=lambda _: None)
-    assert set(engine.CACHE.glob("*.wav")) == set(takes.paths.values())
+    left = set(engine.CACHE.glob("*.wav")) - {engine.CACHE / "gone.wav"}
+    assert left == set(takes.paths.values())
     assert all(np.abs(takes[name]).max() > 0.1 for name in takes)
 
 

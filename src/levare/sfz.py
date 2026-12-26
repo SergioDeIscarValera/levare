@@ -12,7 +12,12 @@ HEADER = re.compile(r"<(\w+)>")
 DEFINE = re.compile(r"#define\s+(\$\w+)\s+(\S+)")
 INCLUDE = re.compile(r'#include\s+"([^"]+)"')
 OPCODE = re.compile(r"(\w+)=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
+SAMPLE = re.compile(r"\bsample=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
+FOLDER = re.compile(r"\bdefault_path=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
 CC = re.compile(r"\b(?!label_|set_)\w*cc(\d+)=")
+# What a library forgot to say of a sample. Without its turn this one plays with the first, and one
+# in four of the soft notes of the double bass, from G#3 up, is mute.
+LOST = {"pizz_a3_pd.wav": "seq_position=4"}
 ALWAYS = {7, 10, 64, 66}  # level, place and pedals, which the sampler answers for every instrument
 
 
@@ -55,6 +60,47 @@ def plays(path: Path) -> bool:
 def resolved(path: Path) -> list[str]:
     """The lines of an SFZ with what it includes and what it defines in their place."""
     return list(_lines(path, path.parent, {}))
+
+
+def placed(path: Path) -> list[str]:
+    """The same lines, with each sample by its whole path: they can be kept anywhere."""
+    folder, out = "", []
+    for line in resolved(path):
+        if found := FOLDER.search(line):
+            folder = found[1].strip()
+
+        def whole(said: re.Match[str], folder: str = folder) -> str:
+            name = said[1].strip()
+            if name.startswith(("*", "/")):
+                return said[0]
+            place = (path.parent / (folder + name).replace("\\", "/")).resolve()
+            return " ".join(filter(None, [f"sample={place}", LOST.get(place.name)]))
+
+        out.append(SAMPLE.sub(whole, FOLDER.sub("", line)))
+    return out
+
+
+def sections(text: str) -> Iterator[tuple[str, str, int, int]]:
+    """An SFZ in pieces: each header, what comes under it, and for a region the lowest and the
+    highest key that play it, wherever that was said."""
+    order = ["global", "master", "group", "region"]
+    said: dict[str, dict[str, str]] = {}
+    marks = [*HEADER.finditer(text)]
+    if before := text[: marks[0].start()] if marks else text:
+        yield "", before, 0, 127
+    for mark, after in zip(marks, [*(m.start() for m in marks[1:]), len(text)], strict=True):
+        header, body = mark[1], text[mark.end() : after]
+        if header not in order:
+            yield header, body, 0, 127
+            continue
+        for level in order[order.index(header) :]:
+            said[level] = {}
+        said[header] = {name: value.strip() for line in body.splitlines()
+                        for name, value in OPCODE.findall(line)}  # fmt: skip
+        own = {name: value for level in order for name, value in said.get(level, {}).items()}
+        low, high = (_key(own.get(name, own.get("key", or_)))
+                     for name, or_ in (("lokey", "0"), ("hikey", "127")))  # fmt: skip
+        yield header, body, 0 if low is None else low, 127 if high is None else high
 
 
 class Facts(TypedDict):
