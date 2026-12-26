@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **A stronger note is louder, in every instrument and by as much.** Free libraries level each of their layers, so in the blue bass a note of strength 64 came out 11 dB under one of 63, and in two of the examples the bass was softer where it was written harder. Now each instrument is measured at some twenty strengths, once, and each note is given what it lacks: twice the strength is 12 dB, as in a piano. In the ten that needed it, of the nineteen that the skill names, the notes were 5.0 dB off what was written and are 1.4.
+- **And in every piece of a drum kit.** In the rock kit a ghost note of the snare was 4 dB under a stroke, and now it is 17, as somebody plays it. In the jazz kits the closed hat leapt 11 dB between two strengths, and it does not. A human drummer is heard with their own hands.
+- Basses, guitars, the sax, the Rhodes and the drums sound another way in a piece that you made before: play it and listen. `evals/stronger_is_louder.py` measures all of it.
+- One soft note in four of the double bass was mute from G#3 up: its library forgot to say the turn of a sample.
+- Two pieces that are played at the same time do not trip on each other when both clean the cache.
+
 ## 0.17.0 (2026-12-26)
 
 - A desk where every part is over the reference is not mixed: whoever writes `Channel(8)` for a digit is told that it is `Channel(heard=8)`.

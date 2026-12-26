@@ -1,6 +1,6 @@
 # Reference
 
-Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers. Velocity 1 to 127.
+Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers. Velocity 1 to 127, and in every instrument twice as much is 12 dB: 90 speaks, 64 is 6 dB under it, 45 is a ghost. Organs and harpsichords do not answer to the hand.
 
 ## Song (`levare.score`)
 - `Song(title, bpm, key, beats_per_bar=4, tempo=[(beat, bpm), ...])`: the tempo changes at each of those beats, in a step. `beats_per_bar=3` for a waltz, and then `beats=3` in `mould`, `progression`, `voices` and `changes`

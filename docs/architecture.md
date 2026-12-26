@@ -35,6 +35,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `drums.py` | the kits by the name of each piece |
 | `drummer.py` | the human performance that comes nearest to a pattern, and what its hands do there |
 | `sfz.py` | what an SFZ can play and what it answers to: keys, keyswitches, controls |
+| `touch.py` | what an instrument lacks for a stronger note to be louder, and the instrument made with it |
 | `held.py` | recordings with no end: where each one can go round, and the instrument made of them |
 | `engine.py` | names to instruments, and tracks to takes: which player, in parallel, and the cache |
 | `surge.py` | the process that hosts the Surge XT plugin |
@@ -102,6 +103,8 @@ Two people wrote down the 40 voices of vocadito, and they agree in 74 % of the n
 
 **Instruments are measured, not trusted.** The first time one plays, `audition` hears it at four pitches and three strengths, and keeps its octave, its attack and how long each key sounds in `catalogue.json`. The engine shifts the notes by both. A kit is `tuned=False`, because its keys are pieces and not notes.
 
+**A strength is a loudness.** All that was learnt here from people, a phrase, a comping hand, a guitarist, says how hard each note is, and counts on a law: twice as hard is 12 dB. A sampler does that by itself, and so do most libraries. Others bring each of their layers up to the same height, and a crescendo falls off a cliff where one layer ends and the next begins. So `audition` plays four keys on both sides of each edge, `touch.py` works out what is lacking at each strength, and writes the instrument again with a curve that the sampler reads for each note by itself. It is done only if what three keys lack is what the fourth lacks too: a timpani whose layers change from key to key is left as it was, and so are a piano, 2 dB from the law, and an organ, that does not answer to the hand. In a kit each piece is an instrument, so it has a curve of its own, measured the first time that it is struck. The strength still chooses the layer, so the colour is the one that was recorded.
+
 **A recording ends, a note does not.** Few of the free recordings of an orchestra have a loop: a horn stops at 4.5 seconds, whoever still holds the key. When a part asks for more, `held.py` gives each sample a way round. It takes the calm stretch between the attack and the end, and looks in it for two places where the last quarter of a second is the same wave, vibrato included. One melts into the other, by a law that depends on how alike they are, and what the note lost on the way is given back on the way. In the twelve instruments of `evals/held_notes.py` all 285 samples go round, and at the join the sound moves no more than it does by itself in one instant of a hundred. A note that dies away gets no loop. A part whose notes all fit in their recordings plays the original files.
 
 **An instrument is chosen by its sound.** A name like `Slewing Glass` tells a model little, and it cannot try three thousand of them. `tools/learn/atlas.py` plays them all, two notes at two strengths, and keeps ten measurements of each as a place among the rest, which is what a word like *dark* means. It takes six minutes once, and 78 KB for everybody.
@@ -136,6 +139,7 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 | `uv run mypy` and `uv run ruff check .` | types in strict mode, and the lint | every commit, and in CI |
 | `levare run evals/from_nothing.py` | a small piece with both players: every note of the piano is heard back, and the master has no fault | in CI, after an install in an empty Ubuntu: when the installer or the engine changes, and every month |
 | `uv run python evals/written_is_heard.py` | plays the reference piece and hears each note back: pitch and time | after a change to the engine, the audition or a library |
+| `uv run python evals/stronger_is_louder.py` | notes at any strength in each sampler and each piece of the kits that the skill names: how far they are from what was written, and that none is mute | after a change to `touch.py` or to a library |
 | `uv run python evals/held_notes.py` | twelve instruments hold a note for 20 seconds: whether it fades, and how much the sound moves where it goes round | after a change to `held.py` or to a library |
 | `uv run python evals/same_twice.py` | 64 instruments of both players, three times each and five at once: the same sound to the bit | after a change to the engine, to `still.py` or to a player |
 | `uv run python evals/heard_is_written.py` | plays the examples and listens to them as if they came from anybody | after a change to the hearing |
