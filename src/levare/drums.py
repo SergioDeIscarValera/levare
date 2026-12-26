@@ -2,6 +2,7 @@
 
 import csv
 import zlib
+from dataclasses import replace
 from pathlib import Path
 
 from levare import drummer
@@ -79,6 +80,22 @@ class Drums:
         name = self.prefix + part
         track = self.song.tracks.get(name) or self.song.track(name, sound, **self.feel)
         track.note(beat, keys[piece], 0.2, velocity, shift)
+
+    def layer(self, part: str, other: str, gain: float = 1.0, name: str = "") -> Track:
+        """The strokes of a part on the drum of another kit too, on a track of its own, with its
+        channel: layer("snare", "rock") puts the body of one under the crack of the other. Call it
+        once the part is written. The new track is called as both, `snare_rock`, or as you say."""
+        own: Track = getattr(self, part)
+        if part not in GROUPS or other not in KITS:
+            raise LevareError(f"no {part} of {other}: {', '.join(GROUPS)}, of {', '.join(KITS)}")
+        (sound, keys), pieces = KITS[other], kit(own)
+        track = self.song.track(
+            name or f"{self.prefix}{part}_{other}", sound, own.late, own.swing, own.grid
+        )
+        for note in own.notes:
+            hard = max(1, min(127, round(note.velocity * gain)))
+            track.notes.append(replace(note, pitch=keys[pieces[note.pitch]], velocity=hard))
+        return track
 
     def steps(self, start: float, step: float = 0.25, **lanes: str) -> None:
         """steps(0, kick='X...x...', snare='..g.X...'): X accent, x hit, o soft, g ghost."""

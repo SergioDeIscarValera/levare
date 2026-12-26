@@ -4,7 +4,7 @@ too, and give back what they were given."""
 
 import itertools
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from functools import cached_property, lru_cache
 from itertools import groupby
 from typing import Any
@@ -193,6 +193,46 @@ def vinyl(dust: float = -30.0, seed: int = 0) -> Effect:
             to = min(at + BLOCK // 2, end)
             place = np.arange(at - begin, to - begin) % turn.shape[1]
             out[:, at:to] = audio[:, at:to] + level * turn[:, place]
+        return out
+
+    return effect
+
+
+# The hand on a record: for how many beats, and from which second of the sound to which. To and fro,
+# to and fro in half the time, and once more to the end.
+STROKES = (
+    (0.25, 0.0, 0.17), (0.25, 0.17, 0.02), (0.125, 0.0, 0.10), (0.125, 0.10, 0.0),
+    (0.25, 0.0, 0.24),
+)  # fmt: skip
+
+
+def scratch(*beats: float, strokes: Sequence[tuple[float, float, float]] = STROKES) -> Effect:
+    """A hand on a turntable. What begins to sound at each of those beats goes to and fro under the
+    needle, for a beat, and nothing else of the part is heard. Write there a stab or a chop as long
+    as the furthest stroke, some 0.3 seconds, in a part of its own."""
+    if not beats or not strokes:
+        raise LevareError("a scratch takes the beats where the hand comes down: scratch(4, 12, 20)")
+    far = max(max(a, b) for _, a, b in strokes)
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        audio = wound(audio)
+        out, size = silence(audio), audio.shape[1]
+        for beat in beats:
+            start, now = round(song.seconds(beat) * RATE), beat
+            under = cut(audio, start, start + round(far * RATE) + 2)
+            for long, a, b in strokes:
+                at, now = round(song.seconds(now) * RATE), now + long
+                some = np.arange(min(round(song.seconds(now) * RATE), size) - at)
+                if at < 0 or not len(some):
+                    continue
+                way = (some + 0.5) / len(some)
+                # The hand stops where it turns, and the fader closes for a moment.
+                place = (a + (b - a) * (1 - np.cos(np.pi * way)) / 2) * RATE
+                fader = np.minimum(1, np.minimum(some, len(some) - 1 - some) / (0.004 * RATE))
+                index = place.astype(np.int64)
+                part = (place - index).astype(np.float32)
+                read = under[:, index] * (1 - part) + under[:, index + 1] * part
+                out[:, at : at + len(some)] += read * fader.astype(np.float32)
         return out
 
     return effect
