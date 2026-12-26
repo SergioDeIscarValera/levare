@@ -3,7 +3,7 @@ drummer or `breathe` left in each part is here to be read, and to be written bac
 
 from collections.abc import Sequence
 from functools import lru_cache
-from itertools import pairwise
+from itertools import chain, groupby, pairwise
 from operator import itemgetter
 from pathlib import Path
 from typing import Any
@@ -23,6 +23,8 @@ from levare.tones import HIGH, LOW, folded
 type Table = Any
 
 DATA = Path(__file__).parent / "data" / "reading.npz"
+OTHER = {"": "m", "m": "", "7": "m7", "m7": "7"}  # the same chord with the other third
+THIRD = 0.1  # of its beats: how long a third has to sound to be believed
 STYLES = ("pop", "jazz")  # the changes that a song may have
 MOST = 8  # bars of a section that nobody counted
 FINE = 24  # parts of a beat: any third and quarter, and their halves, fall on one
@@ -183,7 +185,30 @@ def harmony(parts: Sequence[list[Note]], beats: int, meter: int, inside: Key) ->
     without its root. As the changes of a song or those of jazz, whichever explain it better."""
     key = inside.tonic, int(inside.minor)
     found = path(signs(parts, beats, meter), places(beats, meter), key, _known())
+    found = thirds(found, parts)
     return [letters(inside)[hear.CHOICES[i][0]] + hear.CHOICES[i][1] for i in found]
+
+
+def thirds(found: list[int], parts: Sequence[list[Note]]) -> list[int]:
+    """The same chords, minor or major as the only third that sounds in all of each says. A hand of
+    roots and fifths leaves it to the tune."""
+    sounds = np.zeros((len(found), 12))
+    for note in chain.from_iterable(parts):
+        for beat in range(max(0, int(note.start + 0.06)), len(found)):
+            if (long := min(note.start + note.length, beat + 1) - max(note.start, beat)) < 0.06:
+                break
+            sounds[beat, note.pitch % 12] += long
+    out, at = list[int](), 0
+    for index, run in groupby(found):
+        long = len(list(run))
+        root, kind = hear.CHOICES[index]
+        minor, major = (sounds[at : at + long, (root + third) % 12].sum() for third in (3, 4))
+        here, other = (minor, major) if kind in ("m", "m7") else (major, minor)
+        if kind in OTHER and other > THIRD * long and here < 0.1 * other:
+            index = hear.CHOICES.index((root, OTHER[kind]))
+        out += [index] * long
+        at += long
+    return out
 
 
 def signs(parts: Sequence[list[Note]], beats: int, meter: int) -> Table:
