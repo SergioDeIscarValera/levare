@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.21.0 (2026-12-26)
+
 Six pieces were made to order with this skill, two each of a piano, a hard techno and a beat for a rapper, and whoever made them wrote down where they stumbled. This is what they found.
 
 **Two things sound another way, and a piece that uses them will change when it is played again**: what is set on a Surge patch, and bends on some instruments.
