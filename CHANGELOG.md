@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.23.0 (2026-12-26)
+
 Two of the six pieces made to order were beats for a rapper, and were refused: smooth, where heavy was meant. This is what the next two needed, and what the one that was chosen did.
 
 - **The skill asks for the idea before the score.** Of three pairs of pieces, a listener chose blind the one whose maker had first written down the one thing to be remembered in two, a piano and a beat. In the third, a hard techno, the other won by far, because it had a whole form round its idea, and the step says so.
