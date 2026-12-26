@@ -275,6 +275,20 @@ def _flams(song: Song) -> list[str]:
     return out
 
 
+def _crooked(song: Song) -> list[str]:
+    """The parts whose own bar lines are not where the bars of the piece are: some note before them
+    is longer or shorter than was thought, and all that follows it is out of its place."""
+    out, size = [], song.beats_per_bar
+    for name, track in song.tracks.items():
+        off = [beat for beat in track.lines if abs(beat / size - round(beat / size)) > 0.01]
+        if off:
+            bar, beat = divmod(off[0], size)
+            many = f", and {len(off) - 1} more" if len(off) > 1 else ""
+            out.append(f"{name} draws a `|` in bar {bar + 1:.0f} after {beat:g} of its {size} beats"
+                       f"{many}: count what is before it")  # fmt: skip
+    return out
+
+
 def score_findings(song: Song) -> list[Finding]:
     """What the written notes give away: clashes, machine dynamics, a form that never returns."""
     out = []
@@ -305,6 +319,7 @@ def score_findings(song: Song) -> list[Finding]:
         out.append(Finding("warn", "rubs", f"semitones that are held: {'; '.join(rubbed[:6])}"))
     out += [Finding("warn", "flam", said) for said in _flams(song)]
     out += [Finding("warn", "hands", said) for said in unheld(song)]
+    out += [Finding("warn", "bars", said) for said in _crooked(song)]
     for name, track in song.tracks.items():
         speeds = {n.velocity for n in track.notes}
         if len(track.notes) > 16 and len(speeds) < 4:

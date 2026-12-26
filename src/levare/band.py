@@ -1,4 +1,4 @@
-"""What a band does all together: it comes in before the bar, and it stops.
+"""What a band does all together: it comes in before the bar, goes round and stops.
 
 A program writes each part on its own, over the same bars, and so nothing ever goes over a bar line.
 Here a hand is laid on all the parts once they are written, as whoever leads a rehearsal does."""
@@ -45,6 +45,25 @@ def push(song: Song, *beats: float, by: float = 0.5, but: Sequence[str] = ()) ->
             track.notes.sort(key=lambda n: (n.start, n.pitch))
             moved += 1
     return moved
+
+
+def loop(song: Song, start: float, beats: float, until: float, but: Sequence[str] = ()) -> None:
+    """What sounds in those beats, again and again until another one, to the last stroke the same: a
+    break that a drummer played once, or two bars of a whole band. The last turn ends where it has
+    to. Write the loop, call this, and then what goes over it. `but` are the parts that go on by
+    themselves."""
+    if beats <= 0:
+        raise LevareError(f"a loop of {beats:g} beats")
+    for track in _others(song, but):
+        if there := [n for n in track.notes if start + beats - NEAR <= n.start < until - NEAR]:
+            raise LevareError(
+                f"{track.name} already plays on beat {min(n.start for n in there):g}, where the"
+                " loop comes round: call `loop` before that is written, or leave the part in `but`"
+            )
+        at = start + beats
+        while at < until - NEAR:
+            track.copy(start - NEAR, start + min(beats, until - at) - NEAR, at - NEAR)
+            at += beats
 
 
 def stop(song: Song, beat: float, beats: float, but: Sequence[str] = ()) -> None:

@@ -7,6 +7,7 @@ from levare import dsp, dynamics, fx
 from levare.audition import fundamental
 from levare.engine import RATE
 from levare.errors import LevareError
+from levare.score import Song
 
 SONG = types.SimpleNamespace(seconds=lambda beat: beat / 2, bpm=120)
 
@@ -159,3 +160,20 @@ def test_the_dust_lies_where_the_record_plays():
     assert np.allclose(a, b, atol=1e-6)
     assert not np.allclose(fx.vinyl(-30, seed=1)(loop, SONG) - loop, dust, atol=1e-4)
     assert not fx.vinyl()(np.zeros((2, RATE), np.float32), SONG).any()
+
+
+def test_a_hand_on_a_record_takes_the_sound_to_and_fro():
+    song = Song("t", 120)  # half a second to a beat
+    size, at = 4 * RATE, round(song.seconds(2) * RATE)
+    stab = np.zeros((2, size), np.float32)
+    t = np.arange(RATE // 2) / RATE
+    stab[:, at : at + len(t)] = 0.3 * np.sin(2 * np.pi * (300 * t + 400 * t**2))  # it rises
+    out = fx.scratch(2, strokes=((0.5, 0.0, 0.2), (0.5, 0.2, 0.0)))(stab, song)
+    assert not out[:, : at - 1].any()
+    assert not out[:, at + RATE // 2 + 1 :].any()
+    there, back = out[0, at : at + RATE // 4], out[0, at + RATE // 4 : at + RATE // 2]
+    assert np.abs(there).max() == pytest.approx(0.3, abs=0.02)
+    assert np.allclose(there, back[::-1], atol=0.01)  # the way back is the way there, backwards
+    assert np.abs(np.diff(out)).max() < 0.05  # and the fader hides where it turns
+    with pytest.raises(LevareError, match="takes the beats"):
+        fx.scratch()

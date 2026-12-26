@@ -129,6 +129,7 @@ class Track:
     notes: list[Note] = field(default_factory=list)
     controls: list[tuple[float, int, float]] = field(default_factory=list)
     bends: list[tuple[float, float]] = field(default_factory=list)
+    lines: list[float] = field(default_factory=list)  # the beats where a line drew its bars
 
     def note(
         self,
@@ -150,7 +151,10 @@ class Track:
     ) -> "Track":
         """'E4:1 G4:.5 -:.5 A4:1!' : note:beats, '-' rests, '!' accents, '?' ghosts, '~' ties on."""
         at = start
-        for word in text.replace("|", " ").split():
+        for word in text.replace("|", " | ").split():
+            if word == "|":
+                self.lines.append(at)
+                continue
             name, _, rest = word.partition(":")
             beats = lasts(rest)
             if name != "-":

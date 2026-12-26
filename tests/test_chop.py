@@ -1,0 +1,95 @@
+"""A record of one's own: what is asked of the players, and the instrument that comes out."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+import soundfile
+
+from levare import chop, engine, session
+from levare.engine import RATE, Sfz, facts
+from levare.errors import LevareError
+from levare.mix import Channel, Desk
+from levare.score import Song
+from levare.sfz import inspect
+
+
+@pytest.fixture
+def asked(tmp_path, monkeypatch):
+    """Players that write down what they are asked, and play a tone."""
+    songs = []
+
+    def render(song, say):
+        songs.append(song)
+        t = np.arange(round(song.seconds(song.end) * RATE)) / RATE
+        tone = np.stack([0.2 * np.sin(2 * np.pi * 220 * t)] * 2).astype(np.float32)
+        return dict.fromkeys(song.tracks, tone)
+
+    monkeypatch.setattr(engine, "CACHE", tmp_path / "takes")
+    monkeypatch.setattr(chop, "render", render)
+    monkeypatch.setattr(chop, "libraries", lambda _: {"grooves"})
+    return songs
+
+
+def old() -> tuple[Song, Desk]:
+    song = Song("An Old One", 90, "D minor", tempo=[(4, 80)])
+    song.end = 8
+    song.track("horns", Sfz("horns"), late=12).note(0, "D3", 1, shift=6)
+    song.track("break", Sfz("kit", tuned=False)).note(0, 38, 1)
+    return song, Desk({"horns": Channel(-8), "break": Channel(-8)})
+
+
+def test_the_band_plays_higher_and_faster_and_the_record_turns_slower(asked) -> None:
+    song, desk = old()
+    record = chop.chop(song, desk, 0, 4, 6, pitch=4)
+    (fast,) = asked
+    pace = 2 ** (4 / 12)
+    assert (fast.bpm, fast.tempo) == (90 * pace, [(4, 80 * pace)])
+    assert fast.tracks["horns"].notes[0].pitch == song.tracks["horns"].notes[0].pitch + 4
+    assert fast.tracks["break"].notes[0].pitch == 38  # the key of a drum is no note
+    assert fast.tracks["horns"].late == pytest.approx(12 / pace)
+    assert fast.tracks["horns"].notes[0].shift == pytest.approx(6 / pace)
+    assert song.bpm == 90  # and the song is as it was
+    assert inspect(record.path)["keys"] == {36, 37, 38}
+    said = record.path.read_text()
+    assert "transpose=-4" in said
+    places = [round(fast.seconds(beat) * RATE) for beat in (0, 4, 6)]
+    assert [int(word[7:]) for word in said.split() if word.startswith("offset=")] == places
+    wave, rate = soundfile.read(record.path.parent / "record.wav")
+    assert rate == RATE
+    assert len(wave) / RATE == pytest.approx(song.seconds(8) / pace, abs=0.5)
+
+
+def test_a_record_is_pressed_once_and_nothing_has_to_be_learnt_of_it(asked, monkeypatch) -> None:
+    song, desk = old()
+    first = chop.chop(song, desk)
+    pressed = first.path.stat().st_mtime_ns
+    assert chop.chop(song, desk) == first
+    assert first.path.stat().st_mtime_ns == pressed
+    assert chop.chop(song, desk, 2) != first
+    assert first.pressed
+    assert facts(first) == {"octave": 0, "attack": 0, "hand": []}
+    assert not Sfz("salamander").pressed
+    beat = Song("beat", 90)
+    beat.track("record", first).line(0, "C2:8")
+    monkeypatch.setattr(session, "MANIFEST", first.path.parent / "manifest.json")
+    session.MANIFEST.write_text(json.dumps({"grooves": {"credit": "A Drummer", "licence": "CC"}}))
+    assert session.to_credit(beat) == ["A Drummer (CC)"]
+
+
+def test_the_oldest_records_make_room(asked, monkeypatch) -> None:
+    monkeypatch.setattr(chop, "MOST", 2)
+    song, desk = old()
+    made = [chop.chop(song, desk, cut) for cut in (0, 1, 2)]
+    there = [Path(record.name).exists() for record in made]
+    assert there.count(True) == 2
+    assert there[-1]
+
+
+def test_a_cut_is_inside_the_record(asked) -> None:
+    song, desk = old()
+    with pytest.raises(LevareError, match="from 0 to 8"):
+        chop.chop(song, desk, 0, 8)
+    with pytest.raises(LevareError, match="12 semitones up or down"):
+        chop.chop(song, desk, pitch=13)

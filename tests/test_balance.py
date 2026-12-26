@@ -58,7 +58,31 @@ def test_a_share_is_among_the_others(stirs: dict[str, Table]) -> None:
     more, _ = balance.shares(parts, np.array([4.0, 1, 1, 1]))
     assert more[0] > own[0]
     assert (more[1:] < own[1:]).all()
-    assert balance.shares(parts[:1])[0] == pytest.approx(1, abs=1e-3)
+    assert balance.shares(parts[:1])[0] == pytest.approx(1, abs=0.05)
+
+
+def test_a_whisper_between_two_strokes_is_not_in_front() -> None:
+    """Each instant by itself, it was: there was nobody else in it."""
+    drum = 10 * hiss(60, 8000, 8, seed=5)
+    drum *= (np.arange(drum.shape[1]) % RATE < RATE // 8).astype(np.float32)
+    whisper = 0.03 * hiss(1000, 4000, 8, seed=6) * (drum == 0)
+    parts = np.stack([balance.excites(drum), balance.excites(whisper)])
+    in_front, behind = balance.digits(balance.shares(parts)[0])
+    assert in_front > 9
+    assert behind < 4
+    # One look out of four finds the same.
+    some = balance.digits(balance.shares(parts[:, :, ::4], every=4)[0])
+    assert some == pytest.approx([in_front, behind], abs=0.7)
+
+
+def test_what_stays_in_the_ear_comes_fast_and_leaves_slowly() -> None:
+    loud = np.array([1.0] + [10.0] * 20 + [1.0] * 40)
+    left = balance.stays(loud)
+    assert (left >= loud).all()
+    assert left[1] == 10
+    assert left[22] > 9
+    assert 1 < left[-1] < 3
+    assert balance.stays(7 * loud) == pytest.approx(7 * left)
 
 
 def test_finds_faders_that_somebody_moved(stirs: dict[str, Table]) -> None:

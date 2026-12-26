@@ -19,6 +19,7 @@ from levare.aside import aside
 from levare.dsp import Audio, each, spectra
 from levare.engine import (
     RATE,
+    RECORDS,
     Sfz,
     facts,
     outlasting,
@@ -38,18 +39,24 @@ from levare.sounds import HOME, MANIFEST
 from levare.tape import Tape, between, flowing
 
 
+def libraries(song: Song) -> set[str]:
+    """The libraries that play in it, and in the records that it is made of."""
+    used = set(song.sources)
+    for track in song.tracks.values():
+        kind = track.instrument
+        if isinstance(kind, Sfz) and kind.pressed:
+            used |= set(json.loads((kind.path.parent / RECORDS).read_text()))
+        elif isinstance(kind, Sfz):
+            used.add(str(kind.path.relative_to(HOME)).split("/")[0])
+    return used
+
+
 def to_credit(song: Song) -> list[str]:
     """Who has to be named when the piece is published, by the licences of its samples."""
     manifest = json.loads(MANIFEST.read_text())
-    used = {
-        str(t.instrument.path.relative_to(HOME)).split("/")[0]
-        for t in song.tracks.values()
-        if isinstance(t.instrument, Sfz)
-    }
-    used |= song.sources
     return sorted(
         f"{manifest[n]['credit']} ({manifest[n]['licence']})"
-        for n in used
+        for n in libraries(song)
         if "credit" in manifest.get(n, {})
     )
 

@@ -361,6 +361,15 @@ def test_a_piece_without_a_pitch_clashes_with_nobody():
         assert found.level == level
 
 
+def test_a_bar_that_was_counted_wrong_is_told():
+    song = Song("t", 93)
+    song.end = 8
+    song.track("bass", "bass").line(0, "G1:.75 -:.75 G1:.5 -:1 C2:1.5 | Db2:4")
+    song.track("lead", "lead").line(3.5, "E4:.5 | G4:4 | A4:2 -:1")
+    said = [f.said for f in ear.score_findings(song) if f.check == "bars"]
+    assert said == ["bass draws a `|` in bar 2 after 0.5 of its 4 beats: count what is before it"]
+
+
 def test_two_parts_that_rub_after_the_first_beat_are_told():
     def rubs(guitar, harp, after="C4 E4"):
         song = Song("t", 100)
