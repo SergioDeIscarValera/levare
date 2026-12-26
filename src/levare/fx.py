@@ -20,6 +20,7 @@ from levare.dsp import (
     Audio,
     bent,
     convolved,
+    cut,
     drawn,
     each,
     filtered,
@@ -34,6 +35,7 @@ from levare.dsp import (
     silence,
     sounding,
     together,
+    tops,
 )
 from levare.dynamics import compressor
 from levare.engine import RATE
@@ -142,6 +144,83 @@ def saturate(drive: float = 6.0, mix: float = 1.0, bias: float = 0.08) -> Effect
         return together(lambda _, some, hot: dry * some + level * hot, audio, wet)
 
     return effect
+
+
+def sampler(pitch: float = 5.0, bits: int = 12, rate: float = 26_040.0) -> Effect:
+    """The first samplers, that few seconds fitted in: 12 bits, 26 kHz, and a record taken in so
+    many semitones too fast to save room and played back slow, each sample held until the next. A
+    drum gets a rasp on top and a loop goes dark: no filter hides either."""
+    pace = rate * 2 ** (-pitch / 12)
+    if not (1000 <= pace <= RATE and 2 <= bits <= 24):
+        raise LevareError(f"a sampler of {bits} bits at {pace:.0f} Hz: 2 to 24, and 1000 to {RATE}")
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        audio = filtered(scipy.signal.butter(4, 0.45 * pace, fs=RATE, output="sos"), audio)
+        audio = wound(audio)
+        step = max(float(tops(audio, 64).max()), 1e-9) / 2 ** (bits - 1)
+        out, size = silence(audio), audio.shape[1]
+        for at in range(0, size, BLOCK // 2):
+            now = np.arange(at, min(at + BLOCK // 2, size))
+            if not near(audio, at - 64, int(now[-1]) + 2):
+                continue
+            when = np.floor(now * (pace / RATE)) * (RATE / pace)  # the last sample that was taken
+            first = int(when[0])
+            some = cut(audio, first, int(now[-1]) + 2)
+            index = when.astype(np.int64) - first
+            part = (when - first - index).astype(np.float32)
+            held = some[:, index] * (1 - part) + some[:, index + 1] * part
+            out[:, at : at + len(now)] = np.round(held / step) * np.float32(step)
+        return out
+
+    return effect
+
+
+def vinyl(dust: float = -30.0, seed: int = 0) -> Effect:
+    """The record that a loop was taken from: pops and a hiss, so many dB under the part, from its
+    first sound to its last. It turns 33 times a minute, and every eight turns the dust is the
+    same. Once in a piece, on the bus of the loop."""
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        audio = wound(audio)
+        heard = list(sounding(audio))
+        if not heard:
+            return audio
+        long = sum(here.stop - here.start for here in heard) / audio.shape[1]
+        level = np.float32(db(dust) * np.sqrt(power(audio) / long))
+        turn, begin, end = _dust(seed), heard[0].start, heard[-1].stop
+        out = silence(audio)
+        for at in range(begin, end, BLOCK // 2):
+            to = min(at + BLOCK // 2, end)
+            place = np.arange(at - begin, to - begin) % turn.shape[1]
+            out[:, at:to] = audio[:, at:to] + level * turn[:, place]
+        return out
+
+    return effect
+
+
+POPS = 700  # in eight turns of a record
+
+
+@lru_cache(maxsize=2)
+def _dust(seed: int) -> Audio:
+    """Eight turns of a worn record, as loud as 1: few pops that are heard and many that are not."""
+    size = round(8 * 60 / (100 / 3) * RATE)
+    luck, out = np.random.default_rng(seed), np.zeros((2, size), np.float32)
+    for at, much, hz, lean in zip(
+        luck.integers(0, size - 480, POPS),
+        np.minimum(luck.lognormal(0, 0.9, POPS), 5) * luck.choice((-1, 1), POPS),
+        luck.uniform(900, 5000, POPS),
+        luck.uniform(-0.6, 0.6, POPS),
+        strict=True,
+    ):
+        t = np.arange(480) / RATE
+        pop = much * np.exp(-t * hz) * np.sin(2 * np.pi * hz * t)
+        out[:, at : at + 480] += pop * np.array([[1 - lean], [1 + lean]])
+    out /= np.sqrt((out**2).mean())
+    sos = scipy.signal.butter(1, (300, 5000), "band", fs=RATE, output="sos")
+    hiss = scipy.signal.sosfilt(sos, luck.normal(size=(2, size)))
+    out += hiss / np.sqrt((hiss**2).mean())
+    return np.asarray(out / np.sqrt((out**2).mean()), np.float32)
 
 
 def cabinet(name: str = "Direct Cabinet N1") -> Effect:
