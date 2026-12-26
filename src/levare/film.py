@@ -217,8 +217,8 @@ def spot(
     seen, rate = frames(path)
     seconds = len(seen) / rate
     found = dict(enumerate(cuts(seen, rate), 1))
-    if odd := [number for number in without if number not in found]:
-        raise LevareError(f"there is no cut {odd[0]}: {path} has {len(found)}")
+    if strange := [number for number in without if number not in found]:
+        raise LevareError(f"there is no cut {strange[0]}: {path} has {len(found)}")
     if odd := [at for at in more if not 0 < at < seconds]:
         raise LevareError(f"{path} lasts {seconds:.1f} s: there is no second {odd[0]:g}")
     added = {len(found) + n: Cut(at, 1.0) for n, at in enumerate(more, 1)}
