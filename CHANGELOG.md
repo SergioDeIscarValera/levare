@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.26.0 (2026-12-26)
+
 Whoever made the music of that game went on with its short pieces, eight for each of its four versions, and cut them out by hand with a script. No more.
 
 **One thing sounds another way**: the first 5 thousandths of a second of every piece.
