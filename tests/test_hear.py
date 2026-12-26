@@ -9,7 +9,7 @@ from levare.cli import main
 from levare.engine import RATE
 from levare.errors import LevareError
 from levare.score import Song, chord, pitch
-from levare.tones import FRAMES, between
+from levare.tones import FRAMES, LONG, between, onsets, pitches, slowed
 
 CHORDS = ["Em", "C", "G", "D"] * 4 + ["Am", "Bm", "C", "D"] * 2 + ["Em", "C", "G", "D"] * 2
 TUNE = [
@@ -102,6 +102,44 @@ def test_says_how_sure_it_is_and_what_else_it_could_be(piece: np.ndarray) -> Non
 def test_who_knows_the_tempo_can_say_it(piece: np.ndarray) -> None:
     assert hear.hear(Path("piece.wav"), piece, bpm=51).bpm == pytest.approx(50, rel=0.01)
     assert hear.hear(Path("piece.wav"), piece, bpm=98).bpm == pytest.approx(100, rel=0.01)
+
+
+def test_who_plays_to_a_click_does_not_slip_half_a_beat() -> None:
+    """An introduction that is all syncopation was followed between its beats."""
+    long = 60 / 116
+    true = np.arange(180) * long
+    human = true + np.random.default_rng(1).normal(0, 0.006, len(true))
+    slipped = np.r_[human[:18] + long / 2, human[19:]]
+    found = hear.clicked(slipped)
+    assert len(found) == len(true)
+    assert np.abs(found - true).max() < 0.03
+    # In the middle too, and where it slips by one beat less.
+    middle = np.r_[human[:80], human[80:96] + long / 2, human[97:]]
+    assert np.abs(hear.clicked(middle) - true).max() < 0.03
+
+
+def test_who_slows_down_is_left_alone() -> None:
+    steady = np.arange(120) * 0.5
+    ritard = steady[-1] + np.cumsum(np.linspace(0.5, 1.1, 12))
+    played = np.r_[steady, ritard]
+    assert np.array_equal(hear.clicked(played), played)
+    free = np.cumsum(0.5 + 0.06 * np.sin(np.arange(200) / 9))
+    assert np.array_equal(hear.clicked(free), free)
+    assert len(hear.clicked(steady[:20])) == 20
+
+
+def test_a_bar_may_begin_with_the_file(piece: np.ndarray) -> None:
+    """The first beat of the other half of a pulse was looked for a beat too late, and the right
+    count was not even among the ones that were offered."""
+    mono = slowed(piece)
+    begins = onsets(mono)
+    _, spectrum, times = pitches(mono, LONG, 480)
+    ways = hear.countings(begins, np.arange(0.3, 70, 0.6), spectrum, times)
+    assert ways[1][0][0] == pytest.approx(0, abs=0.01)
+    assert ways[0][0][0] == pytest.approx(0.3, abs=0.01)
+    odds = [hear._counted(begins, spectrum, times, at, None, None)[-1] for at in (0.0, 50.0)]
+    first, later = (sum(o.chance for o in some if o.one < 0.08) for some in odds)
+    assert first > later
 
 
 def test_hears_a_swing() -> None:

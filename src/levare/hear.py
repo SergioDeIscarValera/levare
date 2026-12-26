@@ -35,6 +35,7 @@ from levare.tones import (
     LONG,
     LOW,
     SHORT,
+    SLOW,
     between,
     explained,
     folded,
@@ -60,6 +61,15 @@ DEEP = 52 - LOW  # the pitches where a bass is looked for, E3 the last
 TOLD = 1.5  # beats of tune in a bar: with less, nobody can say if it is followed
 SHORTEST = 6  # seconds that there have to be
 FAST = 125  # beats in a minute, from where a loop may be felt at half the tempo
+CLICK = 0.04  # seconds that a beat may be from where a machine has it
+MACHINE = 0.75  # of the beats that have to be there, for it to be one
+UNEVEN = 0.03  # of a beat: with more from one to the next, somebody slows down
+EARLY = 0.06  # seconds before a recording begins where its first beat may be
+HUSH = 0.02  # of its loudest: from here on a recording sounds
+SAME = 0.08  # seconds that make no difference between a bar and what begins it
+# What it says for a bar that it begins with the first sound. Most pieces begin on the one: half of
+# that, for the ones that do not and for what was cut out of the middle of another.
+AT_ONCE = 1.5
 DOUBT = 0.05  # the chance from which another way to count is worth a word
 FAR = 0.15  # how much two sections part for each step that their sounds are apart
 LEAPS = (0, 1, 2, 3, 4, 5, 7, 9, 12)  # semitones: from here on, another weight
@@ -197,7 +207,9 @@ def hear(
     mono = slowed(audio)
     begins = onsets(mono)
     cents, spectrum, times = pitches(mono, LONG, 480)
-    beats, notes, half, meter, first, odds = _counted(begins, spectrum, times, one, bpm)
+    loud = np.abs(mono)
+    sounds = float(np.argmax(loud > loud.max() * HUSH)) * SLOW / RATE
+    beats, notes, half, meter, first, odds = _counted(begins, spectrum, times, sounds, one, bpm)
     inside, names = _harmony(notes[first:], meter)
     changes = [(i, name) for i, name in enumerate(names) if not i or name != names[i - 1]]
     rows = _rows(audio, begins[0], beats[first::meter])
@@ -294,7 +306,40 @@ def pulse(begins: Table, bpm: float | None = None) -> Table:
     speed = 95 * 2 ** (turns - np.floor(np.median(turns)))
     at = np.arange(len(speed)) * int(FRAMES)
     every = np.interp(np.arange(begins.shape[1]), at, speed)
-    return _on_the_beat(begins[0], 60 * FRAMES / every)
+    return clicked(_on_the_beat(begins[0], 60 * FRAMES / every))
+
+
+def clicked(beats: Table) -> Table:
+    """The beats of who plays to a click, with none half a beat off. Whoever taps along with an
+    introduction that is all syncopation taps between the beats, and slips to them when the drums
+    come in: the machine did not. Beats that nobody clicked stay as they are."""
+    many = len(beats)
+    if many < 32:
+        return beats
+    long, start = float(np.median(beats[16:] - beats[:-16]) / 16), 0.0
+    for _ in range(3):
+        # The place that most of them share, seen from a few at a time, and then the line they draw.
+        phases = [np.angle(np.exp(2j * np.pi * beats[i : i + 16] / long).mean()) / 2 / np.pi * long
+                  for i in range(0, many - 15, 8)]  # fmt: skip
+        off = [np.abs((beats - phase + long / 2) % long - long / 2) < CLICK for phase in phases]
+        near, phase = max(zip(off, phases, strict=True), key=lambda each: each[0].sum())
+        turns = np.round((beats[near] - phase) / long)
+        long, start = (float(some) for some in np.polyfit(turns, beats[near], 1))
+    near = np.abs((beats - start + long / 2) % long - long / 2) < CLICK
+    if near.mean() < MACHINE:
+        return beats
+    edges = np.flatnonzero(np.diff(np.r_[True, near, True]))
+    out, last = [], 0
+    for a, b in itertools.batched(edges.tolist(), 2):
+        # A stretch that is off and as regular as the rest is a slip. One that is not, a ritard.
+        if b - a < 3 or np.median(np.abs(np.diff(beats[a:b]) / long - 1)) > UNEVEN:
+            continue
+        low = beats[a - 1] + long / 2 if a else -EARLY
+        high = beats[b] - long / 2 if b < many else beats[-1] + long / 2
+        turns = np.arange(np.ceil((low - start) / long), np.ceil((high - start) / long))
+        out += [beats[last:a], np.maximum(start + turns * long, 0)]
+        last = b
+    return np.concatenate([*out, beats[last:]])
 
 
 def _on_the_beat(begins: Table, period: Table) -> Table:
@@ -326,12 +371,20 @@ def _on_the_beat(begins: Table, period: Table) -> Table:
 
 
 def _counted(
-    begins: Table, spectrum: Table, times: Table, one: float | None, bpm: float | None
+    begins: Table,
+    spectrum: Table,
+    times: Table,
+    sounds: float,
+    one: float | None,
+    bpm: float | None,
 ) -> tuple[Table, Table, float, int, int, list[Count]]:
     """The beats, the notes in each one, where the second half of a beat is, how many there are in a
-    bar and which one is the first. And the chance of each way to count, that one before any."""
+    bar and which one is the first. And the chance of each way to count, that one before any. A
+    recording that `sounds` from some second on begins its first bar there more often than not."""
     ways = countings(begins, pulse(begins, bpm), spectrum, times)
     fits = np.array([downbeats(begins, *way) @ known()["bars"] for way in ways])
+    ones = np.array([[beats[first] for _, first in METERS] for beats, *_ in ways])
+    fits += AT_ONCE * (np.abs(ones - sounds) < SAME)
     paces = np.array([60 / np.median(np.diff(beats)) for beats, *_ in ways])
     # Out of the ways that have that tempo, and a bar near there, if there is any.
     if bpm is not None:
@@ -347,7 +400,7 @@ def _counted(
     chances = np.exp(fits - np.logaddexp.reduce(fits, None))
     order = [divmod(int(i), len(METERS)) for i in np.argsort(-chances, None, "stable")]
     odds = [
-        Count(float(chances[w, m]), float(paces[w]), METERS[m][0], float(ways[w][0][METERS[m][1]]))
+        Count(float(chances[w, m]), float(paces[w]), METERS[m][0], float(ones[w, m]))
         for w, m in order
     ]
     way, best = order[0]
@@ -376,14 +429,19 @@ def countings(
     """A pulse can be counted in six ways: as it is, from the other half of it, and twice as slow
     from four places. Each with the notes that sound in its beats, and where their half is."""
     half = halved(begins, beats)
-    quarters = between(beats, 4, half)
+    # From a beat before the first one: the half of that may be where it all begins.
+    quarters = between(np.r_[2 * beats[0] - beats[1], beats], 4, half)
+    there = quarters > -EARLY
+    quarters = np.maximum(quarters, 0)
     notes = explained(gathered(spectrum, times, quarters), LONG)
     out = []
     for first, step in ((0, 4), (2, 4), (0, 8), (2, 8), (4, 8), (6, 8)):
-        many = (len(notes) - first) // step
-        here = notes[first : first + many * step].reshape(many, step, -1).mean(1)
+        early = (first + 4) % step
+        begin = early if there[early] else early + step
+        many = (len(notes) - begin) // step
+        here = notes[begin : begin + many * step].reshape(many, step, -1).mean(1)
         middle_ = 0.5 if step == 8 else 1 - half if first else half
-        out.append((quarters[first::step][:many], here, middle_))
+        out.append((quarters[begin::step][:many], here, middle_))
     return out
 
 
