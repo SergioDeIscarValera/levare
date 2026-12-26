@@ -14,13 +14,11 @@ import soundfile
 from scipy import signal
 
 from levare.dsp import HANDS
-from levare.sfz import resolved
+from levare.sfz import SAMPLE, placed
 
 type Table = Any
 
 VERSION = "2"
-SAMPLE = re.compile(r"\bsample=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
-FOLDER = re.compile(r"\bdefault_path=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
 OWN = re.compile(r"\b(loop_?start|loop_?end|end|loop_?mode=loop\w*)\b")  # it has its own ideas
 CALM = 5.0, 9.0  # dB: a held note falls less than this under its usual level, or a slow vibrato
 LEAST = 0.8  # seconds of calm that are worth a loop
@@ -139,12 +137,8 @@ def endless(path: Path, folder: Path) -> Path | None:
     if none.is_file():
         return None
     folder.mkdir(parents=True, exist_ok=True)
-    lines, inside, places = resolved(path), "", []
-    for line in lines:
-        if found := FOLDER.search(line):
-            inside = found[1].strip()
-        for sample in SAMPLE.findall(line):
-            places.append((path.parent / (inside + sample.strip()).replace("\\", "/")).resolve())
+    lines = placed(path)
+    places = [Path(sample.strip()) for line in lines for sample in SAMPLE.findall(line)]
     if any(OWN.search(line) for line in lines):
         none.touch()
         return None
@@ -155,13 +149,11 @@ def endless(path: Path, folder: Path) -> Path | None:
     if sum(map(bool, ways.values())) <= len(ways) / 2:
         none.touch()
         return None
-    order = iter(places)
 
     def put(said: re.Match[str]) -> str:
-        place = next(order)
-        return f"sample={ways.get(place) or place}" if place.is_file() else said[0]
+        return f"sample={ways.get(Path(said[1].strip())) or said[1].strip()}"
 
-    text = [SAMPLE.sub(put, FOLDER.sub("", line)) for line in lines]
+    text = [SAMPLE.sub(put, line) for line in lines]
     fresh = made.with_suffix(f".{os.getpid()}")
     fresh.write_text("\n".join(text) + "\n")
     fresh.replace(made)

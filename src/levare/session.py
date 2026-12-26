@@ -18,9 +18,9 @@ from levare.engine import (
     Sfz,
     facts,
     outlasting,
-    played_from,
     render,
     unanswered,
+    unending,
     unplayable,
 )
 from levare.errors import LevareError
@@ -125,7 +125,7 @@ def _too_long(song: Song) -> list[ear.Finding]:
     out = []
     for name, track in song.tracks.items():
         kind, long = track.instrument, outlasting(song, track)
-        if long and isinstance(kind, Sfz) and played_from(song, track, kind) == kind.path:
+        if long and isinstance(kind, Sfz) and not unending(kind):
             pitch, (asked, lasts) = max(long.items(), key=lambda said: said[1])
             said = f"{name} holds {NAMES[pitch % 12]}{pitch // 12 - 1} for {asked:.1f} s, and its"
             said += f" recording is good for {lasts:.1f}. Play it again before that"

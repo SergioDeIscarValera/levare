@@ -11,7 +11,7 @@ from levare.engine import RATE
 PLAYER = """#!{python}
 import sys, mido, numpy as np, soundfile
 said = dict(zip(sys.argv[1::2], sys.argv[2::2]))
-rate, now, on, out = {rate}, 0.0, {{}}, np.zeros((2, {rate} * 60))
+rate, now, on, out = {rate}, 0.0, {{}}, np.zeros((2, {rate} * 90))
 for message in mido.MidiFile(said["--midi"]):
     now += message.time
     if message.type == "note_on":
@@ -22,7 +22,7 @@ for message in mido.MidiFile(said["--midi"]):
         hz = 440 * 2 ** ((message.note - 69) / 12)
         fade = np.minimum(1, (t[-1] - t) / 0.05)
         at = round(start * rate)
-        out[:, at : at + len(t)] += velocity / 400 * np.sin(2 * np.pi * hz * t) * fade
+        out[:, at : at + len(t)] += (velocity / 127) ** 2 / 3 * np.sin(2 * np.pi * hz * t) * fade
 soundfile.write(said["--wav"], out.T * {gain}, rate, subtype="FLOAT")
 """
 

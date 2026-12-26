@@ -16,7 +16,7 @@ import soundfile
 
 from levare import engine, held
 from levare.score import Song
-from levare.sfz import resolved
+from levare.sfz import SAMPLE, placed
 
 HELD = (
     *("ViolinEnsSusVib.sfz", "ViolaEnsSusVib.sfz", "CelloEnsSusVib.sfz", "ContrabassSusVB.sfz"),
@@ -56,12 +56,7 @@ def join(file: Path) -> tuple[float, float] | None:
 
 
 def samples(path: Path) -> list[Path]:
-    inside, out = "", []
-    for line in resolved(path):
-        if found := held.FOLDER.search(line):
-            inside = found[1].strip()
-        names = [inside + name.strip() for name in held.SAMPLE.findall(line)]
-        out += [(path.parent / name.replace("\\", "/")).resolve() for name in names]
+    out = [Path(name.strip()) for line in placed(path) for name in SAMPLE.findall(line)]
     return [file for file in dict.fromkeys(out) if file.is_file()]
 
 

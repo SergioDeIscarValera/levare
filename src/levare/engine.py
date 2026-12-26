@@ -7,8 +7,9 @@ import re
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import suppress
 from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
 from pathlib import Path
@@ -24,6 +25,7 @@ from levare.still import stopped
 
 if TYPE_CHECKING:  # to name an instrument takes no arithmetic, and numpy is slow to load
     from levare.dsp import Audio
+    from levare.touch import Hand
 
 RATE = 48_000
 SOUNDS = HOME
@@ -184,36 +186,49 @@ def _take(
 
 def _prune(needed: set[Path]) -> None:
     """Lets go of the oldest takes over the limit, and of none that is about to be read."""
-    takes = sorted(CACHE.glob("*.wav"), key=lambda p: p.stat().st_mtime, reverse=True)
+    found = []
+    for take in CACHE.glob("*.wav"):
+        with suppress(FileNotFoundError):  # another piece, that plays now, let go of it first
+            found.append((take.stat(), take))
     total = 0
-    for take in takes:
-        total += take.stat().st_blocks * 512
+    for said, take in sorted(found, key=lambda one: one[0].st_mtime, reverse=True):
+        total += said.st_blocks * 512
         if total > CACHE_BYTES and take not in needed:
-            take.unlink()
+            take.unlink(missing_ok=True)
 
 
-def facts(instrument: Instrument) -> dict[str, Any]:
-    """What an audition found: the octave it is off by, and how long it takes to speak."""
-    from levare.audition import holds, learn
+def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any]:
+    """What an audition found: the octave it is off by, how long it takes to speak, and what it
+    lacks for a stronger note to be louder: all of it, or each of the pieces that are `struck`."""
+    from levare.audition import hand, holds, learn, pieces
 
     # Without its transposition, which an audition would take for a wrong octave and undo.
-    plain = replace(instrument, transpose=0)
+    plain, tuned = replace(instrument, transpose=0), getattr(instrument, "tuned", True)
     known = json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {}
     key = str(plain.path.relative_to(ROOT))
     # A keyswitch or a parameter makes another sound of the same file.
     settings = {k: v for k, v in asdict(plain).items() if k in ("switch", "controls", "set") and v}
     if settings:
         key += f" {json.dumps(settings, sort_keys=True)}"
-    old = known.get(key)
-    strange = old and "way" not in old and any(abs(c or 0) > 100 for c in old.get("cents", ()))
-    if not old or strange or "still" not in old:
-        known[key] = learn(plain) if strange or not old else old | holds(plain, old["keys"])
-        # Whole or not at all: another piece may be reading it.
-        fresh = CATALOGUE.with_suffix(f".{os.getpid()}")
-        fresh.write_text(json.dumps(known, indent=1, sort_keys=True) + "\n")
-        fresh.replace(CATALOGUE)
-    tuned = getattr(instrument, "tuned", True)
-    return known[key] if tuned else known[key] | {"octave": 0}
+    old: dict[str, Any] = known.get(key, {})
+    strange = "way" not in old and any(abs(c or 0) > 100 for c in old.get("cents", ()))
+    if strange or not old:
+        old = learn(plain)
+    # What was learnt by an older one lacks what is asked since.
+    if "still" not in old:
+        old = old | holds(plain, old["keys"])
+    if tuned and "hand" not in old:
+        old = old | {"hand": hand(plain, old["keys"])}
+    heard = old.get("pieces", {})
+    if isinstance(plain, Sfz) and (fresh := [n for n in struck if str(n) not in heard]):
+        old = old | {"pieces": heard | pieces(plain, fresh)}
+    if old != known.get(key):
+        # Whole or not at all: another piece may be reading it, or have written in the meantime.
+        known = json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {}
+        new = CATALOGUE.with_suffix(f".{os.getpid()}")
+        new.write_text(json.dumps(known | {key: old}, indent=1, sort_keys=True) + "\n")
+        new.replace(CATALOGUE)
+    return old if tuned else old | {"octave": 0, "hand": []}
 
 
 def unplayable(track: Track, shift: int) -> str:
@@ -261,8 +276,19 @@ def outlasting(song: Song, track: Track) -> dict[int, tuple[float, float]]:
 
 
 def played_from(song: Song, track: Track, kind: Instrument) -> Path:
-    """The file that plays a track: its own, or one whose notes have no end when it needs them."""
-    return (unending(kind) if outlasting(song, track) else None) or kind.path
+    """The file that plays a track: its own, or one whose notes have no end when it needs them, and
+    in which the strength of a note counts as in the others."""
+    from levare.touch import evened
+
+    path = (unending(kind) if outlasting(song, track) else None) or kind.path
+    if not isinstance(kind, Sfz):
+        return path
+    hands: dict[int | None, Hand] = {None: facts(kind)["hand"]}
+    if not kind.tuned:
+        struck = sorted({note.pitch + kind.transpose for note in track.notes})
+        found = facts(kind, struck)["pieces"]
+        hands = {key: found[str(key)] for key in struck}
+    return evened(path, hands, CACHE.parent / "held")
 
 
 def unending(kind: Instrument) -> Path | None:
