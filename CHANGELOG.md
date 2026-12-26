@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.25.0 (2026-12-26)
+
 Eight pieces were made for a game with this skill, and whoever made them wrote down nine places where they stumbled. All nine were so.
 
 **One thing sounds another way**: a piece that asks for `heard`, in the parts that play loud in one section and soft in another.
