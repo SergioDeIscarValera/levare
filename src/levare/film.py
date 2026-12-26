@@ -3,7 +3,8 @@
 import itertools
 import subprocess
 import tempfile
-from collections.abc import Iterator, Sequence
+from collections import Counter
+from collections.abc import Iterable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,15 +19,16 @@ from levare.dsp import Audio, middle
 from levare.dynamics import limiter
 from levare.engine import RATE
 from levare.errors import LevareError
-from levare.eyes import Cut, cuts, frames
+from levare.eyes import Cut, cuts, frames, titles
 from levare.fx import db
 from levare.loudness import loudness
 from levare.score import Song
-from levare.sheet import INK, Sheet
+from levare.sheet import INK, SOFT, Sheet
 
 type Table = Any
 
 MOST = 0.03  # how much the tempo may leave its own: people start to notice at more
+SPARE = 1.5  # seconds: a shot is looked at again after so long, while there is room
 FRAME = 0.02  # seconds that a cut may miss its beat by, twice: nobody sees it
 BACK = 8  # cuts in a row that may be let go
 KEPT = 60  # ways to count that are followed at once
@@ -124,9 +126,9 @@ def landings(
 
 @dataclass
 class Film:
-    """What a film asks of its music. `beats` has the beat of each cut that falls on one, by its
-    number: those that were found keep theirs, whichever are left out, and those that were added go
-    after them."""
+    """What a film asks of its music. `beats` has the beat of each cut and title that falls on one,
+    by its number: those that were found keep theirs, whichever are left out, and those that were
+    added go after them. `beat` says the one of any second."""
 
     path: Path
     seconds: float
@@ -155,6 +157,15 @@ class Film:
         song.end = song.beat(self.seconds - self.way.start)
         return song
 
+    def beat(self, second: float) -> float:
+        """The beat that sounds at a second of the film, whole or not."""
+        return self.song("").beat(second - self.way.start)
+
+    def _place(self, second: float, beat: float | None) -> tuple[int, str]:
+        """The bar, from 1, and the beat of it, with ~ when it is on none."""
+        at = round(self.beat(second), 2) if beat is None else beat
+        return int(at // self.meter) + 1, f"{'~' * (beat is None)}{at % self.meter + 1:.4g}"
+
     def __str__(self) -> str:
         way, song = self.way, self.song("")
         size, own = self.meter, "It has sound of its own." if self.sound is not None else "Silent."
@@ -162,17 +173,17 @@ class Film:
         late = f" Beat 0 is at {way.start:.2f} s." if way.start else ""
         out = [
             f"{self.path.name}, {clock(self.seconds)}, {self.rate:g} frames a second, "
-            f"{len(self.cuts)} cuts. {own}",
+            f"{_counted(self.cuts.values())}. {own}",
             f"{way.bpm:.1f} bpm, {size}/4, {song.end / size:.1f} bars, and the tempo bends "
             f"{most:.1%} at most.{late}",
             "",
-            "cut  second   bar  beat  much",
+            "  n  second   bar  beat   much  what",
         ]
         for number, beat in self._landed():
             cut = self.cuts[number]
-            place = f"{int(beat // size) + 1:4}  {beat % size + 1:<4g}" if beat is not None else (
-                "   -  -   ")  # fmt: skip
-            out.append(f"{number:3}  {cut.second:6.2f}  {place}  {round(cut.weight * 9)}")
+            bar, place = self._place(cut.second, beat)
+            much = round(cut.weight * 9)
+            out.append(f"{number:3}  {cut.second:6.2f}  {bar:4}  {place:5}  {much:4}  {cut.what}")
         bars = max(1, round(song.end / size))
         rows = {name: _digits(self._by_bar(row, song, bars)) for name, row in self.rows.items()}
         if self.sound is not None:
@@ -193,6 +204,13 @@ class Film:
         return np.array([row[a : max(b, a + 1)].mean() for a, b in itertools.pairwise(at)])
 
 
+def _counted(some: Iterable[Cut]) -> str:
+    many = Counter(cut.what for cut in some)
+    names = {"cut": ("cut", "cuts"), "title": ("title", "titles"), "yours": ("of yours",) * 2}
+    said = [f"{n} {names[what][n != 1]}" for what in names if (n := many[what])]
+    return " and ".join([", ".join(said[:-1]), said[-1]] if said[1:] else said) or "no cuts"
+
+
 def clock(seconds: float) -> str:
     return f"{int(seconds // 60)}:{seconds % 60:04.1f}"
 
@@ -211,17 +229,19 @@ def spot(
     own: bool = True,
 ) -> Film:
     """Looks at a film and finds the tempo for it, near `bpm` or between two of them. `more` are
-    seconds where something happens that is no cut, and `without` the numbers of cuts that do not
-    matter."""
+    seconds where something happens that it does not find, and `without` the numbers of what does
+    not matter."""
     path = Path(path)
     seen, rate = frames(path)
     seconds = len(seen) / rate
-    found = dict(enumerate(cuts(seen, rate), 1))
+    changes = cuts(seen, rate)
+    changes += titles(seen, rate, changes)
+    found = dict(enumerate(sorted(changes, key=lambda cut: cut.second), 1))
     if strange := [number for number in without if number not in found]:
-        raise LevareError(f"there is no cut {strange[0]}: {path} has {len(found)}")
+        raise LevareError(f"there is no number {strange[0]}: {path} has {len(found)}")
     if odd := [at for at in more if not 0 < at < seconds]:
         raise LevareError(f"{path} lasts {seconds:.1f} s: there is no second {odd[0]:g}")
-    added = {len(found) + n: Cut(at, 1.0) for n, at in enumerate(more, 1)}
+    added = {len(found) + n: Cut(at, 1.0, "yours") for n, at in enumerate(more, 1)}
     found = {n: cut for n, cut in found.items() if n not in without
              and all(abs(cut.second - at) > 0.1 for at in more)} | added  # fmt: skip
     found = dict(sorted(found.items(), key=lambda said: said[1].second))
@@ -254,16 +274,16 @@ def _sound(path: Path) -> Audio | None:
     return audio if audio.size and np.abs(audio).max() > 0.003 else None
 
 
-def missed(film: Film, song: Song) -> list[int]:
-    """The cuts that fall on a beat where nothing of the score begins."""
+def nearest(film: Film, song: Song) -> dict[int, float]:
+    """How many seconds there are from each cut to where something of the score begins."""
     begins = np.array([
         film.way.start + song.seconds(track.swung(note.start)) + (track.late + note.shift) / 1000
         for track in song.tracks.values() for note in track.notes
     ])  # fmt: skip
-    return [n for n in film.beats if np.abs(begins - film.cuts[n].second).min(initial=9) > 0.07]
+    return {n: float(np.abs(begins - cut.second).min(initial=99)) for n, cut in film.cuts.items()}
 
 
-def dressed(film: Film, music: Audio, out: Path, lufs: float = -14) -> Path:
+def dressed(film: Film, music: Audio, out: Path, lufs: float = -14, ceiling: float = -1) -> Path:
     """The film with the music on it, and its own sound over both, if it has any and it stays."""
     size = round(film.seconds * RATE)
     whole = np.zeros((2, size), np.float32)
@@ -279,24 +299,20 @@ def dressed(film: Film, music: Audio, out: Path, lufs: float = -14) -> Path:
         voice *= db(-16 - loudness(voice)) if np.isfinite(loudness(voice)) else 1
         whole *= db(-16 - loudness(whole)) if np.isfinite(loudness(whole)) else 1
         whole = whole * _under(voice) + voice
-        whole = limiter(whole * db(lufs - loudness(whole)), RATE, -1.1)
+        whole = limiter(whole * db(lufs - loudness(whole)), RATE, ceiling - 0.1)
     with tempfile.TemporaryDirectory() as folder:
         plain = Path(folder) / "sound.wav"
-        soundfile.write(plain, whole.T, RATE, subtype="PCM_24")
+        command: list[str | Path] = ["ffmpeg", "-v", "error", "-y", "-i", film.path, "-i", plain]
+        command += ["-map", "0:V:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac"]
+        command += ["-b:a", "256k", "-movflags", "+faststart"]
         for place in (out.with_suffix(".mp4"), out.with_suffix(".mkv")):
-            command: list[str | Path] = [
-                "ffmpeg",
-                "-v",
-                "error",
-                "-y",
-                "-i",
-                film.path,
-                "-i",
-                plain,
-            ]
-            command += ["-map", "0:V:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac"]
-            command += ["-b:a", "256k", "-movflags", "+faststart", place]
-            run = subprocess.run(command, check=False, capture_output=True, text=True)
+            for _ in range(5):
+                soundfile.write(plain, whole.T, RATE, subtype="PCM_24")
+                run = subprocess.run([*command, place], check=False, capture_output=True, text=True)
+                if run.returncode or files.levels(place)["peak"] <= ceiling:
+                    break
+                # The codec throws up a peak here and there: only those moments are turned down.
+                whole = limiter(whole, RATE, ceiling - 0.3, 20, 80, files.load(place))
             if not run.returncode:
                 return place
             place.unlink(missing_ok=True)
@@ -316,41 +332,49 @@ def _under(voice: Audio, much: float = 9) -> Audio:
 
 
 def sheet(film: Film, out: Path, most: int = 40) -> Path:
-    """What the film shows after each cut, with its number, its second and its bar."""
-    moments = [(0.0, "begins")]
-    size = film.meter
-    weights = [1.0]
-    for (number, cut), beat in zip(film.cuts.items(), film.way.beats, strict=True):
-        weights.append(cut.weight)
-        place = f"bar {int(beat // size) + 1} beat {beat % size + 1:g}" if beat is not None else "-"
-        moments.append((cut.second, f"{number}   {clock(cut.second)}   {place}"))
-    ends = [second for second, _ in moments[1:]] + [film.seconds]
-    shots = list(zip(moments, ends, strict=True))
-    if len(shots) > most:
-        by_weight = sorted(range(1, len(shots)), key=lambda i: -weights[i])
-        shots = [shots[i] for i in sorted([0, *by_weight[: most - 1]])]
+    """What the film shows after each cut, with its number, its second and its bar, and as many
+    looks in between as there is room for."""
+    beats = film.beats
+    begins = [(cut.second, cut.weight, number) for number, cut in film.cuts.items()]
+    begins = sorted(begins, key=lambda shot: -shot[1])[: most - 1]
+    shown = [(0.0, 1.0, 0), *sorted(begins)]
+    ends = [second for second, _, _ in shown[1:]] + [film.seconds]
+    # The longest shots are looked at more times than the others.
+    looks = [1] * len(shown)
+    spans = [end - second for (second, _, _), end in zip(shown, ends, strict=True)]
+    while sum(looks) < most:
+        longest = max(range(len(shown)), key=lambda i: spans[i] / looks[i])
+        if spans[longest] / looks[longest] < SPARE:
+            break
+        looks[longest] += 1
+    shots = []
+    for (second, _, number), many, span in zip(shown, looks, spans, strict=True):
+        for look in range(many):
+            at = second + span * look / many
+            bar, beat = film._place(at, None if look else beats.get(number))
+            said = f"{clock(at)}   bar {bar} beat {beat}"
+            # Not from its very start, where it may still be coming in.
+            shots.append(
+                (at, said, SOFT)
+                if look
+                else (at + min(0.5, span / many / 2), f"{number or ''}   {said}".strip(), INK)
+            )
     wide, high, gap = 320, 220, 12
     with ThreadPoolExecutor(6) as pool:
-        shown = list(
-            pool.map(lambda shot: _still(film.path, shot[0][0], shot[1], wide, high), shots)
-        )
-    across = min(4, len(shots))
-    page = Sheet(across * (wide + gap) + gap, -(-len(shots) // across) * (high + 34) + gap)
-    for index, ((_, said), still) in enumerate(
-        zip([shot[0] for shot in shots], shown, strict=True)
-    ):
-        row, column = divmod(index, across)
-        top, left = gap + row * (high + 34), gap + column * (wide + gap)
-        if still is not None:
-            page.ink[top : top + high, left : left + wide] = still
-        page.text(left, top + high + 12, said, INK)
+        stills = pool.map(lambda shot: _still(film.path, shot[0], wide, high), shots)
+        across = min(4, len(shots))
+        page = Sheet(across * (wide + gap) + gap, -(-len(shots) // across) * (high + 34) + gap)
+        for index, ((_, said, colour), still) in enumerate(zip(shots, stills, strict=True)):
+            row, column = divmod(index, across)
+            top, left = gap + row * (high + 34), gap + column * (wide + gap)
+            if still is not None:
+                page.ink[top : top + high, left : left + wide] = still
+            page.text(left, top + high + 12, said, colour)
     page.save(out)
     return out
 
 
-def _still(path: Path, begin: float, end: float, wide: int, high: int) -> Table | None:
-    """A frame of that shot, not from its very start, where it may still be coming in."""
-    at = begin + min(0.5, (end - begin) / 2)
+def _still(path: Path, at: float, wide: int, high: int) -> Table | None:
     fit = f"scale={wide}:{high}:force_original_aspect_ratio=decrease"
     fit += f",pad={wide}:{high}:(ow-iw)/2:(oh-ih)/2:white,format=rgb24"
     command: list[str | Path] = ["ffmpeg", "-v", "error", "-ss", f"{at:.3f}", "-i", path]

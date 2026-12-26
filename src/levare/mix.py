@@ -13,7 +13,7 @@ from scipy import signal
 
 from levare import aim, engine
 from levare.aim import BASS, BODY, CENTRES, EMPTY, Aim, bands, halves, spread
-from levare.balance import Balance, Wish, balanced, excites
+from levare.balance import Balance, Wish, balanced, excites, looks
 from levare.dsp import (
     HANDS,
     Audio,
@@ -30,9 +30,11 @@ from levare.loudness import loudness
 from levare.score import Song
 
 REFERENCE = -20.0  # LUFS a channel at level 0 plays at, before the master
+NEAR, ROUNDS = 0.5, 3  # LU that a section may be off its arc, and how many times it is put right
 
 type Curve = Callable[[slice], Audio]  # the gain over some of the samples
 type Taker = Callable[[str, Audio], object]
+type Move = float | tuple[float, float]  # one value, or from one to another
 
 
 @dataclass
@@ -88,7 +90,9 @@ class Desk:
     buses: dict[str, Bus] = field(default_factory=dict)
     ducks: dict[str, Duck] = field(default_factory=dict)
     # dB of the whole band by section, one value or (from, to): how the piece breathes.
-    scenes: dict[str, float | tuple[float, float]] = field(default_factory=dict)
+    scenes: dict[str, Move] = field(default_factory=dict)
+    # Or how loud each section comes out, in LU under the loudest: 0 for that one, every one named.
+    arc: dict[str, Move] = field(default_factory=dict)
     master: Master = field(default_factory=Master)
 
 
@@ -116,14 +120,22 @@ def _curve(points: list[tuple[float, float]], song: Song) -> Curve:
     return lambda here: _gain(np.interp(np.arange(here.start, here.stop) / RATE, times, levels))
 
 
-def _scenes(desk: Desk, song: Song) -> Curve:
+def _scenes(levels: Iterable[Move], song: Song) -> Curve:
     ends = [start for _, start in song.sections[1:]] + [song.end]
     points = []
-    for (name, start), end in zip(song.sections, ends, strict=True):
-        level = desk.scenes.get(name, 0.0)
-        first, last = level if isinstance(level, tuple) else (level, level)
+    for (_, start), end, level in zip(song.sections, ends, levels, strict=True):
+        first, last = _both(level)
         points += [(start - 0.05 if start else 0, first), (end - 0.1, last)]
     return _curve(points, song)
+
+
+def _both(level: Move) -> tuple[float, float]:
+    return level if isinstance(level, tuple) else (level, level)
+
+
+def _moved(level: Move, by: float) -> Move:
+    first, last = _both(level)
+    return first + by, last + by
 
 
 def _steps(rides: list[float], song: Song) -> Curve:
@@ -242,6 +254,39 @@ def _rounded(audio: Audio, gain: float, ceiling: float, knee: float = 0.65) -> A
     return bent(audio, curve)
 
 
+def _aims(song: Song, arc: Mapping[str, Move]) -> Audio:
+    """How loud each section is to be, against the loudest."""
+    asked = np.array([sum(_both(arc[name])) / 2 for name, _ in song.sections])
+    return np.asarray(asked - asked.max())
+
+
+def arched(
+    song: Song, parts: Mapping[str, Audio], arc: Mapping[str, Move], how: Balance | None
+) -> list[Move]:
+    """What moves each section, from what its parts stir to where the arc wants it."""
+    where = looks(song, next(iter(parts.values())).shape[1])
+    loud = np.zeros(len(where))
+    for i, here in enumerate(where):
+        faders = {n: how.levels[n] + how.rides[n][i] if how else 0.0 for n in parts}
+        power = np.sum([some[:, here].sum(0) * db(2 * faders[n]) for n, some in parts.items()], 0)
+        # As a meter does, without what is far under the rest.
+        loud[i] = 10 * np.log10(power[power >= power.mean() / 10].mean() + 1e-20)
+    aims = _aims(song, arc)
+    moves = aims - loud
+    moves = np.clip(moves - moves[aims.argmax()], -40, 24) - aims
+    return [_moved(arc[n], by) for (n, _), by in zip(song.sections, moves.tolist(), strict=True)]
+
+
+def off_arc(song: Song, made: Audio, arc: Mapping[str, Move]) -> list[float]:
+    """How many LU each section lacks to be where the arc wants it, against the loudest."""
+    starts = [round(song.seconds(start) * RATE) for _, start in song.sections]
+    ends = [*starts[1:], round(song.seconds(song.end) * RATE)]
+    loud = np.array([loudness(made[:, a:b]) for a, b in zip(starts, ends, strict=True)])
+    aims = _aims(song, arc)
+    miss = aims - (loud - loud[aims.argmax()])
+    return [float(some) if np.isfinite(some) else 0.0 for some in miss]
+
+
 @dataclass
 class Mixed:
     master: Audio
@@ -297,12 +342,16 @@ def mixdown(
     if set(desk.channels) != set(takes):
         raise ValueError(f"tracks and channels differ: {set(desk.channels) ^ set(takes)}")
     size = getattr(takes, "size", 0) or next(iter(takes.values())).shape[1]
-    if unknown := set(desk.scenes) - {name for name, _ in song.sections}:
+    names = [name for name, _ in song.sections]
+    if unknown := {*desk.scenes, *desk.arc} - set(names):
         raise ValueError(f"no such sections: {unknown}")
+    if desk.arc and (desk.scenes or set(names) - set(desk.arc)):
+        raise ValueError(f"an `arc` goes alone, with no `scenes`, and names every section: {names}")
     wishes = {name: c.heard for name, c in desk.channels.items() if c.heard is not None}
     if wishes and (left := set(desk.channels) - set(wishes)):
         raise ValueError(f"`heard` goes in every channel or in none: it is missing in {left}")
-    scenes = [_scenes(desk, song)] if desk.scenes else []
+    scenes = [_scenes([desk.scenes.get(n, 0.0) for n in names], song)] if desk.scenes else []
+    waits = bool(wishes or desk.arc)  # its faders come from what all of them sound like
     push: dict[str, Curve] = {}
     done: dict[str, Audio] = {}
     kept: dict[str, Audio] = {}
@@ -328,7 +377,7 @@ def mixdown(
     def finish(name: str) -> Audio:
         audio = done.pop(name) if name in done else strip(name)
         audio = _ridden(audio, 1, push[name]) if name in push else audio
-        return audio if wishes else give(name, audio)
+        return audio if waits else give(name, audio)
 
     sent = {name: np.zeros((2, size), np.float32) for name in desk.returns}
     groups = {c.bus: np.zeros((2, size), np.float32) for c in desk.channels.values()}
@@ -354,14 +403,17 @@ def mixdown(
         order = sorted(desk.channels, key=lambda name: name not in keys)
         parts = _in_turn(pool, finish, order)
         balance = None
-        if wishes:
+        if waits:
             shelf = held_back.enter_context(_Shelf())
             for _ in _in_turn(pool, lambda name: shelf.put(name, finish(name)), order):
                 pass
-            found = balance = balanced(song, shelf.stirs, wishes)
+            found = balance = balanced(song, shelf.stirs, wishes) if wishes else None
+            arc = [_scenes(arched(song, shelf.stirs, desk.arc, found), song)] if desk.arc else []
 
             def placed(name: str) -> Audio:
-                rides = [_steps(found.rides[name], song)]
+                if not found:
+                    return give(name, _ridden(shelf.get(name), 1, *arc))
+                rides = [*arc, _steps(found.rides[name], song)]
                 if desk.channels[name].ride:
                     rides.append(_curve(desk.channels[name].ride, song))
                 return give(name, _ridden(shelf.get(name), db(found.levels[name]), *rides))
@@ -379,6 +431,13 @@ def mixdown(
     for bus in sorted(groups):
         _add(total, run(groups.pop(bus), desk.buses[bus].fx, song), db(desk.buses[bus].gain))
     made = master(total, desk.master, song)
+    for _ in range(ROUNDS if desk.arc else 0):
+        # What the master holds down in the loud sections is asked for again.
+        miss = off_arc(song, made, desk.arc)
+        if max(map(abs, miss)) < NEAR:
+            break
+        total = _ridden(total, 1, _scenes(miss, song))
+        made = master(total, desk.master, song)
     end = _last_sound(made)
     stems = {name: kept[name][:, :end] for name in desk.channels if name in kept}
     returns = {n: kept[f"return-{n}"][:, :end] for n in desk.returns if f"return-{n}" in kept}

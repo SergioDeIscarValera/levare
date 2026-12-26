@@ -214,6 +214,7 @@ def score_findings(song: Song) -> list[Finding]:
     tonal = {
         n: t for n, t in song.tracks.items()
         if not any(w in n for w in ("kick", "snare", "hats", "toms", "cymbals", "perc"))
+        and getattr(t.instrument, "tuned", True)
     }  # fmt: skip
     clashes = []
     for bar in range(int(song.end // song.beats_per_bar)):

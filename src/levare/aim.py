@@ -16,6 +16,7 @@ BODY = (CENTRES > 100) & (CENTRES < 8000)  # where two curves are laid one on th
 CLIFF = 14.0  # dB from one band to the next, high up: not the music, the codec of the file
 BASS = 120.0  # hertz: under this the sides are never raised
 EMPTY = -40.0  # dB under the middle: sides that are nothing, and that nothing is asked of
+LONG = 24  # letters of the name of a file, which is said many times
 QUIET, LOUD = -20.0, -9.0  # LUFS: a file is followed between these, and over them punch is lost
 
 
@@ -90,7 +91,8 @@ def _of_file(path: Path, _: int) -> Aim:
     for i in np.flatnonzero(CENTRES > 9000):
         if curve[i] < curve[i - 1] - CLIFF:
             curve[i] = 2 * curve[i - 1] - curve[i - 2]
-    return Aim(path.stem, curve, slope(curve), sides, level)
+    name = path.stem if len(path.stem) <= LONG else path.stem[: LONG - 2].rstrip("- ") + ".."
+    return Aim(name, curve, slope(curve), sides, level)
 
 
 def loudness_of(aim: Aim) -> float:

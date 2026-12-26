@@ -4,8 +4,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
-- **`levare spot FILM`** looks at a film, finds its cuts and solves the tempo that has them fall on the beat: which bar and beat each cut is on, with the tempo bent by 3 % at most between them, and what other tempos would do. For each bar, how much moves, how light it is and how loud its own sound is. `--picture` draws what is seen after each cut, with its bar.
-- In a score, **`film = spot("clip.mp4")`** gives `film.song("Title", "D minor")`, with that tempo and that length, and `film.beats[3]`, the beat of the third cut. `produce(..., film=film)` also leaves the film with the music on it, under its own sound where it has any, and `levare feel` and `levare run` name the cuts that the music does not see.
+- **`Master(like="theirs.mp3")`** takes a piece to the tone, the width and the loudness of a file, in place of a genre: 6 dB at most, the middle and the sides each on its own, and the bass never wider.
+- **`levare check FILE --like OTHER`** measures one file against another: tone, bands, width, dynamics and loudness, with both spectra in the picture. In `levare run` with `like`, each band that is far says which parts live there.
+- `levare hear` says how many LU each section is under the loudest one, as an `arc` takes them.
+
+## 0.13.0 (2026-12-26)
+
+- **`levare spot FILM`** looks at a film, finds its cuts and the titles that come in without one, and solves the tempo that has them fall on the beat: which bar and beat each is on, with the tempo bent by 3 % at most between them, and what other tempos would do. For each bar, how much moves, how light it is and how loud its own sound is. `--picture` draws what is seen after each cut and along the long shots, with its bar.
+- In a score, **`film = spot("clip.mp4")`** gives `film.song("Title", "D minor")`, with that tempo and that length, and `film.beats[3]`, the beat of the third cut; `film.beat(5.0)` is the beat of any second. `produce(..., film=film)` also leaves the film with the music on it, under its own sound where it has any, and `levare feel` and `levare run` name the cuts that the music does not see.
+- **`Desk(arc={"verse": -6, "build": (-8, -2), "chorus": 0})`** says how loud each section comes out, in LU under the loudest, whoever plays in it. `scenes` moves the faders; an arc is met, within half a LU.
+- `levare feel` and `levare run` say which notes are held for longer than their recording lasts, and `levare audition` when each key stops or dies away.
+- `levare audition` does not call a drum out of tune, a part that is not `tuned` clashes with nobody, and `levare show` knows the synth patches.
+- `levare find` says what to look for when nothing has that name.
+- A part that left the piece takes its stem and its MIDI file with it.
 - A song without sections is produced, and does not end in a traceback.
 
 ## 0.12.0 (2026-12-26)

@@ -22,11 +22,16 @@ NAMES = (  # of the signs of a cut
 )
 AROUND = 8
 APART = 6  # frames to each side of a cut where there is no other
+STILL = 1.5  # levels from one frame to the next, of 255: less is a picture that does not move
+FEW = 24  # pixels of the tiny frame: a line of small letters
+SEEN = 16  # levels: darker than this is nothing at all
+TITLE = 0.8  # what a title weighs, next to a cut
 
 
 class Cut(NamedTuple):
     second: float
     weight: float  # from 0 to 1: how much changes there
+    what: str = "cut"  # or a title, or what somebody asked for
 
 
 def frames(path: Path) -> tuple[Table, float]:
@@ -100,6 +105,35 @@ def cuts(seen: Table, rate: float) -> list[Cut]:
         Cut(float(at / rate), round(0.4 + 0.6 * float(much / most), 2))
         for at, much in zip(found, unlike, strict=True)
     ]
+
+
+def titles(seen: Table, rate: float, known: list[Cut]) -> list[Cut]:
+    """What comes in with no cut and stays still, as a title does: when it is half there."""
+    light = seen.reshape(len(seen), -1, 3).max(2)
+    steps = np.r_[0.0, [_few(seen[i], seen[i - 1]) for i in range(1, len(seen))]]
+    edges = np.flatnonzero(np.diff(np.r_[False, steps < STILL, False].astype(int)))
+    marks = [round(cut.second * rate) for cut in known]
+    out: list[Cut] = []
+    for begin, end in edges.reshape(-1, 2).tolist():
+        top = np.argsort(light[begin])[-FEW:]
+        there = light[begin][top].astype(float)
+        # Not further back than what was seen before, and never through a cut.
+        first = max([0, begin - round(4 * rate), *(at for at in marks if at <= begin + 2)])
+        if end - begin < 0.3 * rate or there.mean() < SEEN or begin - first < 4:
+            continue
+        gap = np.abs(light[first : begin + 1][:, top] - there).mean(1)
+        absent = np.flatnonzero(gap > there.mean() / 2)
+        if len(absent):
+            second = float((first + absent[-1] + 1) / rate)
+            if all(abs(second - other.second) > 0.5 for other in [*known, *out]):
+                out.append(Cut(second, TITLE, "title"))
+    return out
+
+
+def _few(now: Table, then: Table) -> float:
+    """How much changes where most does, however small that is."""
+    gap = np.abs(now.astype(np.int16) - then).reshape(-1, 3).max(1)
+    return float(np.partition(gap, -FEW)[-FEW:].mean())
 
 
 @lru_cache(maxsize=1)

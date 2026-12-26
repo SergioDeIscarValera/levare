@@ -22,7 +22,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `trio.py`, `data/trio.npz` | a walking bass, and when the left hand of a jazz pianist comes down |
 | `breath.py` | what a player does to a flat line: strength, joins, lateness, vibrato |
 | `page.py`, `data/reading.npz` | the score written back as text, and the name of the chords that sound in it |
-| `eyes.py`, `data/cuts.npz` | where one picture of a film ends and another begins |
+| `eyes.py`, `data/cuts.npz` | where one picture of a film ends and another begins, and where a title comes in |
 | `film.py` | the tempo that has the cuts fall on the beat, and the film with its music on |
 | `midi.py` | a MIDI file from anywhere as a `Song`, and a `Song` as one file for a sequencer |
 | `feel.py` | tension, distance, roughness, surprise: a digit for each bar |
@@ -42,6 +42,8 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `loudness.py` | LUFS, as BS.1770 and EBU R 128 define it |
 | `fx.py`, `dynamics.py` | the effects, all functions of `(audio, song)` |
 | `mix.py` | channels, sends, buses, ducks, scenes and the master |
+| `aim.py`, `genres.py` | what a master goes towards and is measured against: a genre, or a file |
+| `files.py` | any audio file, as samples and as a meter reads it |
 | `ear.py` | the measurements and the checks on the score |
 | `picture.py`, `sheet.py` | the picture, and the sheet it is drawn on |
 | `session.py` | `produce`: all of it, in order |
@@ -65,7 +67,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 
 **A hand is transported, not transposed.** To play somebody's passage over other chords, moving it all by the same interval breaks the voice leading, and moving each note to the nearest tone of the chord makes fingers cross and collide. `pianist.py` asks for the map from the old keys to the new ones that keeps their order, gives each finger the part of the chord it had when that is not far, and moves the hand the least: optimal transport in one dimension, solved exactly for each chord in a millisecond. Over its own chords a passage comes back as it was, 93 notes of each 100. The 360 passages were taken out of 8,110 of POP909, farthest first: each one is the least like all the ones before it. They take 157 KB.
 
-**A tempo is solved for the film, and not looked for.** A cut wants to fall on the first beat of a bar, or on the third, or on any; it can be let go; and between two that land the tempo may bend, up to 3 %, which few people notice. Each of those has a price, and `film.py` finds the cheapest way through all the cuts at once for each tempo of a hundred, by dynamic programming: for each cut, every beat that it could be on, from every beat of the eight before it. A test compares it with trying them all. On 57 minutes of documentaries, cut by people who knew nothing of a beat, 97 % of the cuts land, 93 % on a whole beat and 57 % on the first of a bar, none further than a frame; the best steady tempo gets 57 % and 31 %. With cuts thrown at random, 86, 79 and 47 %.
+**A tempo is solved for the film, and not looked for.** A cut wants to fall on the first beat of a bar, or on the third, or on any; it can be let go; and between two that land the tempo may bend, up to 3 %, which few people notice. Each of those has a price, and `film.py` finds the cheapest way through all the cuts at once for each tempo of a hundred, by dynamic programming: for each cut, every beat that it could be on, from every beat of the eight before it. A test compares it with trying them all. On 57 minutes of documentaries, cut by people who knew nothing of a beat, 97 % of the cuts land, 93 % on a whole beat and 57 % on the first of a bar, none further than a frame; the best steady tempo gets 57 % and 31 %. With cuts thrown at random, 86, 79 and 47 %. A title seldom comes with a cut, and it is what the music waits for: it is found as what stays still after something else, at the moment when its brightest dots are half there. In 197 minutes of documentaries that gives six.
 
 The cuts are found by fifteen weights over pictures of 48 by 27 pixels: how far a frame is from those before it, near and far, against how much there is always moving. They were learnt from two episodes of a series whose shots people marked, and from their shots edited again as a trailer is, fast and through the black. On two episodes that it never saw it finds 91 % of the cuts, and 87 % of what it finds is one. A flash counts as a cut, since a hit goes there all the same.
 
@@ -91,11 +93,15 @@ Two people wrote down the 40 voices of vocadito, and they agree in 74 % of the n
 
 **The code is MIT, so nothing GPL is imported.** The effects are written here with numpy and scipy, from published formulas. Surge XT needs a plugin host, `pedalboard`, which is GPL-3: it is an optional extra, only `surge.py` loads it, and only when run as a separate program. A test fails if any module imports it.
 
-**Instruments are measured, not trusted.** The first time one plays, `audition` hears it at four pitches and three strengths, and keeps its octave and its attack in `catalogue.json`. The engine shifts the notes by both. A kit is `tuned=False`, because its keys are pieces and not notes.
+**Instruments are measured, not trusted.** The first time one plays, `audition` hears it at four pitches and three strengths, and keeps its octave, its attack and how long each key sounds in `catalogue.json`. Few of the free recordings of an orchestra have a loop: a trumpet ends at 5 seconds, whoever still holds the key. The engine shifts the notes by both. A kit is `tuned=False`, because its keys are pieces and not notes.
 
 **An instrument is chosen by its sound.** A name like `Slewing Glass` tells a model little, and it cannot try three thousand of them. `tools/learn/atlas.py` plays them all, two notes at two strengths, and keeps ten measurements of each as a place among the rest, which is what a word like *dark* means. It takes six minutes once, and 78 KB for everybody.
 
 **A balance is a fixed point.** To turn one part up covers the others, so an agent that moves faders by hand goes round in circles. In `balance.py` each part stirs the bands of the ear, 38 of them, and its share is the loudness that it adds to the rest, over the loudness of all: loudness grows with the energy to the power of 0.3, as in the models of partial loudness of Moore and Glasberg. That share grows with the fader of the part, falls with those of the others, and does not change when all move together. So asking every part at once for what it lacks is a step by a matrix whose rows are positive and add up to one, an average, and averages settle: the same reason why telephones that share a cell can agree on their power without anybody in charge. It takes 0.1 s, gives back within 0.4 dB the faders of a piece that were moved at random by up to 8 dB, and when the wishes are too much for the place, it leaves everybody the same amount short and says how much. How loud a section is as a whole stays free, so it comes from how many play and from `scenes`.
+
+**An arc is what comes out, and not what is turned.** An agent that writes "the snow at -13" means how loud it is heard, and 13 dB less on every fader is another thing when three play there and twenty in the battle: one blind agent spent three renders on it. With `arc` the desk adds up what the parts stir in each section, moves each one to its place before the reverbs, so that a tail is never cut, then measures the master and asks again for what the limiter held down. Eleven sections of a trailer, from 0 to -18, came out within 0.3 LU.
+
+**A reference is a curve and a width, by thirds of an octave.** A genre is one slope; a file says much more, so `like` may go twice as far. `aim.py` hears it once: how loud the middle is in each band, and how far under it the sides are. The master moves the middle and the sides each with a filter of its own, so the width of the highs can change and the bass stays where it was: under 120 Hz nothing is widened, and a part with no sides gets none. What a codec cut away over 10 kHz is not taken for a wish. Over 42 pairs of finished recordings, from Chopin to electronic, the tone goes from 7.0 dB apart to 3.7 and the width from 5.3 to 2.3; between two of the same kind, to 1 or 2 dB. The rest is who plays, which no filter gives.
 
 **Levels are loudness.** A channel at -8 is 8 LU under the reference while it plays, whatever its samples were recorded at. A return is as loud as what is sent to it. So the numbers in a desk mean the same in every piece.
 
@@ -122,6 +128,7 @@ Two people wrote down the 40 voices of vocadito, and they agree in 74 % of the n
 | `uv run python evals/heard_is_written.py` | plays the examples and listens to them as if they came from anybody | after a change to the hearing |
 | `uv run python evals/sung_is_written.py FOLDER` | 40 people who sing alone, against what two others wrote | after a change to `hum.py` |
 | `uv run python evals/digits_make_a_mix.py` | mixes the examples flat, by hand and from digits: how much of the tune is followed in each | after a change to the balance or to the desk |
+| `uv run python evals/sounds_like_it.py FOLDER` | masters each recording of a folder like three others: tone, width and loudness, before and after | after a change to `aim.py` or to the master |
 | `uv run python evals/named_can_play.py` | every instrument the skill names exists, sounds and is in tune | after a change to `sounds.md` or a library |
 
 ## Where it breaks

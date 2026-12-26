@@ -26,6 +26,7 @@ OPEN = aim.CENTRES > 150
 def apart(audio: np.ndarray, to: aim.Aim) -> tuple[float, float]:
     """dB between two tones, whatever their loudness, and between two widths, band by band."""
     tone, sides = aim.spread(audio)
+    assert to.sides is not None
     gap = (tone - to.curve)[EARED]
     wide = np.maximum(sides, -25) - np.maximum(to.sides, -25)
     return float(np.abs(gap - gap.mean()).mean()), float(np.abs(wide[OPEN]).mean())
