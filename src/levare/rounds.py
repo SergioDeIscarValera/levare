@@ -18,7 +18,7 @@ from levare.engine import RATE
 from levare.errors import LevareError
 from levare.loudness import loudness
 from levare.mix import Desk
-from levare.score import Events, Song, Track
+from levare.score import Events, Points, Song, Track
 from levare.tape import whole
 
 RINGS = 6.0  # seconds: what sounded before has died away by then
@@ -27,8 +27,6 @@ FOLD = 0.02  # seconds that one turn takes to give way to the other
 LEAST, FURTHEST = 0.1, 1.1  # seconds before the jump where that may be
 AFTER = 0.5  # seconds that go on after the jump, for a player that is late
 ALIKE = 1.5  # LU that one turn may be louder than the other where they meet
-
-type Points = Sequence[tuple[float, float]]
 
 
 @dataclass
@@ -67,10 +65,10 @@ class Round(Song):
         last = self.first + self.more
         return [
             *(point for point in points if point[0] < self.end - SOON),
-            (self.end - SOON, _at(points, self.end - SOON)),
-            (self.end, _at(points, self.first)),
+            (self.end - SOON, reached(points, self.end - SOON)),
+            (self.end, reached(points, self.first)),
             *((beat + turn, value) for beat, value in points if self.first < beat < last),
-            (self.stops, _at(points, last)),
+            (self.stops, reached(points, last)),
         ]
 
     def repeated(self, beats: Sequence[float]) -> Sequence[float]:
@@ -78,8 +76,8 @@ class Round(Song):
         return [*beats, *(beat + turn for beat in beats if self.first <= beat < last)]
 
 
-def _at(points: Points, beat: float) -> float:
-    """Where a curve is at a beat."""
+def reached(points: Points, beat: float) -> float:
+    """Where a curve is at a beat, and where it goes on from if it jumps there."""
     for (a, x), (b, y) in itertools.pairwise(points):
         if a <= beat < b:
             return x + (y - x) * (beat - a) / (b - a)

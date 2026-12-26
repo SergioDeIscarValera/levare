@@ -16,7 +16,8 @@ import numpy as np
 
 from levare import atlas, balance, ear, feel, files, square
 from levare.aside import aside
-from levare.dsp import Audio, each, spectra
+from levare.cues import TOLD, Apart, Cue, Moved, apart, cut, listed, packed, table, written
+from levare.dsp import Audio, each, settled, spectra
 from levare.engine import (
     RATE,
     RECORDS,
@@ -162,6 +163,14 @@ def _sewn(joined: Seam) -> ear.Finding:
     return ear.Finding("warn", "seam", said + ". Something of the introduction goes on in the loop")
 
 
+def _whole(short: list[Cue]) -> ear.Finding:
+    """Whether what rang at the end of each piece had died away when it was cut."""
+    if loud := [cue for cue in short if cue.left < TOLD]:
+        said = ", ".join(f"{cue.name} {cue.left:.0f} dB" for cue in loud)
+        return ear.Finding("warn", "tails", f"still ringing when cut, under their loudest: {said}")
+    return ear.Finding("ok", "tails", f"{len(short)} cues, and each rings to its end")
+
+
 def _say(found: list[ear.Finding]) -> None:
     for finding in found:
         print(f"[{finding.level:4}] {finding.check}: {finding.said}")
@@ -175,8 +184,11 @@ def read(
     stems: bool = True,
     film: Film | None = None,
     loop: str | Sequence[str] = (),
+    cues: bool = False,
 ) -> bool:
     """What `produce` can say without playing anything: `levare feel` puts it in its place."""
+    if cues:
+        apart(song)  # it says what is wrong with them
     if loop:
         song, desk = rounded(song, desk, loop)
     song, empty = _playing(song)
@@ -223,18 +235,22 @@ def produce(
     stems: bool = True,
     film: Film | None = None,
     loop: str | Sequence[str] = (),
+    cues: bool = False,
 ) -> bool:
     """Writes the piece in the folder and says what it measures, on the screen and in `report.txt`.
     True when nothing failed. With a film, that film with the music on it too. With a `loop`, a
     section or some that follow each other, the piece has no end: they go round for ever, and one
-    turn of them is in a file of its own."""
+    turn of them is in a file of its own. With `cues`, each section is a short piece of its own, in
+    a file that has all of its tail."""
     if loop and film:
         raise LevareError("a film ends, and a loop does not: one of the two")
+    if cues and (loop or film):
+        raise LevareError("`cues` makes a piece of each section: it goes with no loop and no film")
     folder, told = Path(folder), _Told(sys.stdout)
     folder.mkdir(parents=True, exist_ok=True)
     try:
         with redirect_stdout(told):
-            return _produced(song, desk, folder, lead, stems, film, loop)
+            return _produced(song, desk, folder, lead, stems, film, loop, cues)
     finally:
         (folder / "report.txt").write_text(told.kept.getvalue())
 
@@ -256,14 +272,14 @@ class _Told(io.TextIOBase):
 
 def _produced(
     song: Song, desk: Desk, folder: Path, lead: str | Sequence[str], stems: bool, film: Film | None,
-    loop: str | Sequence[str],
+    loop: str | Sequence[str], cues: bool,
 ) -> bool:  # fmt: skip
     if loop:
         song, desk = rounded(song, desk, loop)
     song, empty = _playing(song)
     desk = fitted(song, desk)
-    begun = time.monotonic()
-    takes = render(song)
+    begun, clock = time.monotonic(), apart(song) if cues else song
+    takes = render(clock)
     played = time.monotonic()
 
     def taker(part: str, audio: Audio) -> dict[str, Any]:
@@ -286,12 +302,17 @@ def _produced(
             "heard": np.concatenate(tune).T if lead else 0,
         }
 
-    mixed = mixdown(song, desk, takes, taker)
-    how, master = desk.master, mixed.master
+    mixed = mixdown(clock, desk, takes, taker)
+    how, master = desk.master, settled(mixed.master)
     print(f"[mix] played in {played - begun:.0f} s, mixed in {time.monotonic() - played:.0f} s")
     joined = seam(song, master) if isinstance(song, Round) else None
     if joined:
         master = joined.sew(master)
+    short, placed, bars = list[Cue](), song, master  # as it is in the file, and by its bars
+    if isinstance(clock, Apart):
+        short, bars = cut(clock, master), written(clock, master)
+        placed = replace(clock, starts=[cue.place / RATE for cue in short])
+        master = packed(short, master)
     name = files.named(song.title)
     path = folder / f"{name}.wav"
     files.save(path, master, "PCM_24")
@@ -303,25 +324,40 @@ def _produced(
         "measure": lambda: ear.measure(
             path, how.aim, how.loud, how.ceiling, master, _lowest(song),
             lambda low, high: balance.living(stirs, low, high),
-            {part: takes.tape(part) for part in takes},
+            {part: Moved(short, tape) if short else tape
+             for part, tape in ((part, takes.tape(part)) for part in takes)},
         ),
-        "rows": lambda: feel.strips(song, lead, master),
-        "picture": lambda: picture(path, folder / f"{name}.png", song, master, how.aim),
+        "rows": lambda: feel.strips(song, lead, bars),
+        "picture": lambda: picture(path, folder / f"{name}.png", placed, master, how.aim),
     }  # fmt: skip
     if joined:
         turn = joined.turn(master)
         jobs["turn"] = lambda: files.save(folder / f"{name}-loop.wav", turn, "PCM_24")
         jobs["packed"] = lambda: files.save(folder / f"{name}-loop.ogg", turn, "VORBIS")
+    if short:
+        (folder / "cues").mkdir(exist_ok=True)
+        (folder / f"{name}-cues.json").write_text(listed(short) + "\n")
+        for cue in short:
+            one = folder / "cues" / files.named(cue.name)
+            wave = between(master, cue.place, cue.place + cue.size)
+            jobs[f"{one}.wav"] = partial(files.save, one.with_suffix(".wav"), wave, "PCM_24")
+            jobs[f"{one}.ogg"] = partial(files.save, one.with_suffix(".ogg"), wave, "VORBIS")
+        for old in [*(folder / "cues").glob("*.wav"), *(folder / "cues").glob("*.ogg")]:
+            if old.stem not in {files.named(cue.name) for cue in short}:
+                old.unlink()
     if tune:
-        jobs["clear"] = lambda: followed(song, tune, master)
+        jobs["clear"] = lambda: followed(song, tune, bars)
     if film:
         jobs["film"] = lambda: dressed(film, master, path, max(how.loud, -16), how.ceiling)
     if stems:
         (folder / "stems").mkdir(exist_ok=True)
         (folder / "midi").mkdir(exist_ok=True)
         for part, some in mixed.taken.items():
-            file, wave = folder / "stems" / f"{part}.flac", some["stem"]
-            wave = joined.sew(wave) if joined else between(wave, 0, master.shape[1])
+            file, wave = folder / "stems" / f"{part}.flac", settled(some["stem"])
+            if joined:
+                wave = joined.sew(wave)
+            else:
+                wave = packed(short, wave) if short else between(wave, 0, master.shape[1])
             jobs[f"stem {part}"] = partial(files.save, file, wave)
         # A part that is no longer in the piece would be taken for one that is.
         for old in [*(folder / "stems").glob("*.flac"), *(folder / "midi").glob("*.mid")]:
@@ -333,11 +369,16 @@ def _produced(
     done = dict(aside(lambda job: jobs[job](), jobs))
     found = [*empty, *ear.score_findings(song), *_watched(film, song), *_too_long(song)]
     found += [*_unanswered(song), *done["measure"]]
-    wrong = balance.complaints(song, stirs, mixed.balance)
+    wrong = balance.complaints(clock, stirs, mixed.balance)
     found += [ear.Finding("warn", "balance", said) for said in wrong]
     if joined:
         found = [f for f in found if f.check != "ending"] + [_sewn(joined)]
+    if short:
+        found.append(_whole(short))
     _say(found)
+    if short:
+        print(table(short))
+        print(f"[cue] each is alone in cues/, and {name}-cues.json says where it is in {name}")
     if joined:
         a, b = joined.start / RATE, joined.stop / RATE
         print(f"[loop] play {name} from its start, and at {b:.4f} s go back to {a:.4f}, for ever:"
@@ -346,8 +387,8 @@ def _produced(
     if film:
         print(f"[film] {done['film']}")
     print(feel.told(song, done["rows"] | ({"clear": done["clear"]} if tune else {})))
-    print("\n" + balance.told(song, stirs, mixed.balance), end="\n\n")
-    print("[form]", "  ".join(f"{n} {level}" for n, level in ear.compare_sections(master, song)))
+    print("\n" + balance.told(clock, stirs, mixed.balance), end="\n\n")
+    print("[form]", "  ".join(f"{n} {level}" for n, level in ear.compare_sections(bars, song)))
     for part in feel.leads(lead):
         covers = [f"{n} {share}%" for n, share in ear.masking(heard, part)[:5]]
         print(f"[mask] over {part} in its own bands: {'  '.join(covers)}")

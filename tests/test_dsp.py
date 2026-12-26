@@ -97,3 +97,24 @@ def test_loudness_is_that_of_the_norm(levels, lufs):
     ]
     audio = np.tile(np.concatenate(parts).astype(np.float32), (2, 1))
     assert loudness(audio) == pytest.approx(lufs, abs=0.1)
+
+
+def test_a_beginning_that_was_cut_has_no_step():
+    t = np.arange(4800) / RATE
+    bow = np.stack([np.cos(2 * np.pi * 100 * t)] * 2).astype(np.float32) * 0.3
+    drum = np.stack([np.sin(2 * np.pi * 100 * t)] * 2).astype(np.float32) * 0.3
+    calm = dsp.settled(bow.copy())
+    assert not calm[:, 0].any()
+    assert np.abs(np.diff(calm)).max() < 0.02
+    assert np.array_equal(calm[:, 240:], bow[:, 240:])
+    assert np.array_equal(dsp.settled(drum.copy()), drum)
+    # A kick under the ceiling, that a slow part leans the other way.
+    kick = -0.9 * np.sin(2 * np.pi * 150 * t) + 0.15 * np.cos(2 * np.pi * 20 * t)
+    kick = kick.clip(-0.89, 0.89)
+    both = np.stack([kick, kick]).astype(np.float32)
+    calm = dsp.settled(both.copy())
+    assert np.abs(calm).max() <= np.abs(both).max() + 1e-6
+    assert np.array_equal(calm[:, 480:], both[:, 480:])
+    assert np.abs(np.diff(calm)).max() < 0.02
+    assert dsp.settled((bow * 9999).astype(np.int16)).dtype == np.int16
+    assert dsp.settled(np.ones((2, 5), np.float32)).shape == (2, 5)

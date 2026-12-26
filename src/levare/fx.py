@@ -410,9 +410,9 @@ def sweep(*points: tuple[float, float], resonance: float = 0.2, high: bool = Fal
         return np.stack(pairs, axis=1)
 
     def effect(audio: Audio, song: Song) -> Audio:
-        way = song.along([(beat, float(np.log(hz))) for beat, hz in points])
-        starts, times = np.arange(0, audio.shape[1], hop), [song.seconds(beat) for beat, _ in way]
-        hz = np.exp(np.interp(starts / RATE, times, [level for _, level in way]))
+        way = song.timed([(beat, float(np.log(hz))) for beat, hz in points])
+        starts, (times, levels) = np.arange(0, audio.shape[1], hop), zip(*way, strict=True)
+        hz = np.exp(np.interp(starts / RATE, times, levels))
         return moving(stages(np.tan(np.pi * np.minimum(hz, 0.45 * RATE) / RATE)), audio, hop)
 
     return effect
@@ -425,8 +425,7 @@ def swell(*points: tuple[float, float], bright: float = 0.15) -> Effect:
     split = scipy.signal.butter(1, 1500 / (RATE / 2), output="sos")
 
     def effect(audio: Audio, song: Song) -> Audio:
-        way = song.along(points)
-        times, levels = [song.seconds(beat) for beat, _ in way], [level for _, level in way]
+        times, levels = zip(*song.timed(points), strict=True)
 
         def grown(here: slice, some: Audio, low: Audio) -> Audio:
             level = np.interp(np.arange(here.start, here.stop) / RATE, times, levels)

@@ -31,7 +31,11 @@ jobs:
       - name: ffmpeg, from a mirror that is sometimes slow and sometimes hangs
         run: |
           echo 'Acquire { Retries "5"; http::Timeout "15"; https::Timeout "15"; };' | sudo tee /etc/apt/apt.conf.d/99patience
-          sudo apt-get update -q
+          get="sudo timeout 90 apt-get install -qy --no-install-recommends --download-only ffmpeg"
+          for _ in 1 2 3 4; do
+            sudo timeout 90 apt-get update -q && $get && break
+            sudo sed -i /azure/d /etc/apt/apt-mirrors.txt || true
+          done
           sudo apt-get install -qy --no-install-recommends ffmpeg
       - run: uv sync --locked
       - run: uv run --no-sync ruff check . && uv run --no-sync ruff format --check .

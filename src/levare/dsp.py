@@ -39,6 +39,26 @@ def sounding(*parts: Audio, size: int = BLOCK) -> Iterator[slice]:
             yield here
 
 
+# How the step that a wave starts with goes away, in 5 thousandths of a second.
+SETTLES = (np.cos(np.linspace(0, np.pi, RATE // 200, dtype=np.float32)) + 1) / 2
+
+
+def settled(audio: Any) -> Any:
+    """The same audio, that comes out of silence with no step. A bow begins some hundredths of a
+    second before its beat, to be there in time, and where the music starts that is cut. A fade
+    would blunt a drum, and this does nothing to it: only what was already sounding is let in. What
+    is taken away may lean a peak out, and that one is brought back under the ceiling it had."""
+    wide = len(SETTLES)
+    first = np.array(audio[:, : 2 * wide])
+    calm = first.astype(np.float32)
+    calm[:, :wide] -= first[:, :1] * SETTLES[: calm.shape[1]]
+    had, has = (float(np.abs(some).max(initial=0)) for some in (first, calm))
+    if has > had:
+        calm *= 1 - (1 - had / has) * np.append(np.ones(wide, np.float32), SETTLES)[: calm.shape[1]]
+    audio[:, : 2 * wide] = calm if first.dtype.kind == "f" else np.rint(calm)
+    return audio
+
+
 def middle(audio: Audio) -> Audio:
     """Both channels as one."""
     blocks = ((here, None if some is None else some.mean(0)) for here, some in flowing(audio))

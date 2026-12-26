@@ -4,6 +4,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.26.0 (2026-12-26)
+
+Whoever made the music of that game went on with its short pieces, eight for each of its four versions, and cut them out by hand with a script. No more.
+
+**One thing sounds another way**: the first 5 thousandths of a second of every piece.
+
+- **`produce(..., cues=True)` makes a short piece of each section**, for a game or a video: a win, a miss, a prize. Each comes out alone in `cues/`, in WAV and OGG, with all of its tail and nothing of the one before. The band stops after each section until the room is quiet, so there is no need to write a rest at its end. `NAME-cues.json` has the second where each one begins in the file that has them all, how long it is and how loud, for a page that plays them from one MP3. The run warns if one still rings where it is cut.
+- **A piece no longer begins with a step in the wave.** A bow or a slow bass starts some hundredths of a second before its beat, to be there in time, and at bar 1 that was cut dry: one of four pieces began at 9 dB under full scale in its first sample. It is let in now. A drum on the first beat keeps all of its stroke.
+
 ## 0.25.0 (2026-12-26)
 
 Eight pieces were made for a game with this skill, and whoever made them wrote down nine places where they stumbled. All nine were so.
