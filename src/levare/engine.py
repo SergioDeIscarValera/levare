@@ -393,6 +393,8 @@ def render(song: Song, say: Say = print, raw: bool = False) -> Takes:
             asked.pop("glide")
             if kind.settings:  # until the fourth version nobody heard them
                 asked |= {"set": kind.settings, "heard": 4}
+            if track.bends or track.controls:  # they went in steps of a sixth of a second
+                asked |= {"wheel": 2}
         said = json.dumps([VERSIONS[whose], whose, asked, changed], sort_keys=True)
         digest = hashlib.sha256(said.encode() + str(path).encode() + midi).hexdigest()[:32]
         jobs[name] = (kind, path, midi, last + 6.0, CACHE / f"{digest}.wav")

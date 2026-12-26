@@ -1,12 +1,14 @@
 """A bend is written in semitones, and is as many in any instrument."""
 
 import io
+import itertools
 from pathlib import Path
 
 import mido
+import numpy as np
 import pytest
 
-from levare import midi, wheel
+from levare import midi, surge, wheel
 from levare.score import Song
 from levare.sfz import sections
 
@@ -139,3 +141,29 @@ def test_a_file_whose_wheel_goes_four_octaves_is_read_as_it_sounds(tmp_path) -> 
     mido.MidiFile(type=0, ticks_per_beat=480, tracks=[lane]).save(tmp_path / "t.mid")
     (part,) = midi.read(tmp_path / "t.mid").tracks.values()
     assert [x for _, x in part.bends] == [pytest.approx(3), 24, 0]
+
+
+def test_a_fall_has_as_many_steps_as_it_needs() -> None:
+    kick = Song("t", 65).track("kick", None).bend((0, 23), (0.2, 0))
+    steps = [a - b for (_, a), (_, b) in itertools.pairwise(kick.bends)]
+    assert max(steps) <= 0.26
+    assert len(Song("t", 65).track("sax", None).bend((0, -1), (0.25, 0)).bends) == 13
+
+
+def test_a_synth_hears_every_turn_of_the_wheel_in_a_short_block(tmp_path) -> None:
+    (tmp_path / "p.fxp").write_bytes(b"0" * 60 + b"sub3")
+    song = Song("t", 60)
+    song.track("still", None).note(0, "C4", 1)
+    song.track("falls", None).note(0, "C4", 1).bend((0, 12), (0.5, 0))
+    blocks = {}
+    for name, track in song.tracks.items():
+        asked = []
+
+        def plugin(messages, duration, sample_rate, buffer_size=0, reset=True, *, asked=asked):
+            asked.append(buffer_size)
+            return np.zeros((2, round(duration * sample_rate)), np.float32)
+
+        job = {"patch": tmp_path / "p.fxp", "midi": song.midi(track).hex(), "set": [], "length": 1}
+        surge.play(plugin, job | {"out": tmp_path / "a.wav"}, 48000)
+        blocks[name] = asked[-1]
+    assert blocks == {"still": surge.BLOCK, "falls": surge.FINE}

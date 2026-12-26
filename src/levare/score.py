@@ -25,6 +25,7 @@ type Pitches = int | str | Sequence[int | str]
 type Events = list[tuple[float, mido.Message]]  # each with its second
 
 USUAL, MOST = 2, 24  # semitones: where a wheel goes when nobody says, and where none goes past
+FINE = 4  # steps in each semitone of a bend, at least: fewer are heard as steps
 REACH = 101, 100, 6  # the controls that say it: which setting, in two parts, and its value
 TICKS = 9600  # to the second: MIDI is written at 60 bpm, so a tick is a tenth of a millisecond
 
@@ -147,10 +148,18 @@ class Track:
         return self
 
     def line(
-        self, start: float, text: str, velocity: float = 90, gate: float = 0.95, accent: float = 8
+        self,
+        start: float,
+        text: str,
+        velocity: float = 90,
+        gate: float | None = None,
+        accent: float = 8,
     ) -> "Track":
-        """'E4:1 G4:.5 -:.5 A4:1!' : note:beats, '-' rests, '!' accents, '?' ghosts, '~' ties on."""
+        """'E4:1 G4:.5 -:.5 A4:1!' : note:beats, '-' rests, '!' accents, '?' ghosts, '~' ties on.
+        A note sounds for `gate` of its beats: 0.95, and all of them in a record."""
         at = start
+        if gate is None:
+            gate = 1.0 if getattr(self.instrument, "pressed", False) else 0.95
         for word in text.replace("|", " | ").split():
             if word == "|":
                 self.lines.append(at)
@@ -230,7 +239,7 @@ class Track:
         begin, end = points[0][0], points[-1][0]
         self.bends = [(beat, x) for beat, x in self.bends if not begin <= beat <= end]
         for (a, x), (b, y) in itertools.pairwise(points):
-            steps = max(1, round((b - a) * 48))
+            steps = max(1, round((b - a) * 48), round(abs(y - x) * FINE))
             self.bends += [(a + (b - a) * i / steps, x + (y - x) * i / steps) for i in range(steps)]
         self.bends.append(points[-1])
         return self
