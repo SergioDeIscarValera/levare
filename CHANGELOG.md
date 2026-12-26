@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- A desk where every part is over the reference is not mixed: whoever writes `Channel(8)` for a digit is told that it is `Channel(heard=8)`.
+
 ## 0.16.0 (2026-12-26)
 
 - **`pick(guitar, at["verse"], "Am7 | D9 | Gmaj7 | Cmaj7", "bossa")`** has a guitarist play your chords, in bossa, funk, jazz, rock or folk. The strokes are of six people, 180 accompaniments, with their time and their strength. The left hand is solved on the neck, and no grip asks for more than four fingers.

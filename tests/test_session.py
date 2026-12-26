@@ -195,6 +195,7 @@ def test_players_that_are_not_there_say_how_to_install_them(studio):
     ("desk", "said"),
     [
         (Desk({"a": Channel(sends={"hal": -9})}, returns={"hall": []}), r"returns: hal\. .*'hall'"),
+        (Desk({"a": Channel(6), "b": Channel(9)}), r"every level is over .*`Channel\(heard=8\)`"),
         (Desk({"a": Channel(bus="band")}), r"no such buses: band\. There are \[\]"),
         (Desk({"a": Channel()}, ducks={"a": Duck("kik")}), r"channels: kik\. There are \['a'\]"),
         (
