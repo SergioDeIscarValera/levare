@@ -48,6 +48,7 @@
 | Hats, cymbals | 3 | 6, 4 | 5, 2 | 4 to 5 |
 | Second voice, answers | 4 to 6 | 6 to 7 | 6 | 8 |
 | Chords: keys, guitars, organ | 4 | 6 | 5 | 6 |
+| A loop off a record, its stabs | | | 7 | |
 | Brass, percussion, toms | 4 to 5 | 6 | 4 | 4 |
 | Pads, strings behind | 2 to 3 | 6 | 3 | 4 |
 
@@ -70,6 +71,14 @@
 
 Streaming plays everything near -14, so louder only buys density. True peak at or under -1 dBTP (R). Keep peak to loudness over 8 dB, but in hard techno, which is a wall: 7 is what it sounds like.
 
+## A beat made of loops
+What a listener chose, of two that they liked, for "old school, boom bap, heavy": 93 BPM, G minor, two bars from the first second to the last.
+- The break is written once, `drums.play(0, 2, ...)`, and goes round to the last stroke the same: `loop(song, 0, 8, until)`. A human take that changes in each bar is a band, not a beat. Before that, one strength for the kick and one for the snare: `for n in drums.snare.notes: n.velocity = 122`, but for its ghosts.
+- Then a DJ arranges, with cuts and not with new parts: `stop` takes the drums out for two beats before a hook, or for a bar in the middle of a verse, and the bass goes on. The verse is the loop without its trumpets, 1.5 LU down, with its middle empty for a voice; the hook has the horns and the scratch.
+- The dirt is on the buses: `sampler(3)`, `compress(-16, 3, 20, 90)` and `saturate` on the drums; `sampler(3)`, `high_cut(5500)` and `vinyl(-28)` on the loop. The bass stays out of both.
+- A loop that has to sound lifted from an old record can be one: `chop` in [api.md](api.md).
+- `feel` and the check `touch` complain that nothing varies, and that is the idea. An hour later what is left is the riff: spend the time on those two bars.
+
 ## Starting points
 | Genre | BPM | Bones |
 | --- | --- | --- |
@@ -80,7 +89,8 @@ Streaming plays everything near -14, so louder only buys density. True peak at o
 | Jazz, blues | 120 to 220 | `walk`, `comp` and `drums.play(style="jazz")` under a head, some solos and the head again; the lead rests every four bars |
 | Jazz ballad | 60 to 90 | piano or Rhodes, upright, soft drums (ghost notes, `sidestick`, `hat_pedal`), sax |
 | Lo-fi, hip hop | 70 to 92 | Rhodes, laid-back snare, swing in sixteenths, `saturate` on the bus |
-| Boom bap | 86 to 94 | two bars of piano or strings that never change, a hard snare on two and four, a dusty kit, swing in sixteenths |
+| Boom bap | 86 to 96 | the drums are the piece: one break, played once and looped, a kick and a snare that crack at 9, `sampler` on their bus. Two dark bars that hardly change, under `vinyl`, and a fat bass at 7 |
+| Hard rap of the west coast, 1990 to 1993 | 93 to 103 | the same, heavier: a bass riff that falls on the flat five or the flat second, horns that shout on that note, a `scratch` in the hooks. See below |
 | G-funk | 88 to 98 | a sine that whistles high with `glide`, a round synth bass, ninth chords on a Rhodes, clap over the snare |
 | House | 118 to 128 | four on the floor, off-beat hat, strong duck, `sweep` into the drop |
 | Techno | 128 to 142 | few notes, long `sweep`s, `echo` |

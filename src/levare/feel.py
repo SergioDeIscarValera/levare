@@ -48,7 +48,12 @@ def strips(
     """A digit for each bar, in each way of listening. The lead may go from one track to another:
     where two of them play it is the higher one."""
     size, bars = song.beats_per_bar, max(1, round(song.end / song.beats_per_bar))
-    tonal = [n for name, t in song.tracks.items() if not _drum(name) for n in t.notes]
+    tonal = [
+        n
+        for name, t in song.tracks.items()
+        if not _drum(name) and getattr(t.instrument, "tuned", True)
+        for n in t.notes
+    ]
     every = [n for t in song.tracks.values() for n in t.notes]
     inside = home(song.key, tonal)
     loud = _loud(song, bars, master) if master is not None else _planned(song, desk, bars)

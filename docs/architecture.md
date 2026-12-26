@@ -29,7 +29,8 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `feel.py` | tension, distance, roughness, surprise: a digit for each bar |
 | `square.py`, `data/people.npz` | where a score is unlike the songs of people |
 | `rhythm.py`, `data/rhythms.npz` | when the notes of a tune begin, as people place them |
-| `band.py` | what all the parts do at once: come in before the bar, and stop |
+| `band.py` | what all the parts do at once: come in before the bar, go round, and stop |
+| `chop.py` | some bars played and mixed as a record, and the instrument that plays it from any beat |
 | `tones.py` | from a recording to what begins in each moment and which notes sound |
 | `hear.py`, `data/hearing.npz` | the beat, the key, the chords, the tune and the form of a recording, as the solver finds them |
 | `hum.py`, `data/humming.npz` | the notes, the rhythm and the bars that a voice alone meant |
@@ -125,6 +126,8 @@ Two people wrote down the 40 voices of vocadito, and they agree in 74 % of the n
 
 **A balance is a fixed point.** To turn one part up covers the others, so an agent that moves faders by hand goes round in circles. In `balance.py` each part stirs the bands of the ear, 38 of them, and its share is the loudness that it adds to the rest, over the loudness of all: loudness grows with the energy to the power of 0.3, as in the models of partial loudness of Moore and Glasberg. That share grows with the fader of the part, falls with those of the others, and does not change when all move together. So asking every part at once for what it lacks is a step by a matrix whose rows are positive and add up to one, an average, and averages settle: the same reason why telephones that share a cell can agree on their power without anybody in charge. It takes 0.1 s, gives back within 0.4 dB the faders of a piece that were moved at random by up to 8 dB, and when the wishes are too much for the place, it leaves everybody the same amount short and says how much. How loud a section is as a whole stays free, so it comes from how many play and from `scenes`.
 
+The loudness of all is not that of the instant alone. Between two strokes of a drum there is only a bass, and a sound 24 dB under the band had there the share of a lead: two agents that made beats asked for a snare at 8 and a loop at 5 and had to throw the digits away. So each instant is measured against what stays in the ear too, which comes in 0.1 s and goes in 0.75, the long-term loudness of the model of Moore, Glasberg and Schlittenlacher for sounds that change. It keeps the fixed point: what stays grows with every part, and all of it together with all of them. In a dense techno no fader moves by 2 dB, and in a beat the loop comes up by as much as 13. On the three examples the faders that come out of digits went from 1.9 to 1.4 dB of those that were set by hand.
+
 An equalizer worked out by the same model was built and thrown away. Moving every part to where it is heard best sharpened each one where it was already strong, and the tune was followed less. Letting only the others give way to the lead moved it by 0.1 of 9, up or down, since the faders had done that work before.
 
 **An arc is what comes out, and not what is turned.** An agent that writes "the snow at -13" means how loud it is heard, and 13 dB less on every fader is another thing when three play there and twenty in the battle: one blind agent spent three renders on it. With `arc` the desk adds up what the parts stir in each section, moves each one to its place before the reverbs, so that a tail is never cut, then measures the master and asks again for what the limiter held down. Eleven sections of a trailer, from 0 to -18, came out within 0.3 LU.
@@ -166,6 +169,7 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 | `uv run python evals/digits_make_a_mix.py` | mixes the examples flat, by hand and from digits: how much of the tune is followed in each | after a change to the balance or to the desk |
 | `uv run python evals/sounds_like_it.py FOLDER` | masters each recording of a folder like three others: tone, width and loudness, before and after | after a change to `aim.py` or to the master |
 | `uv run python evals/bends_land.py` | seven instruments whose wheels go from two semitones to twenty-four: a bend of so many is that many | after a change to `wheel.py`, to the engine or to a library |
+| `uv run python evals/records_turn_true.py` | presses a record at its pace and four semitones faster: when it plays, each note is the one that was written, and nothing comes late | after a change to `chop.py`, or a new version of sfizz |
 | `uv run python evals/settings_are_heard.py` | what is set on top of a patch changes its sound, and a glide takes its time | after a change to `surge.py`, or a new version of Surge |
 | `uv run python evals/named_can_play.py` | every instrument the skill names exists, sounds and is in tune | after a change to `sounds.md` or a library |
 

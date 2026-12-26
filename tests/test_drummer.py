@@ -160,3 +160,20 @@ def test_nobody_is_here(tmp_path, monkeypatch):
     drummer.everybody.cache_clear()
     with pytest.raises(LevareError, match="levare sounds grooves"):
         Drums(Song("t", 120)).play(0, 2)
+
+
+def test_a_drum_goes_under_another_with_the_same_strokes():
+    song = Song("t", 93)
+    drums = Drums(song, "vintage", late=6, swing=1.2, grid=0.5)
+    drums.steps(0, snare="....X.......X...", rimshot="............x...")
+    under = drums.layer("snare", "rock", gain=0.8)
+    assert under is song.tracks["snare_rock"]
+    assert (under.late, under.swing, under.grid) == (6, 1.2, 0.5)
+    over = drums.snare
+    assert [n.start for n in under.notes] == [n.start for n in over.notes]
+    assert {n.pitch for n in under.notes} == {KITS["rock"][1]["snare"], KITS["rock"][1]["rimshot"]}
+    assert all(u.velocity < o.velocity for u, o in zip(under.notes, over.notes, strict=True))
+    with pytest.raises(LevareError, match="no snare of tin: kick, snare"):
+        drums.layer("snare", "tin")
+    with pytest.raises(AttributeError, match="nobody has played the toms"):
+        drums.layer("toms", "rock")

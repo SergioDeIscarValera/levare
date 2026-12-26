@@ -24,6 +24,18 @@
 | Electronic drums | `Surge("Percussion/Kick 909ish")`, `levare find clap`, `levare find 808` | as tracks of their own, one pitch |
 | Synths | `Surge("Basses/...")`, `Leads`, `Pads`, `Plucks`, `Polysynths` | 3,000 patches: ask by sound, below, and audition the one you pick |
 
+## What each kit is made of
+
+One stroke of each, at 112. A kit takes any part from another, and `drums.layer("snare", "rock")` puts two together.
+
+| Kit | Kick | Snare |
+| --- | --- | --- |
+| `vintage` | 84 Hz, a knock with no low end: a third of it is over 500 Hz | the crack: 57 % of it is over 1.5 kHz |
+| `rock` | 75 Hz, the only one with something under 60, short | body at 216 Hz and no crack: 2 % over 1.5 kHz, gone in 0.1 s |
+| `jazz` | 84 Hz, round, all of it from 60 to 120, long | between both, short |
+
+For a snare that hits, the vintage one with the rock one under it; for a kick that does, the rock one with the vintage one over it.
+
 ## By how it sounds
 
 Every one of them was played and measured, so ask for the sound and not for the name:

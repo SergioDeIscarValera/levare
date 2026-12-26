@@ -2,7 +2,7 @@
 
 import pytest
 
-from levare.band import push, stop
+from levare.band import loop, push, stop
 from levare.drums import Drums
 from levare.engine import Sfz
 from levare.errors import LevareError
@@ -61,3 +61,20 @@ def test_a_band_that_stops_leaves_one_alone() -> None:
     assert song.tracks["bass"].notes[0].length == 3
     assert starts(song, "lead") == [0, 3, 3.5, 4]
     assert not [at for part in ("kick", "hats") for at in starts(song, part) if 3 <= at < 4]
+
+
+def test_a_loop_goes_round_the_same_until_it_is_told() -> None:
+    song = Song("loop", 93)
+    drums = Drums(song, "vintage")
+    drums.steps(0, kick="X..x......x.....", snare="....X..g....X...")
+    song.track("lead", Sfz("lead")).line(0, "E4:16")
+    song.track("bass", Sfz("bass")).line(0, "E2:3.5 F2:.5").bend((3.5, 0), (4, 1))
+    loop(song, 0, 4, 10, but=["lead"])
+    assert starts(song, "kick") == [0, 0.75, 2.5, 4, 4.75, 6.5, 8, 8.75]
+    kick = song.tracks["kick"].notes
+    assert [n.velocity for n in kick[:3]] == [n.velocity for n in kick[3:6]]
+    assert starts(song, "bass") == [0, 3.5, 4, 7.5, 8]
+    assert (7.5, 0) in song.tracks["bass"].bends
+    assert starts(song, "lead") == [0]
+    with pytest.raises(LevareError, match="kick already plays on beat 4, where the loop"):
+        loop(song, 0, 4, 12, but=["lead"])

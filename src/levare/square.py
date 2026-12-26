@@ -135,7 +135,8 @@ def _parts(song: Song, end: int) -> tuple[list[Part], list[Part]]:
             (round(n.start * STEPS), max(1, round(n.length * STEPS)), n.pitch) for n in track.notes
         )
         if rows := [row for row in rows if 0 <= row[0] < end]:
-            (struck if kit(track) else tuned).append((name, np.array(rows)))
+            pitched = getattr(track.instrument, "tuned", True)
+            (tuned if pitched else struck).append((name, np.array(rows)))
     return tuned, struck
 
 
