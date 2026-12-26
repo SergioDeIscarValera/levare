@@ -123,3 +123,19 @@ def test_a_wide_bend_goes_out_and_comes_back(tmp_path) -> None:
         for lane in mido.MidiFile(file=io.BytesIO(written)).tracks
     ]
     assert asked == [[], [101, 100, 6], []]
+    for part, controls in (("lead", [101, 100, 6]), ("pad", [])):
+        alone = mido.MidiFile(file=io.BytesIO(song.alone(song.tracks[part])))
+        assert [m.control for m in alone.tracks[0] if m.type == "control_change"] == controls
+
+
+def test_a_file_whose_wheel_goes_four_octaves_is_read_as_it_sounds(tmp_path) -> None:
+    said = ((101, 0), (100, 0), (6, 48))
+    lane = mido.MidiTrack([
+        *(mido.Message("control_change", control=c, value=v) for c, v in said),
+        mido.Message("note_on", note=60, velocity=90),
+        *(mido.Message("pitchwheel", pitch=turn, time=120) for turn in (512, 8191, 0)),
+        mido.Message("note_off", note=60, time=480),
+    ])  # fmt: skip
+    mido.MidiFile(type=0, ticks_per_beat=480, tracks=[lane]).save(tmp_path / "t.mid")
+    (part,) = midi.read(tmp_path / "t.mid").tracks.values()
+    assert [x for _, x in part.bends] == [pytest.approx(3), 24, 0]

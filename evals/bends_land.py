@@ -34,7 +34,7 @@ def main() -> bool:
         for far in BENDS:
             one = np.asarray(takes[f"{name} {far:g}"]).mean(0)
             a, b = (
-                fundamental(one[round(at * RATE) : round((at + 0.35) * RATE)])
+                fundamental(one[round(at * RATE) : round((at + 0.35) * RATE)]) or 1.0
                 for at in (0.2, HELD + 0.2)
             )
             said.append(12 * np.log2(b / a))

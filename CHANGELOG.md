@@ -16,6 +16,7 @@ Six pieces were made to order with this skill, two each of a piano, a hard techn
 - **`track.pedal(0, 4, 8)`** is the right foot of a pianist.
 - **`fx.space(name, decay=3)`** makes a room last three times as long. Over 1 it used to stop with an error.
 - **`voiced("G13", near, wide=True)`** parts the notes that rub, as a pianist does with chords of five notes or more.
+- The MIDI files say how far the wheel goes when a bend needs more than two semitones, so another program bends as much, and a file from outside that says it is read so.
 - `levare run` leaves what it said in `report.txt`.
 - A fader found from a digit goes 6 LU up at most. A part that hardly sounds asked once for 80, and the others went down to let it. The run says that it does not get to its digit.
 - `clicks` says when each one happens, and no longer takes the strike of a distorted kick for one.

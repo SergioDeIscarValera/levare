@@ -25,6 +25,7 @@ type Pitches = int | str | Sequence[int | str]
 type Events = list[tuple[float, mido.Message]]  # each with its second
 
 USUAL, MOST = 2, 24  # semitones: where a wheel goes when nobody says, and where none goes past
+REACH = 101, 100, 6  # the controls that say it: which setting, in two parts, and its value
 TICKS = 9600  # to the second: MIDI is written at 60 bpm, so a tick is a tenth of a millisecond
 
 
@@ -209,6 +210,12 @@ class Track:
         """How far its wheel has to go, in semitones: what is usual, or what its bends ask for."""
         return max([USUAL, *(math.ceil(abs(semitones)) for _, semitones in self.bends)])
 
+    @property
+    def reach(self) -> list[mido.Message]:
+        """What tells a synth how far its wheel goes: the setting, which is the zero, and that."""
+        return [mido.Message("control_change", control=control, value=value)
+                for control, value in zip(REACH, (0, 0, self.wide), strict=True)]  # fmt: skip
+
     def bend(self, *points: tuple[float, float]) -> "Track":
         """A curve of (beat, semitones), that stays where the last one leaves it. What there was
         in its place, as the shakes of a player, gives way to it."""
@@ -367,6 +374,10 @@ class Song:
                 (max(0, self.seconds(beat) + late), 1, mido.Message("pitchwheel", pitch=wheel))
             )
         return [(at, message) for at, _, message in sorted(found, key=lambda e: e[:2])]
+
+    def alone(self, track: Track) -> bytes:
+        """A part for another program, that has to turn its wheel as far as this one."""
+        return self.midi(track, track.reach if track.wide != USUAL else ())
 
     def midi(
         self,

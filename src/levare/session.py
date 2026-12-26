@@ -277,7 +277,7 @@ def _produced(
             if old.stem.removeprefix("return-") not in {*desk.channels, *desk.returns}:
                 old.unlink()
         for part, track in song.tracks.items():
-            (folder / "midi" / f"{part}.mid").write_bytes(song.midi(track))
+            (folder / "midi" / f"{part}.mid").write_bytes(song.alone(track))
         (folder / f"{name}.mid").write_bytes(whole(song))
     done = dict(aside(lambda job: jobs[job](), jobs))
     found = [*ear.score_findings(song), *_watched(film, song), *_too_long(song)]
