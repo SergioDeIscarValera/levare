@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.20.0 (2026-12-26)
+
 **Run `levare setup` once more after this one.** It builds the sampler again and packs the sounds that you have, without downloading them: some four minutes. Until then everything works, and takes the room that it took.
 
 - **A piece is made in a quarter of the memory, and is the same piece.** Nineteen parts of two minutes, from nothing, went from 1,260 MB to under 300, and no longer grow with the number of parts. Every stem and every master of the three examples comes out the same to the last bit. It is made inside 300 MB with nothing to spare; the version before stopped at three times that.

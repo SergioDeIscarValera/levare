@@ -1,6 +1,6 @@
 [project]
 name = "levare"
-version = "0.19.1"
+version = "0.20.0"
 description = "Music written in code, played by real instruments, mixed, mastered and measured"
 readme = "README.md"
 license = "MIT"
