@@ -119,6 +119,15 @@ def test_says_what_is_wrong(song: Song, stirs: dict[str, Table]) -> None:
     assert balance.complaints(song, quiet) == ["nobody hears pad: 0 at most"]
 
 
+def test_no_fader_goes_over_the_ceiling(song: Song, stirs: dict[str, Table]) -> None:
+    """What hardly sounds asked once for 80 LU, and the others went down for it."""
+    faint = stirs | {"pad": stirs["pad"] * 1e-7}
+    how = balance.balanced(song, faint, {"lead": 7, "pad": 6, "bass": 6, "hats": 4})
+    assert max(how.levels.values()) <= balance.MOST + 1e-6
+    said = " ".join(balance.complaints(song, faint, how))
+    assert "pad does not get to its digit with a fader at +6 LU" in said
+
+
 def test_a_ride_goes_on_top_of_the_balance(song: Song, band: dict[str, Table]) -> None:
     channels = {name: Channel(heard=6) for name in band}
     still = mixdown(song, Desk(channels), band).stems["pad"]

@@ -191,8 +191,12 @@ def report(instrument: Instrument) -> str:
     round_ = any(found["still"]) and isinstance(instrument, Sfz) and bool(unending(instrument))
     rows = zip(*(found[name] for name in ("keys", "cents", "loud", "lasts", "still")), strict=True)
     for key, cents, loud, lasts, still in rows:
-        off = "no clear pitch" if cents is None else f"{cents:+d} cents"
-        wrong = cents is not None and abs(cents) > 25 and not struck
+        # One key an octave away from the others is a sound with more overtones than root.
+        far = 0 if cents is None else round(cents / 1200)
+        off = "no clear pitch" if cents is None else f"{cents - 1200 * far:+d} cents"
+        if far:
+            off += f", heard {abs(far)} octaves {'up' if far > 0 else 'down'}"
+        wrong = cents is not None and abs(cents - 1200 * far) > 25 and not struck
         flag = "  <-- OUT OF TUNE" if wrong else ""
         name = f"{NAMES[key % 12]}{key // 12 - 1} ({key})"
         loud = tuple(round(float(level), 1) for level in np.array(loud) + more)

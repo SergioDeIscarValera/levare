@@ -9,18 +9,20 @@ Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers. Velocity 1 to 127,
 - `t.note(beat, "E4" or ["E3", "G3"], beats, velocity, shift=ms)`
 - `t.line(beat, "E4:1.5! G4:.5 -:1 | C4+E4:1? B3:2~", velocity)`: `!` accent, `?` ghost, `~` joined to the next, `-` rest, `+` together, `|` is only for the eye, `C4:1/3` a third of a beat
 - `t.strum(beat, notes, beats, velocity, ms=16, up=False)`
-- `t.bend((beat, semitones), ...)` within 2; `t.control(cc, (beat, value), ...)`; both are curves
+- `t.bend((beat, semitones), ...)`, up to 24 either way and the same in every instrument; `t.control(cc, (beat, value), ...)`; both are curves
+- `t.pedal(beat, beat, ...)` is the right foot of a pianist: down at the first, changed at each of the next, where the harmony changes, and up at the last
 - `t.copy(start, end, to)` brings a passage back
 - `t.notes` holds what is written, to be read or changed: `note.start`, `length` in beats, `pitch`, `velocity`, `shift` in ms
 - `swing=2` moves what is written on the half beat, `.5`, and what is on thirds stays: give the same to every part that plays with the drums, `Drums(song, "jazz", swing=2)` too. Without it they fall apart, and `levare feel` says so
 - Time that gives, once the form is there: `song.ritard(start, end, to=0.6)` ends a piece, `song.hold(beat, beats=1, times=2)` is a fermata, `song.sway(start, end, every=16, much=0.06)` is rubato, a phrase at a time. No drum loop under them
-- `chord("F#m7b5", octave)`, `voiced("Am9", near, low, high)`: near is the last voicing
+- `chord("F#m7b5", octave)`, `voiced("Am9", near, low, high)`: near is the last voicing. With `wide=True` it parts the notes that rub: for chords of five notes or more, that closed are half a scale side by side
 
 Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.laws`, `levare.harmony`): [clay.md](clay.md).
 
 ## Instruments (`levare.engine`, `levare.drums`)
 - `Sfz("part of the path", switch=key, controls=((cc, value),), transpose=0)`
-- `Surge("Pads/Name", set=(("parameter", 0..1),), transpose=0)`
+- `Surge("Pads/Name", set=(("a_filter_1_cutoff", 0.6),), transpose=0, glide=0)`: any parameter on top of the patch, from 0 to 1. A patch has two halves, `a_` and `b_`, and most use the first. The ones that serve most: `a_filter_1_cutoff`, `a_filter_1_resonance`, `a_amp_eg_attack`, `a_amp_eg_decay`, `a_amp_eg_sustain`, `a_amp_eg_release`, `a_osc_1_unison_detune`, `a_noise_volume`, `a_highpass`. A wrong name is answered with the ones near it
+- `glide=120`: one voice, that slides for so many milliseconds between notes that touch, as `"G4:1~ D5:2"`, and strikes the ones that do not. For a whistle, an acid bass, a siren
 - `d = Drums(song, "vintage", {"kick": "rock"}, late=0)`: tracks `kick snare hats toms cymbals percussion`, each one there once it is played, as `d.kick` or `song.tracks["kick"]`, and each with its channel. A human drummer adds the ones that you do not name: give channels to all, the ones that do not play do no harm
 - `d.steps(beat, step=0.25, kick="X...x...", snare="....X..g")`: `X` 112, `x` 92, `o` 70, `g` 34
 - Pieces, for `steps` and `hit`: `kick snare rimshot sidestick hat hat_open hat_pedal tom_high tom_mid tom_low crash crash2 ride bell splash`, and `tambourine cowbell bongo_high bongo_low conga conga_mute conga_low cabasa shaker claves guiro triangle`, which the vintage and the rock kit borrow from `jazz-full`. There are no brushes: ghost notes, `sidestick` and `hat_pedal` stand in for them
@@ -74,10 +76,10 @@ Each one goes in the list of a channel, a bus, a return or the master.
 
 `low_cut(hz) high_cut(hz) bell(hz, dB, q) shelf_low(hz, dB) shelf_high(hz, dB) compress(threshold, ratio, attack, release) saturate(drive, mix) amp(drive, bright, cab) cabinet(name) tremolo(per_beat, depth) double(ms, cents) chorus(hz, ms, mix) width(amount, mono_below) sweep((beat, hz), ..., resonance, high=False) swell((beat, dB), ..., bright=0.15) echo(beats, feedback) space(name, predelay, low, high, decay)`
 
-`swell` is a hairpin on notes that are already held: strings, brass, pads. The highs grow a little more, as when somebody plays harder: `bright=0.3` for brass. `echo` and `space` are wet only: use them in returns. Any function of `(audio, song)` that returns the audio, an array of 2 by samples at 48 kHz, fits in the same lists.
+`swell` is a hairpin on notes that are already held: strings, brass, pads. The highs grow a little more, as when somebody plays harder: `bright=0.3` for brass. `echo` and `space` are wet only: use them in returns. `decay=0.5` makes a space drier and `decay=3` lasts three times as long: [sounds.md](sounds.md) says how long each one is. Any function of `(audio, song)` that returns the audio, an array of 2 by samples at 48 kHz, fits in the same lists.
 
 ## Produce (`levare.session`)
-`produce(song, desk, folder, lead="name" or ("name", ...))` with `film=film` puts it on the film too: [film.md](film.md). It leaves in the folder the WAV (24 bit), the MP3, the PNG, a MIDI file with all the parts, for a sequencer, `stems/`, `midi/` with each part alone in real time, and `credits.txt`.
+`produce(song, desk, folder, lead="name" or ("name", ...))` with `film=film` puts it on the film too: [film.md](film.md). It leaves in the folder the WAV (24 bit), the MP3, the PNG, a MIDI file with all the parts, for a sequencer, `stems/`, `midi/` with each part alone in real time, `credits.txt`, and `report.txt` with all that the run said.
 
 ## A MIDI file (`levare.midi`)
 `levare see their.mid` names its parts and writes down its bars. `read` makes a `Song` of it, with its tempo, its bars and its sections. Each part needs an instrument; a track of drums has one already, a jazz kit.

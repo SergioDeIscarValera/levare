@@ -102,6 +102,15 @@ def test_a_sixth_in_the_tune_does_not_change_the_chord() -> None:
     assert hear.shared(["C", "C", "G"]) == "C C G"
 
 
+def test_the_lowest_note_says_what_chord_it_is() -> None:
+    """Am with a G on top was once read as a Cmaj7 with nobody on its root."""
+    song = Song("t", 72, "A minor")
+    song.track("left", None).line(0, "A2:.5 E3:.5 A3:.5 E3:.5 " * 8, 60)
+    song.track("right", None).line(0, "E5:3 C5 | B4:2 C5:2 | E5:4 | A4:4", 80)
+    heard = page.harmony([t.notes for t in song.tracks.values()], 16, 4, taste.key("A minor"))
+    assert {name[:2] for name in heard} == {"Am"}
+
+
 def test_the_weights_are_those_of_the_signs() -> None:
     assert Path(page.DATA).stat().st_size < 10_000
     signs = page.signs([[]], 1, 4).shape[2]
