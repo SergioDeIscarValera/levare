@@ -1,6 +1,7 @@
-"""The wheel that bends a note. Whoever made an instrument chose how far it goes: two semitones in
-most, five in a saxophone, twelve in a guitar, none in some. A bend is written in semitones, so
-here each one is told how far its wheel has to go for them to be what is heard."""
+"""The wheel that bends a note, and what a patch does between two of them. Whoever made an
+instrument chose how far its wheel goes: two semitones in most, five in a saxophone, twelve in a
+guitar, none in some. A bend is written in semitones, so here each one is told how far it has to go
+for them to be what is heard."""
 
 import hashlib
 import os
@@ -23,6 +24,19 @@ def turned(patch: Path, wide: int) -> tuple[tuple[str, float], ...]:
     return tuple(
         (f"{half}_pitch_bend_{way}_range", wide / MOST) for half in "ab" for way in ("up", "down")
     )
+
+
+def voices(patch: Path) -> str:
+    """How many notes a patch plays at once, and what it does between two of them."""
+    said = {
+        name.decode(): float(value)
+        for name, value in re.findall(
+            rb'<a_(polymode|portamento)\b[^>]*?\bvalue="([^"]+)"', patch.read_bytes()
+        )
+    }
+    many = "one voice" if 1 <= said.get("polymode", 0) <= 4 else "many voices"
+    slow = said.get("portamento", -8.0)
+    return f"{many}, slides {1000 * 2**slow:.0f} ms from note to note" if slow > -8 else many
 
 
 def bent(path: Path, wide: int, folder: Path) -> Path:

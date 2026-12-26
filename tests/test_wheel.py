@@ -70,6 +70,21 @@ def test_a_patch_is_set_only_when_its_wheel_goes_elsewhere(tmp_path) -> None:
         assert all(at == wide / 24 for _, at in found)
 
 
+@pytest.mark.parametrize(
+    ("mode", "slow", "said"),
+    [
+        (0, -8, "many voices"),
+        (2, -8, "one voice"),
+        (4, -3, "one voice, slides 125 ms from note to note"),
+        (0, -3, "many voices, slides 125 ms from note to note"),
+    ],
+)
+def test_says_how_many_notes_a_patch_plays(tmp_path, mode, slow, said) -> None:
+    path = tmp_path / "a.fxp"
+    path.write_text(f'<a_polymode value="{mode}" /><a_portamento value="{slow}" />')
+    assert wheel.voices(path) == said
+
+
 def test_the_wheel_of_a_track_goes_as_far_as_its_bends() -> None:
     song = Song("t", 60)
     lead = song.track("lead", None).note(0, "C4", 4)

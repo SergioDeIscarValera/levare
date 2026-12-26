@@ -220,11 +220,12 @@ def _find(said: argparse.Namespace) -> None:
 def _show(said: argparse.Namespace) -> None:
     from levare import atlas, engine
     from levare.sfz import ALWAYS, inspect, ranges
+    from levare.wheel import voices
 
     if said.name.startswith("surge:"):
         path = engine.find(said.name.removeprefix("surge:"), engine.PATCHES, ".fxp")
         name = f"surge:{path.relative_to(engine.PATCHES)}"
-        print(f"{name}\nkeys: all of them, and it has no switches")
+        print(f"{name}\nkeys: all of them, and it has no switches\nplays: {voices(path)}")
     else:
         path = engine.find(said.name, engine.SOUNDS, ".sfz")
         name = engine.instruments(engine.SOUNDS, ".sfz")[path]

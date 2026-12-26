@@ -18,6 +18,7 @@ Six pieces were made to order with this skill, two each of a piano, a hard techn
 - A fader found from a digit goes 6 LU up at most. A part that hardly sounds asked once for 80, and the others went down to let it. The run says that it does not get to its digit.
 - `clicks` says when each one happens, and no longer takes the strike of a distorted kick for one.
 - `levare see` shows the rests that it hid, names a chord by the only third that sounds, and takes the lowest part for the bass: a hand of roots and fifths under a tune was major whatever the tune said.
+- `levare show` says how many notes a patch plays at once and whether it slides, and `levare audition` no longer calls out of tune a key that is heard in another octave.
 - A parameter that Surge does not have is answered with the ones near it.
 - The skill has digits for the mix of hip hop, a line for boom bap, G-funk and hard techno, and how long each hall lasts.
 
