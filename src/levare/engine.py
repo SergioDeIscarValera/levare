@@ -154,15 +154,17 @@ def _surge(kind: Surge, midi: bytes, length: float, out: Path) -> None:
         raise RenderError(f"Surge failed: {run.stderr.strip()[-600:]}")
 
 
-def _take(kind: Instrument, midi: bytes, length: float, kept: Path, folder: Path) -> None:
-    """Plays a take and keeps it, unless nothing sounds in it."""
+def _take(
+    kind: Instrument, path: Path, midi: bytes, length: float, kept: Path, folder: Path
+) -> None:
+    """Plays a take from the file of an instrument and keeps it, unless nothing sounds in it."""
     import soundfile
 
     fresh = folder / kept.name
     if isinstance(kind, Surge):
         _surge(kind, midi, length, fresh)
     else:
-        _sfizz(kind.path, midi, fresh)
+        _sfizz(path, midi, fresh)
     with soundfile.SoundFile(fresh) as take:
         if take.samplerate != RATE:
             raise RenderError(f"it came out at {take.samplerate} Hz")
@@ -198,7 +200,7 @@ def facts(instrument: Instrument) -> dict[str, Any]:
         key += f" {json.dumps(settings, sort_keys=True)}"
     old = known.get(key)
     strange = old and "way" not in old and any(abs(c or 0) > 100 for c in old.get("cents", ()))
-    if not old or strange or "stops" not in old:
+    if not old or strange or "still" not in old:
         known[key] = learn(plain) if strange or not old else old | holds(plain, old["keys"])
         # Whole or not at all: another piece may be reading it.
         fresh = CATALOGUE.with_suffix(f".{os.getpid()}")
@@ -218,6 +220,35 @@ def unplayable(track: Track, shift: int) -> str:
         return ""
     said = ", ".join(f"{NAMES[n % 12]}{n // 12 - 1} ({n})" for n in missing)
     return f"{track.instrument.name} cannot play {said}, only {ranges({k - shift for k in keys})}"
+
+
+def outlasting(song: Song, track: Track) -> dict[int, tuple[float, float]]:
+    """The notes that are held for longer than their recording: how long, and how long that is."""
+    kind = track.instrument
+    if not isinstance(kind, Sfz) or not kind.tuned or not track.notes:
+        return {}
+    known, out = facts(kind), dict[int, tuple[float, float]]()
+    if not any(known.get("still", ())):
+        return {}
+    for note in track.notes:
+        asked = song.seconds(note.start + note.length) - song.seconds(note.start)
+        key = note.pitch + kind.transpose + known["octave"]
+        near = min(range(len(known["keys"])), key=lambda i: abs(known["keys"][i] - key))
+        lasts = known["lasts"][near]
+        # A player lets go of the last half second.
+        if known["still"][near] and asked > max(lasts - 0.5, out.get(note.pitch, (0.0, 0.0))[0]):
+            out[note.pitch] = asked, lasts
+    return out
+
+
+def played_from(song: Song, track: Track, kind: Instrument) -> Path:
+    """The file that plays a track: its own, or one whose notes have no end when it needs them."""
+    from levare.held import endless
+
+    path = kind.path
+    if outlasting(song, track):
+        return endless(path, CACHE.parent / "held") or path
+    return path
 
 
 class Takes(Mapping[str, "Audio"]):
@@ -276,16 +307,17 @@ def render(song: Song, say: Say = print, raw: bool = False) -> Takes:
                 first.append(mido.Message("note_off", note=kind.switch, time=20))
         midi = song.midi(track, first, events)
         last = max(at for at, _ in events)
-        changed = kind.path.stat().st_mtime_ns
+        path = kind.path if raw else played_from(song, track, kind)
+        changed = path.stat().st_mtime_ns
         said = json.dumps([VERSION, type(kind).__name__, asdict(kind), changed], sort_keys=True)
-        digest = hashlib.sha256(said.encode() + str(kind.path).encode() + midi).hexdigest()[:32]
-        jobs[name] = (kind, midi, last + 6.0, CACHE / f"{digest}.wav")
-    fresh = {name: job for name, job in jobs.items() if not job[3].exists()}
+        digest = hashlib.sha256(said.encode() + str(path).encode() + midi).hexdigest()[:32]
+        jobs[name] = (kind, path, midi, last + 6.0, CACHE / f"{digest}.wav")
+    fresh = {name: job for name, job in jobs.items() if not job[4].exists()}
     say(f"[render] {len(jobs) - len(fresh)} takes kept, {len(fresh)} to play")
     if fresh:
         with ThreadPoolExecutor(WORKERS) as pool, tempfile.TemporaryDirectory(dir=CACHE) as folder:
             # The longest scores first, so that none is left playing alone at the end.
-            order = sorted(fresh, key=lambda name: -len(fresh[name][1]))
+            order = sorted(fresh, key=lambda name: -len(fresh[name][2]))
             # Two tracks may be the same take, and each is played in a folder of its own.
             tasks = {}
             for index, name in enumerate(order):
@@ -299,10 +331,12 @@ def render(song: Song, say: Say = print, raw: bool = False) -> Takes:
                     pool.shutdown(cancel_futures=True)
                     raise RenderError(f"track {tasks[task]}: {error}") from None
                 say(f"[render] {tasks[task]}")
-    paths = {name: job[3] for name, job in jobs.items()}
+    paths = {name: job[4] for name, job in jobs.items()}
     for path in paths.values():
         os.utime(path)
     size = max(soundfile.info(path).frames for path in paths.values()) - round(LEAD_IN * RATE)
+    # A sampler ends with its last note, and the hall where it played rings on.
+    size = max(size, round(max(length for _, _, _, length, _ in jobs.values()) * RATE))
     size = min(size, round((song.seconds(song.end) + 8) * RATE)) if song.end else size
     _prune(set(paths.values()))
     return Takes(paths, size)

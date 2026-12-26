@@ -214,14 +214,17 @@ class Song:
         """The first beat of a bar, counted from 1."""
         return (number - 1) * self.beats_per_bar
 
-    def form(self, *sections: tuple[str, int]) -> dict[str, float]:
+    def form(self, *sections: tuple[str, int]) -> dict[str, int]:
         """Lays the sections out by their bars and returns the first beat of each."""
-        at = 0.0
+        at, first = 0, dict[str, int]()
         for name, bars in sections:
-            self.sections.append((name, at))
+            if name in first:
+                raise ValueError(f"two sections are called {name!r}: give each a name of its own")
+            first[name] = at
             at += bars * self.beats_per_bar
+        self.sections.extend(first.items())
         self.end = at
-        return dict(self.sections)
+        return first
 
     def pace(self, beat: float) -> float:
         """The tempo at a beat."""

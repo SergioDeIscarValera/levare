@@ -13,7 +13,7 @@ import soundfile
 
 from levare import atlas, balance, ear, feel, files
 from levare.dsp import BLOCK, Audio
-from levare.engine import RATE, Sfz, facts, render, unplayable
+from levare.engine import RATE, Sfz, facts, outlasting, played_from, render, unplayable
 from levare.errors import LevareError
 from levare.film import Film, dressed, nearest
 from levare.hear import followed
@@ -112,23 +112,14 @@ def _watched(film: Film | None, song: Song) -> list[ear.Finding]:
 
 
 def _too_long(song: Song) -> list[ear.Finding]:
-    """The notes that go on for longer than their recording does."""
+    """The notes that go on for longer than their recording does, where it could not be looped."""
     out = []
     for name, track in song.tracks.items():
-        if not isinstance(track.instrument, Sfz) or not track.notes or not track.instrument.tuned:
-            continue
-        known = facts(track.instrument)
-        keys, long = np.array(known["keys"]), dict[int, float]()
-        for note in track.notes:
-            near = int(np.abs(keys - note.pitch - track.instrument.transpose).argmin())
-            seconds = song.seconds(note.start + note.length) - song.seconds(note.start)
-            if known["stops"][near] and seconds > known["lasts"][near] + 0.5:
-                long[note.pitch] = max(seconds, long.get(note.pitch, 0))
-        if long:
-            pitch, most = max(long.items(), key=lambda said: said[1])
-            ends = known["lasts"][int(np.abs(keys - pitch - track.instrument.transpose).argmin())]
-            said = f"{name} holds {NAMES[pitch % 12]}{pitch // 12 - 1} for {most:.0f} s, and there"
-            said += f" its recording stops at {ends:.0f}. Play it again before that"
+        kind, long = track.instrument, outlasting(song, track)
+        if long and isinstance(kind, Sfz) and played_from(song, track, kind) == kind.path:
+            pitch, (asked, lasts) = max(long.items(), key=lambda said: said[1])
+            said = f"{name} holds {NAMES[pitch % 12]}{pitch // 12 - 1} for {asked:.0f} s, and there"
+            said += f" its recording stops at {lasts:.0f}. Play it again before that"
             out.append(ear.Finding("warn", "long", said))
     return out
 
@@ -182,7 +173,12 @@ def fitted(song: Song, desk: Desk) -> Desk:
             f"{', '.join(left)} without a channel in the desk: give one to each. A human drummer"
             f' brings the pieces that you do not name, and "-" keeps one silent.{also}'
         )
-    return replace(desk, channels={n: c for n, c in desk.channels.items() if n in song.tracks})
+    if wrong := desk.wrong(song):
+        raise LevareError(wrong)
+    _ = desk.master.aim  # a genre or a file that is not there
+    plays = {name: channel for name, channel in desk.channels.items() if name in song.tracks}
+    ducks = {n: duck for n, duck in desk.ducks.items() if n in plays and duck.by in plays}
+    return replace(desk, channels=plays, ducks=ducks)
 
 
 def produce(

@@ -13,4 +13,4 @@ levare setup
 - `levare setup salamander` brings one library, the piano, to try it: under 1 GB.
 - Without the `[synths]` extra there is no Surge XT, and `Surge(...)` tracks are refused. The sampled instruments do not need it.
 - `LEVARE_HOME` moves the players and the sounds, by default in `~/.local/share/levare`. `LEVARE_WORKERS` is how many parts play at once, 5 by default.
-- Takes are kept in `~/.cache/levare`, up to 3 GB. It can be deleted at any time.
+- Takes, and the loops of long notes, are kept in `~/.cache/levare`, up to 3 GB. It can be deleted at any time.
