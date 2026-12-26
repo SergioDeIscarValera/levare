@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.19.0 (2026-12-26)
+
 - **`levare feel` says what gives away that a machine wrote it.** Twelve things are counted in the score and in 8,589 songs that people made. What agents write turned out to be square: nothing comes in before its bar, no note is said twice, each bar has the rhythm of the last, and the whole band changes on the same line. Each sign says how much there is, what people do, where it is worst and what to do.
 - **`rhythm("abac abad", "pop")` gives a tune its rhythm**, learnt from how people place their notes, in pop, folk and jazz. A letter for each bar, a breath after each phrase. It leaves the beat, leans over the bar line and shares out its notes as they do, and `mould` finds the pitches.
 - **`push` and `stop` lay a hand on the whole band**: all of it comes in half a beat before a bar and holds over it, or is quiet for a beat but for one.
