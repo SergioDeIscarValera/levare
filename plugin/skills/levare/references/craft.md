@@ -65,7 +65,8 @@
 | --- | --- | --- |
 | Classical, film | -18 to -16 | jazz |
 | Trailer | -14 to -12 | rock |
-| Jazz, folk, acoustic | -16 to -14 | jazz, folk |
+| Jazz of a few players, folk, acoustic | -16 to -14 | jazz, folk |
+| Big band, swing with brass, funk of horns | -15 to -11 | bigband |
 | Pop, rock, latin | -13 to -10 | pop, rock |
 | House, techno, trap | -10 to -8 | electronic, hiphop |
 

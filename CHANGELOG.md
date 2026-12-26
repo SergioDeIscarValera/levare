@@ -4,6 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+Eight pieces were made for a game with this skill, and whoever made them wrote down nine places where they stumbled. All nine were so.
+
+**One thing sounds another way**: a piece that asks for `heard`, in the parts that play loud in one section and soft in another.
+
+- **`produce(..., loop="chorus")` makes music that goes round for ever**, for a game or a page. The band goes on into the next turn under what still rings, and the two are sewn where they sound the same, far from the bar line. The run says from which second to go back to which and measures the seam. One turn alone comes out too, in WAV and OGG, and the stems go round at the same place.
+- **`levare hear` finds the first bar more often**, 84 % of the recordings that it never heard and not 78 %. It could be half a beat off through an introduction full of syncopation, with no doubt told, and never offered a bar that began with the file.
+- It writes A flat major, with its chords, where it said G sharp major with E#m and B#, and names the notes of the bass by the key.
+- **`heard` keeps to the digit where the part is played out.** The toms of a loud fill came out two digits over what was asked, for the few soft strokes that they had elsewhere.
+- **`clicks` names the part**, and an attack is no fault: a clap or a shaker whose first sample jumps was one when it fell in the middle of the band. So was a piece that began with a blow at its first sample.
+- **`Sfz(..., release=0.3)`** puts a hand on what rings too long. The vibraphone rang for seconds after a short note.
+- **`genre="bigband"`**, measured on 35 records. The one that was there for jazz is a trio, 12 dB darker in the bass and 8 in the highs.
+- Eleven more kinds of chord: `9sus4 13sus4 69 m69 maj13 m13 7b5 7#5 7#11 maj7#11 7b13`.
+- The files of a piece have its title without accents: `gran-plato.wav`.
+
 ## 0.24.0 (2026-12-26)
 
 Seven songs were given as references for beats, and four pieces made after the first two. This is where whoever made them stumbled.
