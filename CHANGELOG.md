@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **A note can be held for longer than its recording.** A horn of 4.5 seconds holds for a minute: where a part asks for it, each sample is given a loop between two places where its wave is the same, and nothing is heard at the join. What fits in its recording plays as before, to the byte. `evals/held_notes.py` measures it on twelve instruments.
+- **A desk that does not fit is told before anybody plays**, in a sentence: a send to a return that is not there, which was silent until now, a bus, a duck, a section, a genre or a file in `like`. `levare feel` says it too.
+- `song.form` gives whole beats, so that `range(at["verse"], at["chorus"])` works, and does not take two sections with one name.
+- The hall is heard to its end after a last note of samplers alone. In a piece like that the master differs from before by a thousandth, 62 dB under the music.
+- A duck from a part that nobody plays does nothing, and does not stop the mix.
+
 ## 0.14.0 (2026-12-26)
 
 - **`Master(like="theirs.mp3")`** takes a piece to the tone, the width and the loudness of a file, in place of a genre: 6 dB at most, the middle and the sides each on its own, and the bass never wider.
