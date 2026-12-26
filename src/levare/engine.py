@@ -20,7 +20,7 @@ import mido
 
 from levare.errors import LevareError
 from levare.score import NAMES, Song, Track
-from levare.sfz import inspect, plays, ranges
+from levare.sfz import damped, inspect, plays, ranges
 from levare.sounds import HOME, ROOT, Say
 from levare.still import stopped
 from levare.wheel import bent, turned
@@ -63,6 +63,7 @@ class Sfz:
     controls: tuple[tuple[int, int], ...] = ()  # where each CC starts
     transpose: int = 0
     tuned: bool = True  # False for a kit, whose keys are pieces and not notes
+    release: float = 0  # seconds that a note rings once it is let go, or as its file says
 
     @property
     def path(self) -> Path:
@@ -234,6 +235,8 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
 
     # Without its transposition, which an audition would take for a wrong octave and undo.
     plain, tuned = replace(instrument, transpose=0), getattr(instrument, "tuned", True)
+    if isinstance(plain, Sfz):
+        plain = replace(plain, release=0)
     known = json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {}
     key = str(plain.path.relative_to(ROOT))
     # A keyswitch or a parameter makes another sound of the same file.
@@ -386,10 +389,14 @@ def render(song: Song, say: Say = print, raw: bool = False) -> Takes:
             kind = replace(kind, set=(*kind.set, *turned(path, track.wide)))
         elif track.bends:
             path = bent(path, track.wide, CACHE.parent / "held")
+        if isinstance(kind, Sfz) and kind.release and not raw:
+            path = damped(path, kind.release, CACHE.parent / "held")
         changed = path.stat().st_mtime_ns
         whose = type(kind).__name__
         asked = asdict(kind)
-        if isinstance(kind, Surge):
+        if isinstance(kind, Sfz):
+            asked.pop("release")  # it is in the file
+        else:
             asked.pop("glide")
             if kind.settings:  # until the fourth version nobody heard them
                 asked |= {"set": kind.settings, "heard": 4}
@@ -423,6 +430,6 @@ def render(song: Song, say: Say = print, raw: bool = False) -> Takes:
     size = max(soundfile.info(path).frames for path in paths.values()) - round(LEAD_IN * RATE)
     # A sampler ends with its last note, and the hall where it played rings on.
     size = max(size, round(max(length for _, _, _, length, _ in jobs.values()) * RATE))
-    size = min(size, round((song.seconds(song.end) + 8) * RATE)) if song.end else size
+    size = min(size, round((song.seconds(song.stops) + 8) * RATE)) if song.end else size
     _prune(set(paths.values()))
     return Takes(paths, size)

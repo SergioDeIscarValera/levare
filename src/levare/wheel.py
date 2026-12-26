@@ -3,13 +3,11 @@ instrument chose how far its wheel goes: two semitones in most, five in a saxoph
 guitar, none in some. A bend is written in semitones, so here each one is told how far it has to go
 for them to be what is heard."""
 
-import hashlib
-import os
 import re
 from pathlib import Path
 
 from levare.score import MOST, USUAL
-from levare.sfz import HEADER, placed
+from levare.sfz import everywhere, kept, placed
 
 _PATCH = re.compile(rb'<([ab])_pbrange_(up|dn)\b[^>]*?\bvalue="([^"]+)"([^>]*)')
 _SFZ = re.compile(r"\bbend_(up|down)=(-?[\d.]+)")
@@ -51,17 +49,5 @@ def bent(path: Path, wide: int, folder: Path) -> Path:
         """Some guitars go up whichever way it is turned, and each string by its own."""
         return f"bend_{said[1]}={reach[said[1]]}" if float(said[2]) else said[0]
 
-    ours = f"<global>\nbend_up={reach['up']} bend_down={reach['down']}\n"
-    text = _SFZ.sub(far, text).replace("<global>", ours)
-    first = next(
-        (m for m in HEADER.finditer(text) if m[1] in ("global", "master", "group", "region")), None
-    )
-    if first and first[1] != "global":
-        text = text[: first.start()] + ours + text[first.start() :]
-    made = folder.resolve() / f"{hashlib.sha256(text.encode()).hexdigest()[:24]}.sfz"
-    if not made.is_file():
-        folder.mkdir(parents=True, exist_ok=True)
-        fresh = made.with_suffix(f".{os.getpid()}")
-        fresh.write_text(text)
-        fresh.replace(made)
-    return made
+    ours = f"bend_up={reach['up']} bend_down={reach['down']}"
+    return kept(everywhere(_SFZ.sub(far, text), ours), folder)
