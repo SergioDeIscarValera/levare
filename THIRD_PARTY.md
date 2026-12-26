@@ -34,6 +34,8 @@ How finely `src/levare/hum.py` listens was set on half of [vocadito](https://zen
 
 `src/levare/data/cuts.npz`, fifteen numbers, was learnt from the shots of the [BBC Planet Earth dataset](https://zenodo.org/records/14865504), marked by Lorenzo Baraldi and others, CC BY 4.0. Nothing of the films is here. `src/levare/data/reading.npz` was learnt from the tunes and the chords of the table above and from FiloBass, and holds no notes. The style "walk" was learnt from [FiloBass](https://zenodo.org/records/10069709), 48 lines of double bass written down and checked by Xavier Riley and Simon Dixon, CC BY 4.0. `src/levare/data/trio.npz` holds when the left hand of a pianist came down, for how long and how hard, in 360 passages of eight bars out of the [Jazz Trio Database](https://github.com/HuwCheston/Jazz-Trio-Database), by Huw Cheston and others, MIT, and the names of the pianist and the tune, but no notes.
 
+`src/levare/data/guitarists.npz` holds the strokes of 180 accompaniments, twelve or sixteen bars each, out of [GuitarSet](https://zenodo.org/records/3371780), by Qingyang Xi, Rachel Bittner, Johan Pauwels, Xuzhou Ye and Juan Pablo Bello, CC BY 4.0: the string, the fret, the time and the strength of each note, brought to a grid of 96 parts of a beat, and none of the sound.
+
 The numbers of `src/levare/breath.py`, how players lean on a line, come from the same solos and from the melodies of POP909.
 
 ## Sounds

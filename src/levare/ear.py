@@ -12,6 +12,7 @@ from levare.aim import BODY, CENTRES, Aim, of_genre, slope, spread
 from levare.dsp import Audio, filtered, middle, spectra
 from levare.engine import RATE
 from levare.files import levels, load
+from levare.guitarist import unheld
 from levare.loudness import energies, gated, loudness
 from levare.score import NAMES, Song
 
@@ -235,6 +236,7 @@ def score_findings(song: Song) -> list[Finding]:
         )
     )
     out += [Finding("warn", "flam", said) for said in _flams(song)]
+    out += [Finding("warn", "hands", said) for said in unheld(song)]
     for name, track in song.tracks.items():
         speeds = {n.velocity for n in track.notes}
         if len(track.notes) > 16 and len(speeds) < 4:

@@ -243,12 +243,14 @@ def outlasting(song: Song, track: Track) -> dict[int, tuple[float, float]]:
 
 def played_from(song: Song, track: Track, kind: Instrument) -> Path:
     """The file that plays a track: its own, or one whose notes have no end when it needs them."""
+    return (unending(kind) if outlasting(song, track) else None) or kind.path
+
+
+def unending(kind: Instrument) -> Path | None:
+    """The file of an instrument whose recordings go round, if they can."""
     from levare.held import endless
 
-    path = kind.path
-    if outlasting(song, track):
-        return endless(path, CACHE.parent / "held") or path
-    return path
+    return endless(kind.path, CACHE.parent / "held")
 
 
 class Takes(Mapping[str, "Audio"]):

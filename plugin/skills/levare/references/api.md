@@ -40,6 +40,13 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 - `low="C3"` leaves the right hand alone, for when there is a bass; `high="A4"` keeps it under the tune. `velocity=74` is its middle. For a Rhodes, an organ or a guitar too, with its own `low` and `high`
 - It returns who it was, with its digits: ask for the next section with others, or the same song comes again
 
+## A guitarist (`levare.guitarist`)
+- `pick(track, beat, "Am7 | D9 | Gmaj7 | C G/B", "folk", bpm=90)`: somebody plays your chords on a guitar, in the style of `bossa funk jazz rock folk`. The right hand, its strokes, its time and its strength, is one of 180 accompaniments of six guitarists. The left hand is worked out: every grip can be held with four fingers, and is the one that people choose
+- Wishes, a digit from 0 to 9: `busy=3, full=8, off=5, held=7, high=2`. `full` 0 plucks the strings one by one and 9 strums them all, `high` is where on the neck. `take=1` is the next that fits; `low="D3"` leaves the low end to a bass
+- It returns who it was, their digits and the grips, `[("Am7", "5x555x"), ...]`
+- `shapes("C | G | Am | F")` gives the grips alone and their pitches, for `strum`: `for (at_, _), (tab, keys) in zip(changes(CHORDS), shapes(CHORDS)): guitar.strum(beat + at_, keys, 4, 80)`. `shapes(CHORDS, 4)` uses the four high strings, `fret=7` goes up the neck
+- `levare feel` names a chord on a guitar that no left hand can hold
+
 ## Breath (`levare.breath`)
 - `breathe(song, "lead", "oboe", style="song" or "jazz", much=1, shakes=False)`: plays those tracks as people do, once, after their last note is written and before `produce`. It finds the phrases and moves the strength of each note, how long it is held and, in jazz, how late it falls. Your accents are never made softer. `much` 0 is as written, 1 a player, 2 a ham. `shakes=True` adds vibrato to long notes: for synths and samples that hold still, one note at a time
 - `swinging(bpm)`: the `swing=` of a jazz soloist at that tempo
