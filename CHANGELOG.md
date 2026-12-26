@@ -4,6 +4,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+Two of the six pieces made to order were beats for a rapper, and were refused: smooth, where heavy was meant. This is what the next two needed, and what the one that was chosen did.
+
+- **The skill asks for the idea before the score.** Of three pairs of pieces, a listener chose blind the one whose maker had first written down the one thing to be remembered in two, a piano and a beat. In the third, a hard techno, the other won by far, because it had a whole form round its idea, and the step says so.
+- **`chop()` presses a record and cuts it up**: some bars of another song, played and mixed by a band of its own, come back as an instrument that plays them from any beat. With `pitch=4` they are played higher and faster and turned slower, as on the first samplers, so all of it is heavier and in the key that was written.
+- **`loop()`** has what is written go round to the last stroke the same, **`drums.layer()`** puts the drum of one kit under that of another, and **`fx.scratch()`** is a hand on the turntable.
+- **A part between two drum strokes is no longer taken for a lead.** `heard` measured each instant by itself, so in a beat a sound 24 dB under the band was in front, and a snare asked for at 8 came out buried. It counts what stays in the ear now. A piece that asks for digits is mixed another way: by less than 2 dB in a dense techno, and by up to 13 in a beat, where the loop comes up. On the three examples its faders are now 1.4 dB from the ones that were set by hand, and were 1.9. Its table reads up to one digit lower. A piece with its faders set by hand is the same to the bit.
+- A `|` in a line that is not where a bar ends is told, with its bar.
+- The skill has a chapter on beats made of loops, a row for the hard rap of the west coast, and what the kick and the snare of each kit are made of, measured.
+
 ## 0.22.0 (2026-12-26)
 
 - **`fx.sampler()` is the sound of the first samplers**, the ones that hip hop of 1990 was made on: 12 bits, 26 kHz, a record taken in too fast and played back slow, and the images that no filter took out. It is for a kit or a loop that has to be dirty and not only darker.
