@@ -7,7 +7,7 @@ Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers. Velocity 1 to 127,
 - `at = song.form(("verse", 8), ("chorus", 8))` gives the first beat of each section. Names must differ.
 - `t = song.track("name", Sfz("...") or Surge("..."), late=ms, swing=ratio, grid=beats)`
 - `t.note(beat, "E4" or ["E3", "G3"], beats, velocity, shift=ms)`
-- `t.line(beat, "E4:1.5! G4:.5 -:1 | C4+E4:1? B3:2~", velocity)`: `!` accent, `?` ghost, `~` joined to the next, `-` rest, `+` together, `|` is only for the eye
+- `t.line(beat, "E4:1.5! G4:.5 -:1 | C4+E4:1? B3:2~", velocity)`: `!` accent, `?` ghost, `~` joined to the next, `-` rest, `+` together, `|` is only for the eye, `C4:1/3` a third of a beat
 - `t.strum(beat, notes, beats, velocity, ms=16, up=False)`
 - `t.bend((beat, semitones), ...)` within 2; `t.control(cc, (beat, value), ...)`; both are curves
 - `t.copy(start, end, to)` brings a passage back
@@ -48,6 +48,11 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 - It returns who it was, their digits and the grips, `[("Am7", "5x555x"), ...]`
 - `shapes("C | G | Am | F")` gives the grips alone and their pitches, for `strum`: `for (at_, _), (tab, keys) in zip(changes(CHORDS), shapes(CHORDS)): guitar.strum(beat + at_, keys, 4, 80)`. `shapes(CHORDS, 4)` uses the four high strings, `fret=7` goes up the neck
 - `levare feel` names a chord on a guitar that no left hand can hold
+
+## The band (`levare.band`)
+A hand on all the parts, once they are written and before `breathe`:
+- `push(song, at["chorus"], at["chorus"] + 16, by=0.5, but=["lead"])`: the band comes in half a beat before each of those beats and holds over it. What begins on the beat begins before, what it meets gives way; of a kit, the kick and the crashes. `but` are the ones that wait. `by=0.25` in funk. Two or three in a chorus, where the tune does it too, and not on every bar
+- `stop(song, at["chorus"] - 1, 1, but=["fiddle"])`: nobody plays for a beat, but one. The loudest thing before a chorus
 
 ## Breath (`levare.breath`)
 - `breathe(song, "lead", "oboe", style="song" or "jazz", much=1, shakes=False)`: plays those tracks as people do, once, after their last note is written and before `produce`. It finds the phrases and moves the strength of each note, how long it is held and, in jazz, how late it falls. Your accents are never made softer. `much` 0 is as written, 1 a player, 2 a ham. `shakes=True` adds vibrato to long notes: for synths and samples that hold still, one note at a time
