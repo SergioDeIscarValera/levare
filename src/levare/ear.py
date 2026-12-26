@@ -128,7 +128,9 @@ def measure(
     say(side < -12, "bass", f"sides {side:.0f} dB under the centre below 110 Hz", "warn")
     say(abs(audio[:, -480:]).max() < 0.003, "ending", "the tail dies out before the file ends")
     clicks = _clicks(audio)
-    say(clicks == 0, "clicks", f"{clicks} jumps in the wave")
+    places = ", ".join(f"{int(at // 60)}:{at % 60:06.3f}" for at in clicks[:5])
+    also = f", at {places}{' and later' if len(clicks) > 5 else ''}" if clicks else ""
+    say(not clicks, "clicks", f"{len(clicks)} jumps in the wave{also}")
     return out
 
 
@@ -150,9 +152,10 @@ def _runs(
     return out
 
 
-def _clicks(audio: Audio) -> int:
-    """Lone jumps far above what the wave around them does: a cut sample, a dropped buffer."""
-    found = 0
+def _clicks(audio: Audio) -> list[float]:
+    """The seconds with lone jumps far above what the wave around them does: a cut sample, a dropped
+    buffer. One jump moves some samples, and is told once."""
+    found: list[float] = []
     for here in sounding(audio):
         begin = max(0, here.start - 480)
         jump = np.abs(np.diff(audio[:, begin : here.stop + 482].mean(0), n=2))
@@ -162,7 +165,9 @@ def _clicks(audio: Audio) -> int:
             continue
         so_far = np.concatenate([[0.0], np.cumsum(jump.astype(np.float64) ** 2)])
         around = so_far[np.minimum(high + 481, len(jump))] - so_far[np.maximum(high - 480, 0)]
-        found += int(np.sum(jump[high] > 15 * (np.sqrt(around / 961) + 1e-4)))
+        for at in begin + high[jump[high] > 15 * (np.sqrt(around / 961) + 1e-4)]:
+            if not found or at / RATE > found[-1] + 0.005:
+                found.append(int(at) / RATE)
     return found
 
 
