@@ -8,6 +8,8 @@ import json
 import os
 import sys
 from collections import deque
+from collections.abc import Iterable
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
@@ -61,14 +63,23 @@ def load(plugin: str) -> Any:
     return pedalboard.VST3Plugin(plugin)
 
 
+def near(name: str, known: Iterable[str]) -> str:
+    """The names that say the most of what was asked for, of those of the first half."""
+    asked = set(name.split("_"))
+    some = [other for other in known if other[:2] != "b_" and other]
+    some.sort(key=lambda other: (
+        -len(asked & set(other.split("_"))), -SequenceMatcher(None, name, other).ratio()
+    ))  # fmt: skip
+    return f"Near it: {', '.join(some[:8])}"
+
+
 def turn(plugin: Any, wanted: list[tuple[str, float]]) -> None:
     from pedalboard._pedalboard import to_python_parameter_name
 
     known = {to_python_parameter_name(p): p for p in plugin._parameters}
     for name, value in wanted:
         if name not in known:
-            near = [p for p in known if p and name.split("_")[-1] in p][:12]
-            raise SystemExit(f"Surge has no parameter {name}; near it: {near}")
+            raise SystemExit(f"Surge has no parameter {name}. {near(name, known)}")
         known[name].raw_value = value
 
 
