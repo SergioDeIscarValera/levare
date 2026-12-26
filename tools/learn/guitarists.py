@@ -34,7 +34,7 @@ from levare.guitarist import (
     moves,
     traits,
 )
-from levare.score import CHORDS, NAMES
+from levare.score import CHORDS, COUNTED, NAMES
 
 type Table = Any
 
@@ -142,7 +142,7 @@ def chosen(one: Played) -> Iterator[tuple[str, Table, Table, Table | None]]:
         ways = [
             ((len(steps), name != quality(kind)), name)
             for name, steps in CHORDS.items()
-            if sounds <= {(step(tonic) + s) % 12 for s in steps}
+            if name not in COUNTED and sounds <= {(step(tonic) + s) % 12 for s in steps}
         ]
         if len(sounds) < 2 or not ways:
             before = None

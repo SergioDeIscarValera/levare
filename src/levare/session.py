@@ -34,6 +34,7 @@ from levare.hear import followed
 from levare.midi import whole
 from levare.mix import Desk, mixdown
 from levare.picture import picture
+from levare.rounds import ALIKE, Round, Seam, rounded, seam
 from levare.score import NAMES, Song
 from levare.sounds import HOME, MANIFEST
 from levare.tape import Tape, between, flowing
@@ -152,6 +153,15 @@ def _playing(song: Song) -> tuple[Song, list[ear.Finding]]:
     return replace(song, tracks=kept), [ear.Finding("warn", "notes", said)] if empty else []
 
 
+def _sewn(joined: Seam) -> ear.Finding:
+    """Whether the second turn sounds as the first one where one gives way to the other."""
+    said = f"the turns differ by {joined.louder:+.1f} LU where they meet"
+    said += f", and by {joined.apart:.0f} dB under the music in the wave"
+    if abs(joined.louder) <= ALIKE:
+        return ear.Finding("ok", "seam", said)
+    return ear.Finding("warn", "seam", said + ". Something of the introduction goes on in the loop")
+
+
 def _say(found: list[ear.Finding]) -> None:
     for finding in found:
         print(f"[{finding.level:4}] {finding.check}: {finding.said}")
@@ -164,8 +174,11 @@ def read(
     lead: str | Sequence[str] = (),
     stems: bool = True,
     film: Film | None = None,
+    loop: str | Sequence[str] = (),
 ) -> bool:
     """What `produce` can say without playing anything: `levare feel` puts it in its place."""
+    if loop:
+        song, desk = rounded(song, desk, loop)
     song, empty = _playing(song)
     desk = fitted(song, desk)
     found = [*empty, *ear.score_findings(song), *_watched(film, song)]
@@ -209,14 +222,19 @@ def produce(
     lead: str | Sequence[str] = (),
     stems: bool = True,
     film: Film | None = None,
+    loop: str | Sequence[str] = (),
 ) -> bool:
     """Writes the piece in the folder and says what it measures, on the screen and in `report.txt`.
-    True when nothing failed. With a film, that film with the music on it too."""
+    True when nothing failed. With a film, that film with the music on it too. With a `loop`, a
+    section or some that follow each other, the piece has no end: they go round for ever, and one
+    turn of them is in a file of its own."""
+    if loop and film:
+        raise LevareError("a film ends, and a loop does not: one of the two")
     folder, told = Path(folder), _Told(sys.stdout)
     folder.mkdir(parents=True, exist_ok=True)
     try:
         with redirect_stdout(told):
-            return _produced(song, desk, folder, lead, stems, film)
+            return _produced(song, desk, folder, lead, stems, film, loop)
     finally:
         (folder / "report.txt").write_text(told.kept.getvalue())
 
@@ -237,8 +255,11 @@ class _Told(io.TextIOBase):
 
 
 def _produced(
-    song: Song, desk: Desk, folder: Path, lead: str | Sequence[str], stems: bool, film: Film | None
-) -> bool:
+    song: Song, desk: Desk, folder: Path, lead: str | Sequence[str], stems: bool, film: Film | None,
+    loop: str | Sequence[str],
+) -> bool:  # fmt: skip
+    if loop:
+        song, desk = rounded(song, desk, loop)
     song, empty = _playing(song)
     desk = fitted(song, desk)
     begun = time.monotonic()
@@ -268,7 +289,10 @@ def _produced(
     mixed = mixdown(song, desk, takes, taker)
     how, master = desk.master, mixed.master
     print(f"[mix] played in {played - begun:.0f} s, mixed in {time.monotonic() - played:.0f} s")
-    name = "".join(c if c.isalnum() else "-" for c in song.title.lower()).strip("-")
+    joined = seam(song, master) if isinstance(song, Round) else None
+    if joined:
+        master = joined.sew(master)
+    name = files.named(song.title)
     path = folder / f"{name}.wav"
     files.save(path, master, "PCM_24")
     stirs = {part: mixed.taken[part]["stirs"] for part in desk.channels}
@@ -279,10 +303,15 @@ def _produced(
         "measure": lambda: ear.measure(
             path, how.aim, how.loud, how.ceiling, master, _lowest(song),
             lambda low, high: balance.living(stirs, low, high),
+            {part: takes.tape(part) for part in takes},
         ),
         "rows": lambda: feel.strips(song, lead, master),
         "picture": lambda: picture(path, folder / f"{name}.png", song, master, how.aim),
     }  # fmt: skip
+    if joined:
+        turn = joined.turn(master)
+        jobs["turn"] = lambda: files.save(folder / f"{name}-loop.wav", turn, "PCM_24")
+        jobs["packed"] = lambda: files.save(folder / f"{name}-loop.ogg", turn, "VORBIS")
     if tune:
         jobs["clear"] = lambda: followed(song, tune, master)
     if film:
@@ -292,7 +321,8 @@ def _produced(
         (folder / "midi").mkdir(exist_ok=True)
         for part, some in mixed.taken.items():
             file, wave = folder / "stems" / f"{part}.flac", some["stem"]
-            jobs[f"stem {part}"] = partial(files.save, file, between(wave, 0, master.shape[1]))
+            wave = joined.sew(wave) if joined else between(wave, 0, master.shape[1])
+            jobs[f"stem {part}"] = partial(files.save, file, wave)
         # A part that is no longer in the piece would be taken for one that is.
         for old in [*(folder / "stems").glob("*.flac"), *(folder / "midi").glob("*.mid")]:
             if old.stem.removeprefix("return-") not in {*desk.channels, *desk.returns}:
@@ -305,7 +335,14 @@ def _produced(
     found += [*_unanswered(song), *done["measure"]]
     wrong = balance.complaints(song, stirs, mixed.balance)
     found += [ear.Finding("warn", "balance", said) for said in wrong]
+    if joined:
+        found = [f for f in found if f.check != "ending"] + [_sewn(joined)]
     _say(found)
+    if joined:
+        a, b = joined.start / RATE, joined.stop / RATE
+        print(f"[loop] play {name} from its start, and at {b:.4f} s go back to {a:.4f}, for ever:"
+              f" samples {joined.stop} and {joined.start}")  # fmt: skip
+        print(f"[loop] {name}-loop.wav and .ogg are one turn, {b - a:.4f} s, that goes round whole")
     if film:
         print(f"[film] {done['film']}")
     print(feel.told(song, done["rows"] | ({"clear": done["clear"]} if tune else {})))

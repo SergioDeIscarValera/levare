@@ -52,6 +52,7 @@ https://github.com/user-attachments/assets/70e4a8f9-fd05-4ad9-86a4-8e1299870b3c
 - **Human drummers who play your pattern.** Write the kick and the snare: `drums.play(at["verse"], 8, kick="X..x..x...x.....", fill=True)` finds, among 500 performances of the Groove MIDI Dataset, the bars where somebody played nearly that, and lays yours with their strength, their time, their ghost notes and their fill, on any kit.
 - **A desk, not a pile of files.** Levels in loudness units, sends, buses, ducking, a dynamic for each section, a guitar amplifier, tape, echoes in time, real rooms and a spring tank worked out from its physics. The master reaches its loudness under a true-peak ceiling.
 - **An ear.** `levare check` measures loudness, true peak, dynamics, tone against its genre, phase, mono, clicks and the ending of any audio file, and draws a picture an agent can read.
+- **Loops with no seam.** `produce(..., loop=("verse", "chorus"))` makes music for a game or a page that goes round for ever: what rings at the end of a turn rings on in the next one, and the jump is where both sound the same.
 - **Quick to change.** The two-minute reference piece, 19 parts, takes 11 s from nothing on 16 threads. Takes are kept, so after a change only that part plays again. All of it fits in 300 MB of memory.
 
 <div align="center">

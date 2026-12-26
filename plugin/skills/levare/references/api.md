@@ -15,12 +15,12 @@ Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers. Velocity 1 to 127,
 - `t.notes` holds what is written, to be read or changed: `note.start`, `length` in beats, `pitch`, `velocity`, `shift` in ms
 - `swing=2` moves what is written on the half beat, `.5`, and what is on thirds stays. `grid=0.5` moves the sixteenths, `.25` and `.75`, and leaves the eighths. Give the same to every part that plays with the drums, `Drums(song, "jazz", swing=2)` too. Without it they fall apart, and `levare feel` says so
 - Time that gives, once the form is there: `song.ritard(start, end, to=0.6)` ends a piece, `song.hold(beat, beats=1, times=2)` is a fermata, `song.sway(start, end, every=16, much=0.06)` is rubato, a phrase at a time. No drum loop under them
-- `chord("F#m7b5", octave)`, `voiced("Am9", near, low, high)`: near is the last voicing. With `wide=True` it parts the notes that rub: for chords of five notes or more, that closed are half a scale side by side
+- `chord("F#m7b5", octave)` knows 36 kinds, from `5` to `13sus4`, `69`, `maj13` and `7#11`: a wrong one is answered with all of them. `voiced("Am9", near, low, high)`: near is the last voicing. With `wide=True` it parts the notes that rub: for chords of five notes or more, that closed are half a scale side by side
 
 Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.laws`, `levare.harmony`): [clay.md](clay.md).
 
 ## Instruments (`levare.engine`, `levare.drums`)
-- `Sfz("part of the path", switch=key, controls=((cc, value),), transpose=0)`
+- `Sfz("part of the path", switch=key, controls=((cc, value),), transpose=0, release=0)`: `release=0.3` is a hand that stops each note, in so many seconds, when its length is over. For what rings on whatever you write, as a vibraphone does; with `t.pedal` it rings again
 - `Surge("Pads/Name", set=(("a_filter_1_cutoff", 0.6),), transpose=0, glide=0)`: any parameter on top of the patch, from 0 to 1. A patch has two halves, `a_` and `b_`, and most use the first. The ones that serve most: `a_filter_1_cutoff`, `a_filter_1_resonance`, `a_amp_eg_attack`, `a_amp_eg_decay`, `a_amp_eg_sustain`, `a_amp_eg_release`, `a_osc_1_unison_detune`, `a_noise_volume`, `a_highpass`. A wrong name is answered with the ones near it
 - `glide=120`: one voice, that slides for so many milliseconds between notes that touch, as `"G4:1~ D5:2"`, and strikes the ones that do not. For a whistle, an acid bass, a siren
 - `d = Drums(song, "vintage", {"kick": "rock"}, late=0)`: tracks `kick snare hats toms cymbals percussion`, each one there once it is played, as `d.kick` or `song.tracks["kick"]`, and each with its channel. A human drummer adds the ones that you do not name: give channels to all, the ones that do not play do no harm
@@ -86,7 +86,13 @@ Each one goes in the list of a channel, a bus, a return or the master.
 `swell` is a hairpin on notes that are already held: strings, brass, pads. The highs grow a little more, as when somebody plays harder: `bright=0.3` for brass. `sampler()` is the machine that old hip hop was made on: 12 bits, 26 kHz, a record taken in too fast and played back slow. Drums get a rasp and a loop goes dark; `pitch=0` is cleaner, `pitch=9` ruined. On the bus of the drums, on the bus of the loop, with a `high_cut` after it if the rasp is too much. `vinyl(-30)` is the dust of the record, so many dB under what plays: once, on the bus of the loop. `scratch(4, 12, 28)` is a hand on the turntable: what begins to sound at each of those beats goes to and fro for a beat, and nothing else of that part is heard. A horn stab or a chop of one beat, in a track of its own, first in its `fx`. `echo` and `space` are wet only: use them in returns. `decay=0.5` makes a space drier and `decay=3` lasts three times as long: [sounds.md](sounds.md) says how long each one is. Any function of `(audio, song)` that returns the audio, an array of 2 by samples at 48 kHz, fits in the same lists.
 
 ## Produce (`levare.session`)
-`produce(song, desk, folder, lead="name" or ("name", ...))` with `film=film` puts it on the film too: [film.md](film.md). It leaves in the folder the WAV (24 bit), the MP3, the PNG, a MIDI file with all the parts, for a sequencer, `stems/` in FLAC, `midi/` with each part alone in real time, `credits.txt`, and `report.txt` with all that the run said.
+`produce(song, desk, folder, lead="name" or ("name", ...))` with `film=film` puts it on the film too: [film.md](film.md). It leaves in the folder the WAV (24 bit), the MP3, the PNG, a MIDI file with all the parts, for a sequencer, `stems/` in FLAC, `midi/` with each part alone in real time, `credits.txt`, and `report.txt` with all that the run said. The files are called as the title, without its accents.
+
+`loop="chorus"`, or `loop=("verse", "chorus")` for sections that follow each other, makes music that goes round for ever: for a game, a page, a stream. What comes after the last of them is left out, and the run says from which second to go back to which, in seconds and in samples, with a check of the `seam`:
+- `NAME.mp3` and `NAME.wav` have the introduction, the loop and its first bars again. Play it from the start and go back when it says: in a browser, `source.loopStart` and `source.loopEnd`. The jump is not on a bar line, and is right a moment early or late, so what a codec adds at the start does no harm
+- `NAME-loop.wav` and `NAME-loop.ogg` are one turn alone, bar 1 at 0, for a player that only repeats a whole file. An MP3 cannot do that: it adds silence at its ends
+- `stems/` go round at the same place, so a game can bring parts in and out
+- Its last bar has to lead into its first one: write the pickup and the fill there. A `fade` of the master is left out
 
 ## A MIDI file (`levare.midi`)
 `levare see their.mid` names its parts and writes down its bars. `read` makes a `Song` of it, with its tempo, its bars and its sections. Each part needs an instrument; a track of drums has one already, a jazz kit.

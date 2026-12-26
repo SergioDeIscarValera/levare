@@ -1,5 +1,7 @@
 """Reads SFZ files enough to say what an instrument can play: keys, switches and controls."""
 
+import hashlib
+import os
 import re
 from collections.abc import Iterator
 from functools import lru_cache
@@ -14,6 +16,7 @@ INCLUDE = re.compile(r'#include\s+"([^"]+)"')
 OPCODE = re.compile(r"(\w+)=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
 SAMPLE = re.compile(r"\bsample=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
 FOLDER = re.compile(r"\bdefault_path=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
+RELEASE = re.compile(r"\b(?:ampeg_release=\S+|loop_?mode=one_shot\b)")
 CC = re.compile(r"\b(?!label_|set_)\w*cc(\d+)=")
 # What a library forgot to say of a sample. Without its turn this one plays with the first, and one
 # in four of the soft notes of the double bass, from G#3 up, is mute.
@@ -78,6 +81,35 @@ def placed(path: Path) -> list[str]:
 
         out.append(SAMPLE.sub(whole, FOLDER.sub("", line)))
     return out
+
+
+def everywhere(text: str, ours: str) -> str:
+    """An SFZ where all of it is under some opcodes, wherever nothing nearer says another thing."""
+    text = text.replace("<global>", f"<global>\n{ours}\n")
+    first = next(
+        (m for m in HEADER.finditer(text) if m[1] in ("global", "master", "group", "region")), None
+    )
+    if first and first[1] != "global":
+        text = f"{text[: first.start()]}<global>\n{ours}\n{text[first.start() :]}"
+    return text
+
+
+def kept(text: str, folder: Path) -> Path:
+    """An SFZ that Levare wrote, made once: its name is what it says."""
+    made = folder.resolve() / f"{hashlib.sha256(text.encode()).hexdigest()[:24]}.sfz"
+    if not made.is_file():
+        folder.mkdir(parents=True, exist_ok=True)
+        fresh = made.with_suffix(f".{os.getpid()}")
+        fresh.write_text(text)
+        fresh.replace(made)
+    return made
+
+
+def damped(path: Path, seconds: float, folder: Path) -> Path:
+    """The same instrument with a hand on it: a note that is let go is gone in so long, whatever
+    its file says, and also where it says that nothing stops it."""
+    text = RELEASE.sub("", "\n".join(placed(path)))
+    return kept(everywhere(text + "\n", f"ampeg_release={seconds:g}"), folder)
 
 
 def sections(text: str) -> Iterator[tuple[str, str, int, int]]:
