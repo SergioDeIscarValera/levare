@@ -66,13 +66,24 @@ def test_a_note_longer_than_its_recording_goes_round_it_or_is_told(studio, monke
     known = {"keys": [48, 60, 72], "still": [True, True, False], "lasts": [3.0, 5.0, 4.0]}
     monkeypatch.setattr(engine, "facts", lambda _: known | {"octave": 0, "attack": 0})
     assert [engine.outlasting(song, track) for track in song.tracks.values()] == [
-        *({}, {}, {60: (pytest.approx(7.6), 5.0)}),
+        *({}, {}, {60: (pytest.approx(7.6), 4.5)}),
     ]
     monkeypatch.setattr(held, "endless", lambda *_: None)
     (found,) = session._too_long(song)
-    assert found.said.startswith("horn holds C4 for 8 s, and there its recording stops at 5")
+    assert found.said.startswith("horn holds C4 for 7.6 s, and its recording is good for 4.5")
     monkeypatch.setattr(held, "endless", lambda *_: tmp_path / "made.sfz")
     assert session._too_long(song) == []
+
+
+def test_a_curve_that_nobody_hears_is_told(studio):
+    song, _ = piece()
+    song.tracks["tune"].control(11, (0, 20), (4, 100)).control(7, (0, 100))
+    song.track("set", Sfz("sine", controls=((100, 64), (7, 90))))
+    first, second = session._unanswered(song)
+    assert first.said.startswith("tune: sine does nothing with CC 11: `levare show`")
+    assert "fx.swell" in first.said
+    assert second.said.startswith("set: sine does nothing with CC 100")
+    assert "fx.swell" not in second.said
 
 
 def test_a_part_that_left_takes_its_files_with_it(studio, tmp_path):
@@ -195,6 +206,7 @@ def test_players_that_are_not_there_say_how_to_install_them(studio):
     ("desk", "said"),
     [
         (Desk({"a": Channel(sends={"hal": -9})}, returns={"hall": []}), r"returns: hal\. .*'hall'"),
+        (Desk({"a": Channel(6), "b": Channel(9)}), r"every level is over .*`Channel\(heard=8\)`"),
         (Desk({"a": Channel(bus="band")}), r"no such buses: band\. There are \[\]"),
         (Desk({"a": Channel()}, ducks={"a": Duck("kik")}), r"channels: kik\. There are \['a'\]"),
         (

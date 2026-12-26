@@ -7,6 +7,7 @@ from pathlib import Path
 from levare import drummer
 from levare.drummer import LEVELS, performance, root
 from levare.engine import Sfz
+from levare.errors import LevareError
 from levare.score import Song, Track
 
 GM = {
@@ -30,6 +31,7 @@ KITS = {
         ROCK,
     ),
 }
+LENT = "jazz-full"  # whose hand percussion the kits play that have none
 GROUPS = {
     "kick": ("kick",),
     "snare": ("snare", "rimshot", "sidestick"),
@@ -60,7 +62,8 @@ class Drums:
     ) -> None:
         """`swap` takes a part from another kit: Drums(song, "vintage", {"kick": "rock"})."""
         self.song, self.prefix, self.feel = song, prefix, feel
-        self.kits = {part: KITS[(swap or {}).get(part, kit)] for part in [*GROUPS, "percussion"]}
+        whose = {"percussion": kit if kit.startswith("jazz") else LENT} | (swap or {})
+        self.kits = {part: KITS[whose.get(part, kit)] for part in [*GROUPS, "percussion"]}
 
     def __getattr__(self, name: str) -> Track:
         """`drums.kick` is the track of the kick, once something is played on it."""
@@ -114,12 +117,23 @@ class Drums:
         return found
 
     def groove(
-        self, path: str | Path, at: float, beats: float, start: float = 0.0, gain: float = 1.0
+        self,
+        path: str | Path,
+        at: float,
+        beats: float,
+        start: float = 0.0,
+        gain: float = 1.0,
+        pieces: dict[str, str] | None = None,
     ) -> None:
-        """Lays `beats` of a human performance at a beat, from `start` in the recording."""
+        """Lays `beats` of a human performance at a beat, from `start` in the recording. `pieces`
+        plays some of it on others, or leaves it out: {"ride": "hat", "kick": ""}."""
         self.song.sources.add("grooves")
-        for beat, piece, velocity in performance(str(path)):
-            if start <= beat < start + beats:
+        turned = pieces or {}
+        for name in {*turned, *turned.values()} - {*GM, ""}:
+            raise LevareError(f"a kit has no {name}: there are {', '.join(GM)}")
+        for beat, played, velocity in performance(str(path)):
+            piece = turned.get(played, played)
+            if piece and start <= beat < start + beats:
                 self.hit(piece, at + beat - start, max(1, min(127, velocity * gain)))
 
 

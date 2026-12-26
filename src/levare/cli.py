@@ -81,6 +81,8 @@ def _main() -> int:
     show.add_argument("name")
     alone = act.add_parser("audition", help="play an instrument alone and measure it")
     alone.add_argument("names", nargs="+", help="as `find` says them; a Surge patch is surge:NAME")
+    alone.add_argument("--cc", nargs="+", default=[], metavar="CC=VALUE", help="its `controls`")
+    alone.add_argument("--switch", metavar="KEY", help="the keyswitch that is held, C1 or 24")
     check = act.add_parser("check", help="measure an audio file and draw it")
     check.add_argument("file", type=Path)
     check.add_argument("--genre", default="pop", choices=SLOPES)
@@ -217,7 +219,7 @@ def _find(said: argparse.Namespace) -> None:
 
 def _show(said: argparse.Namespace) -> None:
     from levare import atlas, engine
-    from levare.sfz import inspect, ranges
+    from levare.sfz import ALWAYS, inspect, ranges
 
     if said.name.startswith("surge:"):
         path = engine.find(said.name.removeprefix("surge:"), engine.PATCHES, ".fxp")
@@ -231,6 +233,8 @@ def _show(said: argparse.Namespace) -> None:
         print("keys:", ranges(facts["keys"]))
         print("keyswitches:", facts["switches"] or "none")
         print("controls:", facts["controls"] or "none")
+        if other := sorted(facts["answers"] - {*facts["controls"], *ALWAYS}):
+            print("also answers to CC", ", ".join(map(str, other)))
     if place := next((place for place in atlas.places() if place.name == name), None):
         print(atlas.table([place]))
 
@@ -238,10 +242,20 @@ def _show(said: argparse.Namespace) -> None:
 def _audition(said: argparse.Namespace) -> None:
     from levare.audition import report
     from levare.engine import Sfz, Surge
+    from levare.score import pitch
 
+    switch = None
+    try:
+        controls = tuple((int(a), int(b)) for a, b in (one.split("=") for one in said.cc))
+        if said.switch:
+            switch = int(said.switch) if said.switch.isdecimal() else pitch(said.switch)
+    except ValueError:
+        raise LevareError("--cc takes 100=115, and --switch a key: C1 or 24") from None
     for name in said.names:
         surge = name.removeprefix("surge:")
-        print(report(Surge(surge) if surge != name else Sfz(name)))
+        if surge != name and (controls or switch is not None):
+            raise LevareError(f"{name} is a synth: --cc and --switch are for samplers")
+        print(report(Surge(surge) if surge != name else Sfz(name, switch, controls)))
 
 
 def _check(said: argparse.Namespace) -> bool:

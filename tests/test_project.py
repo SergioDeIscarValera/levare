@@ -60,7 +60,7 @@ def test_a_sampler_made_in_another_way_is_built_again(tmp_path, monkeypatch):
 @pytest.mark.parametrize("asked", [["find"], ["sounds"], ["--version"], ["--help"]])
 def test_a_reader_that_had_enough_gets_no_trace(asked, tmp_path):
     (tmp_path / "sounds").mkdir()
-    (tmp_path / "sounds" / "sine.sfz").touch()
+    (tmp_path / "sounds" / "sine.sfz").write_text("<region> sample=*sine\n")
     reader, writer = os.pipe()
     os.close(reader)
     done = subprocess.run(
@@ -76,7 +76,7 @@ def test_a_reader_that_had_enough_gets_no_trace(asked, tmp_path):
 
 def test_a_name_that_nothing_has_is_answered(tmp_path):
     (tmp_path / "sounds").mkdir()
-    (tmp_path / "sounds" / "sine.sfz").touch()
+    (tmp_path / "sounds" / "sine.sfz").write_text("<region> sample=*sine\n")
     for asked, said in (("sine", ""), ("braam", "find brass --sounds"), ("xyz", "find WORD")):
         done = subprocess.run(
             [sys.executable, "-m", "levare.cli", "find", asked],

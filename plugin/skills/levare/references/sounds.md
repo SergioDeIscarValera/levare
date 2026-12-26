@@ -6,13 +6,13 @@
 | --- | --- | --- |
 | Grand piano | `Sfz("salamander")` | 16 strengths; the best sound here |
 | Rhodes | `Sfz("jRhodes3d-st.sfz")` | add `tremolo` and light `saturate` |
-| Drums | `Drums(song, "vintage" / "jazz" / "jazz-full" / "rock")` | mix kits: `{"kick": "rock"}`. The rock kick has the real low end. The jazz kits also hold bongos, congas, claves, shaker, guiro, tambourine |
+| Drums | `Drums(song, "vintage" / "jazz" / "jazz-full" / "rock")` | mix kits: `{"kick": "rock"}`. The rock kick has the real low end. All of them play bongos, congas, claves, shaker, guiro, tambourine |
 | Electric bass | `Sfz("05-darkblack_pluck")`, `Sfz("03-babyblue_all")` | `01-darkblack_keysw` has staccato, ghost |
 | Upright bass | `Sfz("d_smolken_rubner_bass_pizz")`, `..._arco` | up to C4 |
 | Twang guitar | `Sfz("EGuitarFSBS-clean bridge 20260807")` | into `amp()` |
 | Clean and low guitar | `Sfz("emily_clean")` | goes down to A1, so it does the baritone lines |
 | Archtop | `Sfz("Shinyguitar/Programs/main.sfz")` | jazz; CC 101 is the tone, CC 110 mutes |
-| Acoustic guitar | `Sfz("Shinyguitar/Programs/main.sfz", controls=((100, 115),))` | the same one through a microphone: folk, strums |
+| Acoustic guitar | `Sfz("Shinyguitar/Programs/main.sfz", controls=((100, 115),))` | the same one through a microphone: folk, strums. `levare audition Shinyguitar/Programs/main.sfz --cc 100=115` |
 | Second electric | `Sfz("07-black_twang")` | E2 to D6; `08-black_staccato` for muted parts. The green one is 26 cents sharp at the bottom |
 | Distorted guitar | `Sfz("EGuitarFSBS-dist1")` | fifths, twice, hard to each side |
 | Nylon | `Sfz("SpanishClassicalGuitar")` | small, fine in a mix |

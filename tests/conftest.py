@@ -33,6 +33,7 @@ def studio(tmp_path, monkeypatch):
     sounds = tmp_path / "sounds"
     (sounds / "salamander").mkdir(parents=True)
     (sounds / "salamander" / "sine.sfz").write_text("<region> sample=a.wav lokey=36 hikey=84\n")
+    (sounds / "salamander" / "a.wav").touch()
     for module, name, value in (
         (engine, "ROOT", tmp_path),
         (engine, "SOUNDS", sounds),
