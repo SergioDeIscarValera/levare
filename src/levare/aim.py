@@ -1,0 +1,100 @@
+"""What a mix is taken towards and measured against: a genre, or a file that somebody likes."""
+
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+from levare.dsp import Audio, middle, spectra
+from levare.engine import RATE
+from levare.files import ListenError, levels, load
+from levare.genres import SLOPES
+
+CENTRES = 1000 * 2 ** (np.arange(-14, 13) / 3)  # hertz of each band
+BODY = (CENTRES > 100) & (CENTRES < 8000)  # where two curves are laid one on the other
+CLIFF = 14.0  # dB from one band to the next, high up: not the music, the codec of the file
+BASS = 120.0  # hertz: under this the sides are never raised
+EMPTY = -40.0  # dB under the middle: sides that are nothing, and that nothing is asked of
+LONG = 24  # letters of the name of a file, which is said many times
+QUIET, LOUD = -20.0, -9.0  # LUFS: a file is followed between these, and over them punch is lost
+
+
+@dataclass(frozen=True)
+class Aim:
+    name: str
+    curve: Audio  # dB by band
+    slope: float  # dB by octave
+    sides: Audio | None = None  # dB over the middle by band; a genre does not say
+    levels: dict[str, float] | None = None  # as `files.levels`
+
+
+def bands(audio: Audio) -> tuple[Audio, Audio]:
+    """Energy density in dB by third of an octave, 40 Hz to 16 kHz."""
+    size = 16384
+    power, count = np.zeros(size // 2 + 1), 0
+    for channel in audio:
+        for rows in spectra(channel, size, flat=True):
+            power += (np.abs(rows) ** 2).sum(0, dtype=np.float64)
+            count += len(rows)
+    # The scale of a density: over the energy of the window, and both halves of the spectrum in one.
+    power *= 2 / (RATE * size * 3 / 8) / max(1, count)
+    freqs = np.arange(size // 2 + 1) * RATE / size
+    found = [
+        10
+        * np.log10(power[(freqs >= c / 2 ** (1 / 6)) & (freqs < c * 2 ** (1 / 6))].mean() + 1e-20)
+        for c in CENTRES
+    ]
+    return CENTRES, np.array(found)
+
+
+def slope(power: Audio) -> float:
+    inside = (CENTRES >= 100) & (CENTRES <= 4000)
+    return float(np.polyfit(np.log2(CENTRES[inside]), power[inside], 1)[0])
+
+
+def of_genre(genre: str) -> Aim:
+    """Its slope to 4 kHz, steeper above, off below 60 Hz."""
+    slope = SLOPES[genre]
+    octaves = np.log2(CENTRES / 100)
+    curve = slope * np.clip(octaves, 0, np.log2(40))
+    curve += (slope - 3.5) * np.clip(np.log2(CENTRES / 4000), 0, None)
+    return Aim(genre, curve - 9 * np.clip(np.log2(60 / CENTRES), 0, None), slope)
+
+
+def halves(audio: Audio) -> Audio:
+    """What both speakers say, and what tells one from the other."""
+    return np.stack([middle(audio), (audio[0] - audio[1]) / 2])
+
+
+def spread(audio: Audio) -> tuple[Audio, Audio]:
+    """The tone of all of it, and how far the sides are over the middle, in dB by band."""
+    both = halves(audio)
+    centre, sides = (10 ** (bands(both[i : i + 1])[1] / 10) for i in (0, 1))
+    return 10 * np.log10(centre + sides), 10 * np.log10(sides / centre)
+
+
+def of_file(path: Path | str) -> Aim:
+    path = Path(path)
+    if not path.is_file():
+        raise ListenError(f"no file {path} to sound like")
+    return _of_file(path, path.stat().st_mtime_ns)
+
+
+@lru_cache(4)
+def _of_file(path: Path, _: int) -> Aim:
+    audio = load(path)
+    level = levels(path)
+    if level["lufs"] < -60:
+        raise ListenError(f"{path} is silent: nothing can sound like it")
+    curve, sides = spread(audio)
+    for i in np.flatnonzero(CENTRES > 9000):
+        if curve[i] < curve[i - 1] - CLIFF:
+            curve[i] = 2 * curve[i - 1] - curve[i - 2]
+    name = path.stem if len(path.stem) <= LONG else path.stem[: LONG - 2].rstrip("- ") + ".."
+    return Aim(name, curve, slope(curve), sides, level)
+
+
+def loudness_of(aim: Aim) -> float:
+    """What to master to when nobody says: that of the file, without its excesses."""
+    return min(LOUD, max(QUIET, aim.levels["lufs"])) if aim.levels else -12.0

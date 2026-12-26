@@ -18,7 +18,7 @@ from scipy.optimize import linear_sum_assignment
 
 from levare import hum
 from levare.dsp import middle
-from levare.ear import load
+from levare.files import load
 from levare.tones import SLOW
 
 type Table = Any

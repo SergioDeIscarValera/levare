@@ -19,10 +19,10 @@ from scipy import ndimage, signal
 from levare import feel, taste
 from levare.clay import letters
 from levare.dsp import Audio, middle
-from levare.ear import load
 from levare.engine import RATE
 from levare.errors import LevareError
 from levare.feel import FITS
+from levare.files import load
 from levare.lattice import Lattice
 from levare.score import CHORDS, NAMES, Note, Song, chord
 from levare.taste import KINDS, Key
@@ -84,6 +84,7 @@ class Heard:
     rows: dict[str, list[int]]  # a digit for each bar, as in `feel`
     sure: float = 1.0  # how likely it is that the beats and the bars are these
     others: tuple["Count", ...] = ()  # what else they could be, the likeliest first
+    under: tuple[float, ...] = ()  # LU of each section under the loudest: an `arc` for a desk
 
     @property
     def bpm(self) -> float:
@@ -149,10 +150,11 @@ class Heard:
             feel.told(shape, self.rows),
         ]
         ends = [bar - 1 for _, bar in self.sections[1:]] + [self.bars]
-        for (letter, first), last in zip(self.sections, ends, strict=True):
+        for i, ((letter, first), last) in enumerate(zip(self.sections, ends, strict=True)):
+            under = f", {-self.under[i]:.0f} LU" if self.under else ""
             out += [
                 "",
-                f"{letter}, bars {first} to {last}",
+                f"{letter}, bars {first} to {last}{under}".replace("-0 LU", "0 LU"),
                 f"  chords  {self.harmony(first, last)}",
             ]
             out.append(f"  tune    {self.melody(first, last)}")
@@ -196,7 +198,18 @@ def hear(
     return Heard(
         *(audio.shape[1] / RATE, beats, meter, first, half, inside, cents, changes, tune),
         *(sections, rows, odds[0].chance, tuple(o for o in odds[1:4] if o.chance > DOUBT)),
+        under=_under(audio, [beats[first + (bar - 1) * meter] for _, bar in sections]),
     )
+
+
+def _under(audio: Audio, starts: Table) -> tuple[float, ...]:
+    """How much quieter than the loudest each section is, in LU."""
+    from levare.loudness import loudness
+
+    edges = [round(at * RATE) for at in starts] + [audio.shape[1]]
+    loud = np.array([loudness(audio[:, a:b]) for a, b in itertools.pairwise(edges)])
+    loud = np.where(np.isfinite(loud), loud, -70)
+    return tuple((loud.max() - loud).round(1).tolist())
 
 
 @lru_cache(maxsize=1)

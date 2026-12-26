@@ -14,7 +14,7 @@ import numpy as np
 import soundfile
 from scipy import ndimage
 
-from levare import ear, feel
+from levare import feel, files
 from levare.dsp import Audio, middle
 from levare.dynamics import limiter
 from levare.engine import RATE
@@ -268,8 +268,8 @@ def spot(
 def _sound(path: Path) -> Audio | None:
     """What it sounds like, if anything is heard in it."""
     try:
-        audio = ear.load(path)
-    except ear.ListenError:
+        audio = files.load(path)
+    except files.ListenError:
         return None
     return audio if audio.size and np.abs(audio).max() > 0.003 else None
 
@@ -309,10 +309,10 @@ def dressed(film: Film, music: Audio, out: Path, lufs: float = -14, ceiling: flo
             for _ in range(5):
                 soundfile.write(plain, whole.T, RATE, subtype="PCM_24")
                 run = subprocess.run([*command, place], check=False, capture_output=True, text=True)
-                if run.returncode or ear.levels(place)["peak"] <= ceiling:
+                if run.returncode or files.levels(place)["peak"] <= ceiling:
                     break
                 # The codec throws up a peak here and there: only those moments are turned down.
-                whole = limiter(whole, RATE, ceiling - 0.3, 20, 80, ear.load(place))
+                whole = limiter(whole, RATE, ceiling - 0.3, 20, 80, files.load(place))
             if not run.returncode:
                 return place
             place.unlink(missing_ok=True)

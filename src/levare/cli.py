@@ -84,6 +84,7 @@ def _main() -> int:
     check = act.add_parser("check", help="measure an audio file and draw it")
     check.add_argument("file", type=Path)
     check.add_argument("--genre", default="pop", choices=SLOPES)
+    check.add_argument("--like", type=Path, metavar="FILE", help="against a file, not a genre")
     check.add_argument("--picture", type=Path)
     said = parser.parse_args()
     # A long download or render is followed from a log, line by line.
@@ -244,16 +245,17 @@ def _audition(said: argparse.Namespace) -> None:
 
 
 def _check(said: argparse.Namespace) -> bool:
-    from levare import ear
+    from levare import aim, ear, files
 
-    audio = ear.load(said.file)
-    found = ear.measure(said.file, said.genre, audio=audio)
+    audio = files.load(said.file)
+    to = aim.of_file(said.like) if said.like else aim.of_genre(said.genre)
+    found = ear.measure(said.file, to, audio=audio)
     for finding in found:
         print(f"[{finding.level:4}] {finding.check}: {finding.said}")
     if said.picture:
         from levare.picture import picture
 
-        print(picture(said.file, said.picture, audio=audio))
+        print(picture(said.file, said.picture, audio=audio, to=to))
     return any(f.level == "fail" for f in found)
 
 

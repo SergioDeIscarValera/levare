@@ -1,30 +1,29 @@
 """Listens with numbers and a picture: what can be wrong in a piece without anybody hearing it."""
 
-import re
-import subprocess
-import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-import soundfile
 from scipy import signal
 
+from levare.aim import BODY, CENTRES, Aim, of_genre, slope, spread
 from levare.dsp import Audio, filtered, middle, spectra
 from levare.engine import RATE
-from levare.errors import LevareError
-from levare.genres import SLOPES
+from levare.files import levels, load
 from levare.loudness import energies, gated, loudness
-from levare.mix import bands, target
 from levare.score import NAMES, Song
 
 FLAM = 0.035  # seconds: from here on two notes are not one
-
-
-class ListenError(LevareError):
-    pass
+RANGE = 4.0  # LU: two pieces that breathe more or less the same differ by less
+WIDER = 5.0  # dB: and two that are as wide, by less than this
+THIN = -20.0  # dB under the centre: sides that nobody misses
+WIDTHS = {
+    "body": (CENTRES >= 150) & (CENTRES < 1000),
+    "presence": (CENTRES >= 1000) & (CENTRES < 5000),
+    "air": CENTRES >= 5000,
+}
 
 
 @dataclass
@@ -32,60 +31,6 @@ class Finding:
     level: str  # fail, warn or ok
     check: str
     said: str
-
-
-def _ours(path: Path) -> bool:
-    """Whether it is as a render leaves it, and nobody has to translate it."""
-    try:
-        found = soundfile.info(path)
-    except soundfile.LibsndfileError:
-        return False
-    return found.format in ("WAV", "FLAC") and found.samplerate == RATE
-
-
-def load(path: Path) -> Audio:
-    """Any file that ffmpeg reads, as (2, samples) at the rate of the studio."""
-    with tempfile.TemporaryDirectory() as folder:
-        plain = path
-        if not _ours(path):
-            plain = Path(folder) / "plain.wav"
-            command: list[str | Path] = ["ffmpeg", "-v", "error", "-i", path, "-map", "0:a:0"]
-            command += ["-ar", str(RATE), "-c:a", "pcm_f32le", plain]
-            run = subprocess.run(command, check=False, capture_output=True, text=True)
-            if run.returncode:
-                said = (run.stderr.strip().splitlines() or ["ffmpeg failed"])[-1]
-                raise ListenError(f"cannot listen to {path}: {said}")
-        audio = soundfile.read(plain, dtype="float32", always_2d=True)[0].T
-    if len(audio) > 2:
-        raise ListenError(f"{path} has {len(audio)} channels: only mono and stereo are read")
-    return np.ascontiguousarray(audio) if len(audio) == 2 else np.repeat(audio, 2, axis=0)
-
-
-def levels(path: Path) -> dict[str, float]:
-    """Loudness, its range and the true peak of a file, as EBU R 128 measures them."""
-    told = subprocess.run(
-        [
-            "ffmpeg",
-            "-hide_banner",
-            "-nostats",
-            "-i",
-            path,
-            "-af",
-            "ebur128=peak=true",
-            "-f",
-            "null",
-            "-",
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stderr.rsplit("Summary:", 1)[1]
-    names = {
-        "lufs": r"I:\s+(-?[\d.]+)",
-        "lra": r"LRA:\s+(-?[\d.]+)",
-        "peak": r"Peak:\s+(-?[\d.]+|-inf)",
-    }
-    return {name: float(re.findall(rule, told)[0]) for name, rule in names.items()}
 
 
 def short_term(audio: Audio) -> tuple[Audio, Audio]:
@@ -99,23 +44,20 @@ def _rms(audio: Audio) -> float:
     return 10 * np.log10(np.mean(audio**2) + 1e-20)
 
 
-def slope(centres: Audio, power: Audio) -> float:
-    inside = (centres >= 100) & (centres <= 4000)
-    return float(np.polyfit(np.log2(centres[inside]), power[inside], 1)[0])
-
-
 def measure(
     path: Path,
-    genre: str = "pop",
+    to: Aim | None = None,
     lufs: float | None = None,
     ceiling: float = -1.0,
     audio: Audio | None = None,
     lowest: float = 0,
     who: Callable[[float, float], str] | None = None,
 ) -> list[Finding]:
-    """`audio` is what the file holds, for who has it at hand. Nothing is missed under the `lowest`
-    note, in hertz, and `who` says which parts live between two frequencies."""
+    """Against a genre, pop when nobody says, or against another file. `audio` is what the file
+    holds, for who has it at hand. Nothing is missed under the `lowest` note, in hertz, and `who`
+    says which parts live between two frequencies."""
     audio = load(path) if audio is None else audio
+    to = to or of_genre("pop")
     out = []
 
     def say(ok: Any, check: str, said: str, bad: str = "fail") -> None:
@@ -123,22 +65,38 @@ def measure(
 
     level = levels(path)
     if lufs is not None:
-        say(abs(level["lufs"] - lufs) <= 1, "loudness", f"{level['lufs']} LUFS, asked {lufs}")
+        say(abs(level["lufs"] - lufs) <= 1, "loudness", f"{level['lufs']} LUFS, asked {lufs:g}")
+    elif to.levels:
+        its = to.levels["lufs"]
+        say(abs(level["lufs"] - its) <= 2, "loudness",
+            f"{level['lufs']} LUFS; {to.name} has {its}", "warn")  # fmt: skip
     say(level["peak"] <= ceiling + 0.05, "true peak", f"{level['peak']} dBTP, ceiling {ceiling}")
-    plr = level["peak"] - level["lufs"]
-    say(plr >= 8, "punch", f"peak to loudness {plr:.1f} dB, squashed under 8", "warn")
-    say(level["lra"] >= 3, "dynamics", f"loudness range {level['lra']} LU, flat under 3", "warn")
-    centres, power = bands(audio)
-    tilt, wanted = slope(centres, power), SLOPES[genre]
-    say(abs(tilt - wanted) <= 1.5, "tone", f"{tilt:.1f} dB/octave, {genre} is {wanted}", "warn")
-    gap = power - target(centres, genre)
-    gap -= gap[(centres > 100) & (centres < 8000)].mean()
+    punch, lra = level["peak"] - level["lufs"], level["lra"]
+    more, flat = ["", ""], lra < 3
+    if to.levels:
+        more = [f"; {to.name} has {to.levels['peak'] - to.levels['lufs']:.1f}",
+                f"; {to.name} has {to.levels['lra']}"]  # fmt: skip
+        flat = abs(lra - to.levels["lra"]) > RANGE
+    said = f"peak to loudness {punch:.1f} dB, squashed under 8{more[0]}"
+    say(punch >= 8, "punch", said, "warn")
+    say(not flat, "dynamics", f"loudness range {lra} LU, flat under 3{more[1]}", "warn")
+    power, sides = spread(audio)
+    tilt = slope(power)
+    say(abs(tilt - to.slope) <= 1.5, "tone",
+        f"{tilt:.1f} dB/octave, {to.name} is {to.slope:.1f}", "warn")  # fmt: skip
+    gap = power - to.curve
+    gap -= gap[BODY].mean()
     off = [
         f"{low:.0f}{f' to {high:.0f}' if high > low else ''} Hz {much:+.0f} dB"
         + (f" ({who(low, high)})" if who else "")
-        for low, high, much in _runs(centres, gap, lowest)
+        for low, high, much in _runs(CENTRES, gap, lowest, 7 if to.sides is None else 4)
     ]
-    say(not off, "bands", f"far from {genre}: {', '.join(off) or 'none'}", "warn")
+    say(not off, "bands", f"far from {to.name}: {', '.join(off) or 'none'}", "warn")
+    if to.sides is not None:
+        pairs = {name: (_over(sides, part), _over(to.sides, part)) for name, part in WIDTHS.items()}
+        told = ", ".join(f"{name} {a:.0f} against {b:.0f}" for name, (a, b) in pairs.items())
+        far = max(abs(max(a, THIN) - max(b, THIN)) for a, b in pairs.values())
+        say(far < WIDER, "width", f"sides over the centre in dB, {to.name} second: {told}", "warn")
     left, right = audio
     match = float(np.corrcoef(left, right)[0, 1])
     say(match > 0.1, "phase", f"stereo correlation {match:.2f}", "warn")
@@ -154,13 +112,19 @@ def measure(
     return out
 
 
-def _runs(centres: Audio, gap: Audio, lowest: float) -> list[tuple[float, float, float]]:
+def _over(sides: Audio, part: Audio) -> float:
+    return float(np.median(sides[part]))
+
+
+def _runs(
+    centres: Audio, gap: Audio, lowest: float, most: float
+) -> list[tuple[float, float, float]]:
     """The bands that are far from where they should be, those that lie together as one: from where,
     to where and by how much at most."""
     out: list[tuple[float, float, float]] = []
     last = -9
     for i, (hertz, much) in enumerate(zip(centres.tolist(), gap.tolist(), strict=True)):
-        if abs(much) <= 7 or hertz > 12000 or hertz * 2 ** (1 / 6) < lowest:
+        if abs(much) <= most or hertz > 12000 or hertz * 2 ** (1 / 6) < lowest:
             continue
         if i == last + 1 and out[-1][2] * much > 0:
             out[-1] = (out[-1][0], hertz, max(out[-1][2], much, key=abs))

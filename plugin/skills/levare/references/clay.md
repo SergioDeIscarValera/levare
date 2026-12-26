@@ -66,7 +66,7 @@ When nothing obeys, the error names the fewest things that cannot live together.
         A 1   B 5   B 9
 loud    6666  8788  8888 8888 ...
 
-B, bars 9 to 24
+B, bars 9 to 24, 0 LU
   chords  Em | Em | C | B7 | Em | G | Am | B7 ...
   tune    E5:1.5 G5:.5 F#5:1 E5:1 | ...
 ```
@@ -78,6 +78,16 @@ When it doubts the beat it says how much, and what else it could be, each with t
 It is an ear and not a score. Of ten chords it gets eight; of ten notes of a tune, six, and it may take a loud second voice for the tune. Say so when you hand it over, and check what matters: play the chords back.
 
 A melody that somebody wrote is theirs. Take the tempo, the shape, how busy it is, how often the chords change. Use the tune itself only when it belongs to the person or to everybody.
+
+## Like a recording
+"I want it to sound like this one", and they give you the file. What can be taken from it is its form and its sound; the notes are yours.
+
+1. `levare hear REF` for the tempo, the key, how often the chords change, who comes in when. Each section says how many LU it is under the loudest: that is your `arc`.
+2. Write the piece, with parts that live where those of the recording do. `levare find --like note.wav` finds the instrument nearest to one note of it that sounds alone.
+3. In the desk, `master=Master(like="REF")`. The master goes to the tone of that file, to how wide it is at each height and to its loudness, 6 dB at most, and never louder than -9.
+4. `levare run` then measures against it. `bands` names what is still far, and who lives there: that is the arrangement and not the master, so change a part, its octave or its digit. `width` far: `pan`, `fx.width`, `fx.double`.
+
+`levare check MINE --like REF --picture P.png` compares any two files and draws one spectrum over the other. For a mix that is already made, `Master(like=...)` in [api.md](api.md), `Mastering a file`.
 
 ## From a voice
 Somebody hums, sings or whistles a tune alone, into a telephone. `levare hum FILE` writes what they meant, not what came out:
