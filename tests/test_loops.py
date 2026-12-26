@@ -73,8 +73,10 @@ def test_a_tune_that_goes_round_with_no_kit_has_no_strokes() -> None:
     t = np.arange(round(beats[-1] * RATE)) / RATE
     hz = np.array([220, 262, 330, 262, 196, 247, 294, 247] * BARS)
     each = np.minimum((t / (beats[1])).astype(int), len(hz) - 1)
-    since = t % beats[1]  # no click where a note begins: that would be a stroke
-    tone = np.sin(2 * np.pi * hz[each] * t) * np.exp(-3 * since) * np.minimum(since / 0.02, 1)
+    since = t % beats[1]
+    # No click where a note begins or ends: that would be a stroke.
+    soft = np.clip(np.minimum(since, beats[1] - since) / 0.02, 0, 1) * np.exp(-3 * since)
+    tone = sum(np.sin(2 * np.pi * hz[each] * t * k) / k**2 for k in range(1, 12)) * soft
     found = loops.loop(loops.levels(np.stack([tone, tone]).astype(np.float32)), beats, 4)
     assert found.strokes == {}
     assert found.told()[0].endswith(", with no drums")
