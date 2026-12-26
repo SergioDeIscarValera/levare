@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.13.0 (2026-12-26)
+
 - **`levare spot FILM`** looks at a film, finds its cuts and the titles that come in without one, and solves the tempo that has them fall on the beat: which bar and beat each is on, with the tempo bent by 3 % at most between them, and what other tempos would do. For each bar, how much moves, how light it is and how loud its own sound is. `--picture` draws what is seen after each cut and along the long shots, with its bar.
 - In a score, **`film = spot("clip.mp4")`** gives `film.song("Title", "D minor")`, with that tempo and that length, and `film.beats[3]`, the beat of the third cut; `film.beat(5.0)` is the beat of any second. `produce(..., film=film)` also leaves the film with the music on it, under its own sound where it has any, and `levare feel` and `levare run` name the cuts that the music does not see.
 - **`Desk(arc={"verse": -6, "build": (-8, -2), "chorus": 0})`** says how loud each section comes out, in LU under the loudest, whoever plays in it. `scenes` moves the faders; an arc is met, within half a LU.
