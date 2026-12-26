@@ -257,7 +257,7 @@ def test_a_drum_is_not_out_of_tune_and_a_flute_is(monkeypatch):
         ([-53, 761, -1189, -1840], "go by their names", "OUT OF TUNE"),
         (
             [2, 41, -1, 1200],
-            "+41 cents       []  recorded for 5.0 s, then goes round  <-- OUT OF TUNE",
+            "+41 cents       []  recorded for 5.0 s  <-- OUT OF TUNE",
             "names",
         ),
     ):

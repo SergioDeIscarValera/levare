@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 
 from levare.dsp import Audio
-from levare.engine import RATE, Instrument, Sfz, facts, render
+from levare.engine import RATE, Instrument, Sfz, facts, render, unending
 from levare.loudness import loudness
 from levare.score import NAMES, Song
 from levare.sfz import inspect
@@ -127,11 +127,13 @@ def learn(instrument: Instrument) -> dict[str, Any]:
     }
 
 
-def _lasts(seconds: float, still: bool) -> str:
+def _lasts(seconds: float, still: bool, round_: bool) -> str:
     """How long a note goes on while the key is held."""
     if seconds > DOWN - 0.2:
         return f"holds {DOWN:.0f} s and more"
-    return f"recorded for {seconds} s, then goes round" if still else f"dies away in {seconds} s"
+    if not still:
+        return f"dies away in {seconds} s"
+    return f"recorded for {seconds} s" + ", then goes round" * round_
 
 
 def report(instrument: Instrument) -> str:
@@ -145,13 +147,14 @@ def report(instrument: Instrument) -> str:
         sum(abs((one - other + 600) % 1200 - 600) < 50 for other in clear) <= len(clear) / 2
         for one in clear
     )
+    round_ = any(found["still"]) and isinstance(instrument, Sfz) and bool(unending(instrument))
     rows = zip(*(found[name] for name in ("keys", "cents", "loud", "lasts", "still")), strict=True)
     for key, cents, loud, lasts, still in rows:
         off = "no clear pitch" if cents is None else f"{cents:+d} cents"
         wrong = cents is not None and abs(cents) > 25 and not struck
         flag = "  <-- OUT OF TUNE" if wrong else ""
         name = f"{NAMES[key % 12]}{key // 12 - 1} ({key})"
-        lines.append(f"  key {name:10} {off:15} {loud}  {_lasts(lasts, still)}{flag}")
+        lines.append(f"  key {name:10} {off:15} {loud}  {_lasts(lasts, still, round_)}{flag}")
     if struck:
         lines.append("  Each key tells another pitch, as what is struck does: go by their names.")
     return "\n".join(lines)
