@@ -104,6 +104,10 @@ class Desk:
         if wishes and (left := set(self.channels) - wishes):
             return f"`heard` goes in every channel or in none: it is missing in {left}"
         channels = self.channels.values()
+        if len(channels) > 1 and not wishes and all(channel.level >= 1 for channel in channels):
+            return (
+                "every level is over the reference: `Channel(-8)` is LU, `Channel(heard=8)` a digit"
+            )
         named: list[tuple[str, set[str], Iterable[str]]] = [
             ("sections", {*self.scenes, *self.arc}, names),
             ("returns", {where for channel in channels for where in channel.sends}, self.returns),

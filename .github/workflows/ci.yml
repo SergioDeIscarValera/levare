@@ -16,7 +16,7 @@ jobs:
   test:
     name: Tests on Python ${{ matrix.python }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -28,12 +28,11 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: ${{ matrix.python }}
-      - name: ffmpeg, from a mirror that sometimes hangs
+      - name: ffmpeg, from a mirror that is sometimes slow and sometimes hangs
         run: |
-          for _ in 1 2 3; do
-            sudo timeout 90 sh -c "apt-get update -q && apt-get install -qy --no-install-recommends ffmpeg" && exit
-          done
-          exit 1
+          echo 'Acquire { Retries "5"; http::Timeout "15"; https::Timeout "15"; };' | sudo tee /etc/apt/apt.conf.d/99patience
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends ffmpeg
       - run: uv sync --locked
       - run: uv run --no-sync ruff check . && uv run --no-sync ruff format --check .
       - run: uv run --no-sync mypy

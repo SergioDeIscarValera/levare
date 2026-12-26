@@ -102,6 +102,38 @@ def test_wishes_styles_and_the_low_end():
     assert who[0].grips[0][0] == "Am7"
 
 
+def test_a_guitar_alone_has_the_root_in_the_bass_and_with_a_bass_what_it_likes():
+    def rooted(**more) -> float:
+        there = []
+        for take in range(6):
+            for note, name in _lowest(played("G | C | Em | D", take=take, **more), 4):
+                there.append(note % 12 == root(name)[0])
+        return float(np.mean(there))
+
+    assert rooted() > 0.9 > rooted(low="D3")
+
+
+def _lowest(track: Track, bars: int) -> list[tuple[int, str]]:
+    names = ["G", "C", "Em", "D"]
+    return [
+        (min(n.pitch for n in track.notes if 4 * i - 0.1 <= n.start < 4 * i + 3.4), names[i])
+        for i in range(bars)
+    ]
+
+
+def test_somebody_brings_their_own_grips():
+    track = Song("t", 90).track("guitar", None)
+    done = pick(track, 0, "G | Cadd9 | G", "folk", own={"G": "320033", "Cadd9": "x32033"})
+    assert [name for name, _ in done.grips] == ["G", "Cadd9", "G"]
+    for (name, how), first in zip(done.grips, ("3", "x", "3"), strict=True):
+        assert how[0] == first
+        asked = {"G": "320033", "Cadd9": "x32033"}[name]
+        assert all(one in ("x", other) for one, other in zip(how, asked, strict=True))
+    for wrong in ("32003", "32o033", "xxxxxx", "1x3x5x"):
+        with pytest.raises(LevareError, match=r"^G as"):
+            pick(track, 0, "G", "folk", own={"G": wrong})
+
+
 def test_what_is_not_a_style_or_a_wish():
     with pytest.raises(LevareError, match="no guitarist plays metal: there are bossa"):
         played(style="metal")

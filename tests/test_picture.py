@@ -6,8 +6,9 @@ import numpy as np
 import pytest
 import soundfile
 
+from levare.aim import of_genre
 from levare.engine import RATE
-from levare.picture import picture
+from levare.picture import ITS_OWN, picture
 from levare.score import Song
 from levare.sheet import HEAT, INK, Plot, Sheet, even_steps, heat
 
@@ -45,6 +46,15 @@ def test_a_scale_has_round_numbers():
     assert heat(np.array([-1, 0, 1, 2])).tolist() == [
         [*c] for c in (HEAT[0], HEAT[0], *[HEAT[-1]] * 2)
     ]
+
+
+def test_the_tone_of_a_genre_is_drawn_when_it_is_asked_for(tmp_path):
+    wave = np.random.default_rng(1).normal(0, 0.1, (RATE, 2))
+    soundfile.write(tmp_path / "a.wav", wave, RATE)
+    for genre, there in (("folk", True), ("rock", False), (None, False)):
+        to = of_genre(genre) if genre else None
+        picture(tmp_path / "a.wav", tmp_path / "a.png", to=to)
+        assert (pixels(tmp_path / "a.png") == ITS_OWN).all(2).any() == there
 
 
 @pytest.mark.parametrize("seconds", [0.01, 0.7, 5])
