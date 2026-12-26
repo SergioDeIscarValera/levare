@@ -3,16 +3,17 @@
 import json
 import subprocess
 import time
-from collections.abc import Sequence
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable, Sequence
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
+from typing import Any
 
 import numpy as np
-import soundfile
 
 from levare import atlas, balance, ear, feel, files, square
-from levare.dsp import BLOCK, Audio
+from levare.aside import aside
+from levare.dsp import Audio, each, spectra
 from levare.engine import (
     RATE,
     Sfz,
@@ -31,6 +32,7 @@ from levare.mix import Desk, mixdown
 from levare.picture import picture
 from levare.score import NAMES, Song
 from levare.sounds import HOME, MANIFEST
+from levare.tape import Tape, between, flowing
 
 
 def to_credit(song: Song) -> list[str]:
@@ -49,37 +51,12 @@ def to_credit(song: Song) -> list[str]:
     )
 
 
-class Stems:
-    """Writes each part when the desk lets go of it. Where the piece ends is not known until it is
-    mastered, so what comes after its last note waits in memory."""
-
-    def __init__(self, folder: Path, sure: int) -> None:
-        folder.mkdir(exist_ok=True)
-        self.folder, self.sure = folder, sure
-        self.open: dict[str, tuple[soundfile.SoundFile, Audio]] = {}
-
-    def take(self, name: str, audio: Audio) -> None:
-        file = soundfile.SoundFile(self.folder / f"{name}.flac", "w", RATE, 2, "PCM_16")
-        for at in range(0, self.sure, BLOCK):
-            file.write(_halved(audio[:, at : min(at + BLOCK, self.sure)]))
-        self.open[name] = file, _halved(audio[:, self.sure :])
-
-    def close(self, end: int) -> None:
-        for name, (file, rest) in self.open.items():
-            file.write(rest[: max(0, end - self.sure)])
-            file.close()
-            if end < self.sure:
-                path = self.folder / f"{name}.flac"
-                whole, _ = soundfile.read(path, frames=end, dtype="int16")
-                soundfile.write(path, whole, RATE)
-
-
-def _halved(audio: Audio) -> Audio:
-    """In 16 bits and at half its height: a part alone may be louder than the master that held it
-    down."""
-    if not audio.any():
-        return np.zeros(audio.shape[::-1], np.int16)
-    return np.rint(audio.clip(-2, 2) * (32767 / 2)).astype(np.int16).T
+def _halved(stem: Any, here: slice, some: Audio) -> Audio:
+    """Some of a part, on its way, as its file will have it: in 16 bits and at half its height,
+    because alone it may be louder than the master that held it down. It waits on a tape until it is
+    known where the piece ends."""
+    stem[:, here] = np.rint(some.clip(-2, 2) * (32767 / 2))
+    return some
 
 
 def export_mp3(master: Path, title: str, ceiling: float) -> Path:
@@ -218,60 +195,71 @@ def produce(
     begun = time.monotonic()
     takes = render(song)
     played = time.monotonic()
-    last = max(note.start for track in song.tracks.values() for note in track.notes)
-    shelf = Stems(folder / "stems", round(song.seconds(last) * RATE)) if stems else None
-    heard: dict[str, Audio] = {}
-    stirs: dict[str, Audio] = {}
 
-    def taker(part: str, audio: Audio) -> None:
-        if shelf:
-            shelf.take(part, audio)
-        if part in desk.channels:
-            stirs[part] = balance.excites(audio)
-        if lead and part in desk.channels:
-            heard[part] = ear.presence(audio)
+    def taker(part: str, audio: Audio) -> dict[str, Any]:
+        """All that is asked of each part, while it goes by."""
+        out: dict[str, Any] = {}
+        if stems:
+            out["stem"] = Tape(audio.shape, np.int16)
+            audio = each(audio, partial(_halved, out["stem"]))
+        if part not in desk.channels:
+            for _ in flowing(audio):
+                pass
+            return out
+        looks, tune = [], []
+        for rows in spectra(audio, balance.SIZE, around=True):
+            looks.append(balance.banded(rows))
+            if lead:
+                tune.append(ear.presence(rows.mean(0)))
+        return out | {
+            "stirs": balance.spread(looks),
+            "heard": np.concatenate(tune).T if lead else 0,
+        }
 
     mixed = mixdown(song, desk, takes, taker)
     how, master = desk.master, mixed.master
     print(f"[mix] played in {played - begun:.0f} s, mixed in {time.monotonic() - played:.0f} s")
     name = "".join(c if c.isalnum() else "-" for c in song.title.lower()).strip("-")
     path = folder / f"{name}.wav"
-    soundfile.write(path, master.T, RATE, subtype="PCM_24")
-    with ThreadPoolExecutor(3) as pool:
-        waiting = [
-            pool.submit(export_mp3, path, song.title, how.ceiling),
-            pool.submit(picture, path, folder / f"{name}.png", song, master, how.aim),
-        ]
-        measured = pool.submit(
-            ear.measure, path, how.aim, how.loud, how.ceiling, master, _lowest(song),
+    files.save(path, master, "PCM_24")
+    stirs = {part: mixed.taken[part]["stirs"] for part in desk.channels}
+    heard = {part: mixed.taken[part]["heard"] for part in desk.channels}
+    tune = [note for part in feel.leads(lead) for note in song.tracks[part].notes]
+    jobs: dict[str, Callable[[], Any]] = {
+        "mp3": lambda: export_mp3(path, song.title, how.ceiling),
+        "measure": lambda: ear.measure(
+            path, how.aim, how.loud, how.ceiling, master, _lowest(song),
             lambda low, high: balance.living(stirs, low, high),
-        )  # fmt: skip
-        if film:
-            waiting.append(
-                pool.submit(dressed, film, master, path, max(how.loud, -16), how.ceiling)
-            )
-        if shelf:
-            shelf.close(master.shape[1])
-            (folder / "midi").mkdir(exist_ok=True)
-            # A part that is no longer in the piece would be taken for one that is.
-            for old in [*(folder / "stems").glob("*.flac"), *(folder / "midi").glob("*.mid")]:
-                if old.stem.removeprefix("return-") not in {*desk.channels, *desk.returns}:
-                    old.unlink()
-            for part, track in song.tracks.items():
-                (folder / "midi" / f"{part}.mid").write_bytes(song.midi(track))
-            (folder / f"{name}.mid").write_bytes(whole(song))
-        done = [work.result() for work in waiting]
-        found = [*ear.score_findings(song), *_watched(film, song), *_too_long(song)]
-        found += [*_unanswered(song), *measured.result()]
+        ),
+        "rows": lambda: feel.strips(song, lead, master),
+        "picture": lambda: picture(path, folder / f"{name}.png", song, master, how.aim),
+    }  # fmt: skip
+    if tune:
+        jobs["clear"] = lambda: followed(song, tune, master)
+    if film:
+        jobs["film"] = lambda: dressed(film, master, path, max(how.loud, -16), how.ceiling)
+    if stems:
+        (folder / "stems").mkdir(exist_ok=True)
+        (folder / "midi").mkdir(exist_ok=True)
+        for part, some in mixed.taken.items():
+            file, wave = folder / "stems" / f"{part}.flac", some["stem"]
+            jobs[f"stem {part}"] = partial(files.save, file, between(wave, 0, master.shape[1]))
+        # A part that is no longer in the piece would be taken for one that is.
+        for old in [*(folder / "stems").glob("*.flac"), *(folder / "midi").glob("*.mid")]:
+            if old.stem.removeprefix("return-") not in {*desk.channels, *desk.returns}:
+                old.unlink()
+        for part, track in song.tracks.items():
+            (folder / "midi" / f"{part}.mid").write_bytes(song.midi(track))
+        (folder / f"{name}.mid").write_bytes(whole(song))
+    done = dict(aside(lambda job: jobs[job](), jobs))
+    found = [*ear.score_findings(song), *_watched(film, song), *_too_long(song)]
+    found += [*_unanswered(song), *done["measure"]]
     wrong = balance.complaints(song, stirs, mixed.balance)
     found += [ear.Finding("warn", "balance", said) for said in wrong]
     _say(found)
     if film:
-        print(f"[film] {done[-1]}")
-    rows = feel.strips(song, lead, master)
-    if tune := [note for part in feel.leads(lead) for note in song.tracks[part].notes]:
-        rows["clear"] = followed(song, tune, master)
-    print(feel.told(song, rows))
+        print(f"[film] {done['film']}")
+    print(feel.told(song, done["rows"] | ({"clear": done["clear"]} if tune else {})))
     print("\n" + balance.told(song, stirs, mixed.balance), end="\n\n")
     print("[form]", "  ".join(f"{n} {level}" for n, level in ear.compare_sections(master, song)))
     for part in feel.leads(lead):

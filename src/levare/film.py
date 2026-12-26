@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 import numpy as np
+import scipy
 import soundfile
-from scipy import ndimage
 
 from levare import feel, files
 from levare.dsp import Audio, middle
@@ -250,7 +250,7 @@ def spot(
         raise LevareError(f"no music goes from {low:g} to {high:g} beats in a minute")
     moves = np.abs(np.diff(seen.astype(np.int16), axis=0)).mean(1)
     # A cut is no movement.
-    calm = np.minimum(moves, ndimage.median_filter(moves, 5))
+    calm = np.minimum(moves, scipy.ndimage.median_filter(moves, 5))
     rows = {"moves": np.r_[calm[:1], calm], "light": seen.mean(1)}
     return Film(
         path,
@@ -325,8 +325,8 @@ def _under(voice: Audio, much: float = 9) -> Audio:
     level = np.sqrt((middle(voice)[: voice.shape[1] // hop * hop].reshape(-1, hop) ** 2).mean(1))
     loud = (level > db(-38)).astype(float)
     # It is gone a moment before, and slow to come back.
-    loud = ndimage.maximum_filter1d(loud, 41)
-    gain = -much * ndimage.gaussian_filter1d(loud, 12)
+    loud = scipy.ndimage.maximum_filter1d(loud, 41)
+    gain = -much * scipy.ndimage.gaussian_filter1d(loud, 12)
     at = np.arange(voice.shape[1]) / hop
     return np.asarray(db(np.interp(at, np.arange(len(gain)) + 0.5, gain)), np.float32)
 

@@ -4,13 +4,14 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import Any
 
-import numpy as np
 import soundfile
 
 from levare.dsp import Audio
 from levare.engine import RATE
 from levare.errors import LevareError
+from levare.tape import BLOCK, Tape, whole
 
 
 class ListenError(LevareError):
@@ -28,6 +29,11 @@ def _ours(path: Path) -> bool:
 
 def load(path: Path) -> Audio:
     """Any file that ffmpeg reads, as (2, samples) at the rate of the studio."""
+    return whole(taped(path))
+
+
+def taped(path: Path) -> Any:
+    """The same on a tape, for who looks at a block of it and then at the next one."""
     with tempfile.TemporaryDirectory() as folder:
         plain = path
         if not _ours(path):
@@ -38,10 +44,22 @@ def load(path: Path) -> Audio:
             if run.returncode:
                 said = (run.stderr.strip().splitlines() or ["ffmpeg failed"])[-1]
                 raise ListenError(f"cannot listen to {path}: {said}")
-        audio = soundfile.read(plain, dtype="float32", always_2d=True)[0].T
-    if len(audio) > 2:
-        raise ListenError(f"{path} has {len(audio)} channels: only mono and stereo are read")
-    return np.ascontiguousarray(audio) if len(audio) == 2 else np.repeat(audio, 2, axis=0)
+        with soundfile.SoundFile(plain) as file:
+            if file.channels > 2:
+                raise ListenError(
+                    f"{path} has {file.channels} channels: only mono and stereo are read"
+                )
+            out = Tape((2, file.frames))
+            for at in range(0, file.frames, BLOCK):
+                out[:, at : at + BLOCK] = file.read(BLOCK, "float32", always_2d=True).T
+    return out
+
+
+def save(path: Path, audio: Audio, subtype: str = "PCM_16") -> None:
+    """The audio in a file, a block at a time."""
+    with soundfile.SoundFile(path, "w", RATE, len(audio), subtype) as file:
+        for at in range(0, audio.shape[1], BLOCK):
+            file.write(audio[:, at : at + BLOCK].T)
 
 
 def levels(path: Path) -> dict[str, float]:

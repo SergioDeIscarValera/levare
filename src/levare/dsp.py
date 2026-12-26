@@ -3,24 +3,21 @@
 Most of a part is silence, and silence is exact zeros. So everything here goes a block at a time,
 of a size that the processor keeps at hand, and leaves a silent block as it was born: what is never
 written takes no time and no memory. Audio is in single precision, 150 dB of it, and the memory of
-a filter in double.
+a filter in double. It may be an array or a tape: both are read by slices, and nobody asks for all
+of it at once.
 """
 
-import os
-from collections import deque
-from collections.abc import Callable, Iterable, Iterator
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable, Iterator
 from functools import lru_cache
 from typing import Any
 
 import numpy as np
+import scipy
 from numpy.typing import NDArray
-from scipy import fft, signal
 
 from levare.engine import RATE
+from levare.tape import BLOCK, Block, Flow, Tape, Window, flowing, poured, sounds, wound
 
-BLOCK = 1 << 15
-HANDS = min(3, os.cpu_count() or 1)  # threads for one thing: each takes memory
 QUIET = 1e-9  # what is left in a filter when it is as good as silent: -180 dBFS
 HOP = 16  # samples that a resampler draws at once
 REACH = 10  # samples on each side that it looks at
@@ -28,18 +25,9 @@ REACH = 10  # samples on each side that it looks at
 type Audio = NDArray[Any]  # (channels, samples), or the samples of one channel
 
 
-# For work that starts no other: whoever waits for it never holds up what it waits for.
-_hands = ThreadPoolExecutor(HANDS)
-
-
-def shared(work: Callable[[int], None], places: Iterable[int]) -> None:
-    """Does the work at each place, among HANDS threads: numpy and scipy let go while they add."""
-    deque(_hands.map(work, places), maxlen=0)
-
-
 def silence(like: Audio) -> Audio:
-    """The shape of another with nothing in it yet: it takes memory where it is written."""
-    return np.zeros(like.shape, np.float32)
+    """The shape of another with nothing in it yet, on a tape if the other is."""
+    return Tape(like.shape) if isinstance(like, Tape) else np.zeros(like.shape, np.float32)
 
 
 def sounding(*parts: Audio, size: int = BLOCK) -> Iterator[slice]:
@@ -47,31 +35,71 @@ def sounding(*parts: Audio, size: int = BLOCK) -> Iterator[slice]:
     end = parts[0].shape[-1]
     for at in range(0, end, size):
         here = slice(at, min(at + size, end))
-        if any(part[..., here].any() for part in parts):
+        if any(sounds(part, (..., here)) for part in parts):
             yield here
 
 
 def middle(audio: Audio) -> Audio:
     """Both channels as one."""
-    out = silence(audio[0])
-    for here in sounding(audio):
-        out[here] = audio[:, here].mean(0)
-    return out
+    blocks = ((here, None if some is None else some.mean(0)) for here, some in flowing(audio))
+    return poured(audio, blocks, audio.shape[1:])
+
+
+def halves(audio: Audio, share: float = 0.5) -> Audio:
+    """What both speakers say, and what tells one from the other. With a `share` of 1, the way
+    back."""
+
+    def turn(_: slice, some: Audio) -> Audio:
+        return np.stack([some[0] + some[1], some[0] - some[1]]) * np.float32(share)
+
+    return each(audio, turn)
+
+
+def paired(left: Audio, right: Audio) -> Audio:
+    """Two channels as one stereo part."""
+    return together(lambda _, *rows: np.stack(rows), left, right, shape=(2, *left.shape))
+
+
+def together(
+    change: Callable[..., Audio], *parts: Audio, shape: tuple[int, ...] | None = None
+) -> Audio:
+    """What comes of the same block of some parts, where any of them sounds."""
+
+    def work() -> Iterator[Block]:
+        for blocks in zip(*map(flowing, parts), strict=True):
+            here, rows = blocks[0][0], [some for _, some in blocks]
+            there = next((some for some in rows if some is not None), None)
+            if there is not None:
+                there = change(here, *(np.zeros_like(there) if r is None else r for r in rows))
+            yield here, there
+
+    return poured(parts[0], work(), shape)
+
+
+def each(audio: Audio, change: Callable[[slice, Audio], Audio]) -> Audio:
+    """The audio with something done to each of its blocks that sound."""
+    return together(change, audio)
 
 
 def filtered(sos: Audio, audio: Audio) -> Audio:
     """Second-order sections, one after another in a single pass."""
-    out = silence(audio)
-    memory = np.zeros((len(sos), *audio.shape[:-1], 2))
-    ringing = False
-    for at in range(0, audio.shape[-1], BLOCK):
-        piece = audio[..., at : at + BLOCK]
-        if ringing or piece.any():
-            out[..., at : at + BLOCK], memory = signal.sosfilt(sos, piece, zi=memory)
+
+    def work() -> Iterator[Block]:
+        memory = np.zeros((len(sos), *audio.shape[:-1], 2))
+        ringing = False
+        for here, some in flowing(audio):
+            if some is None and not ringing:
+                yield here, None
+                continue
+            if some is None:
+                some = np.zeros((*audio.shape[:-1], here.stop - here.start), np.float32)
+            out, memory = scipy.signal.sosfilt(sos, some, zi=memory)
             ringing = np.abs(memory).max() > QUIET
             if not ringing:
                 memory[:] = 0
-    return out
+            yield here, out
+
+    return poured(audio, work())
 
 
 def shelf(hz: float, gain: float, side: int) -> Audio:
@@ -91,27 +119,32 @@ def shelf(hz: float, gain: float, side: int) -> Audio:
 
 def moving(stages: Audio, audio: Audio, hop: int) -> Audio:
     """A filter with sections of its own for each `hop` samples: (hops, sections, 6)."""
-    out = silence(audio)
-    memory = np.zeros((stages.shape[1], len(audio), 2))
-    # Not a power of two, for then every row falls on the same few lines of the cache.
-    ringing, many = False, 250
-    for first in range(0, len(stages), many):
-        here = slice(first * hop, (first + many) * hop)
-        piece, turn = audio[:, here], stages[first : first + many]
-        if not ringing and not piece.any():
-            continue
-        if (turn == turn[0]).all():
-            out[:, here], memory = signal.sosfilt(turn[0], piece, zi=memory)
-        else:
-            wave = cut(audio, here.start, here.start + len(turn) * hop)
-            wave = wave.reshape(len(audio), -1, hop).transpose(2, 0, 1).astype(np.float64)
-            for section, held in zip(turn.transpose(1, 2, 0), memory, strict=True):
-                wave = _hops_at_once(section, wave, held)
-            out[:, here] = wave.transpose(1, 2, 0).reshape(len(audio), -1)[:, : piece.shape[1]]
-        ringing = np.abs(memory).max() > QUIET
-        if not ringing:
-            memory[:] = 0
-    return out
+    audio, many = wound(audio), 250  # not a power of two: every row would fall on the same lines
+    size = audio.shape[1]
+
+    def work() -> Iterator[Block]:
+        memory = np.zeros((stages.shape[1], len(audio), 2))
+        ringing = False
+        for first in range(0, len(stages), many):
+            here = slice(first * hop, min((first + many) * hop, size))
+            turn = stages[first : first + many]
+            if not ringing and not sounds(audio, (..., here)):
+                yield here, None
+                continue
+            if (turn == turn[0]).all():
+                out, memory = scipy.signal.sosfilt(turn[0], audio[:, here], zi=memory)
+            else:
+                wave = cut(audio, here.start, here.start + len(turn) * hop)
+                wave = wave.reshape(len(audio), -1, hop).transpose(2, 0, 1).astype(np.float64)
+                for section, held in zip(turn.transpose(1, 2, 0), memory, strict=True):
+                    wave = _hops_at_once(section, wave, held)
+                out = wave.transpose(1, 2, 0).reshape(len(audio), -1)[:, : here.stop - here.start]
+            ringing = np.abs(memory).max() > QUIET
+            if not ringing:
+                memory[:] = 0
+            yield here, out
+
+    return poured(audio, work())
 
 
 def _hops_at_once(section: Audio, wave: Audio, held: Audio) -> Audio:
@@ -150,13 +183,15 @@ def convolved(audio: Audio, taps: Audio, early: int = 0) -> Audio:
     length = taps.shape[-1]
     span = max(1 << 13, 1 << (4 * length - 1).bit_length())
     step = span - length + 1
-    response = fft.rfft(np.atleast_2d(taps).astype(np.float32), span)
+    response = scipy.fft.rfft(np.atleast_2d(taps).astype(np.float32), span)
+    audio = wound(audio)
     out = silence(audio)
     for here in sounding(audio, size=step):
-        wet = fft.irfft(fft.rfft(audio[:, here], span) * response, span)
+        wet = scipy.fft.irfft(scipy.fft.rfft(audio[:, here], span) * response, span)
         start = max(0, here.start - early)
-        place = out[:, start : here.start - early + here.stop - here.start + length - 1]
-        place += wet[:, start - here.start + early :][:, : place.shape[1]]
+        stop = min(here.stop - early + length - 1, audio.shape[1])
+        if stop > start:
+            out[:, start:stop] += wet[:, start - here.start + early :][:, : stop - start]
     return out
 
 
@@ -164,7 +199,7 @@ def convolved(audio: Audio, taps: Audio, early: int = 0) -> Audio:
 def _drawing(up: int) -> Audio:
     """What draws `up` samples for each one: a run of HOP and its neighbours times this matrix. The
     low-pass is the one of scipy's resample_poly, and a matrix is five times faster."""
-    taps = up * signal.firwin(2 * REACH * up + 1, 1 / up, window=("kaiser", 5.0))
+    taps = up * scipy.signal.firwin(2 * REACH * up + 1, 1 / up, window=("kaiser", 5.0))
     out = np.zeros((HOP + 2 * REACH, HOP * up), np.float32)
     for column in range(HOP * up):
         for row in range(HOP + 2 * REACH):
@@ -177,7 +212,7 @@ def _drawing(up: int) -> Audio:
 @lru_cache
 def _halving() -> Audio:
     """The way back from twice the rate."""
-    taps = signal.firwin(4 * REACH + 1, 1 / 2, window=("kaiser", 5.0))
+    taps = scipy.signal.firwin(4 * REACH + 1, 1 / 2, window=("kaiser", 5.0))
     out = np.zeros((2 * HOP + 4 * REACH, HOP), np.float32)
     for column in range(HOP):
         out[2 * column : 2 * column + len(taps), column] = taps
@@ -188,6 +223,13 @@ def _runs(wave: Audio, size: int, hop: int) -> Audio:
     """Runs of `size` samples, one every `hop`, side by side in memory."""
     count = (len(wave) - size) // hop + 1
     return np.lib.stride_tricks.sliding_window_view(wave, size)[::hop][:count].copy()
+
+
+def near(audio: Audio, start: int, stop: int) -> bool:
+    """Whether anything sounds between two samples, that may lie outside."""
+    here = (..., slice(max(0, start), max(0, stop)))
+    # A tape knows by the block, and a curve may not leave a silence as it was.
+    return sounds(audio, here) and (not isinstance(audio, Tape) or bool(audio[here].any()))
 
 
 def cut(audio: Audio, start: int, stop: int) -> Audio:
@@ -212,19 +254,18 @@ def drawn(wave: Audio, start: int, count: int, up: int) -> Audio:
 def bent(audio: Audio, curve: Callable[[Audio], Audio]) -> Audio:
     """A curve that leaves zero where it is, applied at twice the rate so that few of the harmonics
     that it makes fold back."""
+    audio = wound(audio)
     out = silence(audio)
     size = BLOCK // 2
 
-    def work(at: int) -> None:
-        if not cut(audio, at - 2 * HOP, at + size + 2 * HOP).any():
-            return
-        for wave, place in zip(audio, out[:, at : at + size], strict=True):
+    for at in range(0, audio.shape[1], size):
+        if not near(audio, at - 2 * HOP, at + size + 2 * HOP):
+            continue
+        for i, wave in enumerate(audio):
             hot = curve(drawn(wave, at - 2 * HOP, size + 4 * HOP, 2).reshape(-1))
             hot = hot[4 * HOP - 2 * REACH :]
             runs = _runs(hot, 2 * HOP + 4 * REACH, 2 * HOP)[: size // HOP]
-            place[:] = (runs @ _halving()).reshape(-1)[: len(place)]
-
-    shared(work, range(0, audio.shape[1], size))
+            out[i, at : at + size] = (runs @ _halving()).reshape(-1)[: audio.shape[1] - at]
     return out
 
 
@@ -233,8 +274,10 @@ def tops(audio: Audio, hop: int) -> Audio:
     size = audio.shape[-1]
     out = np.zeros((*audio.shape[:-1], -(-size // hop)), np.float32)
     block = BLOCK // hop * hop
-    for here in sounding(audio, size=block):
-        level = np.abs(audio[..., here])
+    for here, some in flowing(audio, block):
+        if some is None:
+            continue
+        level = np.abs(some)
         if short := -level.shape[-1] % hop:
             level = np.concatenate([level, np.zeros((*level.shape[:-1], short))], axis=-1)
         level = level.reshape(*level.shape[:-1], -1, hop)
@@ -250,15 +293,13 @@ def peaks_between(audio: Audio) -> Audio:
     size, half = audio.shape[1], HOP // 2
     out = np.zeros(-(-size // half), np.float32)
 
-    def work(at: int) -> None:
-        if not cut(audio, at - REACH, at + BLOCK + REACH).any():
-            return
+    for at in range(0, size, BLOCK):
+        if not near(audio, at - REACH, at + BLOCK + REACH):
+            continue
         place = out[at // half : (at + BLOCK) // half]
         for wave in audio:
             fine = np.abs(drawn(wave, at, BLOCK, 4)).reshape(-1, 4 * half)
             np.maximum(place, fine.T.copy().max(0)[: len(place)], out=place)
-
-    shared(work, range(0, size, BLOCK))
     return out
 
 
@@ -267,19 +308,24 @@ def turned(audio: Audio, gain: Audio, hop: int) -> Audio:
     slope = ((np.arange(hop) + 0.5) / hop).astype(np.float32)
     line = np.stack([1 - slope, slope])
     ends = np.concatenate([gain[:1], gain, gain[-1:]]).astype(np.float32)
-    out = silence(audio)
     half = hop // 2
-    for here in sounding(audio, size=BLOCK // hop * hop):
-        # The line between two middles starts half a hop before the block does.
-        first, count = here.start // hop, -(-(here.stop - here.start) // hop) + 1
-        level = (_runs(ends[first : first + count + 1], 2, 1) @ line).reshape(-1)
-        out[:, here] = audio[:, here] * level[half : half + here.stop - here.start]
-    return out
+
+    def work() -> Iterator[Block]:
+        for here, some in flowing(audio, BLOCK // hop * hop):
+            if some is None:
+                yield here, None
+                continue
+            # The line between two middles starts half a hop before the block does.
+            first, count = here.start // hop, -(-(here.stop - here.start) // hop) + 1
+            level = (_runs(ends[first : first + count + 1], 2, 1) @ line).reshape(-1)
+            yield here, some * level[half : half + here.stop - here.start]
+
+    return poured(audio, work())
 
 
 def power(audio: Audio) -> float:
     """The mean of the squares."""
-    total = sum(float(np.vdot(audio[..., s], audio[..., s])) for s in sounding(audio))
+    total = sum(float(np.vdot(some, some)) for s in sounding(audio) for some in [audio[..., s]])
     return total / max(1, audio.size)
 
 
@@ -296,17 +342,23 @@ def nearly_peak(audio: Audio, share: float = 0.001) -> float:
 
 
 def spectra(wave: Audio, size: int, flat: bool = False, around: bool = False) -> Iterator[Audio]:
-    """Windows of `size` samples, each half over the last, as spectra: some at a time, a row each.
-    `flat` takes out the mean of each window; `around` centres the first on the first sample and
-    goes on past the last."""
-    window = signal.get_window("hann", size).astype(np.float32)
-    half, many = size // 2, max(1, 8 * BLOCK // size)
-    count = -(-len(wave) // half) + 1 if around else (len(wave) - size) // half + 1
+    """Windows of `size` samples, each half over the last, as spectra: some at a time, a row each,
+    of one channel or of each of them. `flat` takes out the mean of each window; `around` centres
+    the first on the first sample and goes on past the last."""
+    window = scipy.signal.get_window("hann", size).astype(np.float32)
+    half, many, long = size // 2, max(1, 8 * BLOCK // size), wave.shape[-1]
+    count = -(-long // half) + 1 if around else (long - size) // half + 1
+    seen: Any = Window(wave) if isinstance(wave, Flow) else wave
     for first in range(0, count, many):
         last = min(first + many, count)
         begin = (first - around) * half
-        rows = _runs(cut(wave, begin, begin + (last - first + 1) * half), size, half)
+        some = cut(seen, begin, begin + (last - first + 1) * half)
+        rows = (
+            _runs(some, size, half)
+            if some.ndim == 1
+            else np.stack([_runs(one, size, half) for one in some])
+        )
         if flat:
-            rows -= rows.mean(1, keepdims=True)
+            rows -= rows.mean(-1, keepdims=True)
         rows *= window
-        yield fft.rfft(rows, overwrite_x=True)
+        yield scipy.fft.rfft(rows, overwrite_x=True)

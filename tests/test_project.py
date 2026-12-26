@@ -25,6 +25,27 @@ def test_no_module_loads_a_gpl_library():
     assert "pedalboard" not in run.stdout
 
 
+def test_the_algebra_works_with_one_thread_whoever_loads_it():
+    """With one for each core, they burn all of them while they wait for each other."""
+    code = """
+import os, time, {}, {}
+some = numpy.ones((200, 33_000), numpy.float32)
+for _ in range(20):
+    some @ some[0]
+time.sleep(0.3)
+before = time.process_time()
+wall = time.monotonic()
+for _ in range(60):
+    some @ some[0]
+print((time.process_time() - before) / (time.monotonic() - wall))
+"""
+    for order in (("levare", "numpy"), ("numpy", "levare")):
+        run = [sys.executable, "-c", code.format(*order)]
+        env = {k: v for k, v in os.environ.items() if k != "OPENBLAS_NUM_THREADS"}
+        cores = subprocess.run(run, capture_output=True, text=True, check=True, env=env).stdout
+        assert float(cores) < 1.2, order
+
+
 def test_to_look_for_an_instrument_loads_no_arithmetic():
     """numpy and scipy take longer to load than the search itself."""
     code = "import sys, levare.cli, levare.engine; print(*sys.modules)"
@@ -36,14 +57,12 @@ def test_the_sampler_is_built_from_commits_and_not_from_names_that_move():
     assert all(re.fullmatch("[0-9a-f]{40}", commit) for _, commit in install.PARTS.values())
 
 
-def test_the_sampler_is_told_to_load_little_and_a_change_in_it_is_noticed(tmp_path):
-    renderer = tmp_path / "sfizz_render.cpp"
-    renderer.write_text(f"setup {{ {install.HURRY} }}")
-    install._at_ease(renderer)
-    assert renderer.read_text() == f"setup {{ {install.AT_EASE} }}"
-    renderer.write_text("setup {}")
-    with pytest.raises(install.SetupError, match="sfizz has changed"):
-        install._at_ease(renderer)
+def test_what_is_changed_in_the_sampler_can_be_read_by_git():
+    run = subprocess.run(
+        ["git", "apply", "--numstat", install.PATCH], capture_output=True, text=True, check=True
+    )
+    changed = {line.split("\t")[2] for line in run.stdout.splitlines()}
+    assert {"clients/sfizz_render.cpp", "src/sfizz/FilePool.cpp"} < changed
 
 
 def test_a_sampler_made_in_another_way_is_built_again(tmp_path, monkeypatch):

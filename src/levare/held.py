@@ -5,15 +5,14 @@ calmest stretch whose end sounds like its beginning, with one melted into the ot
 import hashlib
 import os
 import re
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, NamedTuple
 
 import numpy as np
+import scipy
 import soundfile
-from scipy import signal
 
-from levare.dsp import HANDS
+from levare.aside import aside
 from levare.sfz import SAMPLE, placed
 
 type Table = Any
@@ -53,7 +52,7 @@ def looped(audio: Table, rate: int) -> Loop | None:
     else:
         return None
     wave = audio.mean(1)
-    small = signal.resample_poly(wave, 1, SLOW)
+    small = scipy.signal.resample_poly(wave, 1, SLOW)
     size = round(min(SAME * rate, (last - first) / 4) / SLOW)
     best, found = -9.0, None
     for end in np.linspace(first + 0.6 * (last - first), last, 24):
@@ -62,7 +61,7 @@ def looped(audio: Table, rate: int) -> Loop | None:
         before = small[first // SLOW : int(end - 0.4 * (last - first)) // SLOW]
         if len(before) < size + 8:
             continue
-        shared = signal.fftconvolve(before, after[::-1], "valid")
+        shared = scipy.signal.fftconvolve(before, after[::-1], "valid")
         power = np.maximum(np.convolve(before**2, np.ones(size), "valid"), 1e-12)
         own = float((after**2).sum()) + 1e-12
         alike = shared / np.sqrt(power * own)
@@ -142,16 +141,15 @@ def endless(path: Path, folder: Path) -> Path | None:
     if any(OWN.search(line) for line in lines):
         none.touch()
         return None
-    with ThreadPoolExecutor(HANDS) as pool:
-        files = [place for place in dict.fromkeys(places) if place.is_file()]
-        ways = dict(zip(files, pool.map(lambda file: _kept(file, folder), files), strict=True))
+    files = [str(place) for place in dict.fromkeys(places) if place.is_file()]
+    ways = dict(aside(lambda file: _kept(Path(file), folder), files))
     # In a piano some soft string looks calm: it is not held for that.
     if sum(map(bool, ways.values())) <= len(ways) / 2:
         none.touch()
         return None
 
     def put(said: re.Match[str]) -> str:
-        return f"sample={ways.get(Path(said[1].strip())) or said[1].strip()}"
+        return f"sample={ways.get(str(Path(said[1].strip()))) or said[1].strip()}"
 
     text = [SAMPLE.sub(put, line) for line in lines]
     fresh = made.with_suffix(f".{os.getpid()}")

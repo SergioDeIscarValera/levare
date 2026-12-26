@@ -13,13 +13,11 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy import signal
 from scipy.optimize import linear_sum_assignment
 
 from levare import hum
-from levare.dsp import middle
-from levare.files import load
-from levare.tones import SLOW
+from levare.files import taped
+from levare.tones import slowed
 
 type Table = Any
 
@@ -59,7 +57,7 @@ def share(some: Table, tune: Table) -> float:
 
 def one(path: Path) -> tuple[list[float], list[float]]:
     number = int(path.stem.rpartition("_")[2])
-    slow = signal.resample_poly(middle(load(path)), 1, SLOW).astype(np.float32)
+    slow = slowed(taped(path))
     sung = hum.notes(slow)
     two = []
     for who in "12":

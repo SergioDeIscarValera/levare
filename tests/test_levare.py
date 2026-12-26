@@ -140,6 +140,47 @@ def test_a_download_that_changed_is_refused_and_leaves_the_old_one(tmp_path, mon
     assert (tmp_path / "home/s/s.sf2").read_bytes() == b"good"
 
 
+def test_a_library_is_packed_to_the_bit_and_keeps_its_names_its_loops_and_its_age(tmp_path):
+    wave, loop = (noise(1.0).T * 2**30).astype(np.int32), b"smpl\x04\x00\x00\x00loop"
+    for name, subtype in {"16.wav": "PCM_16", "24.WAV": "PCM_24", "float.wav": "FLOAT"}.items():
+        soundfile.write(tmp_path / name, wave, 44100, subtype, format="WAV")
+    (tmp_path / "._24.wav").write_bytes(b"not a sound")
+    (tmp_path / "24.WAV").write_bytes(
+        (tmp_path / "24.WAV").read_bytes() + b"odd \x01\0\0\0xx" + loop
+    )
+    paths = sorted(tmp_path.iterdir())
+    was = {path: soundfile.read(path, dtype="int32")[0] for path in paths[1:]}
+    ages, size = [p.stat().st_mtime_ns for p in paths], sum(p.stat().st_size for p in paths)
+    freed = sounds.pack(tmp_path)
+    assert sorted(tmp_path.iterdir()) == paths
+    assert [p.stat().st_mtime_ns for p in paths] == ages
+    assert size - sum(p.stat().st_size for p in paths) == freed > 0
+    assert all(np.array_equal(soundfile.read(p, dtype="int32")[0], was[p]) for p in was)
+    assert [soundfile.info(p).format for p in paths[1:]] == ["FLAC", "FLAC", "WAV"]
+    # A player looks for the loops among the first blocks of a FLAC.
+    assert (tmp_path / "24.WAV").read_bytes()[42:58] == b"\x02\x00\x00\x10riff" + loop[:8]
+    assert b"riff" not in (tmp_path / "16.wav").read_bytes()[:200]
+    assert sounds.pack(tmp_path) == 0
+
+
+def test_what_a_flac_cannot_hold_stays_as_it_is(tmp_path):
+    wave = np.ones((100, 1), np.int16)
+    soundfile.write(tmp_path / "empty.wav", wave[:0], 44100)
+    soundfile.write(tmp_path / "wide.wav", np.tile(wave, 9), 44100, format="WAVEX")
+    soundfile.write(tmp_path / "fast.wav", wave, 1_234_567)
+    soundfile.write(tmp_path / "table.wav", wave, 44100)
+    with (tmp_path / "table.wav").open("ab") as file:
+        file.write(b"clm \x04\0\0\x002048")
+    was = {path: path.read_bytes() for path in tmp_path.iterdir()}
+    assert sounds.pack(tmp_path) == 0
+    assert {path: path.read_bytes() for path in tmp_path.iterdir()} == was
+    # Two that differ only in how their ending is written do not trip on each other.
+    for name in ("a.wav", "a.WAV"):
+        soundfile.write(tmp_path / name, np.tile(wave, (99, 1)) * len(name), 44100, format="WAV")
+    assert sounds.pack(tmp_path) > 0
+    assert soundfile.info(tmp_path / "a.WAV").format == "FLAC"
+
+
 def test_a_plugin_state_is_in_the_alphabet_of_juce():
     # Read back from a state that Surge XT wrote itself.
     assert juce64(b"sub3\x86\xc4\x00\x00").startswith("8.yUmXyXH")

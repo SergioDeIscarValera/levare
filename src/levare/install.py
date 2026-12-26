@@ -37,10 +37,10 @@ PARTS = {
     "SIMDE": ("simd-everywhere/simde", "71fd833d9666141edcd1d3c109a80e228303d8d7"),
     "WavPack": ("dbry/WavPack", "5803634a030e2a11dba602ba057b89cc34486c67"),
 }
-# It reads the start of each sample before the first note, to answer a keyboard in time. There is no
-# keyboard here, and a kit has thousands of samples: this is half the memory, for the same bits.
-HURRY = "synth.enableFreeWheeling();"
-AT_EASE = f"synth.setPreloadSize(32); {HURRY}"
+# It is made to answer a keyboard in time: it reads the whole of each sample that is touched, never
+# lets go of it, and gives a kit of thousands of samples all the room that it could need. There is
+# no keyboard here. A sample is read as far as it is played: a fifth of the memory, the same bits.
+PATCH = Path(__file__).parent / "data" / "sfizz.patch"
 COMPILER = 600 << 20  # bytes that one compiler may take
 SFIZZ_OPTIONS = {
     "CMAKE_BUILD_TYPE": "Release",
@@ -50,7 +50,7 @@ SFIZZ_OPTIONS = {
     "SFIZZ_UNRANDOMIZE": "OFF",
 }
 # What the sampler is made from. It is kept beside it, so that an update that changes it is noticed.
-RECIPE = hashlib.sha256(repr((PARTS, SFIZZ_OPTIONS, AT_EASE)).encode()).hexdigest()
+RECIPE = hashlib.sha256(repr((PARTS, SFIZZ_OPTIONS, PATCH.read_text())).encode()).hexdigest()
 SURGE_URL = (
     "https://github.com/surge-synthesizer/releases-xt/releases/download/1.3.4/"
     "surge-xt-linux-x86_64-1.3.4.tar.gz"
@@ -84,13 +84,6 @@ def _bring(name: str, folder: Path) -> None:
     _run(*git, "checkout", "-q", "FETCH_HEAD")
 
 
-def _at_ease(renderer: Path) -> None:
-    code = renderer.read_text()
-    if code.count(HURRY) != 1:
-        raise SetupError("sfizz has changed: look at how its renderer loads the samples")
-    renderer.write_text(code.replace(HURRY, AT_EASE))
-
-
 def _hands() -> int:
     """How many compilers at once: all the cores, if there is memory for them."""
     free = re.findall(r"MemAvailable:\s+(\d+) kB", Path("/proc/meminfo").read_text())
@@ -111,7 +104,7 @@ def install_sfizz(say: Say) -> None:
         folder = Path(work)
         with ThreadPoolExecutor(len(PARTS)) as pool:
             list(pool.map(lambda name: _bring(name, folder), PARTS))
-        _at_ease(folder / "sfizz" / "clients" / "sfizz_render.cpp")
+        _run("git", "-C", folder / "sfizz", "apply", "--whitespace=nowarn", PATCH)
         make, hands = Path(ninja.BIN_DIR) / "ninja", _hands()
         say(f"building with {hands} compilers at once")
         options = {**SFIZZ_OPTIONS, "CMAKE_MAKE_PROGRAM": make}
@@ -169,7 +162,7 @@ def setup(sets: list[str], say: Say = print) -> int:
         raise SetupError(f"install these first, with the system's package manager: {lacking}")
     synths = find_spec("pedalboard") is not None
     # One builds while the other downloads. The sounds are the longest and wait for both: a computer
-    # that cannot build says so before it brings 15 GB.
+    # that cannot build says so before it brings all of them.
     with ThreadPoolExecutor(2) as pool:
         going = []
         if not sampler_is_ready():

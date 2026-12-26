@@ -7,13 +7,16 @@ import io
 import json
 import os
 import sys
+from collections import deque
 from pathlib import Path
 from typing import Any
 
 import mido
+import numpy as np
 import soundfile
 
 JUCE = ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+"
+SPAN = 1 << 17  # samples that are played at once, in blocks of the 8192 of the host
 DEFAULTS = '<?xml version="1.0" encoding="UTF-8"?>\n<defaults version="1"></defaults>\n'
 
 
@@ -73,15 +76,29 @@ def play(plugin: Any, job: dict[str, Any], rate: int) -> None:
     plugin.raw_state = state(Path(job["patch"]).read_bytes())
     if job["set"]:
         turn(plugin, job["set"])
-    messages, now = [], 0.0
+    events, now = deque[tuple[int, Any]](), 0.0
     for message in mido.MidiFile(file=io.BytesIO(bytes.fromhex(job["midi"]))):
         now += message.time
         if not message.is_meta:
-            messages.append(message.copy(time=now))
+            events.append((sample(now, rate), message))
     # The patch lands while the plugin runs, so a short silent pass comes first.
     plugin([], duration=0.2, sample_rate=rate)
-    audio = plugin(messages, duration=job["length"], sample_rate=rate)
-    soundfile.write(job["out"], audio.T, rate, subtype="FLOAT")
+    size = sample(job["length"], rate)
+    with soundfile.SoundFile(job["out"], "w", rate, 2, "FLOAT") as out:
+        for start in range(0, size, SPAN):
+            stop, near = min(start + SPAN, size), []
+            while events and events[0][0] < stop:
+                at, message = events.popleft()
+                near.append(message.copy(time=(at - start + 0.5) / rate))
+            # From the middle of a sample to that of another, so that no rounding moves it.
+            long = (stop - start + 0.5) / rate
+            out.write(plugin(near, duration=long, sample_rate=rate, reset=not start).T)
+
+
+def sample(seconds: float, rate: int) -> int:
+    """Where the host puts a moment: it counts in single precision, and so a score that was played
+    whole sounds the same in pieces."""
+    return int(np.float32(seconds) * np.float32(rate))
 
 
 if __name__ == "__main__":
