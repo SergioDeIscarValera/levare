@@ -74,15 +74,17 @@ def turn(plugin: Any, wanted: list[tuple[str, float]]) -> None:
 
 def play(plugin: Any, job: dict[str, Any], rate: int) -> None:
     plugin.raw_state = state(Path(job["patch"]).read_bytes())
-    if job["set"]:
-        turn(plugin, job["set"])
     events, now = deque[tuple[int, Any]](), 0.0
     for message in mido.MidiFile(file=io.BytesIO(bytes.fromhex(job["midi"]))):
         now += message.time
         if not message.is_meta:
             events.append((sample(now, rate), message))
-    # The patch lands while the plugin runs, so a short silent pass comes first.
+    # The patch lands while the plugin runs, so a short silent pass comes first. It brings its own
+    # settings: what is asked for on top goes after them, and lands in a pass too.
     plugin([], duration=0.2, sample_rate=rate)
+    if job["set"]:
+        turn(plugin, job["set"])
+        plugin([], duration=0.05, sample_rate=rate)
     size = sample(job["length"], rate)
     with soundfile.SoundFile(job["out"], "w", rate, 2, "FLOAT") as out:
         for start in range(0, size, SPAN):

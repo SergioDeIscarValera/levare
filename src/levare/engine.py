@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import os
 import re
 import subprocess
@@ -38,6 +39,7 @@ CACHE_BYTES = 3 << 30
 WORKERS = int(os.environ.get("LEVARE_WORKERS", min(5, os.cpu_count() or 1)))
 VERSIONS = {"Sfz": "2", "Surge": "3"}  # of how each player is asked
 CATALOGUE = ROOT / "catalogue.json"
+LEGATO = 0.8  # the play mode of Surge with one voice, that slides only between notes that touch
 LEAD_IN = 0.15  # seconds of room before the first beat, so that a slow attack can start early
 
 
@@ -62,11 +64,23 @@ class Sfz:
 
 @dataclass(frozen=True)
 class Surge:
-    """A Surge XT patch by name, with any of its parameters set on top (0 to 1)."""
+    """A Surge XT patch by name, with any of its parameters set on top (0 to 1). With `glide`, in
+    milliseconds, it has one voice, and slides from a note to the next when they touch."""
 
     name: str
     set: tuple[tuple[str, float], ...] = ()
     transpose: int = 0
+    glide: float = 0
+
+    @property
+    def settings(self) -> tuple[tuple[str, float], ...]:
+        """All that is set on top of the patch, in both of its halves for a glide."""
+        if not self.glide:
+            return self.set
+        slow = min(1.0, max(0.0, (math.log2(self.glide / 1000) + 8) / 10))
+        slides = ((f"{half}_{what}", value) for half in "ab"
+                  for what, value in (("play_mode", LEGATO), ("portamento", slow)))  # fmt: skip
+        return (*slides, *self.set)
 
     @property
     def path(self) -> Path:
@@ -150,7 +164,7 @@ def _sfizz(path: Path, midi: bytes, out: Path) -> None:
 def _surge(kind: Surge, midi: bytes, length: float, out: Path) -> None:
     """In a process of its own: a plugin that crashes takes its take with it and nothing else."""
     asked = {
-        **{"patch": str(kind.path), "set": kind.set, "midi": midi.hex(), "length": length},
+        **{"patch": str(kind.path), "set": kind.settings, "midi": midi.hex(), "length": length},
         **{"out": str(out), "home": str(ROOT / "surge" / "home")},
     }
     around = stopped(ROOT / "bin", f"{kind}".encode() + midi)
@@ -209,6 +223,8 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
     key = str(plain.path.relative_to(ROOT))
     # A keyswitch or a parameter makes another sound of the same file.
     settings = {k: v for k, v in asdict(plain).items() if k in ("switch", "controls", "set") and v}
+    if isinstance(plain, Surge) and plain.settings:
+        settings["set"] = [*plain.settings, "heard"]  # what was learnt before had not heard them
     if settings:
         key += f" {json.dumps(settings, sort_keys=True)}"
     old: dict[str, Any] = known.get(key, {})
@@ -353,7 +369,12 @@ def render(song: Song, say: Say = print, raw: bool = False) -> Takes:
         path = kind.path if raw else played_from(song, track, kind)
         changed = path.stat().st_mtime_ns
         whose = type(kind).__name__
-        said = json.dumps([VERSIONS[whose], whose, asdict(kind), changed], sort_keys=True)
+        asked = asdict(kind)
+        if isinstance(kind, Surge):
+            asked.pop("glide")
+            if kind.settings:  # until the fourth version nobody heard them
+                asked |= {"set": kind.settings, "heard": 4}
+        said = json.dumps([VERSIONS[whose], whose, asked, changed], sort_keys=True)
         digest = hashlib.sha256(said.encode() + str(path).encode() + midi).hexdigest()[:32]
         jobs[name] = (kind, path, midi, last + 6.0, CACHE / f"{digest}.wav")
     fresh = {name: job for name, job in jobs.items() if not job[4].exists()}
