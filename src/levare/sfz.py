@@ -37,6 +37,11 @@ def _lines(path: Path, root: Path, defines: dict[str, str], depth: int = 0) -> I
                 yield part.strip()
 
 
+def resolved(path: Path) -> list[str]:
+    """The lines of an SFZ with what it includes and what it defines in their place."""
+    return list(_lines(path, path.parent, {}))
+
+
 class Facts(TypedDict):
     keys: set[int]
     switches: dict[int, str]  # the label of each keyswitch

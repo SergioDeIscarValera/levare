@@ -95,6 +95,26 @@ class Desk:
     arc: dict[str, Move] = field(default_factory=dict)
     master: Master = field(default_factory=Master)
 
+    def wrong(self, song: Song) -> str:
+        """What does not fit together in it, in a sentence, or nothing: before anybody plays."""
+        names = [name for name, _ in song.sections]
+        if self.arc and (self.scenes or set(names) - set(self.arc)):
+            return f"an `arc` goes alone, with no `scenes`, and names every section: {names}"
+        wishes = {name for name, channel in self.channels.items() if channel.heard is not None}
+        if wishes and (left := set(self.channels) - wishes):
+            return f"`heard` goes in every channel or in none: it is missing in {left}"
+        channels = self.channels.values()
+        named: list[tuple[str, set[str], Iterable[str]]] = [
+            ("sections", {*self.scenes, *self.arc}, names),
+            ("returns", {where for channel in channels for where in channel.sends}, self.returns),
+            ("buses", {channel.bus for channel in channels if channel.bus}, self.buses),
+            ("channels", {*self.ducks, *(duck.by for duck in self.ducks.values())}, self.channels),
+        ]
+        for what, asked, there in named:
+            if lost := asked - set(there):
+                return f"no such {what}: {', '.join(sorted(lost))}. There are {[*there]}"
+        return ""
+
 
 def _panned(audio: Audio, pan: float) -> Audio:
     if not pan:
@@ -341,15 +361,11 @@ def mixdown(
     not have to be in memory together."""
     if set(desk.channels) != set(takes):
         raise ValueError(f"tracks and channels differ: {set(desk.channels) ^ set(takes)}")
+    if wrong := desk.wrong(song):
+        raise ValueError(wrong)
     size = getattr(takes, "size", 0) or next(iter(takes.values())).shape[1]
     names = [name for name, _ in song.sections]
-    if unknown := {*desk.scenes, *desk.arc} - set(names):
-        raise ValueError(f"no such sections: {unknown}")
-    if desk.arc and (desk.scenes or set(names) - set(desk.arc)):
-        raise ValueError(f"an `arc` goes alone, with no `scenes`, and names every section: {names}")
     wishes = {name: c.heard for name, c in desk.channels.items() if c.heard is not None}
-    if wishes and (left := set(desk.channels) - set(wishes)):
-        raise ValueError(f"`heard` goes in every channel or in none: it is missing in {left}")
     scenes = [_scenes([desk.scenes.get(n, 0.0) for n in names], song)] if desk.scenes else []
     waits = bool(wishes or desk.arc)  # its faders come from what all of them sound like
     push: dict[str, Curve] = {}
@@ -423,8 +439,7 @@ def mixdown(
             channel = desk.channels[name]
             _add(groups[channel.bus] if channel.bus else total, audio)
             for where, level in channel.sends.items():
-                if where in sent:
-                    _add(sent[where], audio, db(level))
+                _add(sent[where], audio, db(level))
         for _, audio in _in_turn(pool, wet, desk.returns):
             _add(total, audio)
     del audio

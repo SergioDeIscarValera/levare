@@ -7,9 +7,10 @@ import numpy as np
 import pytest
 import soundfile
 
-from levare import ear, engine, files, fx, session
+from levare import ear, engine, files, fx, held, session
 from levare.dynamics import limiter
 from levare.engine import RATE, RenderError, Sfz
+from levare.errors import LevareError
 from levare.mix import Channel, Desk, Duck, Master, mixdown
 from levare.score import Song
 
@@ -59,13 +60,19 @@ def test_an_arc_names_every_section_and_goes_alone(studio):
             mixdown(song, desk, takes)
 
 
-def test_a_note_longer_than_its_recording_is_told(studio, monkeypatch):
+def test_a_note_longer_than_its_recording_goes_round_it_or_is_told(studio, monkeypatch, tmp_path):
     song, _ = piece()
     song.track("horn", Sfz("sine")).line(0, "C4:16")
-    known = {"keys": [48, 60, 72], "stops": [True, True, False], "lasts": [3.0, 5.0, 4.0]}
-    monkeypatch.setattr(session, "facts", lambda _: known)
+    known = {"keys": [48, 60, 72], "still": [True, True, False], "lasts": [3.0, 5.0, 4.0]}
+    monkeypatch.setattr(engine, "facts", lambda _: known | {"octave": 0, "attack": 0})
+    assert [engine.outlasting(song, track) for track in song.tracks.values()] == [
+        *({}, {}, {60: (pytest.approx(7.6), 5.0)}),
+    ]
+    monkeypatch.setattr(held, "endless", lambda *_: None)
     (found,) = session._too_long(song)
     assert found.said.startswith("horn holds C4 for 8 s, and there its recording stops at 5")
+    monkeypatch.setattr(held, "endless", lambda *_: tmp_path / "made.sfz")
+    assert session._too_long(song) == []
 
 
 def test_a_part_that_left_takes_its_files_with_it(studio, tmp_path):
@@ -182,3 +189,39 @@ def test_players_that_are_not_there_say_how_to_install_them(studio):
     song, _ = piece()
     with pytest.raises(RenderError, match="run `levare setup`"):
         engine.render(song, say=lambda _: None)
+
+
+@pytest.mark.parametrize(
+    ("desk", "said"),
+    [
+        (Desk({"a": Channel(sends={"hal": -9})}, returns={"hall": []}), r"returns: hal\. .*'hall'"),
+        (Desk({"a": Channel(bus="band")}), r"no such buses: band\. There are \[\]"),
+        (Desk({"a": Channel()}, ducks={"a": Duck("kik")}), r"channels: kik\. There are \['a'\]"),
+        (
+            Desk({"a": Channel()}, scenes={"end": -3}),
+            r"sections: end\. There are \['all'\]",
+        ),
+        (Desk({"a": Channel()}, master=Master(genre="orchestral")), "no such genre: 'orchestral'"),
+        (Desk({"a": Channel()}, master=Master(like="none.mp3")), "none.mp3"),
+    ],
+)
+def test_a_desk_that_does_not_fit_is_told_before_anybody_plays(desk: Desk, said: str) -> None:
+    song = Song("desk", 120)
+    song.track("a", engine.Sfz("x")).note(0, 60, 1)
+    song.form(("all", 1))
+    with pytest.raises(LevareError, match=said):
+        session.fitted(song, desk)
+
+
+def test_a_part_that_nobody_plays_pushes_nobody_down() -> None:
+    song = Song("desk", 120)
+    song.track("a", engine.Sfz("x")).note(0, 60, 1)
+    desk = Desk({"a": Channel(), "kick": Channel()}, ducks={"a": Duck("kick")})
+    assert session.fitted(song, desk) == Desk({"a": Channel()})
+
+
+def test_two_sections_do_not_share_a_name() -> None:
+    song = Song("form", 120)
+    assert [*range(song.form(("a", 2), ("b", 1))["b"])] == [*range(8)]
+    with pytest.raises(ValueError, match="two sections are called 'a'"):
+        song.form(("a", 2), ("a", 1))

@@ -8,6 +8,7 @@ import numpy as np
 
 from levare.dsp import Audio, middle, spectra
 from levare.engine import RATE
+from levare.errors import LevareError
 from levare.files import ListenError, levels, load
 from levare.genres import SLOPES
 
@@ -55,6 +56,9 @@ def slope(power: Audio) -> float:
 
 def of_genre(genre: str) -> Aim:
     """Its slope to 4 kHz, steeper above, off below 60 Hz."""
+    if genre not in SLOPES:
+        there = ", ".join(SLOPES)
+        raise LevareError(f"no such genre: {genre!r}. There are {there}, or a file in `like`")
     slope = SLOPES[genre]
     octaves = np.log2(CENTRES / 100)
     curve = slope * np.clip(octaves, 0, np.log2(40))
