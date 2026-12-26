@@ -18,6 +18,7 @@ import scipy
 
 from levare import feel, taste
 from levare.clay import letters
+from levare.clay import name as written
 from levare.dsp import Audio, tops
 from levare.engine import RATE
 from levare.errors import LevareError
@@ -25,7 +26,7 @@ from levare.feel import FITS
 from levare.files import taped
 from levare.lattice import Lattice
 from levare.loops import Loop
-from levare.score import CHORDS, NAMES, Note, Song, chord
+from levare.score import CHORDS, Note, Song, chord, spelled
 from levare.tape import BLOCK
 from levare.taste import KINDS, Key
 from levare.tones import (
@@ -208,12 +209,12 @@ def hear(
         *(audio.shape[1] / RATE, beats, meter, first, half, inside, cents, changes, tune),
         *(sections, rows, odds[0].chance, tuple(o for o in odds[1:4] if o.chance > DOUBT)),
         under=_under(audio, [beats[first + (bar - 1) * meter] for _, bar in sections]),
-        loops=_loops(audio, notes[first:], beats[first:], meter, sections),
+        loops=_loops(audio, notes[first:], beats[first:], meter, sections, inside),
     )
 
 
 def _loops(
-    audio: Audio, notes: Table, beats: Table, meter: int, sections: list[tuple[str, int]]
+    audio: Audio, notes: Table, beats: Table, meter: int, sections: list[tuple[str, int]], key: Key
 ) -> tuple[Loop | None, ...]:
     """The beat of each section, and the bass that goes round with it."""
     from levare import loops
@@ -227,8 +228,10 @@ def _loops(
             turns = notes[a:b][: (b - a) // (found.bars * meter) * found.bars * meter]
             low = np.median(turns.reshape(-1, found.bars * meter, notes.shape[1]), 0)[:, :DEEP]
             there = low.max(1) > 0.25 * low.max()
-            names = [NAMES[(LOW + i) % 12] + str((LOW + i) // 12 - 1) for i in low.argmax(1)]
-            bass = tuple(name if on else "-" for name, on in zip(names, there, strict=True))
+            tops = LOW + low.argmax(1)
+            bass = tuple(
+                written(int(top), key) if on else "-" for top, on in zip(tops, there, strict=True)
+            )
             found = replace(found, bass=bass)
         out.append(found)
     return tuple(out)
@@ -469,10 +472,7 @@ def _harmony(notes: Table, meter: int) -> tuple[Key, list[str]]:
         if better == inside:
             break
         inside = better
-    tonic = {"C#": "Db"}.get(NAMES[inside[0]], NAMES[inside[0]])
-    if inside[1]:
-        tonic = {"Db": "C#", "Ab": "G#"}.get(tonic, tonic)
-    said = taste.key(f"{tonic} {('major', 'minor')[inside[1]]}")
+    said = taste.key(f"{spelled(*inside)} {('major', 'minor')[inside[1]]}")
     return said, [letters(said)[CHOICES[i][0]] + CHOICES[i][1] for i in path]
 
 
