@@ -41,6 +41,7 @@ OWN = 12.0  # and when it was asked to
 LOST = 1  # the digit of what might as well not be there
 CROWDED = 1.8  # digits short, all together
 LOUDEST = 2.0  # LU: from here on it is not the fader that is wrong
+MOST = 6.0  # LU: no fader goes over this, whatever a part would need to get to its digit
 HERE = 0.08  # of its loudness: from here on a part plays in a section
 
 
@@ -169,7 +170,12 @@ def balanced(song: Song, parts: Mapping[str, Table], wishes: Mapping[str, Wish])
     # The balance leaves free how loud a section is as a whole. It is as loud as its parts would be
     # if a digit were a level: more of them make more sound, and `scenes` has the last word.
     alone = np.array([[TOP - STEP * (9 - wish) for wish in row] for row in asked])
-    best += ((alone - best) * there).sum(0) / np.maximum(there.sum(0), 1e-9)
+    for _ in range(ROUNDS):
+        best += ((alone - best) * there).sum(0) / np.maximum(there.sum(0), 1e-9)
+        # What hardly sounds would ask for any level, and the others would go down to let it.
+        if not (high := best > MOST).any():
+            break
+        best[high] = MOST
     faders = (best * there).sum(1) / there.sum(1)
     most = np.array([OWN if isinstance(wish, dict) else RIDES for wish in wishes.values()])
     rides = np.where(there > 0, best - faders[:, None], 0)
@@ -199,8 +205,9 @@ def complaints(song: Song, parts: Mapping[str, Table], how: Balance | None = Non
             if over < -CROWDED
         ]
         out += [
-            f"{name} gets to its digit, and it takes a fader at {level:+.0f} LU: it is thin or it"
-            " dies away, and the rest pays for it. More notes, more body, or a lower digit"
+            f"{name} {'does not get' if level > MOST - 0.5 else 'gets'} to its digit with a fader"
+            f" at {level:+.0f} LU: it is thin, short or it dies away. More notes, more body, or a"
+            " lower digit"
             for name, level in how.levels.items()
             if level > LOUDEST
         ]
