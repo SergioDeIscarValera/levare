@@ -1,11 +1,11 @@
 # Craft, in numbers
 
-(R) measured in published research; the rest is working convention: bend it for a reason, not by accident.
+(R) measured, in published research or in songs that people made; the rest is working convention: bend it for a reason, not by accident.
 
 ## Writing
 - Phrases of 4 bars, sections of 8 to 16. One or two motifs in a piece; vary one thing at a time: rhythm, pitch, register, harmony or instrument.
 - Generated music fails first on long-range repetition (R). Use `copy()` and shared strings, so that a return is exact and then ornamented.
-- A melody moves mostly by step, turns back after a leap, and has one peak in each section. One note in four is the one before it again (R).
+- A melody moves mostly by step, turns back after a leap, and has one peak in each section. One note in four is the one before it again (R). In half of the pop tunes the longest run without a breath, over eight bars, is 12 notes or fewer (R): in doubt, take notes out.
 - People lean over the bar line: one bar in ten begins half a beat early and holds over it (R). `push` for the band, a note of `1.5` on the last half beat for a tune.
 - A bar has the rhythm of the one before it one time in four, not every time (R). What comes back is the phrase, after one that was not it.
 - One or two chords a bar. Change the rate of harmony to change energy: slower is wider, faster pushes.

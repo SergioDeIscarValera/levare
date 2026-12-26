@@ -26,13 +26,13 @@ In 3/4, `beats=3` in each of these functions; in 6/8, `beats=3` with eighths of 
 **You own** the rhythm, the form, the first idea and the laws. **It owns** the notes between them.
 
 ## Rhythm
-Rhythm is half of a tune, and the half that a program writes worst: all on the beat, each bar like the last. `rhythm("abac abad", "pop", busy=4, seed=0)` gives you one as people sing them, with its holes, ready for `mould`:
+Rhythm is half of a tune. The one of the motif is best written by hand: short, with a long note and a rest, the same each time it comes. For what goes round it, or when no idea comes, `rhythm("abac abad", "pop", busy=4, seed=0)` gives you one with its holes, ready for `mould`, that places its notes as often between beats and before the bar as people do:
 
 ```
 _:1.5 _:.5 _:.5 _:.5 _:.5 _:.5 | _:.5 _:1.5 _:.5 _:1 _:.5 | _:1.5 _:.5 _:.5 _:.5 _:.5 _:.5 | _:2.5 -:.5 _:.5 _:.5 | ...
 ```
 
-A letter for each bar: the same letter is the same rhythm, so `Echo` can answer it. A space ends a phrase with a breath, and what comes after may begin before its bar. `-` is a silent bar. `busy` 0 to 9. Styles `pop`, `folk`, which has `beats=3` too, and `jazz`, with thirds of a beat. Print five seeds, say them aloud in your head, keep the one that you remember, and then change a word: it is text. A note may last over the bar line, `D5:1.5` on the last half beat, and that is what makes a tune lean forward.
+A letter for each bar: the same letter is the same rhythm, so `Echo` can answer it. A space ends a phrase with a breath, and what comes after may begin before its bar. `-` is a silent bar. `busy` 0 to 9. Styles `pop`, `folk`, which has `beats=3` too, and `jazz`, with thirds of a beat. It knows how people place notes and not which tune is good. Print five seeds, keep the one that you remember and that breathes most, and then take notes out: it is text. A note may last over the bar line, `D5:1.5` on the last half beat, and that is what makes a tune lean forward.
 
 ## Holes
 `_` any note, `*` one of the chord, `1 3 5 7` that one of the chord, `E` any E, `E4/G4` one of them, `^` higher than the last, `v` lower, `^^ vv` by a leap, `=` the same. Lengths, marks and rests as in `Track.line`.
@@ -142,12 +142,12 @@ away    0323 0033  0133 0233 0133 0232  3300 2232
 
 A digit for each bar: `away` from home, `rough` in the ear, `new` in the lead, `high` in its range, `busy`, `loud`, and `tension`, all together. Look for the shape: a piece climbs, falls and climbs higher. A flat row is a flat piece. `new` at 0 for eight bars is a loop; over 6 for eight is a stranger. `rough` over 6 down low is mud. `levare run` adds `clear`: how much of the tune an ear that does not know the piece can follow in the mix, 9 for all, `-` where there is none. Under 4 for some bars, the tune is lost there: thin out what plays at its height, or bring it up. A chordal or a doubled lead reads low by itself.
 
-Under the rows, `square` says what gives away that a machine wrote it: twelve things counted in the score and in 8,589 songs of people. A sign is what nine of ten of them do not do. Two of three songs of theirs have none or one; what an agent writes at the first try has three or four.
+Under the rows, `square` says where the piece is unlike the songs of people: twelve things counted in the score and in 8,589 of them. A sign is what nine of ten do not do. Two of three songs of theirs have none or one; what an agent writes at the first try has three or four.
 
 ```
-square 3 of 12: what a machine does and few people do. Most songs of theirs have none or one
+square 3 of 12: what few songs of people do, no fault by itself. Most songs of theirs have none or one
   block   2.8 parts, people 1.2 to 2.4 parts: parts come and go all at the same time (8 of 12 at bar 49). one brings the next: ...
   again   6%, people 8% to 45%: the tunes hardly ever say a note twice (harmonica). people do, one time in four: ...
 ```
 
-It is a question and not a fault: a chorale has no syncopation, and a lullaby stays on the beat. Leave a sign that you mean.
+Rare is not bad: a chorale has no syncopation, and a lullaby stays on the beat. Use it to find where to look when a piece sounds stiff, and never to change a tune that works. One was written again to lose its signs, and the listener chose the first by far: it was simpler, and it breathed.

@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.19.1 (2026-12-26)
+
+- **The advice on tunes was wrong, and is put right.** 0.19.0 told an agent to take the rhythm of its tune from `rhythm` and to answer every sign of `square`. One of the songs was written again that way and compared blind with itself: the listener chose the first by far. Its tune had 27 notes where the new one had 38, and breathed. Now the skill asks for a motif written by hand, short, with a long note and a rest, and `square` says what is rare and does not call it a fault.
+- **Two parts that rub are found wherever in the bar they do it.** `clashes` looked at the first beat only. `rubs` says which notes of two parts stay a semitone apart for 0.7 seconds or more, with the bar, and leaves alone the colour of a chord and a note that is early for the next one.
+
 ## 0.19.0 (2026-12-26)
 
 - **`levare feel` says what gives away that a machine wrote it.** Twelve things are counted in the score and in 8,589 songs that people made. What agents write turned out to be square: nothing comes in before its bar, no note is said twice, each bar has the rhythm of the last, and the whole band changes on the same line. Each sign says how much there is, what people do, where it is worst and what to do.

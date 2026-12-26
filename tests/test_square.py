@@ -1,4 +1,4 @@
-"""What gives away that a machine wrote a score."""
+"""Where a score is unlike the songs of people."""
 
 import pytest
 
