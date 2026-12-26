@@ -246,6 +246,21 @@ def test_the_ear_catches_what_is_wrong(heard):
     cut[:, 2 * RATE + 60 :] *= -1
     assert heard(cut)["clicks"] == "fail"
     assert heard(tone(200, level=0.5))["clicks"] == "ok"
+    kick = tone(200, level=0.5)
+    kick[:, : 2 * RATE + 60] *= 0.02  # driven, it is there at once, and that is how it strikes
+    assert heard(kick)["clicks"] == "ok"
+    gap = tone(200, level=0.5)
+    gap[:, 2 * RATE + 60 : 2 * RATE + 90] = 0
+    assert heard(gap)["clicks"] == "fail"
+
+
+def test_the_ear_says_when_each_click_happens(tmp_path):
+    cut = tone(200, level=0.5)
+    for second in (2, 3):
+        cut[:, second * RATE + 60 :] *= -1
+    soundfile.write(tmp_path / "x.wav", cut.T, RATE, subtype="FLOAT")
+    said = next(f.said for f in ear.measure(tmp_path / "x.wav") if f.check == "clicks")
+    assert said == "2 jumps in the wave, at 0:02.001, 0:03.001"
 
 
 def test_the_ear_reads_any_rate_and_format_alike(tmp_path):

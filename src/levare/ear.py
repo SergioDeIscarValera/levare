@@ -20,6 +20,7 @@ from levare.tape import flowing
 
 FLAM = 0.035  # seconds: from here on two notes are not one
 RUB = 0.7  # seconds that two notes a semitone apart may sound together before it is said
+STRUCK = 2.0  # times louder in three thousandths: it is no click, but something that strikes
 RANGE = 4.0  # LU: two pieces that breathe more or less the same differ by less
 WIDER = 5.0  # dB: and two that are as wide, by less than this
 THIN = -20.0  # dB under the centre: sides that nobody misses
@@ -154,7 +155,8 @@ def _runs(
 
 def _clicks(audio: Audio) -> list[float]:
     """The seconds with lone jumps far above what the wave around them does: a cut sample, a dropped
-    buffer. One jump moves some samples, and is told once."""
+    buffer. One jump moves some samples, and is told once. Where it grows much louder at once it is
+    something struck: a kick through a distortion starts with a jump, and has to."""
     found: list[float] = []
     for here in sounding(audio):
         begin = max(0, here.start - 480)
@@ -166,7 +168,11 @@ def _clicks(audio: Audio) -> list[float]:
         so_far = np.concatenate([[0.0], np.cumsum(jump.astype(np.float64) ** 2)])
         around = so_far[np.minimum(high + 481, len(jump))] - so_far[np.maximum(high - 480, 0)]
         for at in begin + high[jump[high] > 15 * (np.sqrt(around / 961) + 1e-4)]:
-            if not found or at / RATE > found[-1] + 0.005:
+            before, after = (np.sqrt((side**2).mean()) if side.size else 0.0
+                             for side in (audio[:, max(0, at - 148) : at - 4],
+                                          audio[:, at + 6 : at + 150]))  # fmt: skip
+            struck = after > STRUCK * before
+            if not struck and (not found or at / RATE > found[-1] + 0.005):
                 found.append(int(at) / RATE)
     return found
 
