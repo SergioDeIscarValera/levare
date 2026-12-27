@@ -4,7 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+Two pieces had the tempo, the chords and the drums of a song, and whoever asked for them said: "these are very jazz, the original is dirty, rude, raw". Nothing here could hear that. **Nothing sounds another way.**
+
+- **`levare hear` says what a recording is like**: the words that say most of it and least of it, raw, tender, hypnotic, cold, 64 of them, each as how many of a hundred songs are less so. Without whoever sings, and at one loudness for all.
+- **`levare check MINE --like THEIRS` says what yours lacks and what it has over**, in those words, and how alike the two are.
+- They come from CLAP, of LAION, Apache-2.0, worked out with numpy and cut down to a tenth of its size: 66 MB. `levare setup` brings them, and **whoever has Levare already runs `levare sounds ears`**.
 - **`levare hear` knows thirty-one instruments, and not sixteen**: the harp, the electric guitar and the electric piano, the horn, the oboe, the sitar. It was taught with 9,712 arrangements where several play at once. Under a voice it names 45 of a hundred that play, 38 before, and nine in ten of the names are right, as they were.
+- **`levare run` warns of the bars that are nearly lost**, `faint`: those where somebody comes in 15 LU under the rest of their section, which is what a fader found for its loud bars does to the quiet ones.
+- The skill asks for three words of character before anything else, and has a recording read for its character before its chords.
 
 ## 0.30.0 (2026-12-27)
 

@@ -313,6 +313,16 @@ def _check(said: argparse.Namespace) -> bool:
     found = ear.measure(said.file, to, audio=audio)
     for finding in found:
         print(f"[{finding.level:4}] {finding.check}: {finding.said}")
+    if said.like:
+        from levare import apart, character
+
+        if character.ready():
+            from levare.hear import bare
+
+            theirs = character.of(bare(files.taped(said.like), _going))
+            print("\n".join(["", *character.against(theirs, character.of(audio))]))
+        else:
+            print(f"\nWhat compares their character is not here: {apart.BRING}.")
     if said.picture:
         from levare.picture import picture
 

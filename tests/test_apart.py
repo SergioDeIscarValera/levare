@@ -81,7 +81,7 @@ def known(monkeypatch) -> dict[str, np.ndarray]:
 
 def test_the_curve_is_the_one_of_a_crowd() -> None:
     x = np.linspace(-9, 9, 9001, dtype=np.float32)
-    assert np.abs(apart._bent(x.copy()) - x * scipy.special.ndtr(x.astype(float))).max() < 2e-6
+    assert np.abs(apart.bent(x.copy()) - x * scipy.special.ndtr(x.astype(float))).max() < 2e-6
 
 
 def slow(x: np.ndarray, kernel: np.ndarray, bias: np.ndarray, step: int = 1) -> np.ndarray:

@@ -21,7 +21,7 @@ from typing import Any, NamedTuple
 import numpy as np
 import scipy
 
-from levare import apart, cast, feel, taste
+from levare import apart, cast, character, feel, taste
 from levare.clay import letters
 from levare.clay import name as written
 from levare.dsp import Audio, power, tops
@@ -32,7 +32,7 @@ from levare.files import taped
 from levare.lattice import Lattice
 from levare.loops import Loop
 from levare.notes import Played, played
-from levare.score import CHORDS, Note, Song, chord, spelled
+from levare.score import CHORDS, Note, Song, chord, ranged, spelled
 from levare.tape import BLOCK
 from levare.taste import KINDS, Key
 from levare.tones import (
@@ -119,6 +119,7 @@ class Heard:
     players: dict[str, list[float]] = field(default_factory=dict)
     whole: bool = True  # it was heard as it is, and nobody took it apart
     asked: bool = False  # who plays was asked of somebody who knows
+    like: Table | None = None  # what it is like, as `character` says it
 
     @property
     def bpm(self) -> float:
@@ -170,7 +171,7 @@ class Heard:
             some = chances[first - 1 : last]
             bars = [first + i for i, chance in enumerate(some) if chance >= NAMED]
             if bars:
-                where = "" if len(bars) == len(some) else f" in {_ranges(bars)}"
+                where = "" if len(bars) == len(some) else f" in {ranged(bars)}"
                 out.append((-max(some), f"{name} {max(some):.0%}{where}"))
         return ", ".join(said for _, said in sorted(out)) or "nobody that it can name"
 
@@ -183,7 +184,7 @@ class Heard:
         bars = [i + 1 for i, digit in enumerate(self.rows["voice"]) if digit > 3]
         if not bars:
             return "Taken apart to be heard. Nobody sings."
-        where = "" if len(bars) == self.bars else f" in bars {_ranges(bars)}"
+        where = "" if len(bars) == self.bars else f" in bars {ranged(bars)}"
         return f"Taken apart to be heard. Somebody {self.voice}{where}: the rest is without them."
 
     def told(self) -> str:
@@ -207,6 +208,12 @@ class Heard:
             *([f"If it is felt slow, half of it: --bpm {self.bpm / 2:.0f}"] if slow else []),
             self._how(),
             "",
+            *(
+                character.told(self.like)
+                if self.like is not None
+                else [f"What tells its character is not here: {apart.BRING}."]
+            ),
+            "",
             feel.told(shape, self.rows),
         ]
         ends = [bar - 1 for _, bar in self.sections[1:]] + [self.bars]
@@ -222,17 +229,6 @@ class Heard:
             if self.loops and (loop := self.loops[i]) and loop not in self.loops[:i]:
                 out += loop.told(self.meter)
         return "\n".join(out)
-
-
-def _ranges(bars: list[int]) -> str:
-    """Numbers in a row as the first and the last of them: 3-6, 9."""
-    rows: list[list[int]] = []
-    for bar in bars:
-        if rows and bar == rows[-1][1] + 1:
-            rows[-1][1] = bar
-        else:
-            rows.append([bar, bar])
-    return ", ".join(f"{a}" if a == b else f"{a}-{b}" for a, b in rows)
 
 
 def shared(names: list[str]) -> str:
@@ -297,7 +293,21 @@ def hear(
     found.voice, found.whole, found.asked = voice, whole, cast.ready()
     if found.asked:
         _who(found, audio, parts)
+    if character.ready():
+        found.like = character.of(audio if parts is None else _bare(audio, parts, voice))
     return found
+
+
+def bare(audio: Audio, say: Callable[[str], object] = lambda _: None) -> Audio:
+    """A recording without whoever sings in it, if somebody does and what tells it is here."""
+    if not (apart.ready() and cast.ready()):
+        return audio
+    parts = apart.apart(audio, say)
+    return _bare(audio, parts, _voice(parts))
+
+
+def _bare(audio: Audio, parts: Audio, voice: str) -> Audio:
+    return apart.only(parts, *(part for part in apart.PARTS if part != "voice")) if voice else audio
 
 
 def _voice(parts: Audio) -> str:

@@ -15,12 +15,13 @@ Levare does not include or link any of them. If you distribute a bundle that car
 
 ## Networks
 
-`levare hear` does the sums of two networks that others taught, in code of its own. `levare setup` downloads their weights from their authors.
+`levare hear` does the sums of three networks that others taught, in code of its own. `levare setup` downloads the weights of the first two from their authors, and of the third from a [release of Levare](https://github.com/SergioDeIscarValera/levare/releases/tag/character-1): the half of it that hears, with its numbers rounded to whole ones from -127 to 127 by rows, as `tools/learn/character.py` leaves it.
 
 | Network | Licence | What for |
 | --- | --- | --- |
 | [Hybrid Transformer Demucs](https://github.com/adefossez/demucs), by Simon Rouard, Francisco Massa and Alexandre Défossez | MIT, © Meta Platforms, Inc. and affiliates | tells drums, bass, a voice and the rest apart |
 | [EfficientAT](https://github.com/fschmid56/EfficientAT), by Florian Schmid, Khaled Koutini and Gerhard Widmer | MIT, © 2022 Florian Schmid | hears what makes each sound |
+| [CLAP](https://huggingface.co/laion/larger_clap_music_and_speech), by Yusong Wu, Ke Chen, Tianyu Zhang, Yuchen Hui, Marianna Nezhurina, Taylor Berg-Kirkpatrick and Shlomo Dubnov, of LAION | [Apache License 2.0](src/levare/data/basic-pitch-license.txt) | hears what a recording is like |
 
 And `levare see`, of a third one, whose weights are small and are here, in `src/levare/data/notes.npz`: [Basic Pitch](https://github.com/spotify/basic-pitch), by Rachel Bittner, Juan José Bosch, David Rubinstein, Gabriel Meseguer-Brocal and Sebastian Ewert, © 2022 Spotify AB, under the [Apache License 2.0](src/levare/data/basic-pitch-license.txt). They were taken out of its file `nmp.onnx` as they are and given other names. The four tables that begin with `real` in the same file are not of Spotify: they were learnt here from Levare's own instruments and from GuitarSet, below.
 
