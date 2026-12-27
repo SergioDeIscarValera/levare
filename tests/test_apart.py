@@ -10,7 +10,7 @@ import pytest
 import scipy
 
 from levare import apart, cast, cli, engine, hear
-from levare.aside import aside
+from levare.aside import Task, aside
 from levare.engine import RATE
 from levare.files import load, save
 from levare.tape import whole
@@ -232,7 +232,25 @@ def test_each_channel_goes_by_itself(known) -> None:
     x = some(5, 8, 9)
     each = [slow(np.pad(x[i : i + 1], ((0, 0), (1, 1), (1, 1))), known["a.0.weight"][i : i + 1],
                  known["a.0.bias"][i : i + 1])[0, ::2, ::2] for i in range(5)]  # fmt: skip
-    assert np.allclose(cast._through(x, "a", 2), np.stack(each), atol=1e-4)
+    inside = np.pad(x, ((0, 0), (1, 1), (1, 1)))
+    assert np.allclose(cast._through(inside, "a", 2), np.stack(each), atol=1e-4)
+
+
+@pytest.mark.parametrize("gated", [False, True])
+@pytest.mark.parametrize("step", [1, 2])
+def test_a_few_bands_at_a_time_make_no_difference(known, monkeypatch, step, gated) -> None:
+    known |= {"a.0.0.weight": some(6, 4, 1, 1), "a.0.0.bias": some(6)}
+    known |= {"a.1.0.weight": some(6, 1, 5, 5), "a.1.0.bias": some(6)}
+    known |= {f"a.{2 + gated}.0.weight": some(4, 6, 1, 1), f"a.{2 + gated}.0.bias": some(4)}
+    if gated:
+        gate = "a.2.conc_se_layers.0"
+        known |= {f"{gate}.fc1.weight": some(3, 6), f"{gate}.fc1.bias": some(3)}
+        known |= {f"{gate}.fc2.weight": some(6, 3), f"{gate}.fc2.bias": some(6)}
+    x = some(4, 13, 10)
+    whole = cast._block(x, "a", step, cast._soft)
+    assert whole.shape == (4, -(-13 // step), 10 // step)
+    monkeypatch.setattr(cast, "NEAR", 1)
+    assert np.allclose(cast._block(x, "a", step, cast._soft), whole, atol=1e-4)
 
 
 def test_the_ear_says_who_sings_and_who_plays(monkeypatch) -> None:
@@ -248,9 +266,12 @@ def test_the_ear_says_who_sings_and_who_plays(monkeypatch) -> None:
     monkeypatch.setattr(apart, "ready", lambda: True)
     monkeypatch.setattr(cast, "ready", lambda: True)
     monkeypatch.setattr(apart, "apart", lambda *_: parts)
-    monkeypatch.setattr(
-        cast, "heard", lambda audio: np.zeros((960, audio.shape[1] // cast.MOMENT + 1))
-    )
+
+    def listening(audio: np.ndarray, wanted: list[int] | None = None) -> Task[np.ndarray]:
+        many = len(wanted) if wanted else audio.shape[1] // cast.MOMENT + 1
+        return Task([], lambda _: np.zeros((960, many)))
+
+    monkeypatch.setattr(cast, "listening", listening)
     monkeypatch.setattr(cast, "does", lambda _: "raps")
     turns = iter(range(99))
     monkeypatch.setattr(cast, "players", lambda _: {"sax": 0.8 * (next(turns) > 3), "harp": 0.1})

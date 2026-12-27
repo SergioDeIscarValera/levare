@@ -1,6 +1,7 @@
 """From a recording to what it is made of: what begins in each moment, and which notes sound."""
 
 import itertools
+from collections.abc import Iterator
 from functools import lru_cache
 from typing import Any
 
@@ -18,8 +19,17 @@ AROUND = 16 * SLOW  # samples that decide one of those, on each side, and some m
 HOP = 120  # samples between two looks for something that begins: a hundredth of a second
 FRAMES = RATE / SLOW / HOP
 LONG, SHORT = 6144, 2048  # samples of a look at the harmony, and at the tune
+NEAR = 1 << 16  # samples that are looked at together, so that they stay close to the processor
 LOW, HIGH = 28, 100  # the pitches that are listened for
 FINE = 3  # and in how many parts each semitone is looked at
+
+
+@lru_cache(maxsize=1)
+def _less() -> Audio:
+    """What takes out all that is over the lower rate: the filter that scipy would draw again for
+    each block."""
+    long = 20 * SLOW + 1
+    return scipy.signal.firwin(long, 1 / SLOW, window=("kaiser", 5.0)).astype(np.float32)
 
 
 def slowed(audio: Audio) -> Audio:
@@ -30,7 +40,8 @@ def slowed(audio: Audio) -> Audio:
         if near(audio, at - AROUND, at + BLOCK + AROUND):
             mono = cut(audio, at - AROUND, at + BLOCK + AROUND).mean(0)
             place = out[at // SLOW : (at + BLOCK) // SLOW]
-            place[:] = scipy.signal.resample_poly(mono, 1, SLOW)[AROUND // SLOW :][: len(place)]
+            less = scipy.signal.resample_poly(mono, 1, SLOW, window=_less())
+            place[:] = less[AROUND // SLOW :][: len(place)]
     return out
 
 
@@ -43,9 +54,10 @@ def onsets(mono: Audio) -> Table:
     runs = np.lib.stride_tricks.sliding_window_view(padded, size)[::HOP]
     edges = np.unique(np.geomspace(2, size // 2, 33).astype(int))
     level = np.empty((len(runs), len(edges) - 1), np.float32)
-    for at in range(0, len(runs), 4096):
-        power = np.abs(np.fft.rfft(runs[at : at + 4096] * window, axis=1)) ** 2
-        level[at : at + 4096] = np.add.reduceat(power[:, : edges[-1]], edges[:-1], axis=1)
+    few = NEAR // size
+    for at in range(0, len(runs), few):
+        cells = np.fft.rfft(runs[at : at + few] * window, axis=1)[:, : edges[-1]]
+        level[at : at + few] = np.add.reduceat(np.abs(cells) ** 2, edges[:-1], axis=1)
     level = np.log10(level / (level.max() + 1e-12) + 1e-5)
     rise = np.maximum(level[2:] - level[:-2], 0)
     rise = np.pad(rise, ((1, 1), (0, 0)))
@@ -60,16 +72,23 @@ def onsets(mono: Audio) -> Table:
 
 
 def pitches(mono: Audio, size: int, hop: int) -> tuple[float, Table, Table]:
-    """How sharp it is, and a spectrum with a cell for each third of a semitone."""
+    """How sharp it is, and a spectrum with a cell for each third of a semitone. The cells are where
+    the piece is tuned, which only all of it says: so it is looked at twice, for what is seen the
+    first time would take more memory than all the rest."""
     window = np.hanning(size).astype(np.float32)
     runs = np.lib.stride_tricks.sliding_window_view(np.pad(mono, size // 2), size)[::hop]
     freqs = np.fft.rfftfreq(size, SLOW / RATE)
-    high = 5000
-    keep = freqs < high
-    level = np.empty((len(runs), int(keep.sum())), np.float32)
-    for at in range(0, len(runs), 1024):
-        level[at : at + 1024] = np.abs(np.fft.rfft(runs[at : at + 1024] * window, axis=1))[:, keep]
-    mean = level.mean(0)
+    high = int(np.searchsorted(freqs, 5000))
+    few = NEAR // size
+
+    def levels() -> Iterator[Table]:
+        for at in range(0, len(runs), few):
+            yield np.abs(np.fft.rfft(runs[at : at + few] * window, axis=1)[:, :high])
+
+    mean = np.zeros(high, np.float32)
+    for level in levels():
+        mean = np.vstack([mean, level]).sum(0)
+    mean /= len(runs)
     # The tops of the mean spectrum say how the piece is tuned.
     tops = np.flatnonzero((mean[1:-1] > mean[:-2]) & (mean[1:-1] > mean[2:])) + 1
     tops = tops[(freqs[tops] > 180) & (freqs[tops] < 2000)]
@@ -79,10 +98,12 @@ def pitches(mono: Audio, size: int, hop: int) -> tuple[float, Table, Table]:
     turn = np.angle((mean[tops] * np.exp(2j * np.pi * off)).sum()) / (2 * np.pi)
     scale = LOW - 1 + np.arange((HIGH - LOW + 26) * FINE) / FINE + turn
     at_ = 440 * 2 ** ((scale - 69) / 12) / freqs[1]
-    at_ = np.minimum(at_, level.shape[1] - 2)
+    at_ = np.minimum(at_, high - 2)
     base = at_.astype(int)
     part = (at_ - base).astype(np.float32)
-    bands = level[:, base] * (1 - part) + level[:, base + 1] * part
+    bands = np.concatenate([
+        level[:, base] * (1 - part) + level[:, base + 1] * part for level in levels()
+    ])  # fmt: skip
     return 100 * turn, bands, np.arange(len(runs)) * hop * SLOW / RATE
 
 

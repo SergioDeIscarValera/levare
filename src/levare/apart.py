@@ -20,7 +20,7 @@ import scipy
 import soundfile
 
 from levare import engine, own
-from levare.aside import alone, aside
+from levare.aside import aside, one_by_one
 from levare.dsp import Audio, cut, power
 from levare.engine import RATE
 from levare.errors import LevareError
@@ -543,7 +543,7 @@ def _joined(audio: Audio, say: Callable[[str], object]) -> Iterator[Table]:
     scipy.signal.resample_poly(np.zeros(OURS), THEIRS, OURS)
     up = (np.arange(FADE, dtype=np.float32) + 0.5) / FADE
     before = np.zeros((len(PARTS), FADE), np.float32)
-    _us = Together(1 if alone() else min(HANDS, os.cpu_count() or 1), SHARED)
+    _us = Together(1 if one_by_one() else min(HANDS, os.cpu_count() or 1), SHARED)
     pieces = _us.empty(BATCH, len(PARTS), WHOLE)
 
     def work(first: int, _: str) -> None:

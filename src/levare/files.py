@@ -3,6 +3,7 @@
 import re
 import subprocess
 import tempfile
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 from unicodedata import combining, normalize
@@ -52,9 +53,12 @@ def taped(path: Path, most: int = 2) -> Any:
             plain = Path(folder) / "plain.wav"
             command: list[str | Path] = ["ffmpeg", "-v", "error", "-i", path, "-map", "0:a:0"]
             command += ["-ar", str(RATE), "-c:a", "pcm_f32le", plain]
-            run = subprocess.run(command, check=False, capture_output=True, text=True)
+            with subprocess.Popen(command, stderr=subprocess.PIPE, text=True) as run:
+                # Whoever reads a recording filters it next, and to load what does it takes as long.
+                import_module("scipy.signal")
+                told = run.communicate()[1]
             if run.returncode:
-                said = (run.stderr.strip().splitlines() or ["ffmpeg failed"])[-1]
+                said = (told.strip().splitlines() or ["ffmpeg failed"])[-1]
                 raise ListenError(f"cannot listen to {path}: {said}")
         with soundfile.SoundFile(plain) as file:
             if file.channels > most:

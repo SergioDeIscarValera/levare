@@ -23,7 +23,7 @@ EDGES = (30, 60, 130, 300, 700, 1200, 2200, 4000, 7000, 10000, 15000)  # hertz
 SIZES = (1024, 2048)  # samples of a look: a short one tells when, and a long one what is low
 STRUCK = {"kick": (0, 1), "snare": (5, 6), "hats": (8, 9)}  # the bands where each is loudest
 HOP = 240  # samples between two looks: five thousandths of a second
-SLICE = 4096  # looks that are taken at once
+NEAR = 1 << 16  # samples that are looked at together, so that they stay close to the processor
 LOOPS = (1, 2, 4)  # bars
 AGAIN = 0.4  # how much a loop has to be like itself to be told
 WORTH = 0.06  # what a loop twice as long has to add to be the one
@@ -87,11 +87,12 @@ def levels(audio: Audio) -> Look:
     for size, rows in zip(SIZES, out, strict=True):
         window, freqs = np.hanning(size).astype(np.float32), np.fft.rfftfreq(size, 1 / RATE)
         edges = np.searchsorted(freqs, np.array(EDGES) - freqs[1] / 2)
-        for at in range(0, many, SLICE):
-            last = min(at + SLICE, many)
+        few = NEAR // size
+        for at in range(0, many, few):
+            last = min(at + few, many)
             mono = cut(audio, at * HOP - size // 2, (last - 1) * HOP + size // 2).mean(0)
             runs = np.lib.stride_tricks.sliding_window_view(mono, size)[::HOP]
-            power = np.abs(np.fft.rfft(runs * window, axis=1)) ** 2
+            power = np.abs(np.fft.rfft(runs * window, axis=1)[:, : edges[-1]]) ** 2
             for row, (low, high) in zip(rows, itertools.pairwise(edges), strict=True):
                 row[at:last] = power[:, low:high].sum(1)
     out = 10 * np.log10(out + 1e-9)
