@@ -74,6 +74,15 @@ def read(path: Path) -> Song:
     return song
 
 
+def beside(path: Path) -> Song | None:
+    """The score that a render leaves beside a piece, and over its stems."""
+    own, folder = path.with_suffix(".mid"), path.resolve().parent
+    if own.is_file():
+        return read(own)
+    some = list(folder.parent.glob("*.mid")) if folder.name == "stems" else []
+    return read(some[0]) if len(some) == 1 else None
+
+
 def _told(file: mido.MidiFile) -> Iterator[tuple[float, Any]]:
     for lane in file.tracks:
         now = 0

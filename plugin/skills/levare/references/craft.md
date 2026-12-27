@@ -69,7 +69,8 @@
 ## Mastering
 | Genre | LUFS | genre= |
 | --- | --- | --- |
-| Classical, film | -18 to -16 | jazz |
+| Classical, film, a piano or a harp alone | -18 to -16 | classical |
+| Ambient | -20 to -16 | ambient |
 | Trailer | -14 to -12 | rock |
 | Jazz of a few players, folk, acoustic | -16 to -14 | jazz, folk |
 | Big band, swing with brass, funk of horns | -15 to -11 | bigband |

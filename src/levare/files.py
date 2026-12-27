@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 from unicodedata import combining, normalize
 
+import numpy as np
 import soundfile
 
 from levare.dsp import Audio
@@ -69,6 +70,39 @@ def taped(path: Path, most: int = 2) -> Any:
             for at in range(0, file.frames, BLOCK):
                 out[:, at : at + BLOCK] = file.read(BLOCK, "float32", always_2d=True).T
     return out
+
+
+def stretch(path: Path, begin: float, seconds: float) -> Audio:
+    """So many seconds of a file from there on, in stereo, without reading the rest of it. Where it
+    ends before that, there is silence."""
+    size, start = round(seconds * RATE), round(begin * RATE)
+    out = np.zeros((2, size), np.float32)
+    if _ours(path):
+        with soundfile.SoundFile(path) as file:
+            file.seek(min(start, file.frames))
+            some = file.read(size, "float32", always_2d=True).T
+    else:
+        command = ["ffmpeg", "-v", "error", "-ss", str(begin), "-t", str(seconds), "-i", str(path)]
+        command += ["-map", "0:a:0", "-ar", str(RATE), "-ac", "2", "-f", "f32le", "-"]
+        run = subprocess.run(command, capture_output=True)
+        if run.returncode:
+            said = (run.stderr.decode(errors="replace").strip().splitlines() or ["it failed"])[-1]
+            raise ListenError(f"cannot listen to {path}: {said}")
+        some = np.frombuffer(run.stdout, np.float32).reshape(-1, 2).T[:, :size]
+    out[:, : some.shape[1]] = some[:2]
+    return out
+
+
+def lasts(path: Path) -> float:
+    """The seconds of a file."""
+    if _ours(path):
+        return float(soundfile.info(path).duration)
+    command = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"]
+    run = subprocess.run([*command, str(path)], capture_output=True, text=True)
+    if run.returncode or not run.stdout.strip():
+        said = (run.stderr.strip().splitlines() or ["it says no length"])[-1]
+        raise ListenError(f"cannot listen to {path}: {said}")
+    return float(run.stdout)
 
 
 def save(path: Path, audio: Audio, subtype: str = "PCM_16") -> None:
