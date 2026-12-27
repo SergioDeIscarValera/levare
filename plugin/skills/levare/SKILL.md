@@ -50,7 +50,7 @@ Ask at most one question, and only if the genre or the use cannot be guessed. Ot
 - Waveform: a brick means no dynamics. Sections must differ at a glance; the last chorus is the top.
 - Spectrogram: a hole under 80 Hz is a missing bass. A bright line that never stops is a part that never breathes.
 - Form: stripes off the diagonal are the motif coming back. None means it wanders.
-- Spectrum: within about 5 dB of the genre line. A bump at 2 to 4 kHz is harsh, at 200 to 400 Hz is mud.
+- Spectrum: the line is the middle of the genre and nobody is on it; `bands` says of how many you are farther. A bump at 2 to 4 kHz is harsh, at 200 to 400 Hz is mud.
 
 ## Faults that numbers do not catch, and you make them
 
