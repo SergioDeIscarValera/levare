@@ -16,7 +16,7 @@ import numpy as np
 
 from levare.apart import bent
 from levare.aside import aside
-from levare.dsp import Audio, cut
+from levare.dsp import Audio, power
 from levare.loudness import loudness
 from levare.sounds import HOME
 from levare.weights import tables
@@ -38,6 +38,10 @@ NEAR = 1 << 17  # numbers that stay close to the processor
 PANE = 8  # places on each side of what asks at once
 MANY = 12  # pieces that tell what a long recording is like
 QUIETEST = -60.0  # LUFS: under this there is nobody
+# The power that each band has in an empty room, white and 60 dB under the music. The network hears
+# down to -100, where nobody does: a hiss at -65 took a piano from 26 of a hundred smoky to 4.
+AIR = 3.3e-7
+FAINTEST = 0.01  # of the power of the loudest of them
 EVEN = -14.0  # LUFS that all are heard at: the same music 12 dB softer is a third less heavy to it
 
 
@@ -101,8 +105,8 @@ def seen(mono: Audio) -> Table:
     known, padded = _known(), np.pad(mono, SIZE // 2, "reflect")
     window = np.hanning(SIZE + 1)[:-1].astype(np.float32)
     looks = np.lib.stride_tricks.sliding_window_view(padded, SIZE)[::HOP]
-    power = np.abs(np.fft.rfft(looks * window, axis=1)) ** 2
-    loud = 10 * np.log10(np.maximum(power.astype(np.float32) @ _bands().T, 1e-10))
+    parts = (np.abs(np.fft.rfft(looks * window, axis=1)) ** 2).astype(np.float32)
+    loud = 10 * np.log10(parts @ _bands().T + AIR)
     even = known["batch_norm.weight"] / np.sqrt(known["batch_norm.running_var"] + 1e-5)
     loud = (loud - known["batch_norm.running_mean"]) * even + known["batch_norm.bias"]
     places, much = _wider()
@@ -217,17 +221,21 @@ def features(square: Table) -> Table:
 
 
 def heard(audio: Audio) -> Table:
-    """(pieces, 512): what each ten seconds are like, and of a long recording twelve of them."""
+    """(pieces, 512): what each ten seconds are like, and of a long recording twelve of them. The
+    ones that are nearly silent say nothing of it: what dies away sounds like an old record."""
     _known()  # before any process is born, so that all of them share it
-    whole = max(1, (audio.shape[1] + PIECE // 2) // PIECE)
-    chosen = np.unique(np.linspace(0, whole - 1, min(whole, MANY)).astype(int))
+    size = audio.shape[1]
+    many = min(MANY, max(1, round(size / PIECE)))
+    starts = np.linspace(0, max(0, size - PIECE), many).astype(int).tolist()
     gain = np.float32(10 ** ((EVEN - max(loudness(audio), QUIETEST)) / 20))
+    loud = [power(audio[:, at : at + PIECE]) for at in starts]
+    kept = [at for at, own in zip(starts, loud, strict=True) if own >= max(loud) * FAINTEST]
 
     def piece(at: str) -> Table:
-        mono = cut(audio, int(at) * PIECE, (int(at) + 1) * PIECE).mean(0)
-        return features(seen(mono * gain))
+        mono = np.asarray(audio[:, int(at) : int(at) + PIECE]).mean(0)
+        return features(seen(np.resize(mono, PIECE) * gain))  # what is short goes round
 
-    work = aside(piece, map(str, chosen), min(4, os.cpu_count() or 1))
+    work = aside(piece, map(str, kept), min(8, os.cpu_count() or 1))
     return np.stack([made for _, made in work])
 
 

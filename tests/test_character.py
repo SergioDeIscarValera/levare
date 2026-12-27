@@ -101,10 +101,36 @@ def test_how_loud_it_is_says_nothing(monkeypatch) -> None:
     monkeypatch.setattr(character, "features", lambda mono: mono[:512])
     audio = some(2, 21 * RATE) / 9
     loud, soft = character.heard(audio), character.heard(audio / 4)
-    assert loud.shape == (2, 512)  # the last second is not worth ten
+    assert loud.shape == (2, 512)
     assert np.allclose(loud, soft, atol=1e-5)
     assert len(character.heard(some(2, 300 * RATE) / 9)) == character.MANY
+    audio[:, 11 * RATE :] /= 100  # what dies away has no say
+    assert len(character.heard(audio)) == 1
     assert not character.heard(np.zeros((2, RATE), np.float32)).any()
+
+
+def test_what_nobody_hears_changes_nothing(known, monkeypatch) -> None:
+    ones, none = np.ones(character.BANDS, np.float32), np.zeros(character.BANDS, np.float32)
+    known |= {"batch_norm.weight": ones, "batch_norm.running_var": ones}
+    known |= {"batch_norm.bias": none, "batch_norm.running_mean": none}
+    t = np.arange(character.PIECE) / RATE
+    tone = (np.sin(2 * np.pi * 440 * t) / 5).astype(np.float32)
+    hiss = some(character.PIECE) * 10 ** (-90 / 20)
+    alone, under = character.seen(tone), character.seen(tone + hiss)
+    assert alone.shape == (character.SIDE, character.SIDE)
+    assert np.abs(alone - under).max() < 1  # dB
+    assert np.ptp(alone) > 40
+    monkeypatch.setattr(character, "AIR", 1e-10)
+    assert np.abs(character.seen(tone) - character.seen(tone + hiss)).max() > 10
+
+
+def test_what_is_short_goes_round(monkeypatch) -> None:
+    monkeypatch.setattr(character, "_known", dict)
+    monkeypatch.setattr(character, "seen", lambda mono: mono)
+    monkeypatch.setattr(character, "features", lambda mono: mono)
+    (made,) = character.heard(some(2, 4 * RATE) / 9)
+    assert len(made) == character.PIECE
+    assert np.array_equal(made[: 4 * RATE], made[4 * RATE : 8 * RATE])
 
 
 def test_a_character_is_said_in_words() -> None:
