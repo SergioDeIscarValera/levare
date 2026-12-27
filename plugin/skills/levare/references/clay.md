@@ -91,7 +91,7 @@ B, bars 9 to 24, 0 LU
 
 It knows sixteen: accordion, banjo, cello, clarinet, flute, guitar, mallets, mandolin, organ, piano, sax, strings, synth, trombone, trumpet, ukulele. A piano may be an electric one, a flute a soft lead. From 50 % take it as true, nine times in ten; under that, as a place to look. It names four in ten of those that play under a voice, so a silence proves nothing: when no name looks like the one, tell the person who you found and ask who is missing. They know that song by heart, and it is one question.
 
-`levare apart FILE` writes the four parts as files, to look at one alone: `levare check NAME-parts/rest.flac --picture P.png`, or `levare hum` where a single instrument plays.
+`levare apart FILE` writes the four parts as files, each with one channel, to look at one alone: `levare check NAME-parts/rest.flac --picture P.png`, or `levare hum` where a single instrument plays.
 
 Where a beat goes round, each section says it too, in sixteenths, with whoever sings or raps over it left out:
 

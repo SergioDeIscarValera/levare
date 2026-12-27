@@ -69,7 +69,9 @@ def _main() -> int:
     tell.add_argument("--one", type=float, metavar="SECOND", help="where some bar begins")
     tell.add_argument("--bpm", type=float, help="its tempo, more or less")
     tell.add_argument("--whole", action="store_true", help="quickly, and without taking it apart")
-    four = act.add_parser("apart", help="take a recording apart: drums, bass, voice and the rest")
+    four = act.add_parser(
+        "apart", help="take a recording apart: drums, bass, voice and the rest, in mono"
+    )
     four.add_argument("file", type=Path)
     four.add_argument("--to", type=Path, metavar="FOLDER", help="NAME-parts beside it, unless told")
     sung = act.add_parser("hum", help="write down a tune that somebody hums, sings or whistles")
