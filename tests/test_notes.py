@@ -130,15 +130,15 @@ def test_each_part_of_a_band_has_its_own_line(
     save(song, np.zeros((2, 5 * RATE), np.float32) + 0.1)
     four = np.stack([laid(some, 5)[0] for some in (parts[name] for name in apart.PARTS)])
     found = heard(2)
-    found.whole, found.voice = False, "sings"
-    monkeypatch.setattr(dictation, "hear", lambda *_: found)
-    monkeypatch.setattr(apart, "apart", lambda *_: four)
+    here = hear.Sound(four.sum(0, keepdims=True), four, "sings")
+    monkeypatch.setattr(dictation, "barred", lambda *_: (found, None, None))
+    monkeypatch.setattr(dictation, "sound", lambda *_: here)
     score = dictation.take(song)
     assert {name: [n.pitch for n in t.notes] for name, t in score.tracks.items()} == {
         "voice": [72], "rest": [64], "bass": [36],
     }  # fmt: skip
     # Without anybody who sings, what was taken for a voice plays with the rest.
-    found.voice = ""
+    here = hear.Sound(here.audio, four)
     score = dictation.take(song)
     assert {name: [n.pitch for n in t.notes] for name, t in score.tracks.items()} == {
         "rest": [64, 72], "bass": [36],

@@ -10,7 +10,7 @@ goes first.
 """
 
 import itertools
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from functools import cache, partial
 from pathlib import Path
 from typing import Any
@@ -20,6 +20,7 @@ import numpy as np
 from levare.aside import Task, tasks
 from levare.dsp import Audio
 from levare.engine import RATE
+from levare.kept import kept
 from levare.sounds import HOME
 from levare.weights import weights
 
@@ -195,6 +196,17 @@ def task(audio: Audio, wanted: Collection[int] | None = None) -> Task[Table]:
         return out
 
     return Task([partial(some, these) for these in itertools.batched(cuts, TOGETHER)], joined)
+
+
+def listening(audio: Audio, wanted: Sequence[int] | None = None) -> Task[Table]:
+    """The same, of all the moments or of those that are `wanted` and no more, in their order. There
+    is nothing to do if it was done before."""
+
+    def those() -> Task[Table]:
+        parts, joined = task(audio, wanted)
+        return Task(parts, joined if wanted is None else lambda made: joined(made)[:, wanted])
+
+    return kept(audio, f"who {wanted or ''}", those, FILE)
 
 
 def heard(audio: Audio, wanted: Collection[int] | None = None) -> Table:

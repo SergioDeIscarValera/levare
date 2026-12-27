@@ -17,8 +17,10 @@ from typing import Any, NamedTuple
 import numpy as np
 import scipy
 
+from levare.aside import Task, alone, tasks
 from levare.dsp import Audio, cut
 from levare.engine import RATE
+from levare.kept import kept
 
 type Table = Any
 
@@ -215,13 +217,14 @@ def real(rows: Table) -> Table:
     return _sure(seen @ known["real_out"] + known["real_out_bias"])
 
 
-def played(audio: Audio) -> list[Played]:
-    """The notes of a recording of one thing, or of a few, in the order that they begin."""
+def _found(audio: Audio) -> Table:
+    """(4, notes): the look where each one begins, how many it lasts, its key, and how hard it was
+    played."""
     power = looks(cut(audio, 0, audio.shape[1]).mean(0))
     held, begun = heard(power)
     at = candidates(begun)
     if not len(at):
-        return []
+        return np.zeros((4, 0), np.float32)
     at = at[real(signs(held, begun, power, at)) >= REAL]
     level = 10 * np.log10(power[:, : KEYS * FINE].reshape(-1, KEYS, FINE).max(2) + 1e-10)
     top, out = level.max(), []
@@ -234,6 +237,25 @@ def played(audio: Audio) -> list[Played]:
             long = int(on[-1]) + 1 if len(on) else 0
             loud = level[start : start + 7, key].max() - top
             hard = int(np.clip(round(127 * 10 ** (loud / 40)), 1, 127))
-            begins, ends = (int(at) * HOP / RATE for at in (start, start + max(long, SHORTEST)))
-            out.append(Played(begins, ends, key + FIRST, hard))
-    return sorted(out)
+            out.append((start, max(long, SHORTEST), key, hard))
+    return np.array(out, np.float32).reshape(-1, 4).T
+
+
+def listening(audio: Audio) -> Task[list[Played]]:
+    """What `played` does, for who has more to do at once. There is nothing to do if it was done
+    before."""
+    parts, joined = kept(audio, "notes", lambda: alone(lambda: _found(audio)))
+
+    def written(made: list[Table]) -> list[Played]:
+        rows = joined(made).astype(int).T.tolist()
+        return sorted(
+            Played(begin * HOP / RATE, (begin + long) * HOP / RATE, key + FIRST, hard)
+            for begin, long, key, hard in rows
+        )
+
+    return Task(parts, written)
+
+
+def played(audio: Audio) -> list[Played]:
+    """The notes of a recording of one thing, or of a few, in the order that they begin."""
+    return next(tasks([listening(audio)]))

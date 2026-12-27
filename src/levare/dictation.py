@@ -8,10 +8,11 @@ from typing import Any
 
 import numpy as np
 
-from levare import apart, notes
+from levare import notes
+from levare.aside import alone, tasks
 from levare.dsp import Audio
 from levare.files import taped
-from levare.hear import SILENT, Heard, hear, loudest
+from levare.hear import SILENT, Heard, Sound, barred, loudest, sound
 from levare.notes import Played
 from levare.score import Note, Song, Track
 
@@ -32,27 +33,29 @@ def take(
 ) -> Song:
     """The score of a recording. With `whole` it is one part, for who plays alone: a stem, or
     somebody at a piano. `one` and `bpm` are those of `hear`."""
-    audio = taped(path)
-    found = hear(path, audio, one, bpm, whole, say)
+    here = sound(path, taped(path), whole, say)
+    names = _parts(here)
+    made = tasks([alone(lambda: barred(here, one, bpm)), *map(notes.listening, names.values())])
+    found, *_ = next(made)
     song = Song(path.stem, found.bpm, f"{found.key.letter} {found.key.name}", found.meter)
     song.sections = [(letter, (bar - 1.0) * found.meter) for letter, bar in found.sections]
-    for name, some in _parts(found, audio, say):
-        written(song.track(name, None), notes.played(some), found)
+    for name, some in zip(names, made, strict=True):
+        written(song.track(name, None), some, found)
     song.end = float(found.bars * found.meter)
     return song
 
 
-def _parts(found: Heard, audio: Audio, say: Callable[[str], object]) -> list[tuple[str, Audio]]:
+def _parts(here: Sound) -> dict[str, Audio]:
     """Who has notes: the drums have none, nor who can hardly be heard."""
-    if found.whole:
-        return [("all", audio)]
-    parts = apart.apart(audio, say)
-    names: dict[str, tuple[str, ...]] = {"rest": ("rest", "voice"), "bass": ("bass",)}
-    if found.voice:
-        names = {"voice": ("voice",), "rest": ("rest",), "bass": ("bass",)}
-    some = {name: apart.only(parts, *those) for name, those in names.items()}
-    floor = loudest(parts) * 10 ** (-SILENT / 10)
-    return [(name, one) for name, one in some.items() if loudest(one) > floor]
+    if here.parts is None:
+        return {"all": here.audio}
+    names = {"voice": ("voice",)} if here.voice else {}
+    some = {
+        name: here.only(*those)
+        for name, those in (names | {"rest": here.kept, "bass": ("bass",)}).items()
+    }
+    floor = loudest(here.parts) * 10 ** (-SILENT / 10)
+    return {name: one for name, one in some.items() if loudest(one) > floor}
 
 
 def written(track: Track, some: list[Played], found: Heard) -> None:

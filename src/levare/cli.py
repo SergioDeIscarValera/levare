@@ -167,7 +167,9 @@ def _see(said: argparse.Namespace) -> None:
             print("played with no click: its bars and its beats are not those of the music")
     else:
         from levare.dictation import take
+        from levare.tape import keep_the_room
 
+        keep_the_room()
         song = take(said.song, said.one, said.bpm, said.whole, _going)
         if said.to:
             said.to.write_bytes(midi.whole(song))
@@ -193,6 +195,9 @@ def _going(done: str) -> None:
 
 def _hear(said: argparse.Namespace) -> None:
     from levare.hear import hear
+    from levare.tape import keep_the_room
+
+    keep_the_room()
 
     print(hear(said.file, one=said.one, bpm=said.bpm, whole=said.whole, say=_going).told())
 
@@ -309,28 +314,34 @@ def _audition(said: argparse.Namespace) -> None:
 
 
 def _check(said: argparse.Namespace) -> bool:
-    from levare import aim, ear, files
+    from levare import aim, apart, character, ear, files
+    from levare.aside import alone, tasks
+    from levare.tape import keep_the_room
 
+    keep_the_room()
     audio = files.taped(said.file)
     to = aim.of_file(said.like) if said.like else aim.of_genre(said.genre)
-    found = ear.measure(said.file, to, audio=audio)
+    likened = said.like and character.ready()
+    measured = alone(lambda: ear.measure(said.file, to, audio=audio))
+    if likened:
+        from levare.hear import bare
+
+        theirs = bare(said.like, say=_going)
+        some = (character.listening(theirs), character.listening(audio))
+        found, its, own = tasks([measured, *some])
+    else:
+        (found,) = tasks([measured])
     for finding in found:
         print(f"[{finding.level:4}] {finding.check}: {finding.said}")
-    if said.like:
-        from levare import apart, character
+    if likened:
+        from levare.loudness import moved, moves
 
-        if character.ready():
-            from levare.hear import bare
-            from levare.loudness import moved, moves
-
-            theirs = bare(files.taped(said.like), _going)
-            told = character.against(character.of(theirs), character.of(audio))
-            much, own = moves(theirs), moves(audio)
-            print("\n".join(["", *told]))
-            places = f"more than {moved(much):.0f} ({moved(own):.0f}) of a hundred"
-            print(f"  moves           {much:.1f} dB ({own:.1f}) from quiet to loud, {places}")
-        else:
-            print(f"\nWhat compares their character is not here: {apart.BRING}.")
+        print("\n".join(["", *character.against(its, own)]))
+        much, less = moves(theirs), moves(audio)
+        places = f"more than {moved(much):.0f} ({moved(less):.0f}) of a hundred"
+        print(f"  moves           {much:.1f} dB ({less:.1f}) from quiet to loud, {places}")
+    elif said.like:
+        print(f"\nWhat compares their character is not here: {apart.BRING}.")
     if said.picture:
         from levare.picture import picture
 

@@ -10,6 +10,7 @@ import pytest
 import scipy
 
 from levare import apart, cast, cli, engine, hear
+from levare.aside import Task
 from levare.engine import RATE
 from levare.files import load, save
 from levare.tape import whole
@@ -244,9 +245,12 @@ def test_the_ear_says_who_sings_and_who_plays(monkeypatch) -> None:
     monkeypatch.setattr(apart, "ready", lambda: True)
     monkeypatch.setattr(cast, "ready", lambda: True)
     monkeypatch.setattr(apart, "apart", lambda *_: parts)
-    monkeypatch.setattr(
-        cast, "heard", lambda audio: np.zeros((960, audio.shape[1] // cast.MOMENT + 1))
-    )
+
+    def listening(audio: np.ndarray, wanted: list[int] | None = None) -> Task[np.ndarray]:
+        many = len(wanted) if wanted else audio.shape[1] // cast.MOMENT + 1
+        return Task([], lambda _: np.zeros((960, many)))
+
+    monkeypatch.setattr(cast, "listening", listening)
     monkeypatch.setattr(cast, "does", lambda _: "raps")
     turns = iter(range(99))
     monkeypatch.setattr(cast, "players", lambda _: {"sax": 0.8 * (next(turns) > 3), "harp": 0.1})

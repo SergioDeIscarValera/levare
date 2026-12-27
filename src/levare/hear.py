@@ -22,19 +22,21 @@ import numpy as np
 import scipy
 
 from levare import apart, cast, character, feel, taste
+from levare.aside import alone, tasks
 from levare.clay import letters
 from levare.clay import name as written
-from levare.dsp import Audio, power, tops
+from levare.dsp import Audio, power
 from levare.engine import RATE
 from levare.errors import LevareError
 from levare.feel import FITS
 from levare.files import taped
 from levare.lattice import Lattice
-from levare.loops import Loop
+from levare.loops import Look, Loop
 from levare.loudness import moved, moves
-from levare.notes import Played, played
+from levare.notes import Played
+from levare.notes import listening as noted
 from levare.score import CHORDS, Note, Song, chord, ranged, spelled
-from levare.tape import BLOCK
+from levare.tape import flowing
 from levare.taste import KINDS, Key
 from levare.tones import (
     FRAMES,
@@ -248,6 +250,58 @@ def octave(name: str, pitch: int) -> int:
     return (pitch - name.count("#") + name[1:].count("b")) // 12 - 1
 
 
+@dataclass
+class Sound:
+    """A recording that is about to be listened to, with the parts that it was taken in, if it was,
+    and what whoever is in front does."""
+
+    audio: Audio
+    parts: Audio | None = None
+    voice: str = ""
+
+    def __post_init__(self) -> None:
+        self._mixed: dict[tuple[str, ...], Audio] = {}
+        # What was taken for a voice, and is none, goes back.
+        self.kept = ("rest",) if self.voice else ("rest", "voice")
+
+    def only(self, *names: str) -> Audio:
+        """Some of the parts together, or all of it if nobody took it apart."""
+        if self.parts is None:
+            return self.audio
+        if names not in self._mixed:
+            self._mixed[names] = apart.only(self.parts, *names)
+        return self._mixed[names]
+
+    def alone(self) -> Audio:
+        """The rest, that is neither the drums, nor the bass nor whoever sings."""
+        return self.only(*self.kept)
+
+    def band(self) -> Audio:
+        return self.only("drums", "bass", *self.kept)
+
+    def bare(self) -> Audio:
+        """All of it but whoever sings, if somebody does."""
+        return self.band() if self.voice else self.audio
+
+
+def sound(
+    path: Path,
+    audio: Audio | None = None,
+    whole: bool = False,
+    say: Callable[[str], object] = lambda _: None,
+) -> Sound:
+    """A recording taken apart, unless it is to be heard `whole` or who takes it is not here."""
+    audio = taped(path) if audio is None else audio
+    if not any(some is not None and np.abs(some).max() >= 1e-3 for _, some in flowing(audio)):
+        raise LevareError(f"nothing sounds in {path}")
+    if audio.shape[1] < SHORTEST * RATE:
+        raise LevareError(f"{path} lasts less than {SHORTEST} seconds: too little to have a beat")
+    if whole or not (apart.ready() and cast.ready()):
+        return Sound(audio)
+    parts = apart.apart(audio, say)
+    return Sound(audio, parts, _voice(parts))
+
+
 def hear(
     path: Path,
     audio: Audio | None = None,
@@ -259,60 +313,73 @@ def hear(
     """What is played in a recording. For who knows them, `one` is a second where some bar begins
     and `bpm` its tempo. To take it apart takes a while, the first time: `whole` hears it as it is,
     and so does who has not brought what it takes."""
-    audio = taped(path) if audio is None else audio
-    if not audio.size or tops(audio, BLOCK).max() < 1e-3:
-        raise LevareError(f"nothing sounds in {path}")
-    if audio.shape[1] < SHORTEST * RATE:
-        raise LevareError(f"{path} lasts less than {SHORTEST} seconds: too little to have a beat")
-    whole = whole or not (apart.ready() and cast.ready())
-    parts, voice, under, band, alone = None, "", audio, audio, audio
-    if not whole:
-        parts = apart.apart(audio, say)
-        voice = _voice(parts)
-        rest = ("rest",) if voice else ("rest", "voice")  # what was taken for one goes back
-        under, band = apart.only(parts, "bass", *rest), apart.only(parts, "drums", "bass", *rest)
-        alone = apart.only(parts, *rest)
+    from levare import loops
+
+    here = sound(path, audio, whole, say)
+    alone_, band, asked, likened = here.alone(), here.band(), cast.ready(), character.ready()
+    # Each one listens for something else and none waits for another, so all of them go at once.
+    # The longest go first, so that they are under way while what the first one brings is used.
+    made = tasks([
+        alone(lambda: barred(here, one, bpm)),
+        *([character.listening(here.bare())] if likened else []),
+        noted(alone_),
+        *([cast.listening(alone_)] if asked else []),
+        alone(lambda: loops.levels(band)),
+    ])  # fmt: skip
+    found, begins, notes = next(made)
+    beats, first, meter = found.beats, found.first, found.meter
+    found.rows = _rows(here.audio, begins, beats[first::meter])
+    found.under = _under(
+        here.audio, [beats[first + (bar - 1) * meter] for _, bar in found.sections]
+    )
+    found.moves = moves(band)
+    _, spectrum, times = pitches(slowed(alone_), SHORT, 240)
+    edges = between(beats[first:], 4, found.half)
+    quarters = singing(explained(gathered(spectrum, times, edges), SHORT))
+    del spectrum
+    if likened:
+        found.like = next(made)
+    lead = leading(struck(next(made), edges))
+    found.tune = _tune(np.concatenate([quarters, lead], 2), "_led")
+    if asked:
+        _who(found, here, next(made))
+    found.loops = _loops(next(made), notes, beats[first:], meter, found.sections, found.key)
+    return found
+
+
+def barred(
+    here: Sound, one: float | None = None, bpm: float | None = None
+) -> tuple[Heard, Table, Table]:
+    """The beats, the bars, the chords and the form of it, that is what a page needs. And how much
+    begins in each moment, and which notes sound in each beat from the first bar."""
+    audio, under = here.audio, here.only("bass", *here.kept)
     mono = slowed(audio)
     begins = onsets(mono)
     cents, spectrum, times = pitches(slowed(under), LONG, 480)
     loud = np.abs(mono)
     sounds = float(np.argmax(loud > loud.max() * HUSH)) * SLOW / RATE
     beats, notes, half, meter, first, odds = _counted(begins, spectrum, times, sounds, one, bpm)
-    inside, names = _harmony(notes[first:], meter)
+    notes = notes[first:]
+    inside, names = _harmony(notes, meter)
     changes = [(i, name) for i, name in enumerate(names) if not i or name != names[i - 1]]
-    rows = _rows(audio, begins[0], beats[first::meter])
-    sections = _sections(notes[first:], names, audio, beats[first:], meter)
-    _, spectrum, times = pitches(slowed(alone), SHORT, 240)
-    edges = between(beats[first:], 4, half)
-    quarters = explained(gathered(spectrum, times, edges), SHORT)
-    tune = _tune(
-        np.concatenate([singing(quarters), leading(struck(played(alone), edges))], 2), "_led"
-    )
+    sections = _sections(notes, names, audio, beats[first:], meter)
     found = Heard(
-        *(audio.shape[1] / RATE, beats, meter, first, half, inside, cents, changes, tune),
-        *(sections, rows, odds[0].chance, tuple(o for o in odds[1:4] if o.chance > DOUBT)),
-        under=_under(audio, [beats[first + (bar - 1) * meter] for _, bar in sections]),
-        loops=_loops(band, notes[first:], beats[first:], meter, sections, inside),
-    )
-    found.voice, found.whole, found.asked = voice, whole, cast.ready()
-    found.moves = moves(band)
-    if found.asked:
-        _who(found, audio, parts)
-    if character.ready():
-        found.like = character.of(audio if parts is None else _bare(audio, parts, voice))
-    return found
+        *(audio.shape[1] / RATE, beats, meter, first, half, inside, cents, changes, [], sections),
+        *({}, odds[0].chance, tuple(o for o in odds[1:4] if o.chance > DOUBT)),
+        voice=here.voice, whole=here.parts is None, asked=cast.ready(),
+    )  # fmt: skip
+    return found, begins[0], notes
 
 
-def bare(audio: Audio, say: Callable[[str], object] = lambda _: None) -> Audio:
+def bare(
+    path: Path, audio: Audio | None = None, say: Callable[[str], object] = lambda _: None
+) -> Audio:
     """A recording without whoever sings in it, if somebody does and what tells it is here."""
+    audio = taped(path) if audio is None else audio
     if not (apart.ready() and cast.ready()):
         return audio
     parts = apart.apart(audio, say)
-    return _bare(audio, parts, _voice(parts))
-
-
-def _bare(audio: Audio, parts: Audio, voice: str) -> Audio:
-    return apart.only(parts, *(part for part in apart.PARTS if part != "voice")) if voice else audio
+    return Sound(audio, parts, _voice(parts)).bare()
 
 
 def _voice(parts: Audio) -> str:
@@ -324,7 +391,7 @@ def _voice(parts: Audio) -> str:
     here = voice[:, best[0] : best[0] + long]
     if power(here) < loudest(parts) * 10 ** (-SILENT / 10):
         return ""
-    return cast.does(cast.heard(voice)[:, [at // long for at in best]])
+    return cast.does(next(tasks([cast.listening(voice, [at // long for at in best])])))
 
 
 def loudest(audio: Audio) -> float:
@@ -337,49 +404,49 @@ def loudest(audio: Audio) -> float:
     )
 
 
-def _who(found: Heard, audio: Audio, parts: Audio | None) -> None:
+def _who(found: Heard, here: Sound, known: Table) -> None:
     """How loud each part is in each bar, and who plays the ones that have no name: or who plays in
-    all of it, if nobody took it apart."""
+    all of it, if nobody took it apart. From what is `known` of each moment of them."""
     starts = found.beats[found.first :: found.meter][: found.bars]
     edges = np.append(starts, found.beats[-1] if len(starts) < 2 else 2 * starts[-1] - starts[-2])
     spans = [(int(a * RATE), int(b * RATE)) for a, b in itertools.pairwise(edges)]
-
-    def levels(some: Audio) -> Table:
-        power = [float((some[:, a:b].mean(0) ** 2).mean()) if b > a else 0.0 for a, b in spans]
-        return 10 * np.log10(np.array(power) + 1e-10)
-
-    rest, loud = audio, levels(audio)
-    top = loud.max()
-    if parts is not None:
-        kept = ("rest",) if found.voice else ("rest", "voice")
-        rest = apart.only(parts, *kept)
-        names = {"drums": ("drums",), "bass": ("bass",), "voice": ("voice",), "rest": kept}
-        for name, those in names.items():
-            loud = levels(apart.only(parts, *those))
-            digits = np.clip(np.round(9 + (loud - top) / TOLD_APART), 0, 9)
+    parts = {"drums": ("drums",), "bass": ("bass",), "voice": ("voice",), "rest": here.kept}
+    rows = {name: [apart.PARTS.index(part) for part in some] for name, some in parts.items()}
+    power = np.zeros((len(spans), 1 + len(rows)))  # of all of it, and of each
+    for i, (a, b) in enumerate(spans):
+        if b > a:
+            some = [here.audio[:, a:b].mean(0)]
+            if here.parts is not None:
+                each = here.parts[:, a:b]
+                some += [each[those].sum(0) for those in rows.values()]
+            power[i, : len(some)] = [float((one**2).mean()) for one in some]
+    loud = 10 * np.log10(power + 1e-10)
+    top, last = loud[:, 0].max(), 0
+    if here.parts is not None:
+        last = len(rows)  # the rest
+        for name, own in zip(rows, loud.T[1:], strict=True):
+            digits = np.clip(np.round(9 + (own - top) / TOLD_APART), 0, 9)
             found.rows[name] = [int(digit) for digit in digits]
         if not found.voice:
             found.rows["voice"] = [0] * len(spans)
-    there = loud > top - SILENT  # the rest, that is the last of them
-    known = cast.heard(rest)
-    rows = []
+    there = loud[:, last] > top - SILENT
+    said = []
     for a, b in spans:
         more = max(0.0, LISTENED * RATE - (b - a)) / 2
-        some = slice(max(0, round((a - more) / cast.MOMENT)), round((b + more) / cast.MOMENT) + 1)
-        rows.append(cast.players(known[:, some]))
-    for name in rows[0]:
-        chances = [row[name] if on else 0.0 for row, on in zip(rows, there, strict=True)]
+        near = slice(max(0, round((a - more) / cast.MOMENT)), round((b + more) / cast.MOMENT) + 1)
+        said.append(cast.players(known[:, near]))
+    for name in said[0]:
+        chances = [row[name] if on else 0.0 for row, on in zip(said, there, strict=True)]
         if max(chances) >= NAMED:
             found.players[name] = chances
 
 
 def _loops(
-    audio: Audio, notes: Table, beats: Table, meter: int, sections: list[tuple[str, int]], key: Key
+    look: Look, notes: Table, beats: Table, meter: int, sections: list[tuple[str, int]], key: Key
 ) -> tuple[Loop | None, ...]:
     """The beat of each section, and the bass that goes round with it."""
     from levare import loops
 
-    look = loops.levels(audio)
     edges = [(bar - 1) * meter for _, bar in sections] + [len(notes) // meter * meter]
     out = []
     for a, b in itertools.pairwise(edges):

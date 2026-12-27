@@ -18,6 +18,7 @@ import numpy as np
 from levare.apart import bent
 from levare.aside import Task, tasks
 from levare.dsp import Audio, power
+from levare.kept import kept
 from levare.loudness import loudness
 from levare.sounds import HOME
 from levare.weights import views
@@ -288,10 +289,20 @@ def heard(audio: Audio) -> Table:
     return next(tasks([_pieces(audio)]))
 
 
-def of(audio: Audio) -> Table:
-    """What all of it is like: 512 numbers, of length one."""
-    what = heard(audio).mean(0)
-    return what / np.linalg.norm(what)
+def listening(audio: Audio) -> Task[Table]:
+    """What all of it is like, 512 numbers of length one, for who has more to do at once. There is
+    nothing to do if it was done before."""
+
+    def task() -> Task[Table]:
+        parts, joined = _pieces(audio)
+
+        def mean(made: list[Table]) -> Table:
+            what = joined(made).mean(0)
+            return what / np.linalg.norm(what)
+
+        return Task(parts, mean)
+
+    return kept(audio, "like", task, FILE)
 
 
 @cache

@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from levare import character, cli
+from levare.aside import Task
 from levare.engine import RATE
 from levare.files import save
 
@@ -203,6 +204,10 @@ def test_a_check_compares_them(monkeypatch, tmp_path: Path, capsys) -> None:
     cli.main()
     assert "levare sounds ears" in capsys.readouterr().out
     monkeypatch.setattr(character, "ready", lambda: True)
-    monkeypatch.setattr(character, "of", lambda _: character._read()["middle"] + some(512) / 50)
+
+    def listening(_: np.ndarray) -> Task[np.ndarray]:
+        return Task([], lambda _: character._read()["middle"] + some(512) / 50)
+
+    monkeypatch.setattr(character, "listening", listening)
     cli.main()
     assert "yours lacks" in capsys.readouterr().out
