@@ -125,6 +125,7 @@ def toned(like: Path | str, most: float = 24.0, lift: float = 6.0) -> Effect:
     more between 100 Hz and 8 kHz. Out of there nothing is raised, for what is not in a part is
     noise. It is for a part that does what that recording does: a piano alone after a piano alone.
     `Master(match=0)` then, or the master goes there once more."""
+    aim.there(like)
 
     def effect(audio: Audio, song: Song) -> Audio:
         audio = wound(audio)

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from levare import cli, drums, engine, fx, install, laws, sounds, surge
+from levare import atlas, cli, drums, engine, fx, install, laws, sounds, surge
 
 ROOT = Path(__file__).parents[1]
 SKILL = ROOT / "plugin" / "skills" / "levare"
@@ -116,7 +116,6 @@ def test_a_name_that_nothing_has_is_answered(tmp_path):
         ("sine", "", "sine.sfz"),
         ("rim", "", "xRimshots.sfz"),  # and no marimba
         ("hat", "", "What Now.sfz"),  # for want of a better one
-        ("braam", "find brass --sounds", ""),
         ("sidestick", 'Drums(song, "vintage").hit("sidestick"', ""),
         ("xyz", "find WORD", ""),
     ):
@@ -129,6 +128,53 @@ def test_a_name_that_nothing_has_is_answered(tmp_path):
         assert done.returncode == bool(said)
         assert said in done.stderr
         assert done.stdout.split("\n")[0] == found
+
+
+def test_a_name_that_nothing_has_brings_the_nearest(tmp_path):
+    (tmp_path / "sounds").mkdir()
+    for name in (
+        "Horn Long",
+        "Horn Short",
+        "Stab",
+        "Upright Piano",
+        "Music Box",
+        "Lead 1",
+        "Lead 2",
+    ):
+        (tmp_path / "sounds" / f"{name}.sfz").write_text("<region> sample=*sine\n")
+    for asked, *found in (
+        ("felt", "nothing is called felt. What does it here, by levare find upright piano:",
+         "Upright Piano.sfz"),
+        ("horn stab", "nothing is called all of that: horn stab. The nearest:",
+         "Stab.sfz", "Horn Long.sfz", "Horn Short.sfz"),  # fewer are called stab
+        ("lead --many 1", "Lead 1.sfz", "and 1 more"),
+    ):  # fmt: skip
+        done = subprocess.run(
+            [sys.executable, "-m", "levare.cli", "find", *asked.split()],
+            env={**os.environ, "LEVARE_HOME": str(tmp_path)},
+            capture_output=True,
+            text=True,
+        )
+        assert (done.returncode, done.stderr, done.stdout.splitlines()) == (0, "", found)
+
+
+def test_what_stands_in_for_a_name_is_here():
+    names = [place.name.lower() for place in atlas.places()]
+    for asked, (words, traits) in cli.MADE_OF.items():
+        assert not set(words.split()) & cli.MADE_OF.keys(), asked
+        assert any(all(word in name for word in words.split()) for name in names), asked
+        atlas.search(words.split(), traits)
+
+
+def test_any_script_runs_with_what_levare_has(tmp_path):
+    script = "import sys, numpy, scipy, soundfile; print(__name__, sys.argv)"
+    (tmp_path / "own.py").write_text(script)
+    for asked, piped in (("-", script), ("own.py", "")):
+        done = subprocess.run(
+            [sys.executable, "-m", "levare.cli", "run", asked, "a.flac", "--by", "3"],
+            cwd=tmp_path, input=piped, capture_output=True, text=True,
+        )  # fmt: skip
+        assert done.stdout == f"__main__ {[asked, 'a.flac', '--by', '3']}\n", done.stderr
 
 
 def test_every_library_is_pinned_by_its_hash_and_says_its_licence():

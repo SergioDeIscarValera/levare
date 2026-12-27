@@ -8,10 +8,11 @@ from typing import Any
 import numpy as np
 import scipy
 
-from levare.aim import BODY, CENTRES, Aim, of_genre, slope, spread
+from levare import atlas
+from levare.aim import CENTRES, Aim, of_genre, off, slope, spread
 from levare.balance import SIZE
 from levare.dsp import ENDED, Audio, filtered, sounding
-from levare.engine import RATE
+from levare.engine import RATE, Sfz
 from levare.files import levels, taped
 from levare.guitarist import unheld
 from levare.loudness import energies, gated, leaves, left, loudness, moved, moves
@@ -25,6 +26,8 @@ STRUCK = 2.0  # times louder in three thousandths: it is no click, but something
 FAINT = 15.0  # LU under its section: a bar that somebody plays and nobody will hear
 RANGE = 4.0  # LU: two pieces that breathe more or less the same differ by less
 WIDER = 5.0  # dB: and two that are as wide, by less than this
+ALIKE = 3.5  # dB by band, on the whole: of a hundred pairs of songs, four are nearer than this
+FAR = 80  # recordings of a hundred: what is off its genre more than so many of them is far
 STILL = 1.8  # dB: five of a hundred songs move less than this from one beat to the next
 NEARLY = 0.6  # of what a recording moves: from there on, one has holes where the other has none
 CUT = 1.5  # seconds: a piece that leaves in less sounds cut, as three songs of ten do
@@ -33,6 +36,7 @@ BAND = 5  # parts: among fewer, each one that leaves is heard, and it is no crow
 STAY = 0.8  # of those that play at most: with so many in the last bars nobody has left
 SHORT = 20.0  # seconds: under this it is a jingle or a cue, and may stop as it likes
 LEANS = 2.0  # dB of one side over the other: of seven records, the one that leans most has 1.2
+ANSWERS = 5  # of the digit `touch`, from 0 to 9: half of the instruments change more than this
 THIN = -20.0  # dB under the centre: sides that nobody misses
 WIDTHS = {
     "body": (CENTRES >= 150) & (CENTRES < 1000),
@@ -139,17 +143,23 @@ def measure(
         f"{much:.1f} dB from its quiet moments to its loud ones, more than {moved(much):.0f} of a"
         f" hundred songs{also}", "warn")  # fmt: skip
     power, sides = spread(audio)
-    tilt = slope(power)
-    say(abs(tilt - to.slope) <= 1.5, "tone",
-        f"{tilt:.1f} dB/octave, {to.name} is {to.slope:.1f}", "warn")  # fmt: skip
-    gap = power - to.curve
-    gap -= gap[BODY].mean()
-    off = [
+    tilt, (gap, far) = slope(power), off(power, to, lowest)
+    right, told = abs(tilt - to.slope) <= 1.5, f"{to.name} is {to.slope:.1f}"
+    near, place = far <= ALIKE, "" if far > ALIKE else ", as near as few songs are to another"
+    if to.usual:
+        (low, high), tenths = to.usual
+        right |= low <= tilt <= high
+        told += f", and most of it from {low:.1f} to {high:.1f}"
+        over = float(np.interp(far, tenths, np.linspace(0, 100, len(tenths))))
+        near, place = over <= FAR, f", more than {over:.0f} of a hundred recordings of it"
+    say(right, "tone", f"{tilt:.1f} dB/octave, {told}", "warn")
+    most = [
         f"{low:.0f}{f' to {high:.0f}' if high > low else ''} Hz {much:+.0f} dB"
         + (f" ({who(low, high)})" if who else "")
-        for low, high, much in _runs(CENTRES, gap, lowest, 7 if to.sides is None else 4)
+        for low, high, much in _runs(CENTRES, gap, 7 if to.sides is None else 4)
     ]
-    say(not off, "bands", f"far from {to.name}: {', '.join(off) or 'none'}", "warn")
+    also = f". Most of all {', '.join(most)}" if most else ""
+    say(near, "bands", f"{far:.1f} dB from {to.name} on the whole{place}{also}", "warn")
     if to.sides is not None:
         pairs = {name: [float(np.median(its[part])) for its in (sides, to.sides)]
                  for name, part in WIDTHS.items()}  # fmt: skip
@@ -180,15 +190,13 @@ def measure(
     return out
 
 
-def _runs(
-    centres: Audio, gap: Audio, lowest: float, most: float
-) -> list[tuple[float, float, float]]:
-    """The bands that are far from where they should be, those that lie together as one: from where,
-    to where and by how much at most."""
+def _runs(centres: Audio, gap: Audio, most: float) -> list[tuple[float, float, float]]:
+    """The bands that are farthest from where they should be, those that lie together as one: from
+    where, to where and by how much at most."""
     out: list[tuple[float, float, float]] = []
     last = -9
     for i, (hertz, much) in enumerate(zip(centres.tolist(), gap.tolist(), strict=True)):
-        if abs(much) <= most or hertz > 12000 or hertz * 2 ** (1 / 6) < lowest:
+        if abs(much) <= most:
             continue
         if i == last + 1 and out[-1][2] * much > 0:
             out[-1] = (out[-1][0], hertz, max(out[-1][2], much, key=abs))
@@ -425,6 +433,25 @@ def _crooked(song: Song) -> list[str]:
     return out
 
 
+def _stiff(song: Song) -> list[str]:
+    """Who plays all of it with two or three strengths, on an instrument that sounds another way
+    with each. Not an organ, a machine or a record, that are like that, nor the drums of who made
+    a beat with an accent: only those of a kit with none."""
+    few = {
+        name: many
+        for name, track in song.tracks.items()
+        if len(track.notes) > 16 and (many := len({note.velocity for note in track.notes})) < 4
+    }
+    who = Song(song.title, song.bpm, tracks={name: song.tracks[name] for name in few})
+    touch = list(atlas.TRAITS).index("touch")
+    stiff = {place.name for place in atlas.cast(who) if place.digits[touch] >= ANSWERS}
+    for name, track in who.tracks.items():
+        kind = track.instrument
+        if few[name] == 1 and isinstance(kind, Sfz) and not kind.tuned and not kind.pressed:
+            stiff.add(name)
+    return [f"{name} {many}" for name, many in few.items() if name in stiff]
+
+
 def score_findings(song: Song) -> list[Finding]:
     """What the written notes give away: clashes, machine dynamics, a form that never returns."""
     out = []
@@ -456,8 +483,8 @@ def score_findings(song: Song) -> list[Finding]:
     out += [Finding("warn", "flam", said) for said in _flams(song)]
     out += [Finding("warn", "hands", said) for said in unheld(song)]
     out += [Finding("warn", "bars", said) for said in _crooked(song)]
-    for name, track in song.tracks.items():
-        speeds = {n.velocity for n in track.notes}
-        if len(track.notes) > 16 and len(speeds) < 4:
-            out.append(Finding("warn", "touch", f"{name} plays at {len(speeds)} strengths only"))
+    if stiff := _stiff(song):
+        out.append(
+            Finding("warn", "touch", f"few strengths, where a hand has many: {', '.join(stiff)}")
+        )
     return out

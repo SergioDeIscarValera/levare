@@ -47,7 +47,8 @@ def _main() -> int:
     more = act.add_parser("sounds", help="list the sound libraries, or download some")
     more.add_argument("names", nargs="*", help="libraries or sets")
     play = act.add_parser("run", help="run a song file: play, mix, master, measure and export")
-    play.add_argument("song", type=Path)
+    play.add_argument("song", type=Path, help="or any script, with what Levare has: - to pipe it")
+    play.add_argument("more", nargs=argparse.REMAINDER, help="what is for the script")
     read = act.add_parser("feel", help="read the score of a song file bar by bar, without playing")
     read.add_argument("song", type=Path)
     look_ = act.add_parser("see", help="write down what each part of a song or a recording plays")
@@ -94,7 +95,7 @@ def _main() -> int:
     look.add_argument("words", nargs="*")
     look.add_argument("--sounds", nargs="+", metavar="WORD", help="dark slow wide: best first")
     look.add_argument("--like", metavar="NAME", help="nearest to this one, or to a note in a file")
-    look.add_argument("--many", type=int, default=20, help="how many of those, 20 unless told")
+    look.add_argument("--many", type=int, help="how many: 20 by their sound, or all by their name")
     show = act.add_parser("show", help="keys, switches, controls and sound of an instrument")
     show.add_argument("name")
     alone = act.add_parser("audition", help="play an instrument alone and measure it")
@@ -134,11 +135,16 @@ def _sounds(said: argparse.Namespace) -> bool:
 def _run(said: argparse.Namespace) -> None:
     import runpy
 
+    sys.argv = [str(said.song), *getattr(said, "more", ())]  # as python does it
+    if str(said.song) == "-":
+        sys.path.insert(0, "")
+        exec(compile(sys.stdin.read(), "<stdin>", "exec"), {"__name__": "__main__"})  # noqa: S102
+        return
     if not said.song.is_file():
         raise LevareError(f"there is no {said.song}")
     if said.song.suffix != ".py":
         raise LevareError(f"{said.song} is not a song file, which is written in Python")
-    # As python does it, so that a song can import what lies beside it.
+    # So that a song can import what lies beside it.
     sys.path.insert(0, str(said.song.resolve().parent))
     runpy.run_path(str(said.song), run_name="__main__")
 
@@ -221,13 +227,24 @@ def _hum(said: argparse.Namespace) -> None:
         print(f"\n{said.song} plays it: levare run {said.song}")
 
 
-# What people ask for under a name that no instrument has.
+# What people ask for under a name that no instrument has, and what does that here: its words, and
+# how it sounds.
 MADE_OF = {
-    "braam": "brass --sounds aggressive held dark",
-    "whoosh": "fx --sounds noisy moving",
-    "stinger": "fx --sounds percussive ringing",
-    "drop": "bass --sounds dark long",
-    "flugelhorn": "trumpet --sounds dark soft",
+    "accordion": ("harmonica", ""),
+    "braam": ("brass", "aggressive held dark"),
+    "celesta": ("music box", ""),
+    "drop": ("bass", "dark long"),
+    "felt": ("upright piano", ""),
+    "flugel": ("trumpet", "dark soft"),
+    "flugelhorn": ("trumpet", "dark soft"),
+    "lute": ("spanish guitar", ""),
+    "mandolin": ("pluck", "bright quick expressive"),
+    "mellotron": ("string machine", ""),
+    "screech": ("lead", "aggressive rough bright"),
+    "solina": ("string machine", ""),
+    "stinger": ("fx", "percussive ringing"),
+    "ukulele": ("spanish guitar", ""),
+    "whoosh": ("fx", "noisy moving"),
 }
 
 
@@ -243,8 +260,8 @@ def _find(said: argparse.Namespace) -> None:
             if said.like
             else atlas.search(said.words, " ".join(said.sounds))
         )
-        print(atlas.table(some[: said.many]))
-        return
+        print(atlas.table(some[: said.many or 20]))
+        return None
     words = [word.lower() for word in said.words]
     names = [
         f"{mark}{name}"
@@ -262,10 +279,27 @@ def _find(said: argparse.Namespace) -> None:
                 f"no instrument is called {' '.join(words)}: it is a piece of a kit. "
                 f'Drums(song, "vintage").hit("{pieces.pop()}", BEAT, VELOCITY)'
             )
-        way = next((MADE_OF[word] for word in words if word in MADE_OF), "WORD --sounds dark slow")
-        raise LevareError(f"nothing is called {' '.join(words)}. Ask by sound: levare find {way}")
-    for name in found:
+        asked = " ".join(words)
+        if near := next((MADE_OF[word] for word in words if word in MADE_OF), None):
+            called, sounds = near
+            way = f"levare find {called}{' --sounds ' * bool(sounds)}{sounds}"
+            print(f"nothing is called {asked}. What does it here, by {way}:")
+            said.words, said.sounds = called.split(), sounds.split()
+            return _find(said)
+        # The nearest have the word that fewest of them have.
+        there = [{name for name in names if word.search(apart[name])} for word in begins]
+        worth = {name: sum(1 / len(some) for some in there if name in some) for name in names}
+        found = sorted(filter(worth.get, names), key=lambda name: -worth[name])[: said.many or 20]
+        if not found:
+            raise LevareError(
+                f"nothing is called {asked}. Ask by sound: levare find WORD --sounds dark slow"
+            )
+        print(f"nothing is called all of that: {asked}. The nearest:")
+    for name in found[: said.many]:
         print(name)
+    if said.many and len(found) > said.many:
+        print(f"and {len(found) - said.many} more")
+    return None
 
 
 def _show(said: argparse.Namespace) -> None:

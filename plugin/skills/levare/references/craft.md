@@ -84,7 +84,7 @@ What a listener chose, of two that they liked, for "old school, boom bap, heavy"
 - Then a DJ arranges, with cuts and not with new parts: `stop` takes the drums out for two beats before a hook, or for a bar in the middle of a verse, and the bass goes on. The verse is the loop without its trumpets, 1.5 LU down, with its middle empty for a voice; the hook has the horns and the scratch.
 - The dirt is on the buses: `sampler(3)`, `compress(-16, 3, 20, 90)` and `saturate` on the drums; `sampler(3)`, `high_cut(5500)` and `vinyl(-28)` on the loop. The bass stays out of both.
 - A loop that has to sound lifted from an old record can be one: `chop` in [api.md](api.md).
-- `feel` and the check `touch` complain that nothing varies, and that is the idea. An hour later what is left is the riff: spend the time on those two bars.
+- `feel` complains that nothing varies, and that is the idea. An hour later what is left is the riff: spend the time on those two bars.
 
 ## Starting points
 | Genre | BPM | Bones |

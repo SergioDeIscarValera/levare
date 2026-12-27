@@ -94,6 +94,8 @@ class Desk:
 
     def wrong(self, song: Song) -> str:
         """What does not fit together in it, in a sentence, or nothing: before anybody plays."""
+        if self.master.like:
+            aim.there(self.master.like)
         names = [name for name, _ in song.sections]
         if self.arc and (self.scenes or set(names) - set(self.arc)):
             return f"an `arc` goes alone, with no `scenes`, and names every section: {names}"
