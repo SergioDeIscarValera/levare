@@ -12,7 +12,7 @@ Two pieces had the tempo, the chords and the drums of a song, and whoever asked 
 - **`levare hear` knows thirty-one instruments, and not sixteen**: the harp, the electric guitar and the electric piano, the horn, the oboe, the sitar. It was taught with 9,712 arrangements where several play at once. Under a voice it names 45 of a hundred that play, 38 before, and nine in ten of the names are right, as they were.
 - **`fx.toned("note.wav")` gives a part the tone of a recording**, by thirds of an octave. For an instrument that plays alone it does more than another instrument.
 - **`levare run` warns of the bars that are nearly lost**, `faint`: those where somebody comes in 15 LU under the rest of their section, which is what a fader found for its loud bars does to the quiet ones.
-- **`balance` warns of a piece that weighs 2 dB more on one side**, and names the parts that pull it there.
+- **`centre` warns of a piece that weighs 2 dB more on one side**, and names the parts that pull it there.
 - `dynamics` no longer says "under 3 it is flat" of a piece whose fault is to move more than the recording it is measured against.
 - `levare show` says where each control of an instrument starts, so that somebody can turn the noise of a hammer up or down and know from where. The guide of sounds has an upright piano.
 - The skill asks for three words of character before anything else, and has a recording read for its character before its chords.

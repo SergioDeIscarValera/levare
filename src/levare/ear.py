@@ -150,7 +150,7 @@ def measure(
     whose = _leaning(lean, stems or {}) if abs(lean) >= LEANS else ""
     which = "left" if lean > 0 else "right"
     said = f"the {which} is {abs(lean):.1f} dB over the other side{whose}"
-    say(abs(lean) < LEANS, "balance", said, "warn")
+    say(abs(lean) < LEANS, "centre", said, "warn")
     say(side < -12, "bass", f"sides {side:.0f} dB under the centre below 110 Hz", "warn")
     say(abs(audio[:, -480:]).max() < 0.003, "ending", "the tail dies out before the file ends")
     clicks = _blamed(_clicks(audio), takes or {}, stems or {})

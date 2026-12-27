@@ -264,8 +264,8 @@ def test_the_ear_catches_what_is_wrong(heard):
     assert heard(fine, lufs=-5)["loudness"] == "fail"
     assert heard(np.stack([fine[0], -fine[0]]))["phase"] == "warn"
     assert heard(np.stack([tone(60)[0], -tone(60)[0]]))["bass"] == "warn"
-    assert heard(np.stack([fine[0], fine[0] / 1.5]))["balance"] == "warn"
-    assert heard(np.stack([fine[0], fine[0] / 1.1]))["balance"] == "ok"
+    assert heard(np.stack([fine[0], fine[0] / 1.5]))["centre"] == "warn"
+    assert heard(np.stack([fine[0], fine[0] / 1.1]))["centre"] == "ok"
     cut = tone(200, level=0.5)
     cut[:, 2 * RATE + 60 :] *= -1
     assert heard(cut)["clicks"] == "fail"
