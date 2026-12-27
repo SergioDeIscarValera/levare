@@ -306,6 +306,13 @@ def taped(audio: Array) -> Tape:
     return out
 
 
+def gathered(parts: list[Any]) -> Any:
+    """One tape that some processes wrote on, each at places of its own."""
+    for other in parts[1:]:
+        parts[0]._heard |= other._heard
+    return parts[0]
+
+
 def whole(audio: Any) -> Array:
     """As an array, for who needs all of it."""
     return np.asarray(wound(audio))

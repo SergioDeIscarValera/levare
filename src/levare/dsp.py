@@ -15,13 +15,15 @@ import numpy as np
 import scipy
 from numpy.typing import NDArray
 
+from levare.aside import HANDS, aside
 from levare.engine import RATE
-from levare.tape import BLOCK, Block, Flow, Tape, Window, flowing, poured, sounds, wound
+from levare.tape import BLOCK, Block, Flow, Tape, Window, flowing, gathered, poured, sounds, wound
 
 ENDED = 0.003  # of full scale: a piece whose last hundredth of a second is under it has ended
 QUIET = 1e-9  # what is left in a filter when it is as good as silent: -180 dBFS
 HOP = 16  # samples that a resampler draws at once
 REACH = 10  # samples on each side that it looks at
+LONG = 20 * RATE  # samples: what is shorter is done before anybody comes to help
 
 type Audio = NDArray[Any]  # (channels, samples), or the samples of one channel
 
@@ -109,6 +111,17 @@ def together(
             yield here, there
 
     return poured(parts[0], work(), shape)
+
+
+def shared[Made](audio: Audio, work: Callable[[range], Made], step: int) -> list[Made]:
+    """What the work makes of the places of an audio, one every `step` samples. Those of a long tape
+    are shared out among some processes, each with a stretch of it: what is done at one place may
+    look at the others, and not depend on what was done there."""
+    places = range(0, audio.shape[-1], step)
+    many = HANDS if isinstance(audio, Tape) and audio.shape[-1] > LONG else 1
+    wide = -(-len(places) // many)
+    turns = {f"stretch {i + 1}": places[i * wide : (i + 1) * wide] for i in range(many)}
+    return [made for _, made in aside(lambda name: work(turns[name]), turns)]
 
 
 def each(audio: Audio, change: Callable[[slice, Audio], Audio]) -> Audio:
@@ -313,16 +326,19 @@ def bent(audio: Audio, curve: Callable[[Audio], Audio]) -> Audio:
     out = silence(audio)
     size = BLOCK // 2
 
-    for at in range(0, audio.shape[1], size):
-        some = around(audio, at - 2 * HOP, at + size + 2 * HOP)
-        if not some[:, REACH:-REACH].any():
-            continue
-        for i, wave in enumerate(some):
-            hot = curve(drawn(wave, 2).reshape(-1))
-            hot = hot[4 * HOP - 2 * REACH :]
-            runs = _runs(hot, 2 * HOP + 4 * REACH, 2 * HOP)[: size // HOP]
-            out[i, at : at + size] = (runs @ _halving()).reshape(-1)[: audio.shape[1] - at]
-    return out
+    def bend(places: range) -> Audio:
+        for at in places:
+            some = around(audio, at - 2 * HOP, at + size + 2 * HOP)
+            if not some[:, REACH:-REACH].any():
+                continue
+            for i, wave in enumerate(some):
+                hot = curve(drawn(wave, 2).reshape(-1))
+                hot = hot[4 * HOP - 2 * REACH :]
+                runs = _runs(hot, 2 * HOP + 4 * REACH, 2 * HOP)[: size // HOP]
+                out[i, at : at + size] = (runs @ _halving()).reshape(-1)[: audio.shape[1] - at]
+        return out
+
+    return gathered(shared(audio, bend, size))
 
 
 def tops(audio: Audio, hop: int) -> Audio:
@@ -346,18 +362,19 @@ def tops(audio: Audio, hop: int) -> Audio:
 def peaks_between(audio: Audio) -> Audio:
     """The highest value in each run of HOP / 2 samples, in the wave that a converter draws between
     them, of all the channels together."""
-    size, half = audio.shape[1], HOP // 2
-    out = np.zeros(-(-size // half), np.float32)
+    half = HOP // 2
 
-    for at in range(0, size, BLOCK):
-        some = around(audio, at, at + BLOCK)
-        if not some.any():
-            continue
-        place = out[at // half : (at + BLOCK) // half]
-        for wave in some:
-            fine = np.abs(drawn(wave, 4)).reshape(-1, 4 * half)
-            np.maximum(place, fine.T.copy().max(0)[: len(place)], out=place)
-    return out
+    def peaks(places: range) -> Audio:
+        out = np.zeros((len(places), BLOCK // half), np.float32)
+        for at, place in zip(places, out, strict=True):
+            some = around(audio, at, at + BLOCK)
+            if some.any():
+                for wave in some:
+                    fine = np.abs(drawn(wave, 4)).reshape(-1, 4 * half)
+                    np.maximum(place, fine.T.copy().max(0), out=place)
+        return out.reshape(-1)
+
+    return np.concatenate(shared(audio, peaks, BLOCK))[: -(-audio.shape[1] // half)]
 
 
 def turned(audio: Audio, gain: Audio, hop: int) -> Audio:

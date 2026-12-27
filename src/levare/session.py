@@ -15,7 +15,7 @@ from typing import Any, TextIO
 import numpy as np
 
 from levare import atlas, balance, ear, feel, files, square
-from levare.aside import aside
+from levare.aside import HANDS, aside
 from levare.cues import TOLD, Apart, Cue, Moved, apart, cut, listed, packed, table, written
 from levare.dsp import Audio, each, let_go, settled, spectra
 from levare.engine import (
@@ -337,6 +337,7 @@ def _produced(
         ),
         "rows": lambda: feel.strips(song, lead, bars),
         "bars": lambda: (ear.faint(bars, song), ear.compare_sections(bars, song)),
+        "score": lambda: [*ear.score_findings(song), *_watched(film, song)],
         "picture": lambda: picture(path, folder / f"{name}.png", placed, master, how.aim),
     }  # fmt: skip
     if joined:
@@ -379,9 +380,10 @@ def _produced(
             (folder / f"{name}.mid").write_bytes(whole(song))
 
         jobs["midi"] = scores
-    done = dict(aside(lambda job: jobs[job](), jobs))
+    # Most of these are an encoder that goes over a file: small, and more of them fit at once.
+    done = dict(aside(lambda job: jobs[job](), jobs, hands=2 * HANDS))
     faint, levels = done["bars"]
-    found = [*empty, *ear.score_findings(song), *_watched(film, song), *lacks, *faint]
+    found = [*empty, *done["score"], *lacks, *faint]
     found += done["measure"]
     if not joined and not short:
         found += ear.goodbye(master, song)
