@@ -195,10 +195,12 @@ def test_a_silence_is_not_worth_the_work(monkeypatch) -> None:
     assert not apart._piece(np.zeros((2, RATE), np.float32), 0).any()
 
 
-def test_who_plays_has_a_name_and_a_chance() -> None:
-    names, table, bias = cast._learnt()
-    assert "sax" in names
-    assert table.shape == (960, len(names)) == (960, len(bias))
+def test_who_plays_has_a_name_and_a_chance(monkeypatch) -> None:
+    names, first, lean, last, bias = cast._learnt()
+    assert {"sax", "harp", "electric piano"} <= set(names)
+    assert first.shape == (960 + cast.PLAYED.stop - cast.PLAYED.start, len(lean))
+    assert last.shape == (len(lean), len(names)) == (len(lean), len(bias))
+    monkeypatch.setattr(cast, "_said", lambda _: np.zeros(527, np.float32))
     chances = cast.players(np.zeros((960, 3), np.float32))
     assert all(0 < chance < 1 for chance in chances.values())
 

@@ -63,7 +63,7 @@ strict = true
 warn_return_any = false
 
 [[tool.mypy.overrides]]
-module = ["fontTools.*", "freetype", "mido", "scipy.*", "scipy", "soundfile"]
+module = ["fontTools.*", "freetype", "mido", "scipy.*", "scipy", "soundfile", "tinysoundfont"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

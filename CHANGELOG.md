@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **`levare hear` knows thirty-one instruments, and not sixteen**: the harp, the electric guitar and the electric piano, the horn, the oboe, the sitar. It was taught with 9,712 arrangements where several play at once. Under a voice it names 45 of a hundred that play, 38 before, and nine in ten of the names are right, as they were.
+
 ## 0.30.0 (2026-12-27)
 
 To make a piece after another one has to know what is played in it, and `hear` stops at the chords and the tune. **Nothing sounds another way.**
