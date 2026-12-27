@@ -372,12 +372,15 @@ def _produced(
     done = dict(aside(lambda job: jobs[job](), jobs))
     found = [*empty, *ear.score_findings(song), *_watched(film, song), *_too_long(song)]
     found += [*_unanswered(song), *ear.faint(bars, song), *done["measure"]]
+    if not joined and not short:
+        found += ear.goodbye(master, song)
     wrong = balance.complaints(clock, stirs, mixed.balance)
     found += [ear.Finding("warn", "balance", said) for said in wrong]
     if joined:
         found = [f for f in found if f.check != "ending"] + [_sewn(joined)]
     if short:
-        found.append(_whole(short))
+        # A cue may stop as it likes.
+        found = [f for f in found if f.check != "ending" or f.level != "warn"] + [_whole(short)]
     _say(found)
     if short:
         print(table(short))

@@ -14,7 +14,7 @@ import numpy as np
 import scipy
 import soundfile
 
-from levare import aim, engine
+from levare import aim, engine, taste
 from levare.dsp import (
     HOP,
     REACH,
@@ -41,7 +41,7 @@ from levare.dsp import (
 from levare.dynamics import compressor
 from levare.engine import RATE
 from levare.errors import LevareError
-from levare.score import Song
+from levare.score import Song, pitch
 from levare.sounds import HOME
 from levare.tape import BLOCK, taped, whole, wound
 
@@ -341,6 +341,58 @@ def echo(
         return out
 
     return effect
+
+
+def ring(
+    much: float = -10.0, seconds: float = 2.0, strings: Sequence[int | str] | None = None
+) -> Effect:
+    """The strings that nobody plays: in a harp, or a piano with its pedal down, each note wakes up
+    all the ones that share something with it, and samples of one string at a time have none of it.
+    They sound `much` dB under the part, and A3 falls 9 dB in `seconds`, the low ones more slowly.
+    `strings` are the ones there are: `range(21, 109)` for a piano, `"E2 A2 D3".split()` for what a
+    guitar leaves open, and with none said, those of a harp in the key of the song."""
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        there = tuple(map(pitch, strings)) if strings is not None else _harp(song.key)
+        audio = wound(audio)
+        wet = convolved(audio, _strings(there, seconds))
+        dry = power(audio)
+        level = db(much) * np.sqrt(dry / (power(wet) + 1e-20))
+        return together(lambda _, some, other: some + np.float32(level) * other, audio, wet)
+
+    return effect
+
+
+def _harp(key: str) -> tuple[int, ...]:
+    """Its strings, tuned to a key by the pedals, or all there could be if the song has none."""
+    inside = taste.key(key) if key else None
+    return tuple(
+        note for note in range(24, 104) if not inside or (note - inside.tonic) % 12 in inside.scale
+    )
+
+
+@lru_cache(maxsize=8)
+def _strings(there: tuple[int, ...], seconds: float) -> Audio:
+    """What all of them do when something strikes the board they are tied to."""
+    dice = np.random.default_rng(7)
+    t = np.arange(round(min(5 * seconds, LONGEST) * RATE)) / RATE
+    out = np.zeros((2, len(t)), np.float32)
+    for note in there:
+        for partial in (1, 2, 3):
+            # A little out of tune, as a string is, and a little sharp in what it has above.
+            hertz = 440 * 2 ** ((note - 69 + dice.normal(0, 0.015)) / 12) * partial
+            hertz *= 1 + 0.0002 * partial**2
+            turns, gains = dice.uniform(0, 2 * np.pi, 2), db(dice.normal(0, 2, 2))
+            if hertz > 5000:
+                continue
+            fall = seconds * (220 / hertz) ** 0.45
+            gains *= (300 / max(hertz, 90)) ** 0.7 / partial
+            wave = np.exp((2j * np.pi * hertz - 1 / fall) * t)
+            for side, turn, gain in zip(out, turns, gains, strict=True):
+                side += (gain * np.exp(1j * turn) * wave).imag
+    # They wake up, for nobody plucked them, and what is left of them at the end fades.
+    out *= (1 - np.exp(-t / 0.03)) * np.minimum(1, 5 * (1 - t / t[-1]))
+    return out / np.sqrt((out**2).sum(1).mean())
 
 
 def width(amount: float = 1.0, mono_below: float = 0.0) -> Effect:

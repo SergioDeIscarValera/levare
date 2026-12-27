@@ -278,6 +278,40 @@ def heard(tmp_path):
     return listen
 
 
+def band(parts, stays):
+    """Sixteen bars at 120, where all play up to the one before the last or leave one by one."""
+    song = Song("t", 120)
+    song.form(("all", 16))
+    for i in range(parts):
+        track = song.track(f"part {i}", None)
+        for bar in range(16 if i < 2 else 15 if stays else 15 - 2 * i):
+            track.note(4 * bar, 60, 1, 90)
+    return song
+
+
+def ended(fall):
+    """Half a minute, and a fall of so many dB in a second."""
+    t = np.arange(40 * RATE) / RATE
+    return noise(40) * 10 ** (-fall * np.maximum(0, t - 30) / 20)
+
+
+def test_an_end_that_comes_too_soon_is_told(heard):
+    assert heard(ended(60))["ending"] == "warn"
+    assert heard(ended(9))["ending"] == "ok"
+    # A jingle may stop as it likes.
+    assert heard(ended(60)[:, 24 * RATE :])["ending"] == "ok"
+
+
+def test_a_band_that_plays_on_to_the_last_bar_says_no_goodbye():
+    (said,) = ear.goodbye(ended(9), band(6, stays=True))
+    assert said.level == "warn"
+    assert "6 parts, of 6 at most, play on to bar 15, and all is gone 3.0 s" in said.said
+    assert not ear.goodbye(ended(9), band(6, stays=False))
+    # What rings for long says it by itself, and so does each one of four.
+    assert not ear.goodbye(ended(3), band(6, stays=True))
+    assert not ear.goodbye(ended(9), band(4, stays=True))
+
+
 def test_what_leans_to_a_side_says_who():
     left, middle = np.stack([tone(300)[0], tone(300)[0] / 3]), tone(500, level=0.1)
     said = ear._leaning(6.0, {"harp": left, "bass": middle, "nobody": 0 * middle})
