@@ -6,9 +6,10 @@ import soundfile
 
 from levare import aim, cli, ear, files, mix
 from levare.engine import RATE
-from levare.fx import shelf_high, width
+from levare.fx import high_cut, shelf_high, toned, width
 from levare.loudness import loudness
 from levare.score import Song
+from levare.tape import taped, whole
 
 ONE = Song("t", 60)
 EARED = (aim.CENTRES > 45) & (aim.CENTRES < 13000)
@@ -109,6 +110,18 @@ def test_the_ear_measures_against_a_file(liked, tmp_path, monkeypatch, capsys):
 def test_gains_by_band_are_the_ones_asked_for():
     gains = np.where(aim.CENTRES > 1000, 4.0, -2.0)
     audio = music()
-    more = aim.bands(mix._toned(audio, gains))[1] - aim.bands(audio)[1]
+    more = aim.bands(aim.shaped(audio, gains))[1] - aim.bands(audio)[1]
     far = np.abs(np.log2(aim.CENTRES / 1000)) > 0.7
     assert np.abs(more - gains)[far].max() < 0.3
+
+
+def test_a_part_may_take_the_tone_of_a_recording(liked):
+    dark = whole(high_cut(1500, 1)(music(), ONE))
+    made = whole(toned(liked(dark))(taped(music(level=0.02)), ONE))
+    gap = aim.bands(made)[1] - aim.bands(dark)[1]
+    near = aim.BODY & (aim.CENTRES > 160)
+    assert np.ptp(gap[near]) < 1
+    bright = liked(music(), "bright")
+    raised = aim.bands(whole(toned(bright)(dark, ONE)))[1] - aim.bands(dark)[1]
+    assert raised[aim.CENTRES > 9000].max() < 1.5  # what is not there is noise
+    assert np.ptp(raised) > 4

@@ -5,8 +5,9 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+import scipy
 
-from levare.dsp import Audio, halves, spectra
+from levare.dsp import Audio, convolved, halves, spectra
 from levare.engine import RATE
 from levare.errors import LevareError
 from levare.files import ListenError, levels, taped
@@ -77,7 +78,7 @@ def spread(audio: Audio) -> tuple[Audio, Audio]:
 def of_file(path: Path | str) -> Aim:
     path = Path(path)
     if not path.is_file():
-        raise ListenError(f"no file {path} to sound like")
+        raise ListenError(f"no file {path.absolute()} to sound like")
     return _of_file(path, path.stat().st_mtime_ns)
 
 
@@ -98,3 +99,19 @@ def _of_file(path: Path, _: int) -> Aim:
 def loudness_of(aim: Aim) -> float:
     """What to master to when nobody says: that of the file, without its excesses."""
     return min(LOUD, max(QUIET, aim.levels["lufs"])) if aim.levels else -12.0
+
+
+def smoothed(gap: Audio, many: int) -> Audio:
+    """Each band as the mean of so many around it."""
+    return np.convolve(np.pad(gap, many // 2, "edge"), np.ones(many) / many, "valid")
+
+
+def shaped(audio: Audio, gains: Audio) -> Audio:
+    """The audio with so many dB more in each band, or in each band of each channel."""
+    grid = np.linspace(0, RATE / 2, 2049)
+    at, bend = np.log2(np.maximum(grid, 20)), np.log2(CENTRES)
+    taps = [
+        scipy.signal.firwin2(4097, grid, 10 ** (np.interp(at, bend, row) / 20), fs=RATE)
+        for row in np.atleast_2d(gains)
+    ]
+    return convolved(audio, np.stack(taps), early=2048)
