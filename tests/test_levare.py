@@ -385,6 +385,29 @@ def test_a_drum_is_not_out_of_tune_and_a_flute_is(monkeypatch):
         assert unsaid not in told
 
 
+def test_an_audition_says_who_the_ear_takes_it_for(monkeypatch):
+    asked = []
+
+    def render(song, **_):
+        asked.extend(note.pitch for note in song.tracks["solo"].notes)
+        return {"solo": np.ones((2, RATE), np.float32)}
+
+    known = {"attack": 1, "octave": 0, "keys": [40, 60, 80], "loud": [(-30, -20, -10)] * 3}
+    known |= {"cents": [0, 0, 0], "lasts": [5.0] * 3, "still": [False] * 3, "hand": []}
+    monkeypatch.setattr(audition, "facts", lambda _: known)
+    monkeypatch.setattr(audition, "render", render)
+    monkeypatch.setattr(audition.cast, "ready", lambda: True)
+    monkeypatch.setattr(audition.cast, "heard", lambda audio: audio)
+    chances = {"flute": 0.25, "sax": 0.9, "organ": 0.1}
+    monkeypatch.setattr(audition.cast, "players", lambda _: chances)
+    sax = SimpleNamespace(path=Path("any.sfz"))
+    assert "The ear takes it for: sax 90%, flute 25%" in audition.report(sax)
+    assert set(asked) <= set(range(40, 81))  # it plays where the instrument does
+    chances = dict.fromkeys(chances, 0.1)
+    assert "nobody that it can name" in audition.report(sax)
+    assert "ear" not in audition.report(SimpleNamespace(path=Path("kit.sfz"), tuned=False))
+
+
 def test_a_piece_without_a_pitch_clashes_with_nobody():
     song = Song("t", 60)
     song.track("horns", engine.Sfz("h")).note(0, "A4", 4)

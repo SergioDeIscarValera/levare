@@ -4,6 +4,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.28.0 (2026-12-27)
+
+A sax was put in that piece, and the one who asked for it heard something from the East. Part of it was in the notes. The rest was who played them: alone, the new ear gives `Weresax` 5 % of being a sax, and it was the one that the skill sent everybody to.
+
+**One thing sounds another way**: the lead of what `levare hum --song` writes, which is a recorded tenor now.
+
+- **`levare audition` ends with who the ear takes an instrument for**: `sax 45%, trumpet 24%`. Of the seventeen that the skill names for a piano, a guitar, a sax, strings, a trumpet or mallets, it knew them all but that one, and `evals/named_can_play.py` holds them to it.
+- The skill names the recorded tenor, with vibrato on the notes that stay and without it on the ones that run: together in a phrase the ear says sax at 96 %, and at 90 with nothing left over 2.5 kHz.
+
 ## 0.27.0 (2026-12-27)
 
 Two pieces were made after a song with everything in its place, the chords, the tempo, the drums, and the one who asked for them missed one thing: the sax. `levare hear` had never said that there was one.

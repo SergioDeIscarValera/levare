@@ -1,4 +1,5 @@
-"""Every instrument the skill names exists, sounds and is in tune. Slow the first time only.
+"""Every instrument the skill names exists, sounds and is in tune, and the ear takes it for what it
+is. Slow the first time only.
 
 uv run python evals/named_can_play.py
 """
@@ -7,10 +8,20 @@ import re
 import sys
 from pathlib import Path
 
+from levare import cast
+from levare.audition import taken_for
 from levare.drums import KITS
 from levare.engine import Instrument, RenderError, Sfz, Surge, facts
 
 DOC = Path(__file__).parents[1] / "plugin" / "skills" / "levare" / "references" / "sounds.md"
+# What they have to be taken for, at the first try or the second: a Rhodes is a piano to the ear.
+WHO = {
+    "piano": ("salamander", "jRhodes3d-st.sfz"),
+    "guitar": ("EGuitarFSBS-clean bridge 20260807", "emily_clean", "Shinyguitar/Programs/main.sfz",
+               "07-black_twang", "EGuitarFSBS-dist1", "SpanishClassicalGuitar"),
+    "sax": ("Tenor Saxophone - Vibrato", "Tenor Saxophone - Non-Vibrato"),
+    "mallets": ("Vibraphone - Soft Mallets", "Struck Idiophones/Marimba.sfz"),
+}  # fmt: skip
 
 
 def main() -> int:
@@ -30,6 +41,11 @@ def main() -> int:
             tuned = getattr(instrument, "tuned", True) and isinstance(instrument, Sfz)
             bad = tuned and good < max(1, len(clear) - 1)
             said = f"{good}/{len(clear)} keys in tune" if tuned else "sounds"
+            who = next((who for who, names in WHO.items() if instrument.name in names), "")
+            if who and cast.ready():
+                chances = taken_for(instrument, known["keys"])
+                bad = bad or who not in list(chances)[:2]
+                said += f", a {who} to the ear: {chances[who]:.0%}"
         except RenderError as error:
             bad, said = True, str(error).splitlines()[0]
         failed += bad
