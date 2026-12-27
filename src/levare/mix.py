@@ -79,12 +79,17 @@ class Desk:
     channels: dict[str, Channel]
     returns: dict[str, list[Effect]] = field(default_factory=dict)
     buses: dict[str, Bus] = field(default_factory=dict)
-    ducks: dict[str, Duck] = field(default_factory=dict)
+    ducks: dict[str, Duck | Sequence[Duck]] = field(default_factory=dict)
     # dB of the whole band by section, one value or (from, to): how the piece breathes.
     scenes: dict[str, Move] = field(default_factory=dict)
     # Or how loud each section comes out, in LU under the loudest: 0 for that one, every one named.
     arc: dict[str, Move] = field(default_factory=dict)
     master: Master = field(default_factory=Master)
+
+    @property
+    def pushed(self) -> dict[str, list[Duck]]:
+        """Who pushes each one down: one, or several."""
+        return {name: [by] if isinstance(by, Duck) else list(by) for name, by in self.ducks.items()}
 
     def wrong(self, song: Song) -> str:
         """What does not fit together in it, in a sentence, or nothing: before anybody plays."""
@@ -99,11 +104,12 @@ class Desk:
             return (
                 "every level is over the reference: `Channel(-8)` is LU, `Channel(heard=8)` a digit"
             )
+        pushing = {duck.by for some in self.pushed.values() for duck in some}
         named: list[tuple[str, set[str], Iterable[str]]] = [
             ("sections", {*self.scenes, *self.arc}, names),
             ("returns", {where for channel in channels for where in channel.sends}, self.returns),
             ("buses", {channel.bus for channel in channels if channel.bus}, self.buses),
-            ("channels", {*self.ducks, *(duck.by for duck in self.ducks.values())}, self.channels),
+            ("channels", {*self.ducks, *pushing}, self.channels),
         ]
         for what, asked, there in named:
             if lost := asked - set(there):
@@ -338,7 +344,7 @@ def mixdown(
     wishes = {name: c.heard for name, c in desk.channels.items() if c.heard is not None}
     scenes = [_scenes([desk.scenes.get(n, 0.0) for n in names], song)] if desk.scenes else []
     waits = bool(wishes or desk.arc)  # its faders come from what all of them sound like
-    push: dict[str, Curve] = {}
+    push: dict[str, list[Curve]] = {}
     ready: dict[str, _Strip] = {}
 
     # What passes by an effect that somebody wrote stays in this process: its noise goes on from one
@@ -373,7 +379,7 @@ def mixdown(
             rides = [_curve(channel.ride, song)] if channel.ride else []
             faders = [(db(REFERENCE + channel.level - loud), [*scenes, *rides])]
         if name in push:
-            faders.append((1, [push[name]]))
+            faders.append((1, push[name]))
         return _Strip(audio, faders)
 
     def handed(name: str, sound: Audio) -> Any:
@@ -415,13 +421,13 @@ def mixdown(
         return wound(run(groups[name.removeprefix(BUS)], bus.fx, song)), db(bus.gain), None
 
     # The ones that push others down come first, and a push is worked out in its order.
-    keys = {duck.by for duck in desk.ducks.values()}
+    keys = {duck.by for some in desk.pushed.values() for duck in some}
     for name, some in each_of(played, [name for name in desk.channels if name in keys]):
         ready[name] = strip(name, *some)
-    for name, duck in desk.ducks.items():
-        push[name] = _ducking(ready[duck.by].sound(), duck)
+    for name, ducks in desk.pushed.items():
+        push[name] = [_ducking(ready[duck.by].sound(), duck) for duck in ducks]
         if name in ready:
-            ready[name].faders.append((1, [push[name]]))
+            ready[name].faders.append((1, push[name]))
     order = sorted(desk.channels, key=lambda name: name not in keys)
     balance = None
     if waits:

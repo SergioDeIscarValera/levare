@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+A piece had the tempo, the chords, the drums and the tone of its model, and was a carpet: everything sounded all the time. **Nothing sounds another way.**
+
+- **`moves` says how far the loud moments of a piece stand over its quiet ones**, within three seconds, and more than how many of a hundred songs: in `levare hear`, `levare check` and `levare run`, that warns of a piece that hardly moves, or much less than its model.
+- **`levare hear` shows the holes of a beat**: two rows of digits, `low` and `others`, for how much there is in each sixteenth, held or struck.
+- **Several parts may push the same one down**: `ducks={"record": (Duck("kick", 3.5, 160), Duck("snare", 7, 350))}`.
+- The skill says how to leave holes, and what that is worth.
+
 ## 0.31.0 (2026-12-27)
 
 Two pieces had the tempo, the chords and the drums of a song, and whoever asked for them said: "these are very jazz, the original is dirty, rude, raw". Nothing here could hear that. **Nothing sounds another way.**

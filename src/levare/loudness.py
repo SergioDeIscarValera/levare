@@ -9,6 +9,9 @@ from levare.tape import wound
 
 STEP = RATE // 10  # a gate looks at four of these at a time
 ROUND = 40 * STEP
+BREATH = 30  # tenths of a second: some beats of any tempo
+# How much a song moves, in dB: what each tenth of a thousand of the Free Music Archive stays under.
+MOVES = (0.2, 2.4, 3.4, 4.3, 5.1, 6.0, 7.0, 8.5, 10.6, 14.1, 30.0)
 
 
 def _weighting() -> Audio:
@@ -55,3 +58,20 @@ def loudness(audio: Audio) -> float:
         return -np.inf
     # A last step that is mostly missing does not count, as the norm rounds it.
     return gated(energies(audio)[: round(audio.shape[1] / STEP)])
+
+
+def moves(audio: Audio) -> float:
+    """How far the loudest tenth of three seconds stands over the quietest one, in dB, whatever the
+    song does from one minute to the next: what is left between the strokes for them to be heard."""
+    steps = 10 * np.log10(energies(audio) + 1e-12)
+    if len(steps) < BREATH:
+        return 0.0
+    looks = np.lib.stride_tricks.sliding_window_view(steps, BREATH)[::5]
+    looks = looks[looks.max(1) > steps.max() - 20]
+    low, high = np.quantile(looks, (0.1, 0.9), axis=1)
+    return float(np.median(high - low))
+
+
+def moved(much: float) -> float:
+    """Out of a hundred songs, how many move less than so many dB."""
+    return float(np.interp(much, MOVES, np.linspace(0, 100, len(MOVES))))

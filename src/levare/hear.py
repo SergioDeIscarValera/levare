@@ -31,6 +31,7 @@ from levare.feel import FITS
 from levare.files import taped
 from levare.lattice import Lattice
 from levare.loops import Loop
+from levare.loudness import moved, moves
 from levare.notes import Played, played
 from levare.score import CHORDS, Note, Song, chord, ranged, spelled
 from levare.tape import BLOCK
@@ -120,6 +121,7 @@ class Heard:
     whole: bool = True  # it was heard as it is, and nobody took it apart
     asked: bool = False  # who plays was asked of somebody who knows
     like: Table | None = None  # what it is like, as `character` says it
+    moves: float = 0.0  # dB from its quiet moments to its loud ones, without whoever sings
 
     @property
     def bpm(self) -> float:
@@ -213,6 +215,8 @@ class Heard:
                 if self.like is not None
                 else [f"What tells its character is not here: {apart.BRING}."]
             ),
+            f"  moves   {self.moves:.1f} dB from its quiet moments to its loud ones, more than"
+            f" {moved(self.moves):.0f} of a hundred songs",
             "",
             feel.told(shape, self.rows),
         ]
@@ -291,6 +295,7 @@ def hear(
         loops=_loops(band, notes[first:], beats[first:], meter, sections, inside),
     )
     found.voice, found.whole, found.asked = voice, whole, cast.ready()
+    found.moves = moves(band)
     if found.asked:
         _who(found, audio, parts)
     if character.ready():

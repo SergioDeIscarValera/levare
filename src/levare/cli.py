@@ -321,9 +321,14 @@ def _check(said: argparse.Namespace) -> bool:
 
         if character.ready():
             from levare.hear import bare
+            from levare.loudness import moved, moves
 
-            theirs = character.of(bare(files.taped(said.like), _going))
-            print("\n".join(["", *character.against(theirs, character.of(audio))]))
+            theirs = bare(files.taped(said.like), _going)
+            told = character.against(character.of(theirs), character.of(audio))
+            much, own = moves(theirs), moves(audio)
+            print("\n".join(["", *told]))
+            places = f"more than {moved(much):.0f} ({moved(own):.0f}) of a hundred"
+            print(f"  moves           {much:.1f} dB ({own:.1f}) from quiet to loud, {places}")
         else:
             print(f"\nWhat compares their character is not here: {apart.BRING}.")
     if said.picture:

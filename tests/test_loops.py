@@ -61,6 +61,17 @@ def test_the_loop_is_found_and_its_strokes_with_it(voice) -> None:
     assert said[2].startswith("  snare   .... 9... .... 9... | ")
 
 
+def test_the_holes_of_a_loop_are_told() -> None:
+    audio, beats = beat()
+    t = np.arange(audio.shape[1]) / RATE
+    # A bass that is there in the first and the third beat of each bar, and under the snare is not.
+    bass = 0.1 * np.sin(2 * np.pi * 50 * t) * ((t * BPM / 60) % 2 < 1)
+    found = loops.loop(loops.levels((audio + bass).astype(np.float32)), beats, 4)
+    low = np.array(found.fills["low"]).reshape(2, 4, 4)
+    assert low[:, (0, 2)].min() > low[:, (1, 3)].max()
+    assert any(line.startswith("  low     ") for line in found.told())
+
+
 def test_the_swing_of_the_sixteenths_is_measured() -> None:
     audio, beats = beat(late=0.62, hats="X" * 32)
     found = loops.loop(loops.levels(audio), beats, 4)

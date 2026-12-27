@@ -234,6 +234,20 @@ def test_a_duck_lowers_the_part_only_while_the_other_plays():
     assert 20 * np.log10(bass[:, : 2 * RATE].std() / bass[:, 4 * RATE :].std()) < -4
 
 
+def test_two_may_push_the_same_part_down():
+    kick, snare = noise(), noise(seed=3)
+    kick[:, 2 * RATE :] = snare[:, : 4 * RATE] = 0
+    takes = {"kick": kick, "snare": snare, "bass": noise(seed=2)}
+    desk = desk_of(
+        {name: mix.Channel(-10) for name in takes},
+        ducks={"bass": (mix.Duck("kick", 6), mix.Duck("snare", 9))},
+    )
+    bass = mix.mixdown(Song("t", 60), desk, takes).stems["bass"]
+    first, free, last = (bass[:, a * RATE : (a + 1) * RATE].std() for a in (0, 3, 5))
+    assert 20 * np.log10(first / free) == pytest.approx(-5, abs=2)
+    assert 20 * np.log10(last / free) == pytest.approx(-8, abs=2)
+
+
 def test_a_pan_keeps_what_was_on_the_far_side():
     audio = np.stack([np.ones(10), np.zeros(10)])
     assert mix._panned(audio, 1.0)[1].min() > 0.5
