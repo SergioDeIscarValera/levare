@@ -3,11 +3,12 @@
 To hear a recording, a network takes it apart first: a minute of the whole processor. Whoever
 writes a piece hears it again and again, and its parts lie on the disk already, a file for each. So
 a render leaves beside them a note that says which recordings they are, and which of them are drums
-and which a bass. Each frequency of each moment goes to whoever is strongest there, as much as they
-are: that is what the network tells by ear.
+and which a bass.
 
-What is heard is the master, with all that was done to it: the stems only say whose it is. A file
-that is not as the render left it is anybody's, and goes to the network.
+What is heard is the master and not the mix before it. All that was done to it falls on every part
+at once, so what the sum of the stems became in each frequency of each moment is what each of them
+became: that is what the network was taught to answer. A file that is not as the render left it is
+anybody's, and goes to the network.
 """
 
 import hashlib
@@ -33,8 +34,9 @@ from levare.tape import BLOCK, Block, Flow, Window, flowing, wound
 type Table = np.ndarray[Any, np.dtype[Any]]
 
 NOTE = "whose.json"  # beside the stems
-SIZE = 4096  # samples that are shared out at once, each time half over the last
-MANY = 64  # of them that go together
+SIZE = 2048  # samples that are looked at together, each time half over the last
+MANY = 128  # of those looks that go at once
+NEAR = 5  # frequencies side by side that the master treats alike
 READ = 4 * BLOCK
 STRUCK = r"kick|snare|clap|hats?|toms?|cymbals?|timpani"
 KIT = rf"{STRUCK}|drums?|percussion"  # a steel drum has a tune: of a sampler, only its kits say it
@@ -135,26 +137,30 @@ def _together(audio: Audio, whose: Mapping[Path, str]) -> Iterator[Block]:
         file.close()
 
 
+def _alike(looks: Table) -> Table:
+    """The mean of each frequency and of those beside it."""
+    return scipy.ndimage.uniform_filter1d(looks, NEAR, axis=-1, mode="nearest")
+
+
 def _shared(audio: Audio, whose: Mapping[Path, str]) -> Iterator[Block]:
     size, half = audio.shape[1], SIZE // 2
     seen: Any = Window(Flow((4, size), _together(audio, whose)))
     window = np.sin(np.pi * (np.arange(SIZE, dtype=np.float32) + 0.5) / SIZE)
-    count, over = -(-size // half) + 1, np.zeros((2, half), np.float32)
+    count, over = -(-size // half) + 1, np.zeros((3, half), np.float32)
     for first in range(0, count, MANY):
         many = min(MANY, count - first)
         begin = (first - 1) * half
         some = cut(seen, begin, begin + (many + 1) * half)
         runs = np.lib.stride_tricks.sliding_window_view(some, SIZE, axis=1)[:, ::half] * window
-        looks = scipy.fft.rfft(runs, overwrite_x=True)
-        loud = looks[1:].real ** 2 + looks[1:].imag ** 2
-        own = loud[:2] / (loud.sum(0) + 1e-12)
-        waves = scipy.fft.irfft(looks[0] * own, SIZE, overwrite_x=True) * window
+        master, *stems = scipy.fft.rfft(runs, overwrite_x=True)
+        mix = np.sum(stems, axis=0)
+        became = _alike(master * mix.conj()) / (_alike(mix.real**2 + mix.imag**2) + 1e-9)
+        waves = scipy.fft.irfft(np.stack(stems) * became, SIZE, overwrite_x=True) * window
         made = waves[:, :, :half]
         made[:, 0] += over
         made[:, 1:] += waves[:, :-1, half:]
         over = waves[:, -1, half:].copy()
-        # What nobody says is theirs goes with the rest.
-        flat, master = made.reshape(2, -1), some[0, : many * half]
-        parts = np.stack([*flat, master - flat.sum(0), np.zeros_like(master)])
+        parts = np.zeros((4, many * half), np.float32)
+        parts[:3] = made.reshape(3, -1)
         here = slice(max(0, begin), min(size, begin + many * half))
         yield here, parts[:, here.start - begin : here.stop - begin]

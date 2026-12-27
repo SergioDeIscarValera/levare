@@ -40,7 +40,8 @@ def test_a_piece_goes_apart_by_its_stems_and_no_network_hears_it(studio, tmp_pat
         audio = taped(tmp_path / file)
         parts = np.asarray(apart.apart(audio, path=tmp_path / file))
         assert parts.shape == (len(apart.PARTS), audio.shape[1])
-        assert np.abs(parts.sum(0) - np.asarray(audio).mean(0)).max() < 1e-5
+        master = np.asarray(audio).mean(0)
+        assert ((master - parts.sum(0)) ** 2).mean() < 0.01 * (master**2).mean()
         assert not parts[apart.PARTS.index("voice")].any()
         # Each one holds its own notes, and hardly any of the others.
         for part, at, others in (("bass", 65, (523, 1047)), ("drums", 1047, (65, 880))):
@@ -106,3 +107,20 @@ def test_drums_and_basses_are_known_by_their_names_and_where_they_play():
         kind = Sfz(name) if name.endswith(".sfz") else engine.Surge(name)
         track = song.track(part, kind).line(0, line)
         assert own._group(track, part) == group, part
+
+
+def test_two_that_play_the_same_note_each_keep_their_own(tmp_path):
+    """And as loud as the master left them."""
+    t = np.arange(4 * RATE) / RATE
+    note, high = np.sin(2 * np.pi * 220 * t), np.sin(2 * np.pi * 660 * t)
+    stems = {"drums": 0.3 * note, "bass": 0.1 * note + 0.05 * high, "rest": 0.1 * high}
+    whose = {}
+    for group, wave in stems.items():
+        soundfile.write(tmp_path / f"{group}.flac", np.tile(wave, (2, 1)).T, RATE)
+        whose[tmp_path / f"{group}.flac"] = group
+    turned = 0.5 + 0.1 * np.sin(2 * np.pi * 0.5 * t)  # what a master does to all of them
+    master = np.tile(sum(stems.values()) * turned, (2, 1)).astype(np.float32)
+    parts = np.concatenate([some for _, some in own._shared(master, whose)], axis=1)
+    assert parts.shape == (4, len(t))
+    for part, wave in zip(parts, stems.values(), strict=False):
+        assert np.abs(part - wave * turned)[RATE // 2 : -RATE // 2].max() < 0.01
