@@ -19,6 +19,7 @@ from levare.dsp import (
     HOP,
     REACH,
     Audio,
+    around,
     bent,
     convolved,
     cut,
@@ -355,7 +356,7 @@ def ring(
     def effect(audio: Audio, song: Song) -> Audio:
         there = tuple(map(pitch, strings)) if strings is not None else _harp(song.key)
         audio = wound(audio)
-        wet = convolved(audio, _strings(there, seconds))
+        wet = wound(convolved(audio, _strings(there, seconds)))
         dry = power(audio)
         level = db(much) * np.sqrt(dry / (power(wet) + 1e-20))
         return together(lambda _, some, other: some + np.float32(level) * other, audio, wet)
@@ -416,7 +417,7 @@ def _late(wave: Audio, seconds: Callable[[Audio], Audio]) -> Audio:
         count = (int(when.max()) + 2 - first + HOP) // HOP * HOP
         if not near(wave, first - REACH, first + count + REACH):
             continue
-        fine = drawn(wave, first, count, 2).reshape(-1)
+        fine = drawn(around(wave, first, first + count), 2).reshape(-1)
         place = 2 * (when - first)
         index = place.astype(np.int64)
         part = (place - index).astype(np.float32)

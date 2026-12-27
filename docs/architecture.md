@@ -64,6 +64,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `mix.py` | channels, sends, buses, ducks, scenes and the master |
 | `aim.py`, `genres.py` | what a master goes towards and is measured against: a genre, or a file |
 | `files.py` | any audio file, as samples and as a meter reads it |
+| `mp3.py` | the master as an MP3 that stays under its ceiling |
 | `ear.py` | the measurements and the checks on the score |
 | `picture.py`, `sheet.py` | the picture, and the sheet it is drawn on |
 | `rounds.py` | a piece that goes round for ever, and where one turn is sewn to the next |
@@ -189,7 +190,7 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 
 **Nothing waits in memory.** A part lies on a `Tape`, a file without a name that the system keeps in the memory that nobody else wants. An effect reads a block of it, and what comes out is a `Flow`: the next effect takes the block from there, so a whole channel goes over its audio once and holds a quarter of a second of it. `wound` puts a flow back on a tape for who has to look at it twice, as a meter does before a fader. Nineteen parts of two minutes are played, mixed and mastered inside 300 MB, where they took 1,260, and every stem and every master is the same to the last bit. An array is still welcome in every effect, and gives an array back.
 
-**Each part is mixed in a process of its own**, four at once. Six threads were as slow as one and burnt twice the processor: the sums are short, and between them all wait for the same lock. A process born from this one knows all that it knows at no cost, takes nothing with it when it ends, and hands its tape back by its open file. An effect that somebody wrote is run here, one part after another: its noise has to go on from where it was, and every process would begin with the same. More than four wait for the memory, and more than five players do too.
+**Each part is mixed in a process of its own**, four at once. Six threads were as slow as one and burnt twice the processor: the sums are short, and between them all wait for the same lock. A process born from this one knows all that it knows at no cost, takes nothing with it when it ends, and hands its tape back by its open file. An effect that somebody wrote is run here, one part after another: its noise has to go on from where it was, and every process would begin with the same. More than four wait for the memory, and more than five players do too. So nobody takes at once more than the processor keeps at hand: with sixty windows of a spectrum in place of eight, four processes took five times as long as one. A part begins when there is a hand free, unless it waits for the one that pushes it down, and a return or a bus once all that goes to it is there. The master is one, so there the four take a stretch of it each, for what may be done at any place of it without the rest: its tips, its peaks and its loudness.
 
 **The sounds are packed.** A WAV is kept as FLAC, checked against the original sample by sample, in half the disk: 7 GB in place of 15. It keeps its name, because the maps ask for it by that name and the sampler looks at what is inside, and it keeps its loop points, that go in a block of their own.
 
