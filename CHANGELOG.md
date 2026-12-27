@@ -9,6 +9,7 @@ A piece had the tempo, the chords, the drums and the tone of its model, and was 
 - **`moves` says how far the loud moments of a piece stand over its quiet ones**, within three seconds, and more than how many of a hundred songs: in `levare hear`, `levare check` and `levare run`, that warns of a piece that hardly moves, or much less than its model.
 - **`levare hear` shows the holes of a beat**: two rows of digits, `low` and `others`, for how much there is in each sixteenth, held or struck.
 - **Several parts may push the same one down**: `ducks={"record": (Duck("kick", 3.5, 160), Duck("snare", 7, 350))}`.
+- `levare audition` no longer says that a note is out of tune where only an overtone is louder than it: a vibraphone, two oboes, two organs and a psaltery were in tune all the time.
 - The skill says how to leave holes, and what that is worth.
 
 ## 0.31.0 (2026-12-27)

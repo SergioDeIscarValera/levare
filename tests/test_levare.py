@@ -209,6 +209,21 @@ def test_the_pitch_of_a_tone_is_heard_and_noise_has_none():
     assert fundamental(bar) == pytest.approx(880, rel=0.002)
 
 
+def test_an_overtone_does_not_pass_for_a_note_out_of_tune():
+    def struck(*lines):
+        return sum(much * tone(hz)[0][:24000] for hz, much in lines)
+
+    # A low bar of a vibraphone, with one that is no multiple nearly as loud, and a weak note under
+    # its twelfth, as in a reed.
+    bar, reed = [(196, 1), (784, 0.3), (2136, 0.9)], [(440, 0.3), (1320, 1), (2640, 0.5)]
+    assert fundamental(struck(*bar), 196) == pytest.approx(196, rel=0.002)
+    assert fundamental(struck(*reed), 440) == pytest.approx(440, rel=0.002)
+    # What is out of tune still is, and so is what sounds an octave away.
+    assert fundamental(struck((455, 1), (910, 0.5)), 440) == pytest.approx(455, rel=0.002)
+    assert fundamental(struck((1760, 1)), 880) == pytest.approx(1760, rel=0.002)
+    assert fundamental(struck((300, 1), (600, 0.5)), 440) == pytest.approx(300, rel=0.002)
+
+
 def desk_of(channels, **more):
     return mix.Desk(channels, master=mix.Master(lufs=-14, genre="pop"), **more)
 
