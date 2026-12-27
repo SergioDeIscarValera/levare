@@ -68,18 +68,30 @@ When nothing obeys, the error names the fewest things that cannot live together.
 - A walking bass: `walk(chords, key)`, in [api.md](api.md). It is `mould` with `style="walk"`, for when you want holes in it: `mould("1 _ _ _ | _ _ 5 _", chords, key, "walk", low="E1", high="G3")`
 
 ## From a recording
-`levare hear FILE` takes two seconds for each two minutes and any format that ffmpeg reads:
+`levare hear FILE` reads any format that ffmpeg does. It takes the recording apart first, drums, bass, voice and the rest, and hears the chords and the tune without whoever sings. That is a minute for each two of music, once: it is kept.
 
 ```
 2:01, 151.9 bpm, 4/4, E minor. Bar 1 begins at 0.00 s.
+Taken apart to be heard. Somebody sings in bars 9-24: the rest is without them.
 
         A 1   B 5   B 9
 loud    6666  8788  8888 8888 ...
+drums   0000  8788  8888 8888 ...
+bass    0000  7777  7777 7777 ...
+voice   0000  0000  8878 8878 ...
+rest    6666  6666  5555 5555 ...
 
 B, bars 9 to 24, 0 LU
+  plays   guitar 91%, sax 78% in 12, 16, 20, 24
   chords  Em | Em | C | B7 | Em | G | Am | B7 ...
   tune    E5:1.5 G5:.5 F#5:1 E5:1 | ...
 ```
+
+**Read `plays` first, and ask which sound of all those names the song.** Two pieces were made after a song that somebody loves, chords, tempo and drums all in place, and both failed for one reason: it had a sax, a few soft notes in every second bar, and nobody had looked for it. What says whose song it is may be the quietest thing in it. Look where it plays and where it keeps quiet, against the digits of the others: it often answers when they stop.
+
+It knows sixteen: accordion, banjo, cello, clarinet, flute, guitar, mallets, mandolin, organ, piano, sax, strings, synth, trombone, trumpet, ukulele. A piano may be an electric one, a flute a soft lead. From 50 % take it as true, nine times in ten; under that, as a place to look. It names four in ten of those that play under a voice, so a silence proves nothing: when no name looks like the one, tell the person who you found and ask who is missing. They know that song by heart, and it is one question.
+
+`levare apart FILE` writes the four parts as files, to look at one alone: `levare check NAME-parts/rest.flac --picture P.png`, or `levare hum` where a single instrument plays.
 
 Where a beat goes round, each section says it too, in sixteenths, with whoever sings or raps over it left out:
 
@@ -93,18 +105,18 @@ Where a beat goes round, each section says it too, in sixteenths, with whoever s
 
 9 is the loudest stroke of its kind and each digit less 3 dB: `X` in `steps` from 8 up, `o` for 5 or 6. Trust the hats and where the big strokes fall. It hears eight kicks of ten and takes some notes of the bass for one; of the snares it misses half, the rims and the ghosts. A swing is told only when its strokes agree. The bass is the lowest note of each beat, and now and then its octave. In a score, `ref.loops`.
 
-The chords go as they are into `mould`, `progression` and `voices`, and the tune into `track.line`, `mould` and `fit`. In a score: `ref = hear("ref.mp3")`, from `levare.hear`; then `ref.bpm`, `ref.key.letter`, `ref.harmony(9, 16)`, `ref.melody(9, 16)`, `ref.sections`, `ref.rows`.
+The chords go as they are into `mould`, `progression` and `voices`, and the tune into `track.line`, `mould` and `fit`. In a score: `ref = hear("ref.mp3")`, from `levare.hear`; then `ref.bpm`, `ref.key.letter`, `ref.harmony(9, 16)`, `ref.melody(9, 16)`, `ref.sections`, `ref.rows["voice"]`, `ref.players["sax"]`, a chance for each bar.
 
 When it doubts the beat it says how much, and what else it could be, each with the options that choose it: `--one 0.24` is a second where some bar begins, `--bpm 122` the tempo. All that follows hangs from the bars, so settle this first: the title, the person, or a cut that has to fall on bar 1, 9 or 17 tell you which. Without a doubt printed, trust it.
 
-It is an ear and not a score. Of ten chords it gets eight; of ten notes of a tune, six, and it may take a loud second voice for the tune. Say so when you hand it over, and check what matters: play the chords back.
+It is an ear and not a score. Of ten chords it gets eight; of ten notes of a tune, six, or five where somebody sings over it, and it may take a loud second voice for the tune. What it writes is which notes and not how they are played: the breath, the slides, how far back it sits. `--whole` hears it in seconds, without taking it apart, for a file that nobody sings in. Say so when you hand it over, and check what matters: play the chords back.
 
 A melody that somebody wrote is theirs. Take the tempo, the shape, how busy it is, how often the chords change. Use the tune itself only when it belongs to the person or to everybody.
 
 ## Like a recording
 "I want it to sound like this one", and they give you the file. What can be taken from it is its form and its sound; the notes are yours.
 
-1. `levare hear REF` for the tempo, the key, how often the chords change, who comes in when. Each section says how many LU it is under the loudest: that is your `arc`.
+1. `levare hear REF` for who plays, the tempo, the key, how often the chords change, who comes in when. Name the one sound that people would know it by, and build the piece around yours. Each section says how many LU it is under the loudest: that is your `arc`.
 2. Write the piece, with parts that live where those of the recording do. `levare find --like note.wav` finds the instrument nearest to one note of it that sounds alone.
 3. In the desk, `master=Master(like="REF")`. The master goes to the tone of that file, to how wide it is at each height and to its loudness, 6 dB at most, and never louder than -9.
 4. `levare run` then measures against it. `bands` names what is still far, and who lives there: that is the arrangement and not the master, so change a part, its octave or its digit. `width` far: `pan`, `fx.width`, `fx.double`.

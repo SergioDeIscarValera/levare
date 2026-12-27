@@ -13,6 +13,17 @@ This repository holds code, text and three scores. It holds no sample, no impuls
 
 Levare does not include or link any of them. If you distribute a bundle that carries Surge XT or pedalboard, the GPL applies to that bundle.
 
+## Networks
+
+`levare hear` does the sums of two networks that others taught, in code of its own. `levare setup` downloads their weights from their authors.
+
+| Network | Licence | What for |
+| --- | --- | --- |
+| [Hybrid Transformer Demucs](https://github.com/adefossez/demucs), by Simon Rouard, Francisco Massa and Alexandre Défossez | MIT, © Meta Platforms, Inc. and affiliates | tells drums, bass, a voice and the rest apart |
+| [EfficientAT](https://github.com/fschmid56/EfficientAT), by Florian Schmid, Khaled Koutini and Gerhard Widmer | MIT, © 2022 Florian Schmid | hears what makes each sound |
+
+## Libraries
+
 Python libraries: NumPy, SciPy, soundfile, mido (permissive licences) and py7zr (LGPL-2.1).
 
 The letters of the pictures are drawn from [Inter](https://github.com/rsms/inter) (OFL-1.1), and their colours are the `magma` map of Matplotlib (CC0).
@@ -31,6 +42,8 @@ The letters of the pictures are drawn from [Inter](https://github.com/rsms/inter
 `src/levare/data/rhythms.npz` counts how long people wait from one note to the next in the first three. `src/levare/data/people.npz` holds 21 quantiles of twelve things counted in 8,589 songs of the [Lakh MIDI Dataset](https://colinraffel.com/projects/lmd/), by Colin Raffel, CC-BY-4.0, and nothing of any of them. *Colin Raffel. "Learning-Based Methods for Comparing Sequences, with Applications to Audio-to-MIDI Alignment and Matching". PhD Thesis, 2016.*
 
 `src/levare/data/pianists.npz` does hold music: 360 passages of eight bars, the piano part alone, out of POP909. Its licence asks for this notice: *MIT License. Copyright (c) 2020 Music X Lab. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. The software is provided "as is", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose and noninfringement. In no event shall the authors or copyright holders be liable for any claim, damages or other liability, whether in an action of contract, tort or otherwise, arising from, out of or in connection with the software or the use or other dealings in the software.*
+
+`src/levare/data/cast.npz` gives sixteen instruments a name in what the second network hears. It was learnt from [OpenMIC-2018](https://zenodo.org/records/1432913), 20,000 pieces of ten seconds, by Eric Humphrey, Simon Durand and Brian McFee, with Spotify and MARL@NYU, CC BY 4.0, and nothing of their sound is here. How often each one plays was counted in 1,474 songs of the Lakh MIDI Dataset.
 
 How finely `src/levare/hum.py` listens was set on half of [vocadito](https://zenodo.org/records/5578807), 40 recordings of people who sing, by Rachel Bittner and others, CC BY 4.0. Nothing of it is here.
 

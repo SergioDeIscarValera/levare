@@ -4,6 +4,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.27.0 (2026-12-27)
+
+Two pieces were made after a song with everything in its place, the chords, the tempo, the drums, and the one who asked for them missed one thing: the sax. `levare hear` had never said that there was one.
+
+**Nothing sounds another way.** What changes is what is heard.
+
+- **`levare hear` takes a recording apart before it listens**: drums, bass, voice and the rest. The chords and the tune are heard without whoever sings over them. With a singer 3 dB over the band, on 24 recordings, it writes 47 % of the tune and not 34, 81 % of its silences and not 65, and the key of 83 % and not 62. Where nobody sings the tune is the same, the chords go from 72 to 76 % and the key from 68 to 82, on 22 others. A flute that is taken for a voice goes back to the band.
+- **It says who plays**, section by section and in which bars: accordion, banjo, cello, clarinet, flute, guitar, mallets, mandolin, organ, piano, sax, strings, synth, trombone, trumpet and ukulele. And whether somebody sings or raps, and where. Each part has its row of digits.
+- **`levare apart FILE`** writes the four parts as files.
+- The two networks that do it, HTDemucs and EfficientAT, are worked out with numpy, with no other library. Their weights are 104 MB, and `levare setup` brings them; **whoever has Levare already runs `levare sounds ears`**. A song of two and a half minutes takes 72 s on 16 threads the first time, and 7 s from then on. `--whole` hears it as before, in seconds.
+- The skill asks first which sound people would know the song by.
+- `evals/heard_is_written.py --voices FOLDER` has forty people sing over the examples: heard whole, their tunes fall from 49 % to 18, and taken apart they stay at 49.
+
 ## 0.26.0 (2026-12-26)
 
 Whoever made the music of that game went on with its short pieces, eight for each of its four versions, and cut them out by hand with a script. No more.

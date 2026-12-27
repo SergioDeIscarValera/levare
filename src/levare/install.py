@@ -6,7 +6,6 @@ Everything is pinned, nothing asks for administrator rights, and what is ready i
 import hashlib
 import os
 import platform
-import re
 import shutil
 import subprocess
 import sys
@@ -19,6 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from levare import sounds
+from levare.aside import fit
 from levare.engine import CACHE, SFIZZ, SURGE, Instrument, RenderError, Sfz, Surge, render
 from levare.errors import LevareError
 from levare.score import Song
@@ -84,16 +84,6 @@ def _bring(name: str, folder: Path) -> None:
     _run(*git, "checkout", "-q", "FETCH_HEAD")
 
 
-def _hands() -> int:
-    """How many compilers at once: all the cores, if there is memory for them."""
-    free = re.findall(r"MemAvailable:\s+(\d+) kB", Path("/proc/meminfo").read_text())
-    room = [int(kilobytes) << 10 for kilobytes in free]
-    given = Path("/sys/fs/cgroup/memory.max")  # what a container may take, or "max"
-    if given.exists() and (told := given.read_text().strip()).isdecimal():
-        room.append(int(told))
-    return max(1, min(os.cpu_count() or 1, min(room, default=0) // COMPILER))
-
-
 def install_sfizz(say: Say) -> None:
     import cmake
     import ninja
@@ -105,7 +95,7 @@ def install_sfizz(say: Say) -> None:
         with ThreadPoolExecutor(len(PARTS)) as pool:
             list(pool.map(lambda name: _bring(name, folder), PARTS))
         _run("git", "-C", folder / "sfizz", "apply", "--whitespace=nowarn", PATCH)
-        make, hands = Path(ninja.BIN_DIR) / "ninja", _hands()
+        make, hands = Path(ninja.BIN_DIR) / "ninja", fit(COMPILER, os.cpu_count() or 1)
         say(f"building with {hands} compilers at once")
         options = {**SFIZZ_OPTIONS, "CMAKE_MAKE_PROGRAM": make}
         options |= {f"CPM_{name}_SOURCE": folder / name for name in PARTS if name != "sfizz"}

@@ -1,9 +1,13 @@
 """Plays the examples and listens to them as if they came from anybody: how much of what was
-written is heard.
+written is heard. With `--voices`, also with people singing something else over them, 3 dB louder
+than the whole band: heard as it is, and taken apart.
 
-uv run python evals/heard_is_written.py [FOLDER WITH MASTERS]
+The voices are vocadito, 40 recordings, CC BY 4.0: https://zenodo.org/records/5578807
+
+uv run python evals/heard_is_written.py [FOLDER WITH MASTERS] [--voices FOLDER]
 """
 
+import argparse
 import runpy
 import sys
 from pathlib import Path
@@ -112,7 +116,35 @@ def offered(song: Song, found: hear.Heard) -> bool:
     )
 
 
-def main(folder: Path | None) -> bool:
+def sung_over(master: Table, voices: list[Path], over: float = 3) -> Table:
+    """The master with one singer after another in front of it."""
+    front, size = np.zeros(master.shape[1], np.float32), 0
+    for path in voices:
+        if size == len(front):
+            break
+        voice = files.load(path).mean(0)[: len(front) - size]
+        voice /= np.sqrt((voice**2).mean()) + 1e-9
+        front[size : size + len(voice)] = voice
+        size += len(voice)
+    loud = np.sqrt((master**2).mean())
+    both = master + front * loud * 10 ** (over / 20)
+    return both / max(1, np.abs(both).max())
+
+
+def under_a_voice(song: Song, leads: list[str], sound: Table) -> bool:
+    """If more of the tune is heard once whoever sings is taken out."""
+    tunes = []
+    for whole in (True, False):
+        found = hear.hear(Path("a voice"), sound, one=song.seconds(0), bpm=song.bpm, whole=whole)
+        row = compare(song, leads, found)
+        tunes.append(row["tune, any octave"])
+        said = "whole" if whole else "apart"
+        print(f"   a voice over it, {said}: " + "  ".join(f"{n} {v:.0%}" for n, v in row.items()))
+    print(f"   plays: {found.plays(1, found.bars)}")
+    return tunes[1] >= tunes[0]
+
+
+def main(folder: Path | None, voices: list[Path]) -> bool:
     rows, fair = [], []
     for path in sorted(EXAMPLES.glob("*.py")):
         song, desk, leads = written(path)
@@ -132,10 +164,21 @@ def main(folder: Path | None) -> bool:
         rows.append(row)
         print(f"{path.stem}: {song.bpm} bpm, {song.key}. Heard: {found.told().splitlines()[0]}")
         print("   " + "  ".join(f"{name} {value:.0%}" for name, value in row.items()))
+        if voices:
+            first = 11 * len(rows)  # others for each piece
+            singers = voices[first % len(voices) :] + voices[: first % len(voices)]
+            fair.append(under_a_voice(song, leads, sung_over(master, singers)))
     whole = {name: np.mean([row[name] for row in rows]) for name in rows[0]}
     print("all " + "  ".join(f"{name} {value:.0%}" for name, value in whole.items()))
     return bool(all(fair) and whole["beats"] > 0.9 and whole["chords"] > 0.8)
 
 
 if __name__ == "__main__":
-    sys.exit(not main(Path(sys.argv[1]) if len(sys.argv) > 1 else None))
+    ask = argparse.ArgumentParser()
+    ask.add_argument("masters", type=Path, nargs="?")
+    ask.add_argument("--voices", type=Path)
+    said = ask.parse_args()
+    singing = sorted(said.voices.rglob("vocadito_[0-9]*.wav")) if said.voices else []
+    if said.voices and not singing:
+        sys.exit(f"nobody sings in {said.voices}")
+    sys.exit(not main(said.masters, singing))
