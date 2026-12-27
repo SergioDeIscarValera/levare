@@ -1,5 +1,6 @@
 """What holds the project together: its licence, its commands and its documents."""
 
+import ast
 import inspect
 import json
 import os
@@ -15,6 +16,20 @@ from levare import cli, drums, engine, fx, install, laws, sounds, surge
 ROOT = Path(__file__).parents[1]
 SKILL = ROOT / "plugin" / "skills" / "levare"
 MODULES = sorted(p.stem for p in (ROOT / "src" / "levare").glob("[a-z]*.py"))
+
+
+@pytest.mark.parametrize("module", MODULES)
+def test_no_name_of_a_module_is_given_twice(module):
+    """The second one takes the place of the first for whoever used it: a constant that was called
+    as another cut every filter short, and no tool said a word."""
+    given = list[str]()
+    for line in ast.parse((ROOT / "src" / "levare" / f"{module}.py").read_text()).body:
+        if isinstance(line, ast.FunctionDef | ast.ClassDef):
+            given.append(line.name)
+        elif isinstance(line, ast.Assign | ast.AnnAssign):
+            places = line.targets if isinstance(line, ast.Assign) else [line.target]
+            given += [n.id for place in places for n in ast.walk(place) if isinstance(n, ast.Name)]
+    assert sorted(given) == sorted(set(given))
 
 
 def test_no_module_loads_a_gpl_library():

@@ -17,7 +17,7 @@ import numpy as np
 from levare import atlas, balance, ear, feel, files, square
 from levare.aside import aside
 from levare.cues import TOLD, Apart, Cue, Moved, apart, cut, listed, packed, table, written
-from levare.dsp import Audio, each, settled, spectra
+from levare.dsp import Audio, each, let_go, settled, spectra
 from levare.engine import (
     RATE,
     RECORDS,
@@ -314,6 +314,8 @@ def _produced(
         short, bars = cut(clock, master), written(clock, master)
         placed = replace(clock, starts=[cue.place / RATE for cue in short])
         master = packed(short, master)
+    elif not joined:
+        let_go(master)
     name = files.named(song.title)
     path = folder / f"{name}.wav"
     files.save(path, master, "PCM_24")
@@ -360,7 +362,7 @@ def _produced(
             if joined:
                 wave = joined.sew(wave)
             else:
-                wave = packed(short, wave) if short else between(wave, 0, master.shape[1])
+                wave = packed(short, wave) if short else let_go(between(wave, 0, master.shape[1]))
             jobs[f"stem {part}"] = partial(files.save, file, wave)
         # A part that is no longer in the piece would be taken for one that is.
         for old in [*(folder / "stems").glob("*.flac"), *(folder / "midi").glob("*.mid")]:
