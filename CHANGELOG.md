@@ -10,6 +10,7 @@ Two pieces had the tempo, the chords and the drums of a song, and whoever asked 
 - **`levare check MINE --like THEIRS` says what yours lacks and what it has over**, in those words, and how alike the two are.
 - They come from CLAP, of LAION, Apache-2.0, worked out with numpy and cut down to a tenth of its size: 66 MB. `levare setup` brings them, and **whoever has Levare already runs `levare sounds ears`**.
 - **`levare hear` knows thirty-one instruments, and not sixteen**: the harp, the electric guitar and the electric piano, the horn, the oboe, the sitar. It was taught with 9,712 arrangements where several play at once. Under a voice it names 45 of a hundred that play, 38 before, and nine in ten of the names are right, as they were.
+- **`levare hear` finds more of the tune**: it looks for it among the notes that are played and no longer only in the sound. In 17 recordings that it never heard, 61 % of it and not 54, and 60 in jazz, where it was 45.
 - **`fx.toned("note.wav")` gives a part the tone of a recording**, by thirds of an octave. For an instrument that plays alone it does more than another instrument.
 - **`levare run` warns of the bars that are nearly lost**, `faint`: those where somebody comes in 15 LU under the rest of their section, which is what a fader found for its loud bars does to the quiet ones.
 - **`centre` warns of a piece that weighs 2 dB more on one side**, and names the parts that pull it there.
