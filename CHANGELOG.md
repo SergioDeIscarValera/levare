@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.32.0 (2026-12-27)
+
 A piece had the tempo, the chords, the drums and the tone of its model, and was a carpet: everything sounded all the time. **Nothing sounds another way.**
 
 - **`moves` says how far the loud moments of a piece stand over its quiet ones**, within three seconds, and more than how many of a hundred songs: in `levare hear`, `levare check` and `levare run`, that warns of a piece that hardly moves, or much less than its model.
