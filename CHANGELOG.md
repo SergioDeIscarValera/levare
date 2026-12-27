@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.33.1 (2026-12-27)
+
 - **What still rings when a piece runs out of tape falls away in its last three seconds**, where it was cut. A part is played for six seconds after its last note, and a harp that nobody damps, a cathedral or `fx.ring` go on for longer. A piece that already died out is the same, bit by bit.
 
 ## 0.33.0 (2026-12-27)
