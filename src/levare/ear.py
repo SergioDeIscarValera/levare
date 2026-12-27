@@ -10,7 +10,7 @@ import scipy
 
 from levare.aim import BODY, CENTRES, Aim, of_genre, slope, spread
 from levare.balance import SIZE
-from levare.dsp import Audio, filtered, sounding
+from levare.dsp import ENDED, Audio, filtered, sounding
 from levare.engine import RATE
 from levare.files import levels, taped
 from levare.guitarist import unheld
@@ -164,7 +164,7 @@ def measure(
     said = f"the {which} is {abs(lean):.1f} dB over the other side{whose}"
     say(abs(lean) < LEANS, "centre", said, "warn")
     say(side < -12, "bass", f"sides {side:.0f} dB under the centre below 110 Hz", "warn")
-    if abs(audio[:, -480:]).max() >= 0.003:
+    if abs(audio[:, -480:]).max() >= ENDED:
         say(False, "ending", "the file ends before its tail dies out")
     elif audio.shape[1] < SHORT * RATE:
         say(True, "ending", "the tail dies out before the file ends")

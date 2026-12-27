@@ -45,8 +45,8 @@ HERE = 0.08  # of its loudness: from here on a part plays in a section
 
 
 HERTZ = np.fft.rfftfreq(SIZE, 1 / RATE)
-CUTS = np.unique(np.searchsorted(HERTZ, (10 ** (np.arange(1, 40) / 21.4) - 1) / 0.00437))
-CUTS = CUTS[CUTS > 0]  # where each band of the ear begins, one ERB each
+EDGES = np.unique(np.searchsorted(HERTZ, (10 ** (np.arange(1, 40) / 21.4) - 1) / 0.00437))
+CUTS = EDGES[EDGES > 0]  # where each band of the ear begins, one ERB each
 CENTRES = np.sqrt(CUTS[:-1] * CUTS[1:]) * RATE / SIZE  # hertz
 
 

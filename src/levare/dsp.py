@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 from levare.engine import RATE
 from levare.tape import BLOCK, Block, Flow, Tape, Window, flowing, poured, sounds, wound
 
+ENDED = 0.003  # of full scale: a piece whose last hundredth of a second is under it has ended
 QUIET = 1e-9  # what is left in a filter when it is as good as silent: -180 dBFS
 HOP = 16  # samples that a resampler draws at once
 REACH = 10  # samples on each side that it looks at
@@ -56,6 +57,20 @@ def settled(audio: Any) -> Any:
     if has > had:
         calm *= 1 - (1 - had / has) * np.append(np.ones(wide, np.float32), SETTLES)[: calm.shape[1]]
     audio[:, : 2 * wide] = calm if first.dtype.kind == "f" else np.rint(calm)
+    return audio
+
+
+def let_go(audio: Any) -> Any:
+    """The same audio, that ends in silence. A part is played for six seconds after its last note,
+    and a harp that nobody damps, or a cathedral, rings for longer: what is left of it then falls
+    away in the last three. What had died out by itself is not touched."""
+    if np.abs(audio[:, -RATE // 100 :].astype(np.float32)).max(initial=0) < (
+        ENDED if audio.dtype.kind == "f" else ENDED * 32768
+    ):
+        return audio
+    last = np.array(audio[:, -3 * RATE :])
+    fallen = last * (np.cos(np.linspace(0, np.pi, last.shape[1], dtype=np.float32)) + 1) / 2
+    audio[:, -last.shape[1] :] = fallen if last.dtype.kind == "f" else np.rint(fallen)
     return audio
 
 

@@ -144,3 +144,20 @@ def test_a_beginning_that_was_cut_has_no_step():
     assert np.abs(np.diff(calm)).max() < 0.02
     assert dsp.settled((bow * 9999).astype(np.int16)).dtype == np.int16
     assert dsp.settled(np.ones((2, 5), np.float32)).shape == (2, 5)
+
+
+def test_what_still_rings_at_the_end_falls_away():
+    t = np.arange(5 * RATE) / RATE
+    rings = np.stack([0.3 * np.sin(2 * np.pi * 220 * t)] * 2).astype(np.float32)
+    gone = dsp.let_go(rings.copy())
+    assert np.abs(gone[:, -480:]).max() < 1e-4
+    assert np.array_equal(gone[:, : 2 * RATE], rings[:, : 2 * RATE])
+    assert np.abs(np.diff(gone)).max() <= np.abs(np.diff(rings)).max() * 1.01
+    died = rings * np.float32(10) ** (-t.astype(np.float32) * 0.9)
+    assert np.array_equal(dsp.let_go(died.copy()), died)
+    whole = (rings * 32767).astype(np.int16)
+    assert np.abs(dsp.let_go(whole.copy())[:, -480:]).max() < 4
+    assert np.array_equal(
+        dsp.let_go((died * 32767).astype(np.int16)), (died * 32767).astype(np.int16)
+    )
+    assert dsp.let_go(np.ones((2, 5), np.float32)).shape == (2, 5)
