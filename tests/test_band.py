@@ -78,3 +78,8 @@ def test_a_loop_goes_round_the_same_until_it_is_told() -> None:
     assert starts(song, "lead") == [0]
     with pytest.raises(LevareError, match="kick already plays on beat 4, where the loop"):
         loop(song, 0, 4, 12, but=["lead"])
+
+
+def test_a_piece_that_no_kit_has_is_told_with_the_ones_there_are() -> None:
+    with pytest.raises(LevareError, match="a kit has no hats: there are kick, snare"):
+        Drums(Song("t", 120)).hit("hats", 0)
