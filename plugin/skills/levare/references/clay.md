@@ -109,7 +109,7 @@ The chords go as they are into `mould`, `progression` and `voices`, and the tune
 
 When it doubts the beat it says how much, and what else it could be, each with the options that choose it: `--one 0.24` is a second where some bar begins, `--bpm 122` the tempo. All that follows hangs from the bars, so settle this first: the title, the person, or a cut that has to fall on bar 1, 9 or 17 tell you which. Without a doubt printed, trust it.
 
-It is an ear and not a score. Of ten chords it gets eight; of ten notes of a tune, six, or five where somebody sings over it, and it may take a loud second voice for the tune. What it writes is which notes and not how they are played: the breath, the slides, how far back it sits. `--whole` hears it in seconds, without taking it apart, for a file that nobody sings in. Say so when you hand it over, and check what matters: play the chords back.
+It is an ear and not a score. Of ten chords it gets eight; of ten notes of a tune, six, or five where somebody sings over it, and it may take a loud second voice for the tune. What it writes is which notes and not how they are played: the breath, the slides, how far back it sits. `--whole` hears it in seconds, without taking it apart: for a file that nobody sings in, a stem of yours or one of the four parts. Say so when you hand it over, and check what matters: play the chords back.
 
 A melody that somebody wrote is theirs. Take the tempo, the shape, how busy it is, how often the chords change. Use the tune itself only when it belongs to the person or to everybody.
 

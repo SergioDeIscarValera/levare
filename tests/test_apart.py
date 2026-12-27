@@ -240,7 +240,7 @@ def test_the_ear_says_who_sings_and_who_plays(monkeypatch) -> None:
     assert "plays   sax 80%" in told
     assert "harp" not in told
     assert found.rows["voice"][0] == 0 < found.rows["voice"][-1]
-    turns = iter(range(99))
+    turns = iter(range(999))
     monkeypatch.setattr(cast, "does", lambda _: "")  # it was a flute, taken for a voice
     alone = hear.hear(Path("some.wav"), audio, one=0.0, bpm=120)
     assert "Nobody sings" in alone.told()
@@ -248,7 +248,12 @@ def test_the_ear_says_who_sings_and_who_plays(monkeypatch) -> None:
     assert alone.rows["rest"][-1] == found.rows["voice"][-1]
     quick = hear.hear(Path("some.wav"), audio, one=0.0, bpm=120, whole=True).told()
     assert "Heard whole" in quick
-    assert "  plays" not in quick
+    assert "drums" not in quick
+    assert "  plays   sax 80%" in quick
+    monkeypatch.setattr(cast, "ready", lambda: False)
+    lacking = hear.hear(Path("some.wav"), audio, one=0.0, bpm=120).told()
+    assert "levare sounds ears" in lacking
+    assert "  plays" not in lacking
 
 
 def test_the_parts_are_written_down(monkeypatch, tmp_path: Path, capsys) -> None:
@@ -266,3 +271,6 @@ def test_the_parts_are_written_down(monkeypatch, tmp_path: Path, capsys) -> None
         assert Path(path) == tmp_path / "some song-parts" / f"{name}.flac"
         assert load(Path(path)).shape == (2, 2 * RATE)
         assert under == "-15 dB"  # a quarter, and of two channels that have nothing in common
+    monkeypatch.setattr("sys.argv", ["levare", "apart", str(song), "--to", str(tmp_path / "all")])
+    assert cli.main() == 0
+    assert (tmp_path / "all" / "some song-parts" / "rest.flac").exists()  # one song, one folder

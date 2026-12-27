@@ -9,7 +9,8 @@ Where whoever made the next pair of pieces stumbled. **Nothing sounds another wa
 - **`clicks` names whose effects made a jump** that nobody played, or says that it was a bus or the master.
 - `clashes` and `rubs` say when one of the two notes is still held from a bar before: the fault is there and not where it rubs.
 - `levare see` calls a drum that is under another by the name of its part, `snare_rock`, and no longer writes `snare` twice.
-- `levare apart` says that its parts have one channel.
+- `levare hear --whole` says who plays too. With a voice over them it names fewer than when it takes the recording apart, but it is a matter of seconds for a stem.
+- `levare apart FILE --to FOLDER` puts `NAME-parts` in the folder. Two songs in the same one wrote over each other. The parts have one channel, and it says so.
 
 ## 0.28.0 (2026-12-27)
 
