@@ -3,12 +3,13 @@
 import numpy as np
 import scipy
 
-from levare.dsp import Audio, cut, near, shelf
+from levare.dsp import Audio, cut, near, shared, shelf
 from levare.engine import RATE
 from levare.tape import wound
 
 STEP = RATE // 10  # a gate looks at four of these at a time
 ROUND = 40 * STEP
+FEW = 8 * STEP  # that go through at once: what the processor keeps at hand
 BREATH = 30  # tenths of a second: some beats of any tempo
 # How much a song moves, in dB: what each tenth of a thousand of the Free Music Archive stays under.
 MOVES = (0.2, 2.4, 3.4, 4.3, 5.1, 6.0, 7.0, 8.5, 10.6, 14.1, 30.0)
@@ -30,17 +31,25 @@ WEIGHTING = _weighting()
 def energies(audio: Audio) -> Audio:
     """What each tenth of a second carries, the channels together: all that loudness is made of."""
     audio = wound(audio)
-    out = np.zeros(-(-audio.shape[1] // STEP))
+    many = -(-audio.shape[1] // STEP)
 
-    for at in range(0, audio.shape[1], ROUND):
-        # A tenth of a second before it is all that the filter remembers, to -300 dB.
-        end = min(at + ROUND, len(out) * STEP)
-        if not near(audio, at - STEP, end):
-            continue
-        heard = scipy.signal.sosfilt(WEIGHTING, cut(audio, at - STEP, end))[:, STEP:]
-        steps = heard.reshape(len(audio), -1, STEP)
-        out[at // STEP :][: steps.shape[1]] = np.einsum("cst,cst->s", steps, steps)
-    return out / STEP
+    def weigh(places: range) -> Audio:
+        out = np.zeros((len(places), ROUND // STEP))
+        for at, tenths in zip(places, out, strict=True):
+            # A tenth of a second before it is all that the filter remembers, to -300 dB.
+            end = min(at + ROUND, many * STEP)
+            if not near(audio, at - STEP, end):
+                continue
+            memory = np.zeros((len(WEIGHTING), len(audio), 2))
+            for start in range(at - STEP, end, FEW):
+                some = cut(audio, start, min(start + FEW, end))
+                heard, memory = scipy.signal.sosfilt(WEIGHTING, some, zi=memory)
+                steps = heard.reshape(len(audio), -1, STEP)[:, start < at :]
+                place = tenths[(max(start, at) - at) // STEP :][: steps.shape[1]]
+                place[:] = sum(np.einsum("st,st->s", one, one) for one in steps)
+        return out.reshape(-1)
+
+    return np.concatenate(shared(audio, weigh, ROUND))[:many] / STEP
 
 
 def gated(steps: Audio) -> float:

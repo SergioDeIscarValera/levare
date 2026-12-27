@@ -101,6 +101,8 @@ class Surge:
 
 
 type Instrument = Sfz | Surge
+# Who plays, from which file, the notes, how many seconds, and where the take is kept.
+type Job = tuple[Instrument, Path, bytes, float, Path]
 
 
 @lru_cache(maxsize=4)
@@ -115,10 +117,13 @@ def instruments(root: Path, suffix: str) -> dict[Path, str]:
     paths = dict(sorted(paths.items()))
     if suffix != ".sfz":
         return paths
-    parts = set()
-    for path in paths:
-        for name in re.findall(r'#include\s+"([^"]+)"', path.read_text(errors="replace")):
-            parts.add((path.parent / name.replace("\\", "/")).resolve())
+    # Many say the same of the same folder, and to follow a path to its end is slow.
+    said = {
+        (path.parent, name)
+        for path in paths
+        for name in re.findall(r'#include\s+"([^"]+)"', path.read_text(errors="replace"))
+    }
+    parts = {(folder / name.replace("\\", "/")).resolve() for folder, name in said}
     # A part includes from the folder of the instrument, so its own includes resolve elsewhere.
     loose = {p.name for p in parts}
     whole = {p: n for p, n in paths.items() if p not in parts and p.name not in loose}
@@ -358,11 +363,8 @@ class Takes(Mapping[str, "Audio"]):
         return len(self.paths)
 
 
-def render(song: Song, say: Say = print, raw: bool = False) -> Takes:
-    """Plays what is not kept from before, and hands over every track."""
-    import soundfile
-
-    CACHE.mkdir(parents=True, exist_ok=True)
+def asked(song: Song, raw: bool = False) -> dict[str, Job]:
+    """What each player is to be asked for, and where the take is kept."""
     jobs = {}
     for name, track in song.tracks.items():
         if not track.notes:
@@ -393,18 +395,30 @@ def render(song: Song, say: Say = print, raw: bool = False) -> Takes:
             path = damped(path, kind.release, CACHE.parent / "held")
         changed = path.stat().st_mtime_ns
         whose = type(kind).__name__
-        asked = asdict(kind)
+        known = asdict(kind)
         if isinstance(kind, Sfz):
-            asked.pop("release")  # it is in the file
+            known.pop("release")  # it is in the file
         else:
-            asked.pop("glide")
+            known.pop("glide")
             if kind.settings:  # until the fourth version nobody heard them
-                asked |= {"set": kind.settings, "heard": 4}
+                known |= {"set": kind.settings, "heard": 4}
             if track.bends or track.controls:  # they went in steps of a sixth of a second
-                asked |= {"wheel": 2}
-        said = json.dumps([VERSIONS[whose], whose, asked, changed], sort_keys=True)
+                known |= {"wheel": 2}
+        said = json.dumps([VERSIONS[whose], whose, known, changed], sort_keys=True)
         digest = hashlib.sha256(said.encode() + str(path).encode() + midi).hexdigest()[:32]
         jobs[name] = (kind, path, midi, last + 6.0, CACHE / f"{digest}.wav")
+    return jobs
+
+
+def render(
+    song: Song, say: Say = print, raw: bool = False, jobs: dict[str, Job] | None = None
+) -> Takes:
+    """Plays what is not kept from before, and hands over every track. The `jobs` are what is
+    `asked` for, if somebody worked it out."""
+    import soundfile
+
+    CACHE.mkdir(parents=True, exist_ok=True)
+    jobs = asked(song, raw) if jobs is None else jobs
     fresh = {name: job for name, job in jobs.items() if not job[4].exists()}
     say(f"[render] {len(jobs) - len(fresh)} takes kept, {len(fresh)} to play")
     if fresh:

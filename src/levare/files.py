@@ -3,6 +3,7 @@
 import re
 import subprocess
 import tempfile
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 from unicodedata import combining, normalize
@@ -52,9 +53,12 @@ def taped(path: Path, most: int = 2) -> Any:
             plain = Path(folder) / "plain.wav"
             command: list[str | Path] = ["ffmpeg", "-v", "error", "-i", path, "-map", "0:a:0"]
             command += ["-ar", str(RATE), "-c:a", "pcm_f32le", plain]
-            run = subprocess.run(command, check=False, capture_output=True, text=True)
+            with subprocess.Popen(command, stderr=subprocess.PIPE, text=True) as run:
+                # Whoever reads a recording filters it next, and to load what does it takes as long.
+                import_module("scipy.signal")
+                told = run.communicate()[1]
             if run.returncode:
-                said = (run.stderr.strip().splitlines() or ["ffmpeg failed"])[-1]
+                said = (told.strip().splitlines() or ["ffmpeg failed"])[-1]
                 raise ListenError(f"cannot listen to {path}: {said}")
         with soundfile.SoundFile(plain) as file:
             if file.channels > most:
@@ -74,28 +78,23 @@ def save(path: Path, audio: Audio, subtype: str = "PCM_16") -> None:
             file.write(audio[:, at : at + BLOCK].T)
 
 
+def meter(path: Path | str) -> list[str | Path]:
+    """The command that measures a file, or what comes to it when the path is "-"."""
+    command: list[str | Path] = ["ffmpeg", "-hide_banner", "-nostats", "-i", path]
+    return [*command, "-af", "ebur128=peak=true", "-f", "null", "-"]
+
+
 def levels(path: Path) -> dict[str, float]:
     """Loudness, its range and the true peak of a file, as EBU R 128 measures them."""
-    told = subprocess.run(
-        [
-            "ffmpeg",
-            "-hide_banner",
-            "-nostats",
-            "-i",
-            path,
-            "-af",
-            "ebur128=peak=true",
-            "-f",
-            "null",
-            "-",
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stderr.rsplit("Summary:", 1)[1]
+    return measured(subprocess.run(meter(path), capture_output=True, text=True, check=True).stderr)
+
+
+def measured(said: str) -> dict[str, float]:
+    """The same, from what the meter said."""
     names = {
         "lufs": r"I:\s+(-?[\d.]+)",
         "lra": r"LRA:\s+(-?[\d.]+)",
         "peak": r"Peak:\s+(-?[\d.]+|-inf)",
     }
+    told = said.rsplit("Summary:", 1)[1]
     return {name: float(re.findall(rule, told)[0]) for name, rule in names.items()}

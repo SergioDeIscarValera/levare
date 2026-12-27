@@ -15,13 +15,15 @@ import numpy as np
 import scipy
 from numpy.typing import NDArray
 
+from levare.aside import HANDS, aside
 from levare.engine import RATE
-from levare.tape import BLOCK, Block, Flow, Tape, Window, flowing, poured, sounds, wound
+from levare.tape import BLOCK, Block, Flow, Tape, Window, flowing, gathered, poured, sounds, wound
 
 ENDED = 0.003  # of full scale: a piece whose last hundredth of a second is under it has ended
 QUIET = 1e-9  # what is left in a filter when it is as good as silent: -180 dBFS
 HOP = 16  # samples that a resampler draws at once
 REACH = 10  # samples on each side that it looks at
+LONG = 20 * RATE  # samples: what is shorter is done before anybody comes to help
 
 type Audio = NDArray[Any]  # (channels, samples), or the samples of one channel
 
@@ -109,6 +111,17 @@ def together(
             yield here, there
 
     return poured(parts[0], work(), shape)
+
+
+def shared[Made](audio: Audio, work: Callable[[range], Made], step: int) -> list[Made]:
+    """What the work makes of the places of an audio, one every `step` samples. Those of a long tape
+    are shared out among some processes, each with a stretch of it: what is done at one place may
+    look at the others, and not depend on what was done there."""
+    places = range(0, audio.shape[-1], step)
+    many = HANDS if isinstance(audio, Tape) and audio.shape[-1] > LONG else 1
+    wide = -(-len(places) // many)
+    turns = {f"stretch {i + 1}": places[i * wide : (i + 1) * wide] for i in range(many)}
+    return [made for _, made in aside(lambda name: work(turns[name]), turns)]
 
 
 def each(audio: Audio, change: Callable[[slice, Audio], Audio]) -> Audio:
@@ -215,19 +228,35 @@ def _hops_at_once(section: Audio, wave: Audio, held: Audio) -> Audio:
 
 def convolved(audio: Audio, taps: Audio, early: int = 0) -> Audio:
     """The audio through an impulse response, of one channel or two, `early` samples sooner."""
-    length = taps.shape[-1]
+    length, size = taps.shape[-1], audio.shape[1]
     span = max(1 << 13, 1 << (4 * length - 1).bit_length())
     step = span - length + 1
     response = scipy.fft.rfft(np.atleast_2d(taps).astype(np.float32), span)
-    audio = wound(audio)
-    out = silence(audio)
-    for here in sounding(audio, size=step):
-        wet = scipy.fft.irfft(scipy.fft.rfft(audio[:, here], span) * response, span)
-        start = max(0, here.start - early)
-        stop = min(here.stop - early + length - 1, audio.shape[1])
-        if stop > start:
-            out[:, start:stop] += wet[:, start - here.start + early :][:, : stop - start]
-    return out
+    dry: Any = Window(audio) if isinstance(audio, Flow) else audio
+
+    def rings() -> Iterator[Block]:
+        """What each stretch leaves, that goes on under the next one."""
+        left = np.zeros((audio.shape[0], length - 1), np.float32)
+        for at in range(0, size, step):
+            here = slice(at, min(at + step, size))
+            some = dry[:, here]
+            wet = np.zeros((len(left), span), np.float32)
+            if some.any():
+                wet = scipy.fft.irfft(scipy.fft.rfft(some, span) * response, span)
+            wet[:, : length - 1] += left
+            left = wet[:, step:]
+            stop = here.stop if here.stop < size else size + length - 1
+            yield slice(at, stop), wet[:, : stop - at]
+
+    wet: Any = Window(Flow((audio.shape[0], size + length - 1), rings()))
+
+    def work() -> Iterator[Block]:
+        for at in range(0, size, BLOCK):
+            here = slice(at, min(at + BLOCK, size))
+            some = cut(wet, here.start + early, here.stop + early)
+            yield here, some if some.any() else None
+
+    return poured(audio, work())
 
 
 @lru_cache
@@ -279,10 +308,14 @@ def cut(audio: Audio, start: int, stop: int) -> Audio:
     return out
 
 
-def drawn(wave: Audio, start: int, count: int, up: int) -> Audio:
-    """The wave at `up` times the rate, from one of its samples and for a count of them that is a
-    multiple of HOP. A row for each HOP."""
-    near = cut(wave, start - REACH, start + count + REACH)
+def around(audio: Audio, start: int, stop: int) -> Audio:
+    """What there is between two samples, and what is needed on each side for it to be `drawn`."""
+    return cut(audio, start - REACH, stop + REACH)
+
+
+def drawn(near: Audio, up: int) -> Audio:
+    """A wave at `up` times the rate, but for the REACH samples of each end, that only its
+    neighbours need. The rest of them are a multiple of HOP, and there is a row for each HOP."""
     return _runs(near, HOP + 2 * REACH, HOP) @ _drawing(up)
 
 
@@ -293,15 +326,19 @@ def bent(audio: Audio, curve: Callable[[Audio], Audio]) -> Audio:
     out = silence(audio)
     size = BLOCK // 2
 
-    for at in range(0, audio.shape[1], size):
-        if not near(audio, at - 2 * HOP, at + size + 2 * HOP):
-            continue
-        for i, wave in enumerate(audio):
-            hot = curve(drawn(wave, at - 2 * HOP, size + 4 * HOP, 2).reshape(-1))
-            hot = hot[4 * HOP - 2 * REACH :]
-            runs = _runs(hot, 2 * HOP + 4 * REACH, 2 * HOP)[: size // HOP]
-            out[i, at : at + size] = (runs @ _halving()).reshape(-1)[: audio.shape[1] - at]
-    return out
+    def bend(places: range) -> Audio:
+        for at in places:
+            some = around(audio, at - 2 * HOP, at + size + 2 * HOP)
+            if not some[:, REACH:-REACH].any():
+                continue
+            for i, wave in enumerate(some):
+                hot = curve(drawn(wave, 2).reshape(-1))
+                hot = hot[4 * HOP - 2 * REACH :]
+                runs = _runs(hot, 2 * HOP + 4 * REACH, 2 * HOP)[: size // HOP]
+                out[i, at : at + size] = (runs @ _halving()).reshape(-1)[: audio.shape[1] - at]
+        return out
+
+    return gathered(shared(audio, bend, size))
 
 
 def tops(audio: Audio, hop: int) -> Audio:
@@ -325,17 +362,19 @@ def tops(audio: Audio, hop: int) -> Audio:
 def peaks_between(audio: Audio) -> Audio:
     """The highest value in each run of HOP / 2 samples, in the wave that a converter draws between
     them, of all the channels together."""
-    size, half = audio.shape[1], HOP // 2
-    out = np.zeros(-(-size // half), np.float32)
+    half = HOP // 2
 
-    for at in range(0, size, BLOCK):
-        if not near(audio, at - REACH, at + BLOCK + REACH):
-            continue
-        place = out[at // half : (at + BLOCK) // half]
-        for wave in audio:
-            fine = np.abs(drawn(wave, at, BLOCK, 4)).reshape(-1, 4 * half)
-            np.maximum(place, fine.T.copy().max(0)[: len(place)], out=place)
-    return out
+    def peaks(places: range) -> Audio:
+        out = np.zeros((len(places), BLOCK // half), np.float32)
+        for at, place in zip(places, out, strict=True):
+            some = around(audio, at, at + BLOCK)
+            if some.any():
+                for wave in some:
+                    fine = np.abs(drawn(wave, 4)).reshape(-1, 4 * half)
+                    np.maximum(place, fine.T.copy().max(0), out=place)
+        return out.reshape(-1)
+
+    return np.concatenate(shared(audio, peaks, BLOCK))[: -(-audio.shape[1] // half)]
 
 
 def turned(audio: Audio, gain: Audio, hop: int) -> Audio:
@@ -381,19 +420,15 @@ def spectra(wave: Audio, size: int, flat: bool = False, around: bool = False) ->
     of one channel or of each of them. `flat` takes out the mean of each window; `around` centres
     the first on the first sample and goes on past the last."""
     window = scipy.signal.get_window("hann", size).astype(np.float32)
-    half, many, long = size // 2, max(1, 8 * BLOCK // size), wave.shape[-1]
+    # Few windows at a time: what the caches do not hold is waited for, and by all who work at once.
+    half, many, long = size // 2, max(4, BLOCK // size), wave.shape[-1]
     count = -(-long // half) + 1 if around else (long - size) // half + 1
     seen: Any = Window(wave) if isinstance(wave, Flow) else wave
     for first in range(0, count, many):
         last = min(first + many, count)
         begin = (first - around) * half
         some = cut(seen, begin, begin + (last - first + 1) * half)
-        rows = (
-            _runs(some, size, half)
-            if some.ndim == 1
-            else np.stack([_runs(one, size, half) for one in some])
-        )
+        rows = np.lib.stride_tricks.sliding_window_view(some, size, -1)[..., ::half, :]
         if flat:
-            rows -= rows.mean(-1, keepdims=True)
-        rows *= window
-        yield scipy.fft.rfft(rows, overwrite_x=True)
+            rows = rows - rows.mean(-1, keepdims=True)
+        yield scipy.fft.rfft(rows * window, overwrite_x=True)

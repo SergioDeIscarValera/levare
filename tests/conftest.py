@@ -12,6 +12,13 @@ from levare.engine import RATE
 # A test hears the same with the networks and without them.
 apart.FILE = cast.FILE = Path("not here")
 
+
+@pytest.fixture(scope="session", autouse=True)
+def takes(tmp_path_factory: pytest.TempPathFactory) -> None:
+    """What is kept in a test is not kept with the takes of whoever runs it."""
+    engine.CACHE = tmp_path_factory.mktemp("takes")
+
+
 PLAYER = """#!{python}
 import sys, mido, numpy as np, soundfile
 said = dict(zip(sys.argv[1::2], sys.argv[2::2]))

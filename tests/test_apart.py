@@ -10,9 +10,11 @@ import pytest
 import scipy
 
 from levare import apart, cast, cli, engine, hear
+from levare.aside import Task, aside
 from levare.engine import RATE
 from levare.files import load, save
 from levare.tape import whole
+from levare.together import Together
 from levare.weights import tables, weights
 
 luck = np.random.default_rng(5)
@@ -74,7 +76,8 @@ def test_a_table_stays_inside_its_numbers() -> None:
 @pytest.fixture
 def known(monkeypatch) -> dict[str, np.ndarray]:
     kept: dict[str, np.ndarray] = {}
-    monkeypatch.setattr(apart, "_known", lambda: kept)
+    laid = apart._laid
+    monkeypatch.setattr(apart, "_known", lambda: {name: laid(one) for name, one in kept.items()})
     monkeypatch.setattr(cast, "_known", lambda: kept)
     return kept
 
@@ -148,19 +151,36 @@ def test_the_blocks_make_no_difference(known, monkeypatch, looks: int) -> None:
     known |= {"down.conv.weight": some(4, 3, 8), "down.conv.bias": some(4)}
     known |= {"down.rewrite.weight": some(8, 4, 1), "down.rewrite.bias": some(8)}
     x, over, wave = some(4, 11, looks), some(4, 11, looks), some(3, 42, looks)
+    over = np.resize(over, wave.shape)
+
+    def both(_: str = "") -> tuple[np.ndarray, np.ndarray]:
+        up = apart._us.empty(*over.shape)
+        apart._us.each(42, 5, lambda a, b: up.__setitem__(np.s_[:, a:b], over[:, a:b]))
+        apart._up(x, "up.0", up)
+        return up.copy(), apart._down(wave, "down").copy()
+
     made = []
     for near in (1 << 18, 1):
         monkeypatch.setattr(apart, "NEAR", near)
-        made.append((apart._up(x.copy(), over, "up.0", 42), apart._down(wave, "down")))
+        made.append(both())
+    monkeypatch.setattr(apart, "_us", Together(3, 1 << 20))
+    made += [each for _, each in aside(both, "abc", 3)]
     assert made[0][0].shape == (3, 42, looks)
     assert made[0][1].shape == (4, 11, looks)
-    for all_at_once, by_pieces in zip(*made, strict=True):
-        assert np.allclose(all_at_once, by_pieces, atol=1e-3)
+    for up, down in made[1:]:
+        assert np.allclose(made[0][0], up, atol=1e-3)
+        assert np.allclose(made[0][1], down, atol=1e-3)
 
 
 def test_what_is_looked_at_can_be_heard_again() -> None:
     sound = scipy.ndimage.gaussian_filter1d(some(2, apart.LONG), 2, axis=1)
-    assert np.abs(apart._sounded(apart._looked(sound)) - sound)[:, 2000:-2000].max() < 1e-4
+    cells = apart._looked(sound)
+    for i in range(2):
+        hops = [
+            apart._sounded(cells[2 * i : 2 * i + 2], a, b) for a, b in ((0, 7), (7, 90), (90, 340))
+        ]
+        again = np.concatenate(hops)[apart.HOP * 3 // 2 :][: apart.LONG]
+        assert np.abs(again - sound[i])[2000:-2000].max() < 1e-4
 
 
 # All of a recording.
@@ -192,7 +212,9 @@ def test_the_pieces_are_joined_without_a_seam(monkeypatch, tmp_path: Path) -> No
 
 def test_a_silence_is_not_worth_the_work(monkeypatch) -> None:
     monkeypatch.setattr(apart, "heard", None)
-    assert not apart._piece(np.zeros((2, RATE), np.float32), 0).any()
+    parts = np.ones((4, 9), np.float32)
+    apart._piece(np.zeros((2, RATE), np.float32), 0, parts)
+    assert not parts.any()
 
 
 def test_who_plays_has_a_name_and_a_chance(monkeypatch) -> None:
@@ -210,7 +232,25 @@ def test_each_channel_goes_by_itself(known) -> None:
     x = some(5, 8, 9)
     each = [slow(np.pad(x[i : i + 1], ((0, 0), (1, 1), (1, 1))), known["a.0.weight"][i : i + 1],
                  known["a.0.bias"][i : i + 1])[0, ::2, ::2] for i in range(5)]  # fmt: skip
-    assert np.allclose(cast._through(x, "a", 2), np.stack(each), atol=1e-4)
+    inside = np.pad(x, ((0, 0), (1, 1), (1, 1)))
+    assert np.allclose(cast._through(inside, "a", 2), np.stack(each), atol=1e-4)
+
+
+@pytest.mark.parametrize("gated", [False, True])
+@pytest.mark.parametrize("step", [1, 2])
+def test_a_few_bands_at_a_time_make_no_difference(known, monkeypatch, step, gated) -> None:
+    known |= {"a.0.0.weight": some(6, 4, 1, 1), "a.0.0.bias": some(6)}
+    known |= {"a.1.0.weight": some(6, 1, 5, 5), "a.1.0.bias": some(6)}
+    known |= {f"a.{2 + gated}.0.weight": some(4, 6, 1, 1), f"a.{2 + gated}.0.bias": some(4)}
+    if gated:
+        gate = "a.2.conc_se_layers.0"
+        known |= {f"{gate}.fc1.weight": some(3, 6), f"{gate}.fc1.bias": some(3)}
+        known |= {f"{gate}.fc2.weight": some(6, 3), f"{gate}.fc2.bias": some(6)}
+    x = some(4, 13, 10)
+    whole = cast._block(x, "a", step, cast._soft)
+    assert whole.shape == (4, -(-13 // step), 10 // step)
+    monkeypatch.setattr(cast, "NEAR", 1)
+    assert np.allclose(cast._block(x, "a", step, cast._soft), whole, atol=1e-4)
 
 
 def test_the_ear_says_who_sings_and_who_plays(monkeypatch) -> None:
@@ -226,9 +266,12 @@ def test_the_ear_says_who_sings_and_who_plays(monkeypatch) -> None:
     monkeypatch.setattr(apart, "ready", lambda: True)
     monkeypatch.setattr(cast, "ready", lambda: True)
     monkeypatch.setattr(apart, "apart", lambda *_: parts)
-    monkeypatch.setattr(
-        cast, "heard", lambda audio: np.zeros((960, audio.shape[1] // cast.MOMENT + 1))
-    )
+
+    def listening(audio: np.ndarray, wanted: list[int] | None = None) -> Task[np.ndarray]:
+        many = len(wanted) if wanted else audio.shape[1] // cast.MOMENT + 1
+        return Task([], lambda _: np.zeros((960, many)))
+
+    monkeypatch.setattr(cast, "listening", listening)
     monkeypatch.setattr(cast, "does", lambda _: "raps")
     turns = iter(range(99))
     monkeypatch.setattr(cast, "players", lambda _: {"sax": 0.8 * (next(turns) > 3), "harp": 0.1})
@@ -265,7 +308,7 @@ def test_the_parts_are_written_down(monkeypatch, tmp_path: Path, capsys) -> None
     assert cli.main() == 1
     assert "levare sounds ears" in capsys.readouterr().err
     monkeypatch.setattr(apart, "ready", lambda: True)
-    monkeypatch.setattr(apart, "apart", lambda audio, _: split(whole(audio)))
+    monkeypatch.setattr(apart, "apart", lambda audio, *_: split(whole(audio)))
     assert cli.main() == 0
     told = capsys.readouterr().out.splitlines()
     for line, name in zip(told, apart.PARTS, strict=True):
@@ -276,3 +319,68 @@ def test_the_parts_are_written_down(monkeypatch, tmp_path: Path, capsys) -> None
     monkeypatch.setattr("sys.argv", ["levare", "apart", str(song), "--to", str(tmp_path / "all")])
     assert cli.main() == 0
     assert (tmp_path / "all" / "some song-parts" / "rest.flac").exists()  # one song, one folder
+
+
+# And two more of the sums, that take chances of their own.
+
+
+def test_the_way_back_of_a_layer_is_added_to_what_there_was(known) -> None:
+    known |= {"up.0.rewrite.weight": np.zeros((8, 4, 3), "f4"), "up.0.rewrite.bias": some(8)}
+    branch(known, "up.0", 4)
+    for i in range(2):
+        known[f"up.0.dconv.layers.{i}.6.scale"] = np.zeros(4, "f4")
+    kernel, bias = some(4, 3, 8), some(3)
+    known |= {"up.0.conv_tr.weight": kernel, "up.0.conv_tr.bias": bias}
+    gates = known["up.0.rewrite.bias"]
+    each = gates[:4] / (1 + np.exp(-gates[4:]))  # every place has the same
+    slowly = np.repeat(bias[:, None], 48, 1)
+    for place in range(11):
+        slowly[:, place * 4 :][:, :8] += np.einsum("m,moi->oi", each, kernel)
+    over = some(3, 42, 1)
+    out = over.copy()
+    apart._up(some(4, 11, 1), "up.0", out)
+    assert np.allclose(out[:, :, 0], over[:, :, 0] + apart.bent(slowly)[:, 2:44], atol=1e-4)
+
+
+def test_each_place_asks_the_others(known, monkeypatch) -> None:
+    size, many = 16, 100
+    for kind in ("self", "cross"):
+        name = f"a.{kind}_attn"
+        known |= {f"{name}.in_proj_weight": some(3 * size, size), f"{name}.in_proj_bias": some(48)}
+        known |= {f"{name}.out_proj.weight": some(size, size), f"{name}.out_proj.bias": some(size)}
+    known |= {"a.linear1.weight": some(64, size), "a.linear1.bias": some(64)}
+    known |= {"a.linear2.weight": some(size, 64), "a.linear2.bias": some(size)}
+    known |= {f"a.gamma_{i}.scale": some(size) for i in (1, 2)}
+    for norm in ("norm1", "norm2", "norm3", "norm_out"):
+        known |= {f"a.{norm}.weight": some(size), f"a.{norm}.bias": some(size)}
+
+    def even(y: np.ndarray, norm: str, axis: int | None = -1) -> np.ndarray:
+        y = (y - y.mean(axis, keepdims=True)) / np.sqrt(y.var(axis, keepdims=True) + 1e-5)
+        return y * known[f"a.{norm}.weight"] + known[f"a.{norm}.bias"]
+
+    def line(y: np.ndarray, name: str) -> np.ndarray:
+        return y @ known[f"a.{name}.weight"].T + known[f"a.{name}.bias"]
+
+    x, other = some(many, size), some(70, size)
+    for whom, kind, last in ((None, "self", "norm2"), (other, "cross", "norm3")):
+        own = even(x, "norm1")
+        theirs = own if whom is None else even(whom, "norm2")
+        q, k, v = (
+            (y @ way.T + side).reshape(len(y), apart.HEADS, -1).transpose(1, 0, 2)
+            for y, way, side in zip(
+                (own, theirs, theirs),
+                np.split(known[f"a.{kind}_attn.in_proj_weight"], 3),
+                np.split(known[f"a.{kind}_attn.in_proj_bias"], 3),
+                strict=True,
+            )
+        )
+        fit = scipy.special.softmax(q @ k.transpose(0, 2, 1) / np.sqrt(2), axis=2)
+        told = line((fit @ v).transpose(1, 0, 2).reshape(many, size), f"{kind}_attn.out_proj")
+        slowly = x + known["a.gamma_1.scale"] * told
+        more = line(apart.bent(line(even(slowly, last), "linear1")), "linear2")
+        slowly = even(slowly + known["a.gamma_2.scale"] * more, "norm_out", None)
+        assert np.allclose(apart._thought(x, "a", whom), slowly, atol=1e-3)
+        with monkeypatch.context() as here:
+            here.setattr(apart, "_us", Together(3, 1 << 20))
+            for _, one in aside(lambda _, whom=whom: apart._thought(x, "a", whom), "abc", 3):
+                assert np.allclose(one, slowly, atol=1e-3)

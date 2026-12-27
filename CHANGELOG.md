@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.34.0 (2026-12-28)
+
+The same music, sooner and with less. **Nothing sounds another way**: twelve pieces of all kinds give the same files, bit by bit, master, stems, MIDI, picture and report. A whole session from an empty cache, six rounds of a piece of three minutes and a half with a sax that slides, a recording heard, its instruments tried and two hearings of one's own, waits 2 minutes for Levare and not 8, with a fifth of the processor and a quarter of the memory.
+
+- **`levare hear` of a piece made here takes seconds and not a minute.** Its parts are beside it, in `stems/`, and they are no longer looked for in the master: the first hearing of a piece of three and a half minutes goes from 73 s to 7, from 490 s of processor to 19, and from 3.1 GB of memory to 0.5. Against the scores of 23 pieces it hears more than the network did: 65 % of the notes where that had 59, 54 % of the tune and not 51. It cuts the form as well on the whole, 79 against 79, but not in each one, and says a cut that is not there a little more often. A new note there, `stems/whose.json`, says whose each stem is. Move the MP3 away from its stems, or touch it, and it is heard as any other recording.
+- **To take a recording apart costs half**: all the processors work on one stretch of it, and share its weights. A song of two and a half minutes is heard in 36 s and not in 73, and in 0.9 GB of memory where it took 3. What comes out differs by one step of 16 bits in one or two samples of a thousand.
+- **`levare run` takes a tenth to a third less**, and a third less goes to the disk; its processor and its memory are the ones it had, but for a piece that slides or bends many notes, that takes a quarter of the time: how far a wheel goes was asked once for each bend.
+- `levare see` of one's own piece goes from 15 s to 4, and `levare check --like` from 17 to 4.
+- What the networks made of a recording is kept, so that `hear`, `see` and `check --like` of the same one do not start again.
+
 ## 0.33.1 (2026-12-27)
 
 - **What still rings when a piece runs out of tape falls away in its last three seconds**, where it was cut. A part is played for six seconds after its last note, and a harp that nobody damps, a cathedral or `fx.ring` go on for longer. A piece that already died out is the same, bit by bit.

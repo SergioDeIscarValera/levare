@@ -2,26 +2,28 @@
 
 import io
 import json
-import subprocess
 import sys
 import time
 from collections.abc import Callable, Sequence
 from contextlib import redirect_stdout
 from dataclasses import replace
 from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import Any, TextIO
 
 import numpy as np
 
-from levare import atlas, balance, ear, feel, files, square
-from levare.aside import aside
+from levare import atlas, balance, ear, feel, files, own, square
+from levare.aside import HANDS, aside
 from levare.cues import TOLD, Apart, Cue, Moved, apart, cut, listed, packed, table, written
 from levare.dsp import Audio, each, let_go, settled, spectra
 from levare.engine import (
     RATE,
     RECORDS,
+    Job,
     Sfz,
+    asked,
     facts,
     outlasting,
     render,
@@ -34,6 +36,7 @@ from levare.film import Film, dressed, nearest
 from levare.hear import followed
 from levare.midi import whole
 from levare.mix import Desk, Duck, mixdown
+from levare.mp3 import export_mp3
 from levare.picture import picture
 from levare.rounds import ALIKE, Round, Seam, rounded, seam
 from levare.score import NAMES, Song
@@ -69,20 +72,6 @@ def _halved(stem: Any, here: slice, some: Audio) -> Audio:
     known where the piece ends."""
     stem[:, here] = np.rint(some.clip(-2, 2) * (32767 / 2))
     return some
-
-
-def export_mp3(master: Path, title: str, ceiling: float) -> Path:
-    """The master as an MP3 under the same ceiling: what the codec leaves out moves the peaks."""
-    out, gain = master.with_suffix(".mp3"), 0.0
-    for _ in range(4):
-        command: list[str | Path] = ["ffmpeg", "-v", "error", "-y", "-i", master]
-        command += ["-af", f"volume={gain:.2f}dB", "-metadata", f"title={title}"]
-        subprocess.run([*command, "-b:a", "320k", out], check=True)
-        over = files.levels(out)["peak"] - ceiling
-        if over <= 0:
-            break
-        gain -= over + 0.05
-    return out
 
 
 SEEN = 0.07  # seconds: further from a cut than this, what begins is not with it
@@ -271,6 +260,19 @@ class _Told(io.TextIOBase):
         self.screen.flush()
 
 
+def _begun(song: Song, clock: Song) -> tuple[dict[str, Job], list[ear.Finding], list[str]]:
+    """What is to be played, what the instruments lack for it and who has to be named. Meanwhile
+    this process loads the filters, which takes as long, and those who mix are born with them."""
+
+    def work(what: str) -> Any:
+        if what == "filters":
+            return import_module("scipy.signal")
+        return asked(clock), [*_too_long(song), *_unanswered(song)], to_credit(song)
+
+    jobs, lacks, named = dict(aside(work, ["filters", "score"], here=["filters"]))["score"]
+    return jobs, lacks, named
+
+
 def _produced(
     song: Song, desk: Desk, folder: Path, lead: str | Sequence[str], stems: bool, film: Film | None,
     loop: str | Sequence[str], cues: bool,
@@ -280,7 +282,8 @@ def _produced(
     song, empty = _playing(song)
     desk = fitted(song, desk)
     begun, clock = time.monotonic(), apart(song) if cues else song
-    takes = render(clock)
+    asks, lacks, named = _begun(song, clock)
+    takes = render(clock, jobs=asks)
     played = time.monotonic()
 
     def taker(part: str, audio: Audio) -> dict[str, Any]:
@@ -333,6 +336,8 @@ def _produced(
              for part, some in mixed.taken.items() if stems},
         ),
         "rows": lambda: feel.strips(song, lead, bars),
+        "bars": lambda: (ear.faint(bars, song), ear.compare_sections(bars, song)),
+        "score": lambda: [*ear.score_findings(song), *_watched(film, song)],
         "picture": lambda: picture(path, folder / f"{name}.png", placed, master, how.aim),
     }  # fmt: skip
     if joined:
@@ -368,12 +373,21 @@ def _produced(
         for old in [*(folder / "stems").glob("*.flac"), *(folder / "midi").glob("*.mid")]:
             if old.stem.removeprefix("return-") not in {*desk.channels, *desk.returns}:
                 old.unlink()
-        for part, track in song.tracks.items():
-            (folder / "midi" / f"{part}.mid").write_bytes(song.alone(track))
-        (folder / f"{name}.mid").write_bytes(whole(song))
-    done = dict(aside(lambda job: jobs[job](), jobs))
-    found = [*empty, *ear.score_findings(song), *_watched(film, song), *_too_long(song)]
-    found += [*_unanswered(song), *ear.faint(bars, song), *done["measure"]]
+
+        def scores() -> None:
+            for part, track in song.tracks.items():
+                (folder / "midi" / f"{part}.mid").write_bytes(song.alone(track))
+            (folder / f"{name}.mid").write_bytes(whole(song))
+
+        jobs["midi"] = scores
+    # Most of these are an encoder that goes over a file: small, and more of them fit at once.
+    done = dict(aside(lambda job: jobs[job](), jobs, hands=2 * HANDS))
+    if stems:
+        loud = {part: float(some.mean()) for part, some in stirs.items()}
+        own.sign(folder / "stems", song, desk, loud, [path, path.with_suffix(".mp3")])
+    faint, levels = done["bars"]
+    found = [*empty, *done["score"], *lacks, *faint]
+    found += done["measure"]
     if not joined and not short:
         found += ear.goodbye(master, song)
     wrong = balance.complaints(clock, stirs, mixed.balance)
@@ -396,11 +410,10 @@ def _produced(
         print(f"[film] {done['film']}")
     print(feel.told(song, done["rows"] | ({"clear": done["clear"]} if tune else {})))
     print("\n" + balance.told(clock, stirs, mixed.balance), end="\n\n")
-    print("[form]", "  ".join(f"{n} {level}" for n, level in ear.compare_sections(bars, song)))
+    print("[form]", "  ".join(f"{n} {level}" for n, level in levels))
     for part in feel.leads(lead):
         covers = [f"{n} {share}%" for n, share in ear.masking(heard, part)[:5]]
         print(f"[mask] over {part} in its own bands: {'  '.join(covers)}")
-    named = to_credit(song)
     (folder / "credits.txt").write_text("\n".join(named) + "\n" if named else "Nobody to credit.\n")
     minutes, seconds = divmod(round(master.shape[1] / RATE), 60)
     spent = time.monotonic() - begun

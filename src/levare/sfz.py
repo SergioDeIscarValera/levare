@@ -186,9 +186,10 @@ def inspect(path: Path) -> Facts:
 
     for line in _lines(path, path.parent, {}):
         at = 0
-        answers.update(map(int, CC.findall(line)))
-        for fine, cc, value in STARTS.findall(line):
-            starts[int(cc)] = round(float(value) * (127 if fine else 1))
+        if "cc" in line:
+            answers.update(map(int, CC.findall(line)))
+            for fine, cc, value in STARTS.findall(line):
+                starts[int(cc)] = round(float(value) * (127 if fine else 1))
         for part in [*(HEADER.finditer(line) if "<" in line else ()), None]:
             chunk = line[at : part.start() if part else len(line)]
             for name, value in OPCODE.findall(chunk):

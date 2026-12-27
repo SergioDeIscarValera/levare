@@ -102,6 +102,19 @@ def test_what_is_not_there():
         breathe(song, "lead", style="tango")
 
 
+def test_the_clock_is_the_one_of_the_tempo_as_it_is_now():
+    """It is worked out once and kept, and a song may be written on after it was asked for."""
+    song = Song("", 120)
+    assert song.seconds(8) == 4
+    song.tempo.append((4, 60))
+    assert song.seconds(8) == 6
+    assert song.beat(6) == 8
+    song.tempo[0] = (4, 240)
+    assert song.seconds(8) == 3
+    song.bpm = 60
+    assert song.seconds(8) == 5
+
+
 def test_a_ritard_slows_more_and_more_and_then_the_tempo_is_back():
     song = Song("t", 120)
     song.ritard(8, 16, 0.5)
