@@ -9,16 +9,18 @@ played here, so that it is known who is in them. Under a voice and drums it find
 goes first.
 """
 
-import os
-from functools import cache
+import itertools
+from collections.abc import Collection, Sequence
+from functools import cache, partial
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from levare.aside import aside
+from levare.aside import Task, tasks
 from levare.dsp import Audio
 from levare.engine import RATE
+from levare.kept import kept
 from levare.sounds import HOME
 from levare.weights import weights
 
@@ -37,7 +39,8 @@ BANDS = 128
 HALVED = (2, 4, 7, 13)  # the blocks that look at half of what comes in
 SOFT = 7  # from this block on, what bends each number is another curve
 DEEP = 15  # blocks
-NEAR = 1 << 16  # numbers that stay close to the processor
+NEAR = 1 << 17  # numbers that stay close to the processor
+TOGETHER = 3  # pieces that one process hears, one after another: it takes its memory once
 MOMENT = CELL * HOP  # samples
 LASTS = (PIECE * CELL - 1) * HOP + SIZE  # samples of a piece
 DATA = Path(__file__).parent / "data" / "cast.npz"
@@ -84,8 +87,11 @@ def seen(mono: Audio) -> Table:
     begin = (SIZE - LONG) // 2
     window[begin : begin + LONG] = np.hanning(LONG)
     looks = np.lib.stride_tricks.sliding_window_view(mono, SIZE)[::HOP]
-    power = np.abs(np.fft.rfft(looks * window, axis=1)[:, :512]) ** 2 * (TAUGHT / RATE) ** 2
-    return (np.log(_bands() @ power.T.astype(np.float32) + 1e-5) + 4.5) / 5
+    power = np.empty((512, len(looks)), np.float32)
+    for at in range(0, len(looks), CELL):
+        some = np.fft.rfft(looks[at : at + CELL] * window, axis=1)[:, :512]
+        power[:, at : at + CELL] = (np.abs(some) ** 2 * (TAUGHT / RATE) ** 2).T
+    return (np.log(_bands() @ power + 1e-5) + 4.5) / 5
 
 
 def _soft(x: Table) -> Table:
@@ -96,71 +102,119 @@ def _hard(x: Table) -> Table:
     return np.maximum(x, 0)
 
 
+def _flat(x: Table, name: str) -> Table:
+    """A layer where each cell of (channels, bands, looks) is made of the channels of that cell."""
+    kernel, bias = _known()[f"{name}.0.weight"], _known()[f"{name}.0.bias"]
+    out = kernel[:, :, 0, 0] @ x.reshape(len(x), -1)
+    out += bias[:, None]
+    return out.reshape(len(kernel), *x.shape[1:])
+
+
 def _through(x: Table, name: str, step: int = 1) -> Table:
-    """One layer: each cell of (channels, bands, looks) with what is around it."""
+    """A layer where each channel goes by itself, or where all come from one: each cell that has
+    something on all its sides, with what is there."""
     kernel, bias = _known()[f"{name}.0.weight"], _known()[f"{name}.0.bias"]
     many, _, wide, _ = kernel.shape
-    if wide == 1:
-        flat = kernel[:, :, 0, 0] @ x.reshape(len(x), -1)
-        return flat.reshape(many, *x.shape[1:]) + bias[:, None, None]
-    bands, looks = x.shape[1:]
-    padded = np.pad(x, ((0, 0), (wide // 2, wide // 2), (wide // 2, wide // 2)))
-    out = np.zeros((many, -(-bands // step), -(-looks // step)), np.float32)
-    # Each channel by itself, but in the first layer, where all come from one. Some of them at a
-    # time, so that they stay close to the processor.
-    size = max(1, NEAR // padded[0].size)
-    for first in range(0, many, size):
-        some = slice(first, first + size)
-        seen, there = padded[some] if len(x) > 1 else padded, out[some]
-        for i in range(wide):
-            for j in range(wide):
-                place = seen[:, i : i + bands : step, j : j + looks : step]
-                there += kernel[some, 0, i, j, None, None] * place
-    return out + bias[:, None, None]
+    bands, looks = ((size - wide) // step + 1 for size in x.shape[1:])
+    out = np.empty((many, bands, looks), np.float32)
+    out[:] = bias[:, None, None]
+    more = np.empty_like(out)
+    for i in range(wide):
+        for j in range(wide):
+            place = x[:, i : i + (bands - 1) * step + 1, j : j + (looks - 1) * step + 1]
+            out += np.multiply(kernel[:, 0, i, j, None, None], place[:, ::step, ::step], out=more)
+    return out
+
+
+def _block(x: Table, name: str, step: int, bend: Any) -> Table:
+    """Each cell opened in more channels, those looking around, and all of it closed again. A few
+    bands go through all of it at a time, so that they stay close to the processor."""
+    known, layer = _known(), 0
+    opens = known[f"{name}.0.0.weight"].shape[2] == 1
+    layer += opens
+    around, gate = f"{name}.{layer}", f"{name}.{layer + 1}.conc_se_layers.0"
+    many, _, wide, _ = known[f"{around}.0.weight"].shape
+    gated, half = f"{gate}.fc1.weight" in known, wide // 2
+    close = f"{name}.{layer + 1 + gated}"
+    bands, few = -(-x.shape[1] // step), max(1, NEAR // (many * x.shape[2] * step))
+    made = []
+    for first in range(0, bands, few):
+        begin, end = first * step - half, (min(first + few, bands) - 1) * step + half + 1
+        some = x[:, max(0, begin) : end]
+        if opens:
+            some = bend(_flat(some, f"{name}.0"))
+        low = max(0, -begin)
+        edges = (low, end - begin - low - some.shape[1])
+        some = bend(_through(np.pad(some, ((0, 0), edges, (half, half))), around, step))
+        made.append(some if gated else _flat(some, close))
+    out = np.concatenate(made, 1)
+    if gated:
+        level = _hard(known[f"{gate}.fc1.weight"] @ out.mean((1, 2)) + known[f"{gate}.fc1.bias"])
+        level = known[f"{gate}.fc2.weight"] @ level + known[f"{gate}.fc2.bias"]
+        out /= (1 + np.exp(-level))[:, None, None]
+        out = _flat(out, close)
+    return x + out if x.shape == out.shape else out
 
 
 def features(look: Table) -> Table:
     """(960, moments): what the network makes of it before it gives it a name."""
-    known = _known()
-    x = _soft(_through(look[None], "features.0", 2))
+    x = _soft(_through(np.pad(look, 1)[None], "features.0", 2))
     for number in range(1, DEEP + 1):
-        bend = _hard if number < SOFT else _soft
-        name, layer, y = f"features.{number}.block", 0, x
-        step = 2 if number in HALVED else 1
-        if known[f"{name}.0.0.weight"].shape[2] == 1:
-            y, layer = bend(_through(y, f"{name}.0")), 1
-        y = bend(_through(y, f"{name}.{layer}", step))
-        layer += 1
-        gate = f"{name}.{layer}.conc_se_layers.0"
-        if f"{gate}.fc1.weight" in known:
-            level = _hard(known[f"{gate}.fc1.weight"] @ y.mean((1, 2)) + known[f"{gate}.fc1.bias"])
-            level = known[f"{gate}.fc2.weight"] @ level + known[f"{gate}.fc2.bias"]
-            y = y / (1 + np.exp(-level))[:, None, None]
-            layer += 1
-        y = _through(y, f"{name}.{layer}")
-        x = x + y if x.shape == y.shape else y
-    return _soft(_through(x, f"features.{DEEP + 1}")).mean(1)
+        step, bend = 2 if number in HALVED else 1, _hard if number < SOFT else _soft
+        x = _block(x, f"features.{number}.block", step, bend)
+    return _soft(_flat(x, f"features.{DEEP + 1}")).mean(1)
 
 
-def heard(audio: Audio) -> Table:
-    """(960, moments) of a whole recording, ten seconds at a time and some of them at once. A
-    silence before it begins or after it ends would change what it makes of all the rest, so each
-    piece is full: the first and the last are inside, and what is shorter than one goes round."""
+def _piece(audio: Audio, first: int, begin: int, end: int) -> Table:
+    """The piece that begins in the `first` moment, and of it what is between two."""
+    start = max(0, first * MOMENT - SIZE // 2)
+    mono = np.resize(np.asarray(audio[:, start : start + LASTS]).mean(0), LASTS)
+    loudest = max(0.05, float(np.abs(mono).max()))
+    return features(seen(mono / loudest))[:, begin - first : end - first]
+
+
+def task(audio: Audio, wanted: Collection[int] | None = None) -> Task[Table]:
+    """What `heard` does, for who has more to do at once."""
     _known()  # before any process is born, so that all of them share it
     many = -(-audio.shape[1] // MOMENT)
     last, inner = max(0, many - PIECE), PIECE - 2 * EDGE
     firsts = [*range(0, last, inner), last]
     turns = [0, *(first + EDGE for first in firsts[1:]), many]
+    cuts = [
+        (first, *turn)
+        for first, turn in zip(firsts, itertools.pairwise(turns), strict=True)
+        if wanted is None or any(turn[0] <= at < turn[1] for at in wanted)
+    ]
 
-    def piece(number: str) -> Table:
-        first, begin, end = firsts[int(number)], *turns[int(number) : int(number) + 2]
-        start = max(0, first * MOMENT - SIZE // 2)
-        mono = np.resize(np.asarray(audio[:, start : start + LASTS]).mean(0), LASTS)
-        loudest = max(0.05, float(np.abs(mono).max()))
-        return features(seen(mono / loudest))[:, begin - first : end - first]
+    def some(these: tuple[tuple[int, int, int], ...]) -> list[Table]:
+        return [_piece(audio, *cut) for cut in these]
 
-    work = aside(piece, map(str, range(len(firsts))), min(8, os.cpu_count() or 1))
-    return np.concatenate([made for _, made in work], 1)
+    def joined(made: list[list[Table]]) -> Table:
+        out = np.zeros((960, many), np.float32)
+        for (_, begin, end), what in zip(cuts, itertools.chain(*made), strict=True):
+            out[:, begin:end] = what
+        return out
+
+    return Task([partial(some, these) for these in itertools.batched(cuts, TOGETHER)], joined)
+
+
+def listening(audio: Audio, wanted: Sequence[int] | None = None) -> Task[Table]:
+    """The same, of all the moments or of those that are `wanted` and no more, in their order. There
+    is nothing to do if it was done before."""
+
+    def those() -> Task[Table]:
+        parts, joined = task(audio, wanted)
+        return Task(parts, joined if wanted is None else lambda made: joined(made)[:, wanted])
+
+    return kept(audio, f"who {wanted or ''}", those, FILE)
+
+
+def heard(audio: Audio, wanted: Collection[int] | None = None) -> Table:
+    """(960, moments) of a whole recording, ten seconds at a time and some of them at once. A
+    silence before it begins or after it ends would change what it makes of all the rest, so each
+    piece is full: the first and the last are inside, and what is shorter than one goes round. Who
+    has only some moments `wanted` gets nothing in the pieces that have none of them."""
+    return next(tasks([task(audio, wanted)]))
 
 
 @cache

@@ -2,13 +2,15 @@ import errno
 import os
 import subprocess
 import sys
+from functools import partial
 
 import numpy as np
 import pytest
 import soundfile
 
-from levare import engine, fx
-from levare.dsp import filtered, halves, middle, peaks_between, power, shelf, spectra, tops
+from levare import dsp, engine, fx
+from levare.aside import HANDS
+from levare.dsp import bent, filtered, halves, middle, peaks_between, power, shelf, spectra, tops
 from levare.engine import RATE
 from levare.errors import LevareError
 from levare.loudness import energies, loudness
@@ -128,6 +130,16 @@ def test_what_is_measured_of_a_tape_is_what_is_measured_of_an_array(part):
                     lambda a: np.concatenate(list(spectra(middle(a), 2048))),
                     ):  # fmt: skip
         assert np.array_equal(measure(part), measure(tape))
+
+
+def test_a_long_tape_shared_out_is_what_one_alone_makes_of_it(part, monkeypatch):
+    asked = (partial(bent, curve=np.tanh), peaks_between, energies)
+    alone = [whole(work(onto(part))) for work in asked]
+    monkeypatch.setattr(dsp, "LONG", 0)
+    workers = {*dsp.shared(onto(part), lambda _: os.getpid(), BLOCK)}
+    assert (len(workers) > 1) == (HANDS > 1)
+    for work, one in zip(asked, alone, strict=True):
+        assert np.array_equal(whole(work(onto(part))), one)
 
 
 def test_an_effect_of_somebody_else_gets_an_array(part):

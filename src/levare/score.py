@@ -7,7 +7,8 @@ import math
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
-from typing import ClassVar
+from functools import lru_cache
+from typing import Any, ClassVar
 
 import mido
 
@@ -285,6 +286,9 @@ class Song:
     tracks: dict[str, Track] = field(default_factory=dict)
     sources: set[str] = field(default_factory=set)  # libraries used besides the instruments
     end: float = 0.0  # the beat the music ends on, before its tail
+    # The clock as it was worked out last: from which tempo, where each step begins, and the
+    # seconds before it. It is asked for every note, and in a rubato it has hundreds of steps.
+    _clock: tuple[Any, ...] = field(default=(None,), init=False, repr=False, compare=False)
 
     def track(
         self,
@@ -352,13 +356,20 @@ class Song:
         self.tempo = [t for t in sorted(self.tempo) if not start - 1e-6 <= t[0] <= end + 1e-6]
         self.tempo += [*steps, (end, after)]
 
-    def _steps(self) -> list[tuple[float, float]]:
-        steps = sorted(self.tempo)
-        return steps if steps and steps[0][0] <= 0 else [(0.0, self.bpm), *steps]
+    def _timed(self) -> tuple[list[tuple[float, float]], list[float], list[float]]:
+        """The steps of the tempo, the beat where each begins and the seconds before it."""
+        if self._clock[0] != (self.bpm, self.tempo):
+            steps = sorted(self.tempo)
+            if not steps or steps[0][0] > 0:
+                steps = [(0.0, self.bpm), *steps]
+            longs = [(b - a) * 60 / bpm for (a, bpm), (b, _) in itertools.pairwise(steps)]
+            before = [sum(longs[:many]) for many in range(len(steps))]
+            self._clock = (self.bpm, [*self.tempo]), steps, [at for at, _ in steps], before
+        return self._clock[1:]
 
     def beat(self, second: float) -> float:
         """The beat that sounds then: `seconds` the other way round."""
-        steps, now = self._steps(), 0.0
+        steps, now = self._timed()[0], 0.0
         for (at, bpm), (then, _) in itertools.pairwise([*steps, (float("inf"), 0)]):
             long = (then - at) * 60 / bpm
             if second < now + long:
@@ -367,11 +378,9 @@ class Song:
         return steps[-1][0]
 
     def seconds(self, beat: float) -> float:
-        steps = self._steps()
-        starts = [s for s, _ in steps]
+        steps, starts, before = self._timed()
         last = max(0, bisect.bisect_right(starts, beat) - 1)
-        done = sum((steps[i + 1][0] - steps[i][0]) * 60 / steps[i][1] for i in range(last))
-        return done + (beat - steps[last][0]) * 60 / steps[last][1]
+        return before[last] + (beat - steps[last][0]) * 60 / steps[last][1]
 
     def lasts(self, note: Note) -> float:
         """The seconds that a note is held."""
@@ -420,19 +429,20 @@ class Song:
 
     def events(self, track: Track) -> Events:
         found = []
+        # A pedal and a wheel say few things thousands of times, and nobody changes what they said.
+        say = lru_cache(maxsize=None)(mido.Message)
         for on, off, key, velocity in self.played(track):
-            found.append((on, 2, mido.Message("note_on", note=key, velocity=velocity)))
-            found.append((off, 0, mido.Message("note_off", note=key)))
+            found.append((on, 2, say("note_on", note=key, velocity=velocity)))
+            found.append((off, 0, say("note_off", note=key)))
         late = track.late / 1000
         for beat, number, value in track.controls:
             level = max(0, min(127, round(value)))
-            message = mido.Message("control_change", control=number, value=level)
+            message = say("control_change", control=number, value=level)
             found.append((max(0, self.seconds(beat) + late), 1, message))
+        wide = track.wide  # it goes over all of the bends, so it is asked once
         for beat, semitones in track.bends:
-            wheel = max(-8192, min(8191, round(semitones / track.wide * 8192)))
-            found.append(
-                (max(0, self.seconds(beat) + late), 1, mido.Message("pitchwheel", pitch=wheel))
-            )
+            wheel = max(-8192, min(8191, round(semitones / wide * 8192)))
+            found.append((max(0, self.seconds(beat) + late), 1, say("pitchwheel", pitch=wheel)))
         return [(at, message) for at, _, message in sorted(found, key=lambda e: e[:2])]
 
     def alone(self, track: Track) -> bytes:
@@ -452,7 +462,7 @@ class Song:
         now = 0
         for at, message in events or self.events(track):
             tick = round(at * TICKS)
-            lane.append(message.copy(time=tick - now))
+            lane.append(message.copy(skip_checks=True, time=tick - now))
             now = tick
         out = io.BytesIO()
         file.save(file=out)

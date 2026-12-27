@@ -118,7 +118,7 @@ def test_a_piece_comes_out_whole(studio, tmp_path, capsys):
         *("a-piece.wav", "a-piece.mp3", "a-piece.png", "a-piece.mid"),
         *("stems", "midi", "credits.txt", "report.txt"),
     }
-    assert {p.name for p in (out / "stems").iterdir()} == {"tune.flac", "low.flac"}
+    assert {p.name for p in (out / "stems").iterdir()} == {"tune.flac", "low.flac", "whose.json"}
     assert {p.name for p in (out / "midi").iterdir()} == {"tune.mid", "low.mid"}
     assert (out / "credits.txt").read_text().startswith("Salamander Grand Piano by Alexander Holm")
     audio, rate = soundfile.read(out / "a-piece.wav")
@@ -182,7 +182,15 @@ def test_the_mp3_stays_under_the_ceiling_of_its_master(tmp_path):
     plain = tmp_path / "plain.mp3"
     subprocess.run(["ffmpeg", "-v", "error", "-i", master, "-b:a", "320k", plain], check=True)
     assert files.levels(plain)["peak"] > -1
-    assert -1.5 < files.levels(session.export_mp3(master, "Hot", -1))["peak"] <= -1
+    made = session.export_mp3(master, "Hot", -1)
+    assert -1.5 < files.levels(made)["peak"] <= -1
+    # Each turn begins before the one that asks for it ends, and it is as if it had waited.
+    gain = 0.0
+    while (over := files.levels(plain)["peak"] + 1) > 0:
+        gain -= over + 0.05
+        command = ["ffmpeg", "-v", "error", "-y", "-i", master, "-af", f"volume={gain:.2f}dB"]
+        subprocess.run([*command, "-metadata", "title=Hot", "-b:a", "320k", plain], check=True)
+    assert made.read_bytes() == plain.read_bytes()
 
 
 def test_only_the_part_that_changed_is_played_again(studio):

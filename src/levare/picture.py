@@ -1,6 +1,6 @@
 """One image to read a piece by: waveform, loudness, spectrogram, form and tone."""
 
-from itertools import pairwise
+from itertools import batched, pairwise
 from pathlib import Path
 
 import numpy as np
@@ -39,8 +39,8 @@ def _heard(mono: Audio, pitches: Audio) -> tuple[Audio, Audio]:
     notes = np.zeros((len(inside), 12), np.float32)
     notes[np.arange(len(inside)), np.round(12 * np.log2(freqs[inside] / 440)).astype(int) % 12] = 1
     at_pitch, in_notes = [], []
-    for spectrum in spectra(mono, WINDOW, around=True):
-        level = np.abs(spectrum) * (2 / WINDOW)
+    for some in batched(spectra(mono, WINDOW, around=True), 8):
+        level = np.concatenate([np.abs(few) * (2 / WINDOW) for few in some])
         at_pitch.append(level[:, rows])
         in_notes.append(level[:, inside] @ notes)
     return np.concatenate(at_pitch).T, np.concatenate(in_notes).T
