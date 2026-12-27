@@ -35,7 +35,7 @@ type Table = np.ndarray[Any, np.dtype[Any]]
 
 NOTE = "whose.json"  # beside the stems
 SIZE = 2048  # samples that are looked at together, each time half over the last
-MANY = 128  # of those looks that go at once
+MANY = 16  # of those looks that go at once: more do not stay close to the processor
 NEAR = 5  # frequencies side by side that the master treats alike
 READ = 4 * BLOCK
 STRUCK = r"kick|snare|clap|hats?|toms?|cymbals?|timpani"
