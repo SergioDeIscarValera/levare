@@ -18,6 +18,7 @@ type Table = Any
 
 STRENGTHS = (40, 80, 115)
 WORTH = 0.2  # the chance from which who it could be is worth a word
+WITHIN = 2 ** (50 / 1200)  # of the note that was asked for: further than that it is another
 DOWN = 10.0  # seconds that a key is held to know how long it sounds
 # What it plays for the ear to say who it is, in semitones: something short, something held.
 PHRASE = (
@@ -39,8 +40,9 @@ class Heard:
     loud: tuple[float, ...]  # LUFS at each strength
 
 
-def fundamental(audio: Audio) -> float | None:
-    """The pitch in Hz by autocorrelation, or None when the sound has none."""
+def fundamental(audio: Audio, asked: float = 0) -> float | None:
+    """The pitch in Hz by autocorrelation, or None when the sound has none. With the one that was
+    `asked` for, an overtone that is louder than its note does not pass for a wrong one."""
     wave = audio - audio.mean()
     size = len(wave)
     power = np.abs(np.fft.rfft(wave, 2 * size)) ** 2
@@ -61,7 +63,21 @@ def fundamental(audio: Audio) -> float | None:
     strongest, near = top * RATE / (1 << 18), slice(int(top * 0.97), int(top * 1.03) + 1)
     times = strongest / hz
     strange = 0.8 < times < 8 and abs(times - max(1, round(times))) > 0.015 * times
-    return strongest if strange and tone[near].sum() > 0.8 * tone.sum() else hz
+    if strange and tone[near].sum() > 0.8 * tone.sum():
+        hz = strongest
+    if asked and not _an_octave(1200 * np.log2(hz / asked)):
+        # It is there if what sounds comes back at its pace, or if it is one of the loudest lines.
+        lag = slice(int(RATE / asked / WITHIN), int(RATE / asked * WITHIN) + 2)
+        line = slice(*(int(asked * at * (1 << 18) / RATE) for at in (1 / WITHIN, WITHIN)))
+        comes = own[lag].max(initial=0) > 0.9 * inside[peaks].max()
+        if (comes and lag.start < peaks[-1] + low) or tone[line].max(initial=0) > tone[top] / 16:
+            return float((line.start + int(np.argmax(tone[line]))) * RATE / (1 << 18))
+    return hz
+
+
+def _an_octave(cents: float) -> bool:
+    """If it is the same note, whatever its octave, though it may be out of tune."""
+    return bool(abs(cents - 1200 * round(cents / 1200)) <= 60)
 
 
 def audition(instrument: Instrument, keys: list[int] | None = None) -> list[Heard]:
@@ -87,7 +103,7 @@ def audition(instrument: Instrument, keys: list[int] | None = None) -> list[Hear
         mono = takes[1].mean(0)
         onset = np.argmax(np.abs(mono) > 0.1 * np.abs(mono).max()) / RATE * 1000
         start = round(onset / 1000 * RATE) + RATE // 12
-        hz = fundamental(mono[start : start + RATE // 2])
+        hz = fundamental(mono[start : start + RATE // 2], 440 * 2 ** ((key - 69) / 12))
         cents = None if hz is None else 1200 * np.log2(hz / 440) - 100 * (key - 69)
         found.append(Heard(key, cents, onset, tuple(round(loudness(t), 1) for t in takes)))
     return found
@@ -183,7 +199,7 @@ def learn(instrument: Instrument) -> dict[str, Any]:
     octave = octave_off([h.cents for h in heard])
     return {
         "octave": octave,
-        "way": 2,  # of listening: what an older one found out of tune is heard again
+        "way": 3,  # of listening: what an older one found out of tune is heard again
         # Bowed and blown notes swell: only the part that is lateness is made up for.
         "attack": round(min(60.0, float(np.median([h.onset for h in heard]))), 1),
         "cents": [None if h.cents is None else round(h.cents + 100 * octave) for h in heard],
