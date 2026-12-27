@@ -72,14 +72,20 @@ def weights(path: Path) -> dict[str, Table]:
     return {name: np.array(table, np.float32) for name, table in found.items()}
 
 
-def tables(path: Path) -> dict[str, Table]:
-    """The same for a `safetensors` file: names, sizes and numbers, and nothing that can run."""
-    data = np.memmap(path, np.uint8, "r")
+def views(path: Path) -> dict[str, Table]:
+    """The tables of a `safetensors` file as they lie on the disk: names, sizes and numbers, and
+    nothing that can run. They take no memory, and are only read."""
+    data = np.asarray(np.memmap(path, np.uint8, "r"))
     (size,) = struct.unpack("<Q", bytes(data[:8]))
     out = {}
     for name, said in json.loads(bytes(data[8 : 8 + size])).items():
         if name != "__metadata__":
             begin, end = (8 + size + at for at in said["data_offsets"])
             numbers = data[begin:end].view(PRECISIONS[said["dtype"]])
-            out[name] = numbers.reshape(said["shape"]).astype(np.float32)
+            out[name] = numbers.reshape(said["shape"])
     return out
+
+
+def tables(path: Path) -> dict[str, Table]:
+    """The same in single precision."""
+    return {name: table.astype(np.float32) for name, table in views(path).items()}

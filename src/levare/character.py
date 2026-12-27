@@ -7,19 +7,20 @@ What is here does the sums of the one that hears. The one that reads has already
 that matter, in `tools/learn/character.py`, and what it made of them is in `data/character.npz`.
 """
 
-import os
-from functools import cache
+import itertools
+from collections.abc import Iterator, Mapping
+from functools import cache, lru_cache, partial
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from levare.apart import bent
-from levare.aside import aside
+from levare.aside import Task, tasks
 from levare.dsp import Audio, power
 from levare.loudness import loudness
 from levare.sounds import HOME
-from levare.weights import tables
+from levare.weights import views
 
 type Table = Any
 
@@ -29,12 +30,16 @@ SIZE, HOP = 1024, 480
 BANDS = 64
 LOWEST, HIGHEST = 50, 14_000  # Hz
 LOOKS = 1001
+FEW = 32  # of them that are taken at once
 PIECE = (LOOKS - 1) * HOP  # samples that it hears at once, ten seconds
 FOLDS = 4  # the ten seconds are cut in so many, one over another, to make a square of 256
 SIDE = 256
 PATCH = 4
 DEPTHS, HEADS = (2, 2, 12, 2), (4, 8, 16, 32)
-NEAR = 1 << 17  # numbers that stay close to the processor
+NEAR = 1 << 16  # numbers that stay close to the processor
+AT_ONCE = 256  # places that think at once: for each time, all that they know comes from far
+TOGETHER = 3  # pieces that one process hears at once, layer by layer
+LAYER = 4  # large tables that are at work at once
 PANE = 8  # places on each side of what asks at once
 MANY = 12  # pieces that tell what a long recording is like
 QUIETEST = -60.0  # LUFS: under this there is nobody
@@ -55,15 +60,41 @@ def ready() -> bool:
     return FILE.exists()
 
 
+class Tables(Mapping[str, Table]):
+    """The weights. The large ones came in whole numbers, and how much one of them is, by rows.
+    They are four times as large when they are ready to be used, and stay on the disk until they
+    are: only those of the layer that is at work are held."""
+
+    def __init__(self, path: Path) -> None:
+        there = views(path)
+        self.there = {
+            name: table if f"{name}.step" in there else table.astype(np.float32)
+            for name, table in there.items()
+        }
+        self.large = lru_cache(LAYER)(self._large)
+
+    def _large(self, name: str) -> Table:
+        return self.there[name] * self.there[f"{name}.step"]
+
+    def __getitem__(self, name: str) -> Table:
+        return self.large(name) if f"{name}.step" in self.there else self.there[name]
+
+    def __iter__(self) -> Iterator[str]:
+        return (name for name in self.there if not name.endswith(".step"))
+
+    def __len__(self) -> int:
+        return sum(1 for _ in self)
+
+
+def _some(many: int, cells: int) -> Iterator[slice]:
+    """A few rows at once, each with so many numbers."""
+    step = max(1, NEAR // cells)
+    return (slice(at, at + step) for at in range(0, many, step))
+
+
 @cache
-def _known() -> dict[str, Table]:
-    """The weights. The large ones came in whole numbers, and how much one of them is, by rows."""
-    kept = tables(FILE)
-    return {
-        name: table * kept[f"{name}.step"] if f"{name}.step" in kept else table
-        for name, table in kept.items()
-        if not name.endswith(".step")
-    }
+def _known() -> Mapping[str, Table]:
+    return Tables(FILE)
 
 
 @cache
@@ -105,7 +136,9 @@ def seen(mono: Audio) -> Table:
     known, padded = _known(), np.pad(mono, SIZE // 2, "reflect")
     window = np.hanning(SIZE + 1)[:-1].astype(np.float32)
     looks = np.lib.stride_tricks.sliding_window_view(padded, SIZE)[::HOP]
-    parts = (np.abs(np.fft.rfft(looks * window, axis=1)) ** 2).astype(np.float32)
+    parts = np.empty((len(looks), SIZE // 2 + 1), np.float32)
+    for at in range(0, len(looks), FEW):
+        parts[at : at + FEW] = np.abs(np.fft.rfft(looks[at : at + FEW] * window, axis=1)) ** 2
     loud = 10 * np.log10(parts @ _bands().T + AIR)
     even = known["batch_norm.weight"] / np.sqrt(known["batch_norm.running_var"] + 1e-5)
     loud = (loud - known["batch_norm.running_mean"]) * even + known["batch_norm.bias"]
@@ -116,12 +149,15 @@ def seen(mono: Audio) -> Table:
 
 def _evened(x: Table, name: str) -> Table:
     """Each place with the same weight as the others, whatever is in it."""
-    known = _known()
-    x = x - x.mean(-1, keepdims=True)
-    x /= np.sqrt(np.square(x).mean(-1, keepdims=True) + 1e-5)
-    x *= known[f"{name}.weight"]
-    x += known[f"{name}.bias"]
-    return x
+    scale, bias = _known()[f"{name}.weight"], _known()[f"{name}.bias"]
+    out = np.empty_like(x)
+    rows, made = x.reshape(-1, x.shape[-1]), out.reshape(-1, x.shape[-1])
+    for some in _some(*rows.shape):
+        y = rows[some] - rows[some].mean(-1, keepdims=True)
+        y /= np.sqrt(np.square(y).mean(-1, keepdims=True) + 1e-5)
+        y *= scale
+        np.add(y, bias, out=made[some])
+    return out
 
 
 def _summed(x: Table, name: str) -> Table:
@@ -134,14 +170,14 @@ def _summed(x: Table, name: str) -> Table:
 
 def _thought(x: Table, name: str) -> None:
     """Each place by itself makes four times as many numbers, and of them what it adds to its own.
-    Some places at a time, so that they stay close to the processor. In place."""
+    In place."""
     rows = x.reshape(-1, x.shape[-1])
-    step = max(1, NEAR // (4 * rows.shape[1]))
-    for at in range(0, len(rows), step):
-        some = _summed(
-            _evened(rows[at : at + step], f"{name}.layernorm_after"), f"{name}.intermediate.dense"
-        )
-        rows[at : at + step] += _summed(bent(some), f"{name}.output.dense")
+    for some in _some(len(rows), NEAR // AT_ONCE):
+        one = _summed(_evened(rows[some], f"{name}.layernorm_after"), f"{name}.intermediate.dense")
+        flat = one.reshape(-1)
+        for few in _some(len(flat), 4):
+            bent(flat[few])
+        rows[some] += _summed(one, f"{name}.output.dense")
 
 
 @cache
@@ -179,51 +215,56 @@ def _asked(x: Table, name: str, heads: int, turned: bool) -> Table:
     turned = turned and side > PANE
     half = PANE // 2 if turned else 0
     panes = _panes(np.roll(x, (-half, -half), (0, 1)))
-    want, have, give = (
-        _summed(panes, f"{name}.self.{part}")
-        .reshape(len(panes), PANE * PANE, heads, -1)
-        .transpose(0, 2, 1, 3)
-        for part in ("query", "key", "value")
-    )
     table = _known()[f"{name}.self.relative_position_bias_table"]
-    score = want @ have.transpose(0, 1, 3, 2)
-    score /= np.sqrt(np.float32(deep // heads))
-    score += table[_apart()].transpose(2, 0, 1)
-    if turned:
-        score += _strangers(side)[:, None]
-    score -= score.max(-1, keepdims=True)
-    np.exp(score, out=score)
-    score /= score.sum(-1, keepdims=True)
-    told = (score @ give).transpose(0, 2, 1, 3).reshape(panes.shape)
-    return np.roll(_whole(_summed(told, f"{name}.output.dense"), side), (half, half), (0, 1))
+    places, told = table[_apart()].transpose(2, 0, 1), np.empty_like(panes)
+    for some in _some(len(panes), heads * PANE**4 // 4):
+        want, have, give = (
+            _summed(panes[some], f"{name}.self.{part}")
+            .reshape(-1, PANE * PANE, heads, deep // heads)
+            .transpose(0, 2, 1, 3)
+            for part in ("query", "key", "value")
+        )
+        score = want @ have.transpose(0, 1, 3, 2)
+        score /= np.sqrt(np.float32(deep // heads))
+        score += places
+        if turned:
+            score += _strangers(side)[some, None]
+        score -= score.max(-1, keepdims=True)
+        np.exp(score, out=score)
+        score /= score.sum(-1, keepdims=True)
+        out = (score @ give).transpose(0, 2, 1, 3).reshape(-1, PANE * PANE, deep)
+        told[some] = _summed(out, f"{name}.output.dense")
+    return np.roll(_whole(told, side), (half, half), (0, 1))
 
 
-def features(square: Table) -> Table:
-    """The 512 numbers that say what ten seconds are like, of length one."""
+def features(squares: list[Table]) -> Table:
+    """The 512 numbers that say what each ten seconds are like, of length one. All of them go
+    through a layer before any goes through the next one, that has to be brought from far."""
     known, side = _known(), SIDE // PATCH
-    cells = square.reshape(side, PATCH, side, PATCH).transpose(0, 2, 1, 3).reshape(side, side, -1)
     kernel = known["patch_embed.proj.weight"]
-    x = cells @ kernel.reshape(len(kernel), -1).T + known["patch_embed.proj.bias"]
-    x = _evened(x, "patch_embed.norm")
+    kernel = kernel.reshape(len(kernel), -1).T
+    x = np.empty((len(squares), side, side, kernel.shape[1]), np.float32)
+    for own, square in zip(x, squares, strict=True):
+        cells = square.reshape(side, PATCH, side, PATCH).transpose(0, 2, 1, 3)
+        cells = cells.reshape(side, side, -1) @ kernel + known["patch_embed.proj.bias"]
+        own[:] = _evened(cells, "patch_embed.norm")
     for stage, (depth, heads) in enumerate(zip(DEPTHS, HEADS, strict=True)):
         for number in range(depth):
             name = f"layers.{stage}.blocks.{number}"
-            one = _evened(x, f"{name}.layernorm_before")
-            x = x + _asked(one, f"{name}.attention", heads, number % 2 == 1)
+            for own in x:
+                one = _evened(own, f"{name}.layernorm_before")
+                own += _asked(one, f"{name}.attention", heads, number % 2 == 1)
             _thought(x, name)
         if stage < len(DEPTHS) - 1:
-            four = [x[row::2, column::2] for column in range(2) for row in range(2)]
+            four = [x[:, row::2, column::2] for column in range(2) for row in range(2)]
             name = f"layers.{stage}.downsample"
-            x = _summed(_evened(np.concatenate(four, 2), f"{name}.norm"), f"{name}.reduction")
-    deep = _evened(x, "norm").mean((0, 1))
+            x = _summed(_evened(np.concatenate(four, 3), f"{name}.norm"), f"{name}.reduction")
+    deep = _evened(x, "norm").mean((1, 2))
     out = _summed(np.maximum(0, _summed(deep, "linear1")), "linear2")
-    return out / np.linalg.norm(out)
+    return out / np.linalg.norm(out, axis=1, keepdims=True)
 
 
-def heard(audio: Audio) -> Table:
-    """(pieces, 512): what each ten seconds are like, and of a long recording twelve of them. The
-    ones that are nearly silent say nothing of it: what dies away sounds like an old record."""
-    _known()  # before any process is born, so that all of them share it
+def _pieces(audio: Audio) -> Task[Table]:
     size = audio.shape[1]
     many = min(MANY, max(1, round(size / PIECE)))
     starts = np.linspace(0, max(0, size - PIECE), many).astype(int).tolist()
@@ -231,12 +272,20 @@ def heard(audio: Audio) -> Table:
     loud = [power(audio[:, at : at + PIECE]) for at in starts]
     kept = [at for at, own in zip(starts, loud, strict=True) if own >= max(loud) * FAINTEST]
 
-    def piece(at: str) -> Table:
-        mono = np.asarray(audio[:, int(at) : int(at) + PIECE]).mean(0)
-        return features(seen(np.resize(mono, PIECE) * gain))  # what is short goes round
+    def some(these: tuple[int, ...]) -> Table:
+        monos = [np.asarray(audio[:, at : at + PIECE]).mean(0) for at in these]
+        # What is short goes round.
+        return features([seen(np.resize(mono, PIECE) * gain) for mono in monos])
 
-    work = aside(piece, map(str, kept), min(8, os.cpu_count() or 1))
-    return np.stack([made for _, made in work])
+    return Task(
+        [partial(some, these) for these in itertools.batched(kept, TOGETHER)], np.concatenate
+    )
+
+
+def heard(audio: Audio) -> Table:
+    """(pieces, 512): what each ten seconds are like, and of a long recording twelve of them. The
+    ones that are nearly silent say nothing of it: what dies away sounds like an old record."""
+    return next(tasks([_pieces(audio)]))
 
 
 def of(audio: Audio) -> Table:

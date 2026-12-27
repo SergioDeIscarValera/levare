@@ -44,6 +44,40 @@ def test_the_large_tables_come_in_whole_numbers(monkeypatch, tmp_path: Path) -> 
     assert found["a"].tolist() == [[63.5, -1.5], [0, 10]]
 
 
+def test_pieces_that_are_heard_together_are_heard_as_if_alone(known) -> None:
+    sizes = zip((4, 8, 16, 32), character.HEADS, character.DEPTHS, strict=True)
+    known |= {"patch_embed.proj.weight": some(4, 1, 4, 4), "patch_embed.proj.bias": some(4)}
+    known |= {
+        f"{name}.weight": some(n) / 9 + 1 for name, n in (("patch_embed.norm", 4), ("norm", 32))
+    }
+    known |= {f"{name}.bias": some(n) for name, n in (("patch_embed.norm", 4), ("norm", 32))}
+    known |= {"linear1.weight": some(8, 32), "linear1.bias": some(8)}
+    known |= {"linear2.weight": some(8, 8), "linear2.bias": some(8)}
+    for stage, (deep, heads, depth) in enumerate(sizes):
+        for number in range(depth):
+            name = f"layers.{stage}.blocks.{number}"
+            for part in ("before", "after"):
+                known[f"{name}.layernorm_{part}.weight"] = some(deep) / 9 + 1
+                known[f"{name}.layernorm_{part}.bias"] = some(deep) / 9
+            for part in ("self.query", "self.key", "self.value", "output.dense"):
+                known[f"{name}.attention.{part}.weight"] = some(deep, deep) / deep
+                known[f"{name}.attention.{part}.bias"] = some(deep) / 9
+            known[f"{name}.attention.self.relative_position_bias_table"] = some(225, heads)
+            known[f"{name}.intermediate.dense.weight"] = some(4 * deep, deep) / deep
+            known[f"{name}.intermediate.dense.bias"] = some(4 * deep) / 9
+            known[f"{name}.output.dense.weight"] = some(deep, 4 * deep) / deep
+            known[f"{name}.output.dense.bias"] = some(deep) / 9
+        if stage < 3:
+            known[f"layers.{stage}.downsample.norm.weight"] = some(4 * deep) / 9 + 1
+            known[f"layers.{stage}.downsample.norm.bias"] = some(4 * deep) / 9
+            known[f"layers.{stage}.downsample.reduction.weight"] = some(2 * deep, 4 * deep) / deep
+    squares = [some(character.SIDE, character.SIDE) for _ in range(3)]
+    each = np.concatenate([character.features([square]) for square in squares])
+    assert each.shape == (3, 8)
+    assert np.abs(each[0] - each[1]).max() > 1e-3
+    assert np.allclose(character.features(squares), each, atol=1e-4)
+
+
 def test_a_line_is_nearly_a_line_when_it_is_wider() -> None:
     places, much = character._wider()
     line = np.arange(character.LOOKS, dtype=float)
@@ -98,7 +132,7 @@ def test_each_place_asks_the_ones_near_it(known, turned: bool) -> None:
 def test_how_loud_it_is_says_nothing(monkeypatch) -> None:
     monkeypatch.setattr(character, "_known", dict)
     monkeypatch.setattr(character, "seen", lambda mono: mono)
-    monkeypatch.setattr(character, "features", lambda mono: mono[:512])
+    monkeypatch.setattr(character, "features", lambda some: np.stack(some)[:, :512])
     audio = some(2, 21 * RATE) / 9
     loud, soft = character.heard(audio), character.heard(audio / 4)
     assert loud.shape == (2, 512)
@@ -127,7 +161,7 @@ def test_what_nobody_hears_changes_nothing(known, monkeypatch) -> None:
 def test_what_is_short_goes_round(monkeypatch) -> None:
     monkeypatch.setattr(character, "_known", dict)
     monkeypatch.setattr(character, "seen", lambda mono: mono)
-    monkeypatch.setattr(character, "features", lambda mono: mono)
+    monkeypatch.setattr(character, "features", np.stack)
     (made,) = character.heard(some(2, 4 * RATE) / 9)
     assert len(made) == character.PIECE
     assert np.array_equal(made[: 4 * RATE], made[4 * RATE : 8 * RATE])
