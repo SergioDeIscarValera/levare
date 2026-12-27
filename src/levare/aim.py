@@ -78,10 +78,16 @@ def spread(audio: Audio) -> tuple[Audio, Audio]:
     return 10 * np.log10(centre + sides), 10 * np.log10(sides / centre)
 
 
-def of_file(path: Path | str) -> Aim:
+def there(path: Path | str) -> Path:
+    """The file to sound like, if it is one. Asked before anybody plays, for a wrong name."""
     path = Path(path)
     if not path.is_file():
         raise ListenError(f"no file {path.absolute()} to sound like")
+    return path
+
+
+def of_file(path: Path | str) -> Aim:
+    path = there(path)
     return _of_file(path, path.stat().st_mtime_ns)
 
 

@@ -287,7 +287,7 @@ def _find(said: argparse.Namespace) -> None:
             said.words, said.sounds = called.split(), sounds.split()
             return _find(said)
         # The nearest have the word that fewest of them have.
-        there = [[name for name in names if word.search(apart[name])] for word in begins]
+        there = [{name for name in names if word.search(apart[name])} for word in begins]
         worth = {name: sum(1 / len(some) for some in there if name in some) for name in names}
         found = sorted(filter(worth.get, names), key=lambda name: -worth[name])[: said.many or 20]
         if not found:
@@ -295,7 +295,8 @@ def _find(said: argparse.Namespace) -> None:
                 f"nothing is called {asked}. Ask by sound: levare find WORD --sounds dark slow"
             )
         print(f"nothing is called all of that: {asked}. The nearest:")
-    print("\n".join(found[: said.many]))
+    for name in found[: said.many]:
+        print(name)
     if said.many and len(found) > said.many:
         print(f"and {len(found) - said.many} more")
     return None

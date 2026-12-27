@@ -6,8 +6,10 @@ import soundfile
 
 from levare import aim, cli, ear, files, mix
 from levare.engine import RATE
+from levare.errors import LevareError
 from levare.fx import high_cut, shelf_high, toned, width
 from levare.loudness import loudness
+from levare.mix import Desk, Master
 from levare.score import Song
 from levare.tape import taped, whole
 
@@ -125,3 +127,10 @@ def test_a_part_may_take_the_tone_of_a_recording(liked):
     raised = aim.bands(whole(toned(bright)(dark, ONE)))[1] - aim.bands(dark)[1]
     assert raised[aim.CENTRES > 9000].max() < 1.5  # what is not there is noise
     assert np.ptp(raised) > 4
+
+
+def test_a_file_that_is_not_there_is_missed_before_anybody_plays():
+    with pytest.raises(LevareError, match=r"no file /.*nobody\.mp3 to sound like"):
+        Desk({}, master=Master(like="nobody.mp3")).wrong(ONE)
+    with pytest.raises(LevareError, match=r"no file /.*nobody\.mp3 to sound like"):
+        toned("nobody.mp3")
