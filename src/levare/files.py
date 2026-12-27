@@ -44,7 +44,7 @@ def load(path: Path) -> Audio:
     return whole(taped(path))
 
 
-def taped(path: Path) -> Any:
+def taped(path: Path, most: int = 2) -> Any:
     """The same on a tape, for who looks at a block of it and then at the next one."""
     with tempfile.TemporaryDirectory() as folder:
         plain = path
@@ -57,11 +57,11 @@ def taped(path: Path) -> Any:
                 said = (run.stderr.strip().splitlines() or ["ffmpeg failed"])[-1]
                 raise ListenError(f"cannot listen to {path}: {said}")
         with soundfile.SoundFile(plain) as file:
-            if file.channels > 2:
+            if file.channels > most:
                 raise ListenError(
                     f"{path} has {file.channels} channels: only mono and stereo are read"
                 )
-            out = Tape((2, file.frames))
+            out = Tape((max(2, file.channels), file.frames))
             for at in range(0, file.frames, BLOCK):
                 out[:, at : at + BLOCK] = file.read(BLOCK, "float32", always_2d=True).T
     return out
