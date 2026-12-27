@@ -10,6 +10,7 @@ is the file itself, that has no name.
 import io
 import os
 import pickle
+import re
 import selectors
 import signal
 import socket
@@ -20,6 +21,7 @@ import traceback
 import warnings
 from collections import deque
 from collections.abc import Callable, Container, Iterable, Iterator
+from pathlib import Path
 from typing import Any
 
 from levare.errors import LevareError
@@ -29,6 +31,16 @@ HANDS = min(4, os.cpu_count() or 1)  # processes at once
 FILES = 253  # that one message can hand over
 
 _inside = False  # one of them does not start others
+
+
+def fit(each: int, most: int) -> int:
+    """How many can work at once if each takes so many bytes: `most`, if there is room for them."""
+    free = re.findall(r"MemAvailable:\s+(\d+) kB", Path("/proc/meminfo").read_text())
+    room = [int(kilobytes) << 10 for kilobytes in free]
+    given = Path("/sys/fs/cgroup/memory.max")  # what a container may take, or "max"
+    if given.exists() and (told := given.read_text().strip()).isdecimal():
+        room.append(int(told))
+    return max(1, min(most, min(room, default=0) // each))
 
 
 class _Pickler(pickle.Pickler):

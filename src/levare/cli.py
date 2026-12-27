@@ -41,7 +41,9 @@ def _main() -> int:
     parser.add_argument("--version", action=Version, nargs=0, help="say which one this is")
     act = parser.add_subparsers(dest="act", required=True)
     ready = act.add_parser("setup", help="install the players and the sounds, once")
-    ready.add_argument("sets", nargs="*", default=["core", "extended"], help="core, extended")
+    ready.add_argument(
+        "sets", nargs="*", default=["core", "extended", "ears"], help="core, extended, ears"
+    )
     more = act.add_parser("sounds", help="list the sound libraries, or download some")
     more.add_argument("names", nargs="*", help="libraries or sets")
     play = act.add_parser("run", help="run a song file: play, mix, master, measure and export")
@@ -66,6 +68,10 @@ def _main() -> int:
     tell.add_argument("file", type=Path)
     tell.add_argument("--one", type=float, metavar="SECOND", help="where some bar begins")
     tell.add_argument("--bpm", type=float, help="its tempo, more or less")
+    tell.add_argument("--whole", action="store_true", help="quickly, and without taking it apart")
+    four = act.add_parser("apart", help="take a recording apart: drums, bass, voice and the rest")
+    four.add_argument("file", type=Path)
+    four.add_argument("--to", type=Path, metavar="FOLDER", help="NAME-parts beside it, unless told")
     sung = act.add_parser("hum", help="write down a tune that somebody hums, sings or whistles")
     sung.add_argument("file", type=Path)
     sung.add_argument("--bpm", type=float, help="its tempo, more or less")
@@ -163,10 +169,21 @@ def _spot(said: argparse.Namespace) -> None:
         print(f"\n{film.sheet(seen, said.picture)}")
 
 
+def _going(done: str) -> None:
+    print(f"[apart] {done}", file=sys.stderr)
+
+
 def _hear(said: argparse.Namespace) -> None:
     from levare.hear import hear
 
-    print(hear(said.file, one=said.one, bpm=said.bpm).told())
+    print(hear(said.file, one=said.one, bpm=said.bpm, whole=said.whole, say=_going).told())
+
+
+def _apart(said: argparse.Namespace) -> None:
+    from levare.apart import written
+
+    folder = said.to or said.file.with_name(f"{said.file.stem}-parts")
+    print("\n".join(written(said.file, folder, _going)))
 
 
 def _hum(said: argparse.Namespace) -> None:

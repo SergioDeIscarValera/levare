@@ -23,7 +23,7 @@ You cannot hear. Say what you measured, never that it sounds good: the person is
 | Music that goes round for ever: a game, a page, a stream | compose it, and `produce(..., loop="section")`: [api.md](references/api.md), `Produce` |
 | Short pieces for the moments of a game or a video: a win, a miss, a sting | a section for each in one song, and `produce(..., cues=True)`: the same place |
 | Their MIDI played by real instruments, or a song out of it | `levare see FILE.mid`, then [api.md](references/api.md), `A MIDI file` |
-| What a recording holds: tempo, key, chords, tune, form | `levare hear FILE`: [clay.md](references/clay.md), `From a recording` |
+| What a recording holds: who plays, tempo, key, chords, tune, form | `levare hear FILE`: [clay.md](references/clay.md), `From a recording` |
 | Something that sounds like a recording they give you | [clay.md](references/clay.md), `Like a recording` |
 | A judgement on an audio file | `levare check FILE --genre G --picture P.png`, or `--like OTHER`, then open the picture |
 | A master of their mix | [api.md](references/api.md), `Mastering a file` |
@@ -33,7 +33,7 @@ Ask at most one question, and only if the genre or the use cannot be guessed. Ot
 
 ## Compose
 
-1. **Brief.** Genre, BPM, key, length, where the loudest moment is, two or three real pieces it should sit beside. If they give you one as a file, `levare hear` writes down its tempo, its chords and its form. Take the idiom from them, never a melody. Name what it is **not** as well: "rap from that radio station" was answered twice with the smooth kind, and they meant the heavy one.
+1. **Brief.** Genre, BPM, key, length, where the loudest moment is, two or three real pieces it should sit beside. If they give you one as a file, `levare hear` writes down who plays, its tempo, its chords and its form: look first for the sound that names it. Take the idiom from them, never a melody. Name what it is **not** as well: "rap from that radio station" was answered twice with the smooth kind, and they meant the heavy one.
    Then write `idea.md` beside the song, in a hundred words: the **one thing** that somebody will still remember an hour later, concrete enough to be hummed or told in a sentence; the two or three sounds without which it is not that genre; and what the piece does from its first second to its last. Everything serves one of the three or goes out. One idea is not a short piece: what comes round has to be led up to, taken away and brought back, or it is a loop with nothing in it.
 2. **Read** [craft.md](references/craft.md). It is short and has the numbers.
 3. **Cast.** `levare find WORDS`, or by sound, `levare find pad --sounds "dark slow wide"`, `levare find --like NAME`, `levare show NAME` for range and keyswitches, `levare audition NAME` for tuning, attack and strength. `surge:` before a name marks a synth patch: `surge:Pads/X` is `Surge("Pads/X")` in the score. Pick 6 to 14 parts. [sounds.md](references/sounds.md) says what is good at what.
