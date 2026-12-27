@@ -19,8 +19,8 @@ import sys
 import threading
 import traceback
 import warnings
-from collections import deque
 from collections.abc import Callable, Container, Iterable, Iterator
+from itertools import filterfalse
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +30,7 @@ from levare.tape import File, keep_the_room
 HANDS = min(4, os.cpu_count() or 1)  # processes at once
 FILES = 253  # that one message can hand over
 
-_inside = False  # one of them does not start others
+_inside = False  # one of them does not start others, unless it is alone
 
 
 def fit(each: int, most: int) -> int:
@@ -67,7 +67,7 @@ class _Unpickler(pickle.Unpickler):
 class _Work:
     """One of them, seen from here."""
 
-    def __init__(self, work: Callable[[str], Any], name: str) -> None:
+    def __init__(self, work: Callable[[str], Any], name: str, alone: bool) -> None:
         self.name = name
         self.socket, there = socket.socketpair()
         for stream in (sys.stdout, sys.stderr):
@@ -78,7 +78,7 @@ class _Work:
             self.pid = os.fork()
         if not self.pid:
             self.socket.close()
-            _do(work, name, there)
+            _do(work, name, there, alone)
         there.close()
         self.size, self.data = -1, bytearray()
         self.files: list[File] = []
@@ -129,10 +129,10 @@ def _travels(error: BaseException) -> BaseException:
     return words
 
 
-def _do(work: Callable[[str], Any], name: str, to: socket.socket) -> None:
+def _do(work: Callable[[str], Any], name: str, to: socket.socket, alone: bool) -> None:
     """The whole life of one of them."""
     global _inside
-    _inside, code = True, 1
+    _inside, code = not alone, 1
     keep_the_room()
     try:
         said: tuple[Any, BaseException | None]
@@ -162,24 +162,30 @@ def aside[Made](
     names: Iterable[str],
     hands: int | None = None,
     here: Container[str] = (),
+    waits: Callable[[str], bool] = lambda _: False,
 ) -> Iterator[tuple[str, Made]]:
     """What the work makes of each name, in order, by some processes at once. What it returns has to
     be plain: tapes, arrays, numbers. The names that are to be done `here` stay in this process, for
-    what has to remember something from one to the next. Whoever runs threads gets all of it done
-    here, one after another: a process that is born among threads may wait for one that it does not
-    have."""
+    what has to remember something from one to the next. One that `waits` for what comes of some
+    before it lets the others go first. Whoever runs threads gets all of it done here, one after
+    another: a process that is born among threads may wait for one that it does not have."""
     names, hands = list(names), hands or HANDS
     if _inside or hands < 2 or len(names) < 2 or threading.active_count() > 1:
         yield from ((name, work(name)) for name in names)
         return
-    left = deque(name for name in names if name not in here)
+    left = [name for name in names if name not in here]
+    alone = len(left) == 1
     going, done = dict[int, _Work](), dict[str, Any]()
     try:
         with selectors.DefaultSelector() as ears:
 
+            def held(other: str) -> bool:
+                return other != name and waits(other)
+
             def start() -> None:
-                while left and len(going) < hands:
-                    one = _Work(work, left.popleft())
+                while len(going) < hands and (some := next(filterfalse(held, left), None)):
+                    left.remove(some)
+                    one = _Work(work, some, alone)
                     going[one.socket.fileno()] = one
                     ears.register(one.socket, selectors.EVENT_READ, one)
 
