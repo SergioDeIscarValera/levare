@@ -36,17 +36,19 @@ def take(
     found = hear(path, audio, one, bpm, whole, say)
     song = Song(path.stem, found.bpm, f"{found.key.letter} {found.key.name}", found.meter)
     song.sections = [(letter, (bar - 1.0) * found.meter) for letter, bar in found.sections]
-    for name, some in _parts(found, audio, say):
+    for name, some in _parts(found, path, audio, say):
         written(song.track(name, None), notes.played(some), found)
     song.end = float(found.bars * found.meter)
     return song
 
 
-def _parts(found: Heard, audio: Audio, say: Callable[[str], object]) -> list[tuple[str, Audio]]:
+def _parts(
+    found: Heard, path: Path, audio: Audio, say: Callable[[str], object]
+) -> list[tuple[str, Audio]]:
     """Who has notes: the drums have none, nor who can hardly be heard."""
     if found.whole:
         return [("all", audio)]
-    parts = apart.apart(audio, say)
+    parts = apart.apart(audio, say, path)
     names: dict[str, tuple[str, ...]] = {"rest": ("rest", "voice"), "bass": ("bass",)}
     if found.voice:
         names = {"voice": ("voice",), "rest": ("rest",), "bass": ("bass",)}

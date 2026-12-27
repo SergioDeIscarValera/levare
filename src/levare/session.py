@@ -14,7 +14,7 @@ from typing import Any, TextIO
 
 import numpy as np
 
-from levare import atlas, balance, ear, feel, files, square
+from levare import atlas, balance, ear, feel, files, own, square
 from levare.aside import aside
 from levare.cues import TOLD, Apart, Cue, Moved, apart, cut, listed, packed, table, written
 from levare.dsp import Audio, each, let_go, settled, spectra
@@ -372,6 +372,9 @@ def _produced(
             (folder / "midi" / f"{part}.mid").write_bytes(song.alone(track))
         (folder / f"{name}.mid").write_bytes(whole(song))
     done = dict(aside(lambda job: jobs[job](), jobs))
+    if stems:
+        loud = {part: float(some.mean()) for part, some in stirs.items()}
+        own.sign(folder / "stems", song, desk, loud, [path, path.with_suffix(".mp3")])
     found = [*empty, *ear.score_findings(song), *_watched(film, song), *_too_long(song)]
     found += [*_unanswered(song), *ear.faint(bars, song), *done["measure"]]
     if not joined and not short:

@@ -18,7 +18,7 @@ from typing import Any
 import numpy as np
 import scipy
 
-from levare import engine
+from levare import engine, own
 from levare.aside import aside, fit
 from levare.dsp import Audio, cut, power
 from levare.errors import LevareError
@@ -374,9 +374,14 @@ def _joined(audio: Audio, say: Callable[[str], object]) -> Iterator[Block]:
         yield here, piece[:, here.start - begin : here.stop - begin]
 
 
-def apart(audio: Audio, say: Callable[[str], object] = lambda _: None) -> Audio:
+def apart(
+    audio: Audio, say: Callable[[str], object] = lambda _: None, path: Path | None = None
+) -> Audio:
     """The parts of a recording, in the order of `PARTS`, each with one channel. It takes as long
-    as a quarter of the recording or more, so what was taken apart once is kept with the takes."""
+    as a quarter of the recording or more, so what was taken apart once is kept with the takes. If
+    the file that it comes from was rendered here, and its stems are there, they say it at once."""
+    if path and (parts := own.apart(path, audio)) is not None:
+        return parts
     digest = hashlib.sha256(FILE.name.encode())
     for _, some in flowing(audio):
         digest.update(b"-" if some is None else np.ascontiguousarray(some).tobytes())
@@ -398,7 +403,7 @@ def written(path: Path, folder: Path, say: Callable[[str], object] = lambda _: N
     if not ready():
         raise LevareError(f"what takes a recording apart is not here: {BRING}")
     audio = taped(path)
-    parts = apart(audio, say)
+    parts = apart(audio, say, path)
     folder, out = folder / f"{path.stem}-parts", []
     folder.mkdir(parents=True, exist_ok=True)
     for name in PARTS:

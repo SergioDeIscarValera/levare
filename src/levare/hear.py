@@ -267,7 +267,7 @@ def hear(
     whole = whole or not (apart.ready() and cast.ready())
     parts, voice, under, band, alone = None, "", audio, audio, audio
     if not whole:
-        parts = apart.apart(audio, say)
+        parts = apart.apart(audio, say, path)
         voice = _voice(parts)
         rest = ("rest",) if voice else ("rest", "voice")  # what was taken for one goes back
         under, band = apart.only(parts, "bass", *rest), apart.only(parts, "drums", "bass", *rest)
