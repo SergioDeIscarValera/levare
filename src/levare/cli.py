@@ -50,10 +50,14 @@ def _main() -> int:
     play.add_argument("song", type=Path)
     read = act.add_parser("feel", help="read the score of a song file bar by bar, without playing")
     read.add_argument("song", type=Path)
-    look_ = act.add_parser("see", help="write down what each part of a song plays")
-    look_.add_argument("song", type=Path, help="a song file, or any MIDI file")
+    look_ = act.add_parser("see", help="write down what each part of a song or a recording plays")
+    look_.add_argument("song", type=Path, help="a song file, a MIDI file or a recording")
     look_.add_argument("where", nargs="*", help="a bar, the first and the last, or a section")
     look_.add_argument("--parts", nargs="+", default=[], metavar="NAME", help="only these")
+    look_.add_argument("--to", type=Path, metavar="FILE.mid", help="all of a recording, as MIDI")
+    look_.add_argument("--one", type=float, metavar="SECOND", help="where some bar of it begins")
+    look_.add_argument("--bpm", type=float, help="its tempo, more or less")
+    look_.add_argument("--whole", action="store_true", help="it is one who plays alone, or a stem")
     spot = act.add_parser("spot", help="find the cuts of a film and the tempo that they fall on")
     spot.add_argument("film", type=Path)
     spot.add_argument("--bpm", type=float, nargs="+", default=[70, 160], metavar="N",
@@ -149,19 +153,26 @@ def _feel(said: argparse.Namespace) -> None:
 def _see(said: argparse.Namespace) -> None:
     from levare import midi, page, session
 
-    if said.song.suffix.lower() in (".mid", ".midi"):
-        song = midi.read(said.song)
-        if midi.loose(song):
-            print("played with no click: its bars and its beats are not those of the music")
-        print(page.page(song, *page.place(song, said.where), said.parts))
-        return
-
     def show(song: Any, *_: Any, **__: Any) -> bool:
         print(page.page(song, *page.place(song, said.where), said.parts))
         return True
 
-    session.produce = show
-    _run(said)
+    if said.song.suffix.lower() == ".py":
+        session.produce = show
+        _run(said)
+        return
+    if said.song.suffix.lower() in (".mid", ".midi"):
+        song = midi.read(said.song)
+        if midi.loose(song):
+            print("played with no click: its bars and its beats are not those of the music")
+    else:
+        from levare.dictation import take
+
+        song = take(said.song, said.one, said.bpm, said.whole, _going)
+        if said.to:
+            said.to.write_bytes(midi.whole(song))
+            print(said.to)
+    show(song)
 
 
 def _spot(said: argparse.Namespace) -> None:

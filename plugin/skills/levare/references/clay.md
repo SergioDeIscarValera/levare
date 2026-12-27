@@ -91,7 +91,9 @@ B, bars 9 to 24, 0 LU
 
 It knows sixteen: accordion, banjo, cello, clarinet, flute, guitar, mallets, mandolin, organ, piano, sax, strings, synth, trombone, trumpet, ukulele. A piano may be an electric one, a flute a soft lead. From 50 % take it as true, nine times in ten; under that, as a place to look. It names four in ten of those that play under a voice, so a silence proves nothing: when no name looks like the one, tell the person who you found and ask who is missing. They know that song by heart, and it is one question.
 
-`levare apart FILE` writes the four parts as files, each with one channel, to look at one alone: `levare check NAME-parts/rest.flac --picture P.png`, or `levare hum` where a single instrument plays.
+`levare see FILE 9 12` writes down what is played there, note by note and chord by chord, as [it does with a score](#seeing-it): the bass, the voice, and the rest, that is all the others in one line. It is how you know what a guitar or a piano does, and not only that there is one: a note that is held through the chords, a stab that comes off the beat, how wide a hand opens. Somebody who plays alone, a stem of yours, or a file of `apart`: `--whole`, and no voice or bass is looked for. `--to FILE.mid` leaves all of it as MIDI, to be read in no time again and [played by other instruments](api.md). Of what sounds alone, a piano, a bass, a sax, a guitar that picks, it gets nine notes in ten, and seven of a guitar that strums. In a whole mix, seven of the bass and six of the rest, more if few play: trust what comes back bar after bar, and doubt a note that is there once. What it misses is an octave inside a chord or a pad that comes in slowly, and a line for somebody who raps means nothing.
+
+`levare apart FILE` writes the four parts as files, each with one channel, to look at one alone: `levare check NAME-parts/rest.flac --picture P.png`.
 
 Where a beat goes round, each section says it too, in sixteenths, with whoever sings or raps over it left out:
 
@@ -111,7 +113,7 @@ When it doubts the beat it says how much, and what else it could be, each with t
 
 It is an ear and not a score. Of ten chords it gets eight; of ten notes of a tune, six, or five where somebody sings over it, and it may take a loud second voice for the tune. What it writes is which notes and not how they are played: the breath, the slides, how far back it sits. `--whole` hears it in seconds, without taking it apart: for a file that nobody sings in, a stem of yours or one of the four parts. Say so when you hand it over, and check what matters: play the chords back.
 
-A melody that somebody wrote is theirs. Take the tempo, the shape, how busy it is, how often the chords change. Use the tune itself only when it belongs to the person or to everybody.
+A melody that somebody wrote is theirs, and so are a riff and a bass line. Take the tempo, the shape, how busy it is, how often the chords change, what each hand does. Use the notes themselves only when they belong to the person or to everybody. And when a piece is made after another, `see` both: a bar of yours that says what a bar of theirs does has to change.
 
 ## Like a recording
 "I want it to sound like this one", and they give you the file. What can be taken from it is its form and its sound; the notes are yours.
@@ -141,7 +143,7 @@ chords  C | F C | F C | G7 C ...
 - In a score: `tune = hum(Path("idea.m4a"))`, from `levare.hum`; then `tune.line`, `tune.chords`, `tune.bpm`, `tune.key.letter`.
 
 ## Seeing it
-`levare see song.py 25 28`, or a bar, or the name of a section, and `--parts bass piano` for some of them. It is what they play, whoever wrote it:
+`levare see song.py 25 28`, or a bar, or the name of a section, and `--parts bass piano` for some of them. A MIDI file and a recording are read in the same way. It is what they play, whoever wrote it:
 
 ```
 bars 25 to 28, solo two, F major, 152 bpm
