@@ -118,7 +118,7 @@ def test_a_piece_comes_out_whole(studio, tmp_path, capsys):
         *("a-piece.wav", "a-piece.mp3", "a-piece.png", "a-piece.mid"),
         *("stems", "midi", "credits.txt", "report.txt"),
     }
-    assert {p.name for p in (out / "stems").iterdir()} == {"tune.flac", "low.flac"}
+    assert {p.name for p in (out / "stems").iterdir()} == {"tune.flac", "low.flac", "whose.json"}
     assert {p.name for p in (out / "midi").iterdir()} == {"tune.mid", "low.mid"}
     assert (out / "credits.txt").read_text().startswith("Salamander Grand Piano by Alexander Holm")
     audio, rate = soundfile.read(out / "a-piece.wav")

@@ -265,7 +265,7 @@ def test_the_parts_are_written_down(monkeypatch, tmp_path: Path, capsys) -> None
     assert cli.main() == 1
     assert "levare sounds ears" in capsys.readouterr().err
     monkeypatch.setattr(apart, "ready", lambda: True)
-    monkeypatch.setattr(apart, "apart", lambda audio, _: split(whole(audio)))
+    monkeypatch.setattr(apart, "apart", lambda audio, *_: split(whole(audio)))
     assert cli.main() == 0
     told = capsys.readouterr().out.splitlines()
     for line, name in zip(told, apart.PARTS, strict=True):
