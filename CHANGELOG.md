@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.36.0 (2026-12-28)
+
 What agents wrote by hand, again and again, is a command. **Nothing sounds another way.**
 
 - **`levare zoom FILES`** looks at a stretch of any files close up: how loud each is at each moment, its pitch, how much it has of each octave, how wide it is, how it strikes and dies away, and the notes that sound in it. `--bars 12 13`, or a section, for a piece made here, whose stems find their score by themselves; `--at 1:12.5 1:13` for any recording; and all of it when nobody says where, a column for some bars. In 25 of 39 sessions an agent had written scripts for that, 89 in all.
