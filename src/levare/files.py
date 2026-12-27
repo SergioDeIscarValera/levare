@@ -74,28 +74,23 @@ def save(path: Path, audio: Audio, subtype: str = "PCM_16") -> None:
             file.write(audio[:, at : at + BLOCK].T)
 
 
+def meter(path: Path | str) -> list[str | Path]:
+    """The command that measures a file, or what comes to it when the path is "-"."""
+    command: list[str | Path] = ["ffmpeg", "-hide_banner", "-nostats", "-i", path]
+    return [*command, "-af", "ebur128=peak=true", "-f", "null", "-"]
+
+
 def levels(path: Path) -> dict[str, float]:
     """Loudness, its range and the true peak of a file, as EBU R 128 measures them."""
-    told = subprocess.run(
-        [
-            "ffmpeg",
-            "-hide_banner",
-            "-nostats",
-            "-i",
-            path,
-            "-af",
-            "ebur128=peak=true",
-            "-f",
-            "null",
-            "-",
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stderr.rsplit("Summary:", 1)[1]
+    return measured(subprocess.run(meter(path), capture_output=True, text=True, check=True).stderr)
+
+
+def measured(said: str) -> dict[str, float]:
+    """The same, from what the meter said."""
     names = {
         "lufs": r"I:\s+(-?[\d.]+)",
         "lra": r"LRA:\s+(-?[\d.]+)",
         "peak": r"Peak:\s+(-?[\d.]+|-inf)",
     }
+    told = said.rsplit("Summary:", 1)[1]
     return {name: float(re.findall(rule, told)[0]) for name, rule in names.items()}
