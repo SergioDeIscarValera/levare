@@ -4,6 +4,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.33.0 (2026-12-27)
+
+Two beats were good and ended as if somebody had pulled the plug, and the check of the ending had passed both. **Nothing sounds another way.**
+
+- **`ending` says how long a piece takes to leave** after its last full moment, and sooner than how many of a hundred songs: under 1.5 s it warns that it is cut short. A jingle, a cue and a loop may stop as they like.
+- **`goodbye`, new in `levare run`, warns of a band that plays on whole to the last bar** and is gone soon after: the last chord rings and it still sounds as if the bars had run out.
+- **`fx.ring` is what the strings that nobody plays answer**: a harp, or a piano with its pedal down, that is made of samples of one string at a time. By itself it takes the strings of the key of the song.
+- The guide of sounds has a harp, and says why it must not be damped. The guide of craft says how to write a way out.
+
 ## 0.32.0 (2026-12-27)
 
 A piece had the tempo, the chords, the drums and the tone of its model, and was a carpet: everything sounded all the time. **Nothing sounds another way.**

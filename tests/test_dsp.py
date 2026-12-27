@@ -8,7 +8,7 @@ from scipy import signal
 
 from levare import dsp, fx
 from levare.engine import RATE
-from levare.loudness import loudness, moved, moves
+from levare.loudness import leaves, left, loudness, moved, moves
 
 SONG = types.SimpleNamespace(seconds=lambda beat: beat / 2, bpm=120)
 
@@ -97,6 +97,18 @@ def test_loudness_is_that_of_the_norm(levels, lufs):
     ]
     audio = np.tile(np.concatenate(parts).astype(np.float32), (2, 1))
     assert loudness(audio) == pytest.approx(lufs, abs=0.1)
+
+
+def test_how_long_a_piece_takes_to_leave():
+    t = np.arange(40 * RATE) / RATE
+    tone = np.repeat((0.2 * np.sin(2 * np.pi * 440 * t))[None], 2, axis=0)
+    # It stops at 30 seconds, or falls from there on so many dB in each one.
+    for fall, takes in ((300, 0), (27, 1), (9, 3), (4.5, 6)):
+        gone = tone * 10 ** (-fall * np.maximum(0, t - 30) / 20)
+        assert leaves(gone) == pytest.approx(takes, abs=0.4)
+    assert leaves(tone) == 0
+    assert leaves(0 * tone) == 0
+    assert left(0) < left(3) < 50 < left(6) < left(30) == 100
 
 
 def test_how_much_a_piece_moves_is_told_beat_by_beat():

@@ -14,7 +14,7 @@ from levare.dsp import Audio, filtered, sounding
 from levare.engine import RATE
 from levare.files import levels, taped
 from levare.guitarist import unheld
-from levare.loudness import energies, gated, loudness, moved, moves
+from levare.loudness import energies, gated, leaves, left, loudness, moved, moves
 from levare.score import NAMES, Song, Track, ranged
 from levare.tape import flowing
 
@@ -27,6 +27,11 @@ RANGE = 4.0  # LU: two pieces that breathe more or less the same differ by less
 WIDER = 5.0  # dB: and two that are as wide, by less than this
 STILL = 1.8  # dB: five of a hundred songs move less than this from one beat to the next
 NEARLY = 0.6  # of what a recording moves: from there on, one has holes where the other has none
+CUT = 1.5  # seconds: a piece that leaves in less sounds cut, as three songs of ten do
+SOON = 5.0  # seconds that a whole band needs, at least, when nobody left before the others
+BAND = 5  # parts: among fewer, each one that leaves is heard, and it is no crowd that stops
+STAY = 0.8  # of those that play at most: with so many in the last bars nobody has left
+SHORT = 20.0  # seconds: under this it is a jingle or a cue, and may stop as it likes
 LEANS = 2.0  # dB of one side over the other: of seven records, the one that leans most has 1.2
 THIN = -20.0  # dB under the centre: sides that nobody misses
 WIDTHS = {
@@ -159,7 +164,15 @@ def measure(
     said = f"the {which} is {abs(lean):.1f} dB over the other side{whose}"
     say(abs(lean) < LEANS, "centre", said, "warn")
     say(side < -12, "bass", f"sides {side:.0f} dB under the centre below 110 Hz", "warn")
-    say(abs(audio[:, -480:]).max() < 0.003, "ending", "the tail dies out before the file ends")
+    if abs(audio[:, -480:]).max() >= 0.003:
+        say(False, "ending", "the file ends before its tail dies out")
+    elif audio.shape[1] < SHORT * RATE:
+        say(True, "ending", "the tail dies out before the file ends")
+    else:
+        long = leaves(audio)
+        said = f"gone {long:.1f} s after it was last full, sooner than {100 - left(long):.0f} of a"
+        cut = ": cut short. If nobody asked for that, let the last chord ring, or fade"
+        say(long >= CUT, "ending", f"{said} hundred songs{cut if long < CUT else ''}", "warn")
     clicks = _blamed(_clicks(audio), takes or {}, stems or {})
     places = ", ".join(f"{int(at // 60)}:{at % 60:06.3f}{whose}" for at, whose in clicks[:5])
     also = f", at {places}{' and later' if len(clicks) > 5 else ''}" if clicks else ""
@@ -277,6 +290,29 @@ def faint(audio: Audio, song: Song) -> list[Finding]:
             said = f"{name}, bars {ranged(list(lost))}: {most:.0f} LU under the rest of it"
             out.append(Finding("warn", "faint", said))
     return out
+
+
+def goodbye(audio: Audio, song: Song) -> list[Finding]:
+    """A band that plays on, all of it, to the bar before the last one, and is gone soon after: the
+    last chord rings, and it still sounds as if the bars had run out."""
+    long, last = song.beats_per_bar, -1
+    who = [set[str]() for _ in range(int(np.ceil(song.end / long)) + 1)]
+    for name, track in song.tracks.items():
+        for note in track.notes:
+            if note.start < song.end:
+                first, end = int(note.start // long), note.start + note.length - 0.05
+                last = max(last, first)
+                for bar in range(first, max(first, int(end // long)) + 1):
+                    who[min(bar, len(who) - 1)].add(name)
+    many = [len(some) for some in who]
+    if last < 4 or max(many) < BAND or np.mean(many[last - 4 : last]) < STAY * max(many):
+        return []
+    takes = leaves(audio)
+    if not CUT <= takes < SOON or audio.shape[1] < SHORT * RATE:
+        return []
+    said = f"{many[last - 1]} parts, of {max(many)} at most, play on to bar {last}, and all is gone"
+    also = f"{takes:.1f} s after the last full moment. Send them home one by one, some bars before"
+    return [Finding("warn", "goodbye", f"{said} {also}")]
 
 
 WINDOW = SIZE  # samples: the one of the balance, so that one look serves both

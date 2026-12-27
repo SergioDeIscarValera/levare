@@ -175,3 +175,20 @@ def test_a_hand_on_a_record_takes_the_sound_to_and_fro():
     assert np.abs(np.diff(out)).max() < 0.05  # and the fader hides where it turns
     with pytest.raises(LevareError, match="takes the beats"):
         fx.scratch()
+
+
+def test_strings_that_nobody_plays_answer_to_the_note_that_they_share():
+    quiet = np.zeros((2, 3 * RATE))
+    notes = np.concatenate([tone(220, 1), quiet, tone(247, 1), quiet], axis=1)
+    out = fx.ring(-10, 1.0, ["A3", "D4"])(notes, SONG)
+    assert dsp.power(out - notes) == pytest.approx(dsp.power(notes) / 10, rel=0.01)
+    # A second after each one: there is a string for the first, and none for the other.
+    shared, alone = (np.std(out[:, at * RATE : (at + 2) * RATE]) for at in (2, 6))
+    assert shared > 3 * alone
+    assert np.array_equal(fx.ring()(quiet, SONG), quiet)
+
+
+def test_a_harp_has_the_strings_of_its_key():
+    assert {note % 12 for note in fx._harp("G major")} == {7, 9, 11, 0, 2, 4, 6}
+    assert fx._harp("G major")[0] == 24
+    assert len(fx._harp("")) == 80
