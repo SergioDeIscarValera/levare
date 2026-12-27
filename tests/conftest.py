@@ -6,10 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from levare import apart, engine, session
+from levare import apart, cast, engine, session
 from levare.engine import RATE
 
-apart.FILE = Path("not here")  # a test hears the same with the networks and without them
+# A test hears the same with the networks and without them.
+apart.FILE = cast.FILE = Path("not here")
 
 PLAYER = """#!{python}
 import sys, mido, numpy as np, soundfile

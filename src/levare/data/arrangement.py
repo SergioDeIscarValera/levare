@@ -22,7 +22,7 @@ at = song.form(("alone", BARS), ("band", BARS), ("end", 2))
 last = CHORDS.split()[-1]
 
 # The tune with a piano, and then once more with everybody.
-lead = song.track("lead", Sfz("Weresax/Programs/Sax.sfz"), late=8)
+lead = song.track("lead", Sfz("Tenor Saxophone - Vibrato"), late=8)
 for part in ("alone", "band"):
     lead.line(at[part], TUNE, 88)
 
@@ -67,7 +67,11 @@ breathe(song, "violins", "violas")
 
 desk = Desk(
     channels={
-        "lead": Channel(heard=9, fx=[fx.low_cut(130), fx.compress(-16, 2.5)], sends={"hall": -9}),
+        "lead": Channel(
+            heard=9,
+            fx=[fx.low_cut(130), fx.compress(-16, 2.5), fx.bell(2000, -5, 0.8)],
+            sends={"hall": -9},
+        ),
         "piano": Channel(heard=6, pan=-0.2, fx=[fx.low_cut(50)], sends={"hall": -13}),
         "bass": Channel(heard=7, fx=[fx.low_cut(35), fx.compress(-16, 3)]),
         "violins": Channel(heard=4, pan=-0.3, fx=[fx.low_cut(200)], sends={"hall": -7}),

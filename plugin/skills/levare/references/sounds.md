@@ -16,7 +16,7 @@
 | Second electric | `Sfz("07-black_twang")` | E2 to D6; `08-black_staccato` for muted parts. The green one is 26 cents sharp at the bottom |
 | Distorted guitar | `Sfz("EGuitarFSBS-dist1")` | fifths, twice, hard to each side |
 | Nylon | `Sfz("SpanishClassicalGuitar")` | small, fine in a mix |
-| Tenor sax | `Sfz("Weresax/Programs/Sax.sfz")` | C#3 to G#5; bend into notes |
+| Tenor sax | `Sfz("Tenor Saxophone - Vibrato")` for the notes that stay, `Sfz("Tenor Saxophone - Non-Vibrato")` for the ones that run, as two parts with the same channel | G#2 to F6, soft up to 4 kHz and still a sax. `Tenor Saxophone - Staccato` for short tongued notes. `Weresax/Programs/Sax.sfz` bends well and is pretty, but the ear takes it for a synth: not where the sax is what names the piece |
 | Orchestra | `ViolinEnsSusVib`, `CelloEnsSpic`, `FHornSus`, `TrumpetStac`, `Harp`, `Timpani`... | winds, brass and percussion are strong; layer the strings with a Surge pad and a big hall |
 | Mallets, bells | `Sfz("Vibraphone - Soft Mallets")`, `Sfz("Struck Idiophones/Marimba.sfz")`, `Sfz("Kalimba, Kenya")` | the orchestra has some of the same names, so give the folder too. The vibraphone rings for seconds whatever length you write, as with its pedal down: `release=0.3` for a tune of short notes |
 | Hand percussion | `Sfz("Conga.sfz", tuned=False)`, Bongos, Cajon, Darbuka, Guiro, Claves, Cabasa, Shaker | `levare show` for the keys |
@@ -48,6 +48,7 @@ bright quick held tail noise bell rough moves wide touch
 
 - `--sounds WORDS`: best first. bright dark, quick slow, held short plucked, ringing dry, noisy breathy pure, metallic glassy, rough smooth, moving still, wide narrow, expressive even, and warm, soft, lush, thin, aggressive, percussive. Any other word filters by name.
 - `--like NAME`: what sounds nearest to an instrument, for a double, or for a second choice when one is out of range. `--like note.wav`: nearest to one note that somebody recorded.
+- `levare audition NAME` ends with who the ear takes it for: `sax 45%, trumpet 24%`. If the piece needs somebody to say "that is a sax", an instrument that is taken for another will not do, however it is called.
 - A digit is a place among all: 9 is the tenth that has most of it. `touch` is how much a stronger hand changes it: a lead wants it, a pad does not.
 - `levare feel SONG.py` ends with these digits for the parts of the piece. Pick parts that differ in `bright` and in `quick`: two that are alike in both, in the same octave, hide each other.
 
