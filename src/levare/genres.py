@@ -7,3 +7,18 @@ SLOPES = {
     "electronic": -4.5, "hiphop": -4.9, "pop": -5.7, "rock": -5.9, "rnb": -6.2,
     "folk": -7.1, "jazz": -7.8, "bigband": -4.0,
 }  # fmt: skip
+
+type Usual = tuple[tuple[float, float], tuple[float, ...]]
+# No recording is on that slope, so each genre was asked how near its own are, in ten seconds of up
+# to 400 of them, of OpenMIC: `tools/learn/tone.py`. The slopes that eight of ten have, and the dB
+# off it, on the whole, that each tenth of them stays under.
+USUAL: dict[str, Usual] = {
+    "electronic": ((-8.3, -2.3), (1.5, 2.8, 3.5, 4.1, 4.8, 5.7, 7.0, 8.5, 10.5, 13.6, 22.8)),  # 400
+    "hiphop": ((-7.2, -2.1), (1.6, 2.5, 3.0, 3.4, 3.7, 4.2, 4.9, 5.9, 7.4, 10.8, 21.4)),  # 366
+    "pop": ((-7.4, -2.8), (2.1, 2.9, 3.6, 4.3, 4.9, 5.6, 6.7, 7.9, 10.0, 12.0, 19.8)),  # 400
+    "rock": ((-7.0, -2.5), (1.9, 3.2, 3.6, 4.2, 4.7, 5.4, 6.0, 7.0, 8.1, 10.7, 19.8)),  # 400
+    "rnb": ((-6.9, -2.4), (2.0, 3.2, 3.7, 4.0, 4.6, 5.1, 5.8, 6.5, 7.4, 9.1, 21.2)),  # 201
+    "folk": ((-7.4, -2.3), (2.3, 4.5, 5.5, 6.3, 7.2, 7.8, 8.8, 9.7, 11.1, 13.2, 21.6)),  # 400
+    "jazz": ((-7.7, -2.6), (2.1, 5.2, 5.9, 6.7, 7.2, 7.8, 8.6, 9.6, 11.1, 12.9, 26.1)),  # 400
+    "bigband": ((-5.4, -2.9), (2.0, 2.6, 2.7, 2.9, 3.3, 3.5, 3.8, 4.3, 4.9, 6.2, 12.1)),  # 62
+}  # fmt: skip

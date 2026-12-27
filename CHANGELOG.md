@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+What whoever composes trips over, counted in 39 sessions of agents at work. **Nothing sounds another way.**
+
+- **The checks of tone no longer cry wolf.** `bands` warned at 36 of 39 pieces on their first render, and at 27 of them on the last, and nobody read it any more: held to the same rule, more than eight in ten real recordings of any genre fail. 2,600 of those were asked how far they lie from their own genre, and now `bands` says "2.6 dB from rock on the whole, more than 5 of a hundred recordings of it", and warns over eighty. Where it is farthest, and who plays there, it still says. `tone` allows the slopes that eight in ten of them have. Against a recording, near is what only four in a hundred pairs of songs are.
+- `touch` is one line, and only for whoever has an instrument that sounds another way when it is struck harder, or a kit with no accent at all: no longer an organ, a drum machine or a record.
+- **`levare find` of a name that is not there says what does it here.** A braam, a felt piano, a ukulele, a whoosh or a flugelhorn are not called so in any library, and the answer was an advice; now it is the nearest instruments. Several words that no name holds together bring the nearest too, and `--many` counts for names.
+- **`levare run -` runs a script from the standard input**, and `levare run x.py ARGUMENTS` one with its arguments, with the Python of Levare: numpy, scipy and soundfile are there, which the Python of the machine may lack.
+- `Master(like=)` and `fx.toned` say that their file is not there before anybody plays, and not after.
+
 ## 0.34.0 (2026-12-28)
 
 The same music, sooner and with less. **Nothing sounds another way**: twelve pieces of all kinds give the same files, bit by bit, master, stems, MIDI, picture and report. A whole session from an empty cache, six rounds of a piece of three minutes and a half with a sax that slides, a recording heard, its instruments tried and two hearings of one's own, waits 2 minutes for Levare and not 8, with a fifth of the processor and a quarter of the memory.
