@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.29.0 (2026-12-27)
+
 Where whoever made the next pair of pieces stumbled. **Nothing sounds another way.**
 
 - **`clicks` names whose effects made a jump** that nobody played, or says that it was a bus or the master.
