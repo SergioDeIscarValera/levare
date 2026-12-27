@@ -12,6 +12,7 @@ from levare.engine import RATE
 from levare.errors import LevareError
 from levare.files import ListenError, levels, taped
 from levare.genres import SLOPES
+from levare.loudness import moves
 from levare.tape import wound
 
 CENTRES = 1000 * 2 ** (np.arange(-14, 13) / 3)  # hertz of each band
@@ -29,7 +30,7 @@ class Aim:
     curve: Audio  # dB by band
     slope: float  # dB by octave
     sides: Audio | None = None  # dB over the middle by band; a genre does not say
-    levels: dict[str, float] | None = None  # as `files.levels`
+    levels: dict[str, float] | None = None  # as `files.levels`, and how much it `moves`
 
 
 def bands(audio: Audio | list[Audio]) -> tuple[Audio, Audio]:
@@ -88,6 +89,7 @@ def _of_file(path: Path, _: int) -> Aim:
     level = levels(path)
     if level["lufs"] < -60:
         raise ListenError(f"{path} is silent: nothing can sound like it")
+    level["moves"] = moves(audio)
     curve, sides = spread(audio)
     for i in np.flatnonzero(CENTRES > 9000):
         if curve[i] < curve[i - 1] - CLIFF:

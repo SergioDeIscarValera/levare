@@ -14,7 +14,7 @@ from levare.dsp import Audio, filtered, sounding
 from levare.engine import RATE
 from levare.files import levels, taped
 from levare.guitarist import unheld
-from levare.loudness import energies, gated, loudness
+from levare.loudness import energies, gated, loudness, moved, moves
 from levare.score import NAMES, Song, Track, ranged
 from levare.tape import flowing
 
@@ -25,6 +25,8 @@ STRUCK = 2.0  # times louder in three thousandths: it is no click, but something
 FAINT = 15.0  # LU under its section: a bar that somebody plays and nobody will hear
 RANGE = 4.0  # LU: two pieces that breathe more or less the same differ by less
 WIDER = 5.0  # dB: and two that are as wide, by less than this
+STILL = 1.8  # dB: five of a hundred songs move less than this from one beat to the next
+NEARLY = 0.6  # of what a recording moves: from there on, one has holes where the other has none
 LEANS = 2.0  # dB of one side over the other: of seven records, the one that leans most has 1.2
 THIN = -20.0  # dB under the centre: sides that nobody misses
 WIDTHS = {
@@ -118,14 +120,19 @@ def measure(
             f"{level['lufs']} LUFS; {to.name} has {its}", "warn")  # fmt: skip
     say(level["peak"] <= ceiling + 0.05, "true peak", f"{level['peak']} dBTP, ceiling {ceiling}")
     punch, lra = level["peak"] - level["lufs"], level["lra"]
-    peaks, moves, right = "", ", and under 3 it is flat", lra >= 3
+    peaks, roams, right = "", ", and under 3 it is flat", lra >= 3
     if to.levels:
         peaks = f"; {to.name} has {to.levels['peak'] - to.levels['lufs']:.1f}"
-        moves = f", and {to.name} has {to.levels['lra']}"
+        roams = f", and {to.name} has {to.levels['lra']}"
         right = abs(lra - to.levels["lra"]) <= RANGE
     said = f"peak to loudness {punch:.1f} dB, and under 8 it is squashed{peaks}"
     say(punch >= 8, "punch", said, "warn")
-    say(right, "dynamics", f"loudness range {lra} LU{moves}", "warn")
+    say(right, "dynamics", f"loudness range {lra} LU{roams}", "warn")
+    much, its = moves(audio), to.levels["moves"] if to.levels else 0.0
+    also = f"; {to.name} has {its:.1f}, and more under a voice" if its else ""
+    say(much > max(STILL, NEARLY * its), "moves",
+        f"{much:.1f} dB from its quiet moments to its loud ones, more than {moved(much):.0f} of a"
+        f" hundred songs{also}", "warn")  # fmt: skip
     power, sides = spread(audio)
     tilt = slope(power)
     say(abs(tilt - to.slope) <= 1.5, "tone",

@@ -33,7 +33,7 @@ from levare.errors import LevareError
 from levare.film import Film, dressed, nearest
 from levare.hear import followed
 from levare.midi import whole
-from levare.mix import Desk, mixdown
+from levare.mix import Desk, Duck, mixdown
 from levare.picture import picture
 from levare.rounds import ALIKE, Round, Seam, rounded, seam
 from levare.score import NAMES, Song
@@ -223,7 +223,8 @@ def fitted(song: Song, desk: Desk) -> Desk:
         raise LevareError(wrong)
     _ = desk.master.aim  # a genre or a file that is not there
     plays = {name: channel for name, channel in desk.channels.items() if name in song.tracks}
-    ducks = {n: duck for n, duck in desk.ducks.items() if n in plays and duck.by in plays}
+    some = {name: [duck for duck in by if duck.by in plays] for name, by in desk.pushed.items()}
+    ducks: dict[str, Duck | Sequence[Duck]] = {n: by for n, by in some.items() if by and n in plays}
     return replace(desk, channels=plays, ducks=ducks)
 
 

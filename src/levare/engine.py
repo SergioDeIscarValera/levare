@@ -246,7 +246,7 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
     if settings:
         key += f" {json.dumps(settings, sort_keys=True)}"
     old: dict[str, Any] = known.get(key, {})
-    strange = "way" not in old and any(abs(c or 0) > 100 for c in old.get("cents", ()))
+    strange = old.get("way", 1) < 3 and any(abs(c or 0) > 100 for c in old.get("cents", ()))
     if strange or not old:
         old = learn(plain)
     # What was learnt by an older one lacks what is asked since.

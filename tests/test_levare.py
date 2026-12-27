@@ -209,6 +209,21 @@ def test_the_pitch_of_a_tone_is_heard_and_noise_has_none():
     assert fundamental(bar) == pytest.approx(880, rel=0.002)
 
 
+def test_an_overtone_does_not_pass_for_a_note_out_of_tune():
+    def struck(*lines):
+        return sum(much * tone(hz)[0][:24000] for hz, much in lines)
+
+    # A low bar of a vibraphone, with one that is no multiple nearly as loud, and a weak note under
+    # its twelfth, as in a reed.
+    bar, reed = [(196, 1), (784, 0.3), (2136, 0.9)], [(440, 0.3), (1320, 1), (2640, 0.5)]
+    assert fundamental(struck(*bar), 196) == pytest.approx(196, rel=0.002)
+    assert fundamental(struck(*reed), 440) == pytest.approx(440, rel=0.002)
+    # What is out of tune still is, and so is what sounds an octave away.
+    assert fundamental(struck((455, 1), (910, 0.5)), 440) == pytest.approx(455, rel=0.002)
+    assert fundamental(struck((1760, 1)), 880) == pytest.approx(1760, rel=0.002)
+    assert fundamental(struck((300, 1), (600, 0.5)), 440) == pytest.approx(300, rel=0.002)
+
+
 def desk_of(channels, **more):
     return mix.Desk(channels, master=mix.Master(lufs=-14, genre="pop"), **more)
 
@@ -232,6 +247,20 @@ def test_a_duck_lowers_the_part_only_while_the_other_plays():
     )
     bass = mix.mixdown(Song("t", 60), desk, takes).stems["bass"]
     assert 20 * np.log10(bass[:, : 2 * RATE].std() / bass[:, 4 * RATE :].std()) < -4
+
+
+def test_two_may_push_the_same_part_down():
+    kick, snare = noise(), noise(seed=3)
+    kick[:, 2 * RATE :] = snare[:, : 4 * RATE] = 0
+    takes = {"kick": kick, "snare": snare, "bass": noise(seed=2)}
+    desk = desk_of(
+        {name: mix.Channel(-10) for name in takes},
+        ducks={"bass": (mix.Duck("kick", 6), mix.Duck("snare", 9))},
+    )
+    bass = mix.mixdown(Song("t", 60), desk, takes).stems["bass"]
+    first, free, last = (bass[:, a * RATE : (a + 1) * RATE].std() for a in (0, 3, 5))
+    assert 20 * np.log10(first / free) == pytest.approx(-5, abs=2)
+    assert 20 * np.log10(last / free) == pytest.approx(-8, abs=2)
 
 
 def test_a_pan_keeps_what_was_on_the_far_side():

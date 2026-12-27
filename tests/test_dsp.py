@@ -8,7 +8,7 @@ from scipy import signal
 
 from levare import dsp, fx
 from levare.engine import RATE
-from levare.loudness import loudness
+from levare.loudness import loudness, moved, moves
 
 SONG = types.SimpleNamespace(seconds=lambda beat: beat / 2, bpm=120)
 
@@ -97,6 +97,20 @@ def test_loudness_is_that_of_the_norm(levels, lufs):
     ]
     audio = np.tile(np.concatenate(parts).astype(np.float32), (2, 1))
     assert loudness(audio) == pytest.approx(lufs, abs=0.1)
+
+
+def test_how_much_a_piece_moves_is_told_beat_by_beat():
+    t = np.arange(12 * RATE) / RATE
+    tone = np.tile(np.sin(2 * np.pi * 500 * t), (2, 1)).astype(np.float32) / 3
+    beaten = tone * np.where(t % 0.6 < 0.3, 1, 10 ** (-12 / 20)).astype(np.float32)
+    # What a song does from one minute to the next is another thing.
+    grown = tone * np.where(t < 6, 0.5, 1).astype(np.float32)
+    assert moves(tone) == pytest.approx(0, abs=0.2)
+    assert moves(grown) == pytest.approx(0, abs=0.2)
+    assert moves(beaten) == pytest.approx(12, abs=0.5)
+    assert moves(tone[:, :RATE]) == 0
+    assert moved(4.3) == pytest.approx(30)
+    assert moved(0) == 0 < moved(1) < moved(12) < moved(99) == 100
 
 
 def test_a_beginning_that_was_cut_has_no_step():

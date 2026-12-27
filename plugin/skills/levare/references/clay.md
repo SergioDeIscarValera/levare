@@ -77,6 +77,7 @@ Taken apart to be heard. Somebody sings in bars 9-24: the rest is without them.
 character, out of a hundred songs of all kinds, how many are less so
   most    urban 99, groovy 98, cold 98, lazy 98, lo-fi 98, silky 95, dirty 90 ...
   least   childlike 0, solemn 8, elegant 11, rude 12 ...
+  moves   8.4 dB from its quiet moments to its loud ones, more than 69 of a hundred songs
 
         A 1   B 5   B 9
 loud    6666  8788  8888 8888 ...
@@ -108,10 +109,14 @@ Where a beat goes round, each section says it too, in sixteenths, with whoever s
   kick    9... ...9 9... .... | ..9. .9.. 9... ....
   snare   .... 9... .... 9... | .... 9... .... 9...
   hats    9.6. 9.5. 9.6. 9.5. | 9.6. 9.5. 9.6. 9.5.
+  low     8687 3078 9655 3410 | 9757 4367 9755 3543
+  others  8787 9568 8756 9565 | 8867 9677 8654 9366
   bass    F#1  F#1  C#2  -    | G1   G1   G1   F#1
 ```
 
 9 is the loudest stroke of its kind and each digit less 3 dB: `X` in `steps` from 8 up, `o` for 5 or 6. Trust the hats and where the big strokes fall. It hears eight kicks of ten and takes some notes of the bass for one; of the snares it misses half, the rims and the ghosts. A swing is told only when its strokes agree. The bass is the lowest note of each beat, and now and then its octave. In a score, `ref.loops`.
+
+**`low` and `others` are the holes.** They say how much there is in each sixteenth, struck or held, under 130 Hz and over it, 2 dB a digit. Above, the bass shuts up under each snare and the record steps back after it. Run `levare hear` on your own MP3 and put its rows beside theirs: `7888 8997 7888 8986` where they have `8687 3078 9655 3410` is a carpet, however right its notes are, and `moves` says the same in one number.
 
 The chords go as they are into `mould`, `progression` and `voices`, and the tune into `track.line`, `mould` and `fit`. In a score: `ref = hear("ref.mp3")`, from `levare.hear`; then `ref.bpm`, `ref.key.letter`, `ref.harmony(9, 16)`, `ref.melody(9, 16)`, `ref.sections`, `ref.rows["voice"]`, `ref.players["sax"]`, a chance for each bar.
 
@@ -128,7 +133,7 @@ A melody that somebody wrote is theirs, and so are a riff and a bass line. Take 
 2. Write the piece, with parts that live where those of the recording do. `levare find --like note.wav` finds the instrument nearest to one note of it that sounds alone.
 3. In the desk, `master=Master(like="REF")`. The master goes to the tone of that file, to how wide it is at each height and to its loudness, 6 dB at most, and never louder than -9.
 4. `levare run` then measures against it. `bands` names what is still far, and who lives there: that is the arrangement and not the master, so change a part, its octave or its digit. `width` far: `pan`, `fx.width`, `fx.double`.
-5. `levare check MINE --like REF` says what theirs is most, what yours lacks and what yours has over, in words. Run it on the first version that is whole, and again when something of substance changes. Ask of each gap what makes it, and answer with hands before an equalizer: "less tender" is a hard touch, a busy hand, no silence; "less raw" is notes that hold on, a clean loop, a drum too far back; "too rural" is a guitar with its strings too bright. Do not chase a word that a musician would not follow, and never make a piece worse to win a point.
+5. `levare check MINE --like REF` says what theirs is most, what yours lacks and what yours has over, in words. Run it on the first version that is whole, and again when something of substance changes. Ask of each gap what makes it, and answer with hands before an equalizer: "less tender" is a hard touch, a busy hand, no silence; "less raw" is notes that hold on, a clean loop, a drum too far back; "too rural" is a guitar with its strings too bright. Its `moves` far under theirs: [holes](craft.md#arranging). Do not chase a word that a musician would not follow, and never make a piece worse to win a point.
 
 **A piece for one instrument is its tone.** Before you look for another piano, give the one you have the tone of theirs: `fx=[fx.low_cut(60), fx.toned("REF")]` on the part took one from 0.86 alike to 0.94, and no other piano of six came as near. Then `Master(-14, like="REF", match=0)`: the tone is right already, and a master that looks for the highs of a dark piano finds hiss.
 

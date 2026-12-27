@@ -29,6 +29,8 @@ AGAIN = 0.4  # how much a loop has to be like itself to be told
 WORTH = 0.06  # what a loop twice as long has to add to be the one
 DEEP = 40.0  # dB under the loudest, from where nothing counts
 STEP = 3.0  # dB in each digit
+LOWS = slice(0, 2)  # the bands of a bass and of a kick
+FALL = 2.0  # dB in each digit of what is held
 LIKELY = -0.5  # the logit from where a stroke is told: it finds more, and errs little more
 WEAK = 0.4  # of a strong sixteenth, for a weak one to have been struck
 LOOSE = 0.04  # beats: when half of them are further apart than this, it is no swing
@@ -50,6 +52,7 @@ class Loop:
     alike: float  # from 0 to 1, how much each time is like the others
     late: float  # where the second sixteenth of each pair falls: 0.5 when nothing swings
     strokes: dict[str, list[int]]  # a digit for each sixteenth, 9 the loudest; none, no drums
+    fills: dict[str, list[int]]  # how much there is in each sixteenth, struck or held, as digits
     bass: tuple[str, ...] = ()  # the lowest note in each beat
 
     def told(self, meter: int = 4) -> list[str]:
@@ -59,8 +62,8 @@ class Loop:
         every = "every bar" if self.bars == 1 else f"every {self.bars} bars"
         bare = "" if self.strokes else ", with no drums"
         out = [f"  beat    comes back {every}{swings}{bare}"]
-        for name, row in self.strokes.items():
-            marks = [str(digit) if digit else "." for digit in row]
+        for name, row in [*self.strokes.items(), *self.fills.items()]:
+            marks = [str(digit) if digit or name in self.fills else "." for digit in row]
             beats = ["".join(four) for four in itertools.batched(marks, 4)]
             bars = [" ".join(bar) for bar in itertools.batched(beats, meter)]
             out.append(f"  {name:7} {' | '.join(bars)}")
@@ -160,7 +163,22 @@ def loop(look: Look, beats: Table, meter: int, notes: Table | None = None) -> Lo
     # A piano that is struck now and then like a kick is no kit.
     if sum(map(bool, rows["snare"] + rows["hats"])) < 2 * many:
         rows = {}
-    return Loop(many, alike, late, rows)
+    return Loop(many, alike, late, rows, _fills(look, at, beat, many))
+
+
+def _fills(look: Look, at: Table, beat: float, bars: int) -> dict[str, list[int]]:
+    """How much sounds in each sixteenth of a loop, under 130 hertz and over it: where a bass
+    is quiet and where all of them are, that is what makes a stroke be heard."""
+    half = len(look.level) // 2  # the long window: a low note is nothing in a short one
+    power = 10 ** ((look.level[half:] + look.tops[half:, None]) / 10)
+    long, each = max(1, round(beat / 4 * RATE / HOP)), (at * RATE / HOP).astype(int)
+    here = np.clip(each[..., None] + np.arange(long), 0, power.shape[1] - 1)
+    out = {}
+    for name, bands in (("low", LOWS), ("others", slice(LOWS.stop, None))):
+        much = 10 * np.log10(power[bands][:, here].sum(0).mean(-1) + 1e-9)
+        row = usual(much[None], bars)[0]
+        out[name] = np.clip(np.round(9 + (row - row.max()) / FALL), 0, 9).astype(int).tolist()
+    return out
 
 
 def _comes_back(
