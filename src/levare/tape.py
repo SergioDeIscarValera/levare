@@ -212,15 +212,17 @@ class Window:
 
     def __getitem__(self, key: Any) -> Any:
         start, stop, _ = key[1].indices(self.shape[-1])
-        kept = [self._seen]
         end = self._start + self._seen.shape[-1]
+        first = min(start, end)
+        kept = [self._seen[..., first - self._start :]] if first < end else []
         while end < stop:
             here, some = next(self._blocks)
             size = here.stop - here.start
             kept.append(np.zeros((*self.shape[:-1], size), np.float32) if some is None else some)
             end = here.stop
-        self._seen = np.concatenate(kept, axis=-1)[..., start - self._start :]
-        self._start = start
+        if kept:  # one alone does not have to be copied
+            self._seen = kept[0] if len(kept) == 1 else np.concatenate(kept, axis=-1)
+        self._seen, self._start = self._seen[..., start - first :], start
         return self._seen[..., : stop - start]
 
 

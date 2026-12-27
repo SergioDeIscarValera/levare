@@ -117,10 +117,13 @@ def instruments(root: Path, suffix: str) -> dict[Path, str]:
     paths = dict(sorted(paths.items()))
     if suffix != ".sfz":
         return paths
-    parts = set()
-    for path in paths:
-        for name in re.findall(r'#include\s+"([^"]+)"', path.read_text(errors="replace")):
-            parts.add((path.parent / name.replace("\\", "/")).resolve())
+    # Many say the same of the same folder, and to follow a path to its end is slow.
+    said = {
+        (path.parent, name)
+        for path in paths
+        for name in re.findall(r'#include\s+"([^"]+)"', path.read_text(errors="replace"))
+    }
+    parts = {(folder / name.replace("\\", "/")).resolve() for folder, name in said}
     # A part includes from the folder of the instrument, so its own includes resolve elsewhere.
     loose = {p.name for p in parts}
     whole = {p: n for p, n in paths.items() if p not in parts and p.name not in loose}

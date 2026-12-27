@@ -215,19 +215,35 @@ def _hops_at_once(section: Audio, wave: Audio, held: Audio) -> Audio:
 
 def convolved(audio: Audio, taps: Audio, early: int = 0) -> Audio:
     """The audio through an impulse response, of one channel or two, `early` samples sooner."""
-    length = taps.shape[-1]
+    length, size = taps.shape[-1], audio.shape[1]
     span = max(1 << 13, 1 << (4 * length - 1).bit_length())
     step = span - length + 1
     response = scipy.fft.rfft(np.atleast_2d(taps).astype(np.float32), span)
-    audio = wound(audio)
-    out = silence(audio)
-    for here in sounding(audio, size=step):
-        wet = scipy.fft.irfft(scipy.fft.rfft(audio[:, here], span) * response, span)
-        start = max(0, here.start - early)
-        stop = min(here.stop - early + length - 1, audio.shape[1])
-        if stop > start:
-            out[:, start:stop] += wet[:, start - here.start + early :][:, : stop - start]
-    return out
+    dry: Any = Window(audio) if isinstance(audio, Flow) else audio
+
+    def rings() -> Iterator[Block]:
+        """What each stretch leaves, that goes on under the next one."""
+        left = np.zeros((audio.shape[0], length - 1), np.float32)
+        for at in range(0, size, step):
+            here = slice(at, min(at + step, size))
+            some = dry[:, here]
+            wet = np.zeros((len(left), span), np.float32)
+            if some.any():
+                wet = scipy.fft.irfft(scipy.fft.rfft(some, span) * response, span)
+            wet[:, : length - 1] += left
+            left = wet[:, step:]
+            stop = here.stop if here.stop < size else size + length - 1
+            yield slice(at, stop), wet[:, : stop - at]
+
+    wet: Any = Window(Flow((audio.shape[0], size + length - 1), rings()))
+
+    def work() -> Iterator[Block]:
+        for at in range(0, size, BLOCK):
+            here = slice(at, min(at + BLOCK, size))
+            some = cut(wet, here.start + early, here.stop + early)
+            yield here, some if some.any() else None
+
+    return poured(audio, work())
 
 
 @lru_cache
@@ -279,10 +295,14 @@ def cut(audio: Audio, start: int, stop: int) -> Audio:
     return out
 
 
-def drawn(wave: Audio, start: int, count: int, up: int) -> Audio:
-    """The wave at `up` times the rate, from one of its samples and for a count of them that is a
-    multiple of HOP. A row for each HOP."""
-    near = cut(wave, start - REACH, start + count + REACH)
+def around(audio: Audio, start: int, stop: int) -> Audio:
+    """What there is between two samples, and what is needed on each side for it to be `drawn`."""
+    return cut(audio, start - REACH, stop + REACH)
+
+
+def drawn(near: Audio, up: int) -> Audio:
+    """A wave at `up` times the rate, but for the REACH samples of each end, that only its
+    neighbours need. The rest of them are a multiple of HOP, and there is a row for each HOP."""
     return _runs(near, HOP + 2 * REACH, HOP) @ _drawing(up)
 
 
@@ -294,10 +314,11 @@ def bent(audio: Audio, curve: Callable[[Audio], Audio]) -> Audio:
     size = BLOCK // 2
 
     for at in range(0, audio.shape[1], size):
-        if not near(audio, at - 2 * HOP, at + size + 2 * HOP):
+        some = around(audio, at - 2 * HOP, at + size + 2 * HOP)
+        if not some[:, REACH:-REACH].any():
             continue
-        for i, wave in enumerate(audio):
-            hot = curve(drawn(wave, at - 2 * HOP, size + 4 * HOP, 2).reshape(-1))
+        for i, wave in enumerate(some):
+            hot = curve(drawn(wave, 2).reshape(-1))
             hot = hot[4 * HOP - 2 * REACH :]
             runs = _runs(hot, 2 * HOP + 4 * REACH, 2 * HOP)[: size // HOP]
             out[i, at : at + size] = (runs @ _halving()).reshape(-1)[: audio.shape[1] - at]
@@ -329,11 +350,12 @@ def peaks_between(audio: Audio) -> Audio:
     out = np.zeros(-(-size // half), np.float32)
 
     for at in range(0, size, BLOCK):
-        if not near(audio, at - REACH, at + BLOCK + REACH):
+        some = around(audio, at, at + BLOCK)
+        if not some.any():
             continue
         place = out[at // half : (at + BLOCK) // half]
-        for wave in audio:
-            fine = np.abs(drawn(wave, at, BLOCK, 4)).reshape(-1, 4 * half)
+        for wave in some:
+            fine = np.abs(drawn(wave, 4)).reshape(-1, 4 * half)
             np.maximum(place, fine.T.copy().max(0)[: len(place)], out=place)
     return out
 
