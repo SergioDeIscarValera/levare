@@ -8,6 +8,7 @@ from levare import hear
 from levare.cli import main
 from levare.engine import RATE
 from levare.errors import LevareError
+from levare.notes import Played
 from levare.score import Song, chord, pitch
 from levare.tones import FRAMES, LONG, between, onsets, pitches, slowed
 
@@ -217,3 +218,12 @@ def test_silence_has_nothing_to_tell(tmp_path: Path, monkeypatch, capsys) -> Non
 def test_a_moment_is_too_little(tmp_path: Path) -> None:
     with pytest.raises(LevareError, match="less than 6 seconds"):
         hear.hear(tmp_path / "x.wav", np.ones((2, RATE), np.float32) * 0.1)
+
+
+def test_a_note_is_in_the_quarters_where_it_sounds_and_not_before_the_first() -> None:
+    some = [Played(-1.0, -0.6, 60, 90), Played(-0.2, 0.3, 64, 90), Played(0.49, 1.0, 67, 127)]
+    there = hear.struck(some, np.arange(9) / 4)
+    assert not there[:, 60 - hear.LOW].any()
+    assert np.flatnonzero(there[:, 64 - hear.LOW, 0]).tolist() == [0, 1]
+    assert np.flatnonzero(there[:, 67 - hear.LOW, 0]).tolist() == [2, 3]
+    assert np.flatnonzero(there[:, 67 - hear.LOW, 1]).tolist() == [2]

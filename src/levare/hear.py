@@ -31,6 +31,7 @@ from levare.feel import FITS
 from levare.files import taped
 from levare.lattice import Lattice
 from levare.loops import Loop
+from levare.notes import Played, played
 from levare.score import CHORDS, Note, Song, chord, spelled
 from levare.tape import BLOCK
 from levare.taste import KINDS, Key
@@ -82,6 +83,8 @@ SILENT = 27.0  # dB under the loudest bar, from where a part is as good as not t
 LISTENED = 4.0  # seconds, at least, that it takes to know who plays
 VOICED = 50  # moments, sixteen seconds in all, that tell whether somebody sings or raps
 NAMED = 0.3  # the chance from which an instrument is worth a word
+LATE = 0.04  # seconds before a quarter of a beat where what begins is on it
+TOGETHER = 0.035  # seconds between two notes that begin at once
 LEAPS = (0, 1, 2, 3, 4, 5, 7, 9, 12)  # semitones: from here on, another weight
 
 
@@ -262,12 +265,13 @@ def hear(
     if audio.shape[1] < SHORTEST * RATE:
         raise LevareError(f"{path} lasts less than {SHORTEST} seconds: too little to have a beat")
     whole = whole or not (apart.ready() and cast.ready())
-    parts, voice, under, played = None, "", audio, audio
+    parts, voice, under, band, alone = None, "", audio, audio, audio
     if not whole:
         parts = apart.apart(audio, say)
         voice = _voice(parts)
         rest = ("rest",) if voice else ("rest", "voice")  # what was taken for one goes back
-        under, played = apart.only(parts, "bass", *rest), apart.only(parts, "drums", "bass", *rest)
+        under, band = apart.only(parts, "bass", *rest), apart.only(parts, "drums", "bass", *rest)
+        alone = apart.only(parts, *rest)
     mono = slowed(audio)
     begins = onsets(mono)
     cents, spectrum, times = pitches(slowed(under), LONG, 480)
@@ -278,14 +282,17 @@ def hear(
     changes = [(i, name) for i, name in enumerate(names) if not i or name != names[i - 1]]
     rows = _rows(audio, begins[0], beats[first::meter])
     sections = _sections(notes[first:], names, audio, beats[first:], meter)
-    _, spectrum, times = pitches(slowed(played), SHORT, 240)
-    quarters = explained(gathered(spectrum, times, between(beats[first:], 4, half)), SHORT)
-    tune = _tune(quarters)
+    _, spectrum, times = pitches(slowed(alone), SHORT, 240)
+    edges = between(beats[first:], 4, half)
+    quarters = explained(gathered(spectrum, times, edges), SHORT)
+    tune = _tune(
+        np.concatenate([singing(quarters), leading(struck(played(alone), edges))], 2), "_led"
+    )
     found = Heard(
         *(audio.shape[1] / RATE, beats, meter, first, half, inside, cents, changes, tune),
         *(sections, rows, odds[0].chance, tuple(o for o in odds[1:4] if o.chance > DOUBT)),
         under=_under(audio, [beats[first + (bar - 1) * meter] for _, bar in sections]),
-        loops=_loops(played, notes[first:], beats[first:], meter, sections, inside),
+        loops=_loops(band, notes[first:], beats[first:], meter, sections, inside),
     )
     found.voice, found.whole, found.asked = voice, whole, cast.ready()
     if found.asked:
@@ -750,6 +757,54 @@ def singing(notes: Table) -> Table:
     return out
 
 
+def struck(some: list[Played], edges: Table) -> Table:
+    """For each quarter of a beat and each pitch, the note that sounds there: how strong it is,
+    whether it begins, how many others began with it and how long it is. (moments, pitches, 4)"""
+    many = len(edges) - 1
+    out = np.zeros((many, HIGH - LOW + 1, 4))
+    begins = np.array([note.begins for note in some])
+    beat = 4 * float(np.median(np.diff(edges)))
+    for note in some:
+        # What begins a little before a quarter belongs to it.
+        first, last = np.searchsorted(edges, (note.begins + LATE, note.ends - LATE), "right") - 1
+        last = max(first, last)
+        if last < 0 or first >= many or not LOW <= note.pitch <= HIGH:
+            continue
+        others = int((np.abs(begins - note.begins) < TOGETHER).sum()) - 1
+        long = min((note.ends - note.begins) / beat, 4) / 4
+        first = max(first, 0)
+        cells = out[first : last + 1, note.pitch - LOW]
+        said = np.tile([(note.hard / 127) ** 2, 0, min(others, 6) / 6, long], (len(cells), 1))
+        said[0, 1] = 1
+        wins = (cells[:, 0] <= said[:, 0]) | (said[:, 1] > 0)
+        cells[wins] = said[wins]
+    return out
+
+
+def leading(notes: Table) -> Table:
+    """What tells the note of a tune from the others that were played with it, in the places of
+    `singing`: how strong it is, whether it is on top and what else sounds."""
+    loud = notes[..., 0] / (np.percentile(notes[..., 0].max(1), 85) + 1e-9)
+    loud = np.minimum(loud, 2)
+    at = SUNG - LOW
+    lead, (begins, others, long) = loud[:, at], np.moveaxis(notes[:, at, 1:], 2, 0)
+    most = loud.max(1, keepdims=True)
+    wide = np.pad(loud, ((0, 0), (24, 24)))
+    over = np.maximum.accumulate(wide[:, ::-1], 1)[:, ::-1][:, at + 25]
+    under = np.maximum.accumulate(wide, 1)[:, at + 23]
+    above = np.minimum((wide > 0)[:, ::-1].cumsum(1)[:, ::-1][:, at + 25], 4) / 4
+    on = (lead > 0) * 1.0
+    own = [
+        on, np.sqrt(lead), lead / (most + 1e-3), begins, begins * np.sqrt(lead), others * on,
+        long * on, on * above, on * (above == 0), on * (over > lead), on * np.sqrt(over),
+        on * (wide[:, at + 36] > 0), on * (wide[:, at + 12] > 0), on * (under > 0),
+    ]  # fmt: skip
+    quiet = [most[:, 0] > 0, np.sqrt(most[:, 0]), begins.max(1), lead.max(1) > 0]
+    out = np.zeros((len(notes), len(SUNG) + 1, len(own) + len(quiet)))
+    out[:, :-1, : len(own)], out[:, -1, len(own) :] = np.stack(own, 2), np.stack(quiet, 1)
+    return out
+
+
 def steps() -> tuple[Table, Table]:
     """Which weight each step takes: stay, by how far it goes, to silence, from silence."""
     gap = np.abs(SUNG[:, None] - SUNG[None])
@@ -759,12 +814,13 @@ def steps() -> tuple[Table, Table]:
     return out, out > 0
 
 
-def _tune(notes: Table) -> list[tuple[float, float, int]]:
+def _tune(signs: Table, taught: str = "") -> list[tuple[float, float, int]]:
     """The line on top: in each quarter of a beat the note that stands out, as long as it does not
-    jump about, or nobody."""
-    cost = -(singing(notes) @ known()["tune"])
+    jump about, or nobody. By the weights that were `taught` with those signs."""
+    tune, step, when = (known()[name + taught] for name in ("tune", "step", "when"))
+    cost = -(signs @ tune)
     kinds, moved = steps()
-    each = [-(known()["step"][kinds] + known()["when"][i] * moved) for i in range(3)]
+    each = [-(step[kinds] + when[i] * moved) for i in range(3)]
     pairs: list[Table | None] = [None, *(each[(0, 2, 1, 2)[i % 4]] for i in range(1, len(cost)))]
     cells = Lattice(list(cost), pairs).best()[0]
     out: list[tuple[float, float, int]] = []
@@ -784,7 +840,7 @@ def followed(song: Song, lead: list[Note], audio: Audio) -> list[int]:
     quarter = np.arange(round(song.end * 4) + 1) / 4
     _, spectrum, times = pitches(mono, SHORT, 240)
     edges = np.array([song.seconds(beat) for beat in quarter])
-    line = _tune(explained(gathered(spectrum, times, edges), SHORT))
+    line = _tune(singing(explained(gathered(spectrum, times, edges), SHORT)))
     sung = np.zeros(len(quarter), int)
     for at, long, pitch in line:
         sung[round(at * 4) : round((at + long) * 4)] = pitch
