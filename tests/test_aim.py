@@ -10,6 +10,7 @@ from levare import aim, cli, ear, files, mix
 from levare.engine import RATE
 from levare.errors import LevareError
 from levare.fx import high_cut, shelf_high, toned, width
+from levare.genres import SLOPES
 from levare.loudness import loudness
 from levare.mix import Desk, Master
 from levare.score import Song
@@ -163,3 +164,13 @@ def test_what_nobody_plays_is_not_missed():
     assert far == pytest.approx(0)
     assert not gap.any()
     assert aim.off(hollow, to)[1] > 4
+
+
+@pytest.mark.parametrize("genre", SLOPES)
+def test_each_genre_says_how_near_its_own_recordings_are(genre):
+    to = aim.of_genre(genre)
+    assert len(to.curve) == len(aim.CENTRES)
+    (low, high), tenths = to.usual
+    assert low - 0.2 < to.slope < high  # the jazz of that paper is a dark one
+    assert len(tenths) == 11
+    assert list(tenths) == sorted(tenths)

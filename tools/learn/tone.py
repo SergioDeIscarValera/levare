@@ -5,7 +5,7 @@ it is far from pop, the recordings of pop are asked how far they are. OpenMIC-20
 of ten seconds of the Free Music Archive, with the genres that whoever made them gave them:
 https://zenodo.org/records/1432913
 
-uv run python tools/learn/tone.py OPENMIC
+uv run python tools/learn/tone.py OPENMIC [GENRE...]
 """
 
 import ast
@@ -17,9 +17,10 @@ from typing import Any
 
 import numpy as np
 
-from levare.aim import of_genre, off, slope, spread
+from levare.aim import BODY, Aim, of_genre, off, slope, spread
 from levare.aside import aside
 from levare.files import load
+from levare.genres import CURVES, SLOPES
 
 type Table = Any
 
@@ -33,12 +34,15 @@ NAMES = {
     "folk": "Folk Singer-Songwriter Americana Country Bluegrass",
     "jazz": "Jazz",
     "bigband": "Big-Band/Swing",
+    "classical": "Classical Contemporary-Classical 20th-Century-Classical Composed-Music"
+    " Chamber-Music Symphony Choral-Music Opera",
+    "ambient": "Ambient",
 }
 # What goes by another name too, and has the tone of that one.
 APART = {
     "Experimental", "Noise", "Avant-Garde", "Improv", "Drone", "Field-Recordings", "Sound-Collage",
-    "Musique-Concrete", "Electroacoustic", "Lo-Fi", "Spoken", "Sound-Art", "Free-Jazz", "Ambient",
-    "Glitch", "Unclassifiable",
+    "Musique-Concrete", "Electroacoustic", "Lo-Fi", "Spoken", "Sound-Art", "Free-Jazz", "Glitch",
+    "Unclassifiable",
 }  # fmt: skip
 
 
@@ -50,26 +54,38 @@ def named(row: dict[str, str]) -> set[str]:
     return {str(one["genre_title"]).replace(" ", "-") for one in some}
 
 
-def main(folder: Path) -> None:
+def tone(path: str) -> Table | None:
+    """How much it has of each band, level in the body, unless nothing sounds."""
+    audio = load(Path(path))
+    if np.sqrt((audio**2).mean()) < 1e-3:
+        return None
+    power, _ = spread(audio)
+    return power - power[BODY].mean()
+
+
+def main(folder: Path, only: list[str]) -> None:
     with (folder / "openmic-2018-metadata.csv").open() as file:
         rows = [(row["sample_key"], named(row)) for row in csv.DictReader(file)]
     random.Random(1).shuffle(rows)
-    for genre, names in NAMES.items():
-        to = of_genre(genre)
-
-        def tone(key: str, to: Any = to) -> tuple[float, float] | None:
-            audio = load(folder / "audio" / key[:3] / f"{key}.ogg")
-            if np.sqrt((audio**2).mean()) < 1e-3:
-                return None
-            power, _ = spread(audio)
-            return off(power, to)[1], slope(power)
-
-        some = [key for key, own in rows if own & set(names.split()) and not own & APART][:MOST]
-        far, tilt = np.array([made for _, made in aside(tone, some) if made]).T
+    for genre in only or NAMES:
+        # Music that floats has another name for each thing: it is nobody's pop nor jazz.
+        apart = APART if genre == "ambient" else APART | {"Ambient"}
+        mine = {*NAMES[genre].split()}
+        some = [key for key, own in rows if own & mine and not own & apart][:MOST]
+        files = [f"{folder}/audio/{key[:3]}/{key}.ogg" for key in some]
+        made = np.array([one for _, one in aside(tone, files) if one is not None])
+        to = of_genre(genre) if genre in SLOPES else None
+        if genre in CURVES or not to:
+            middle = np.median(made, 0).round()
+            print(f'    "{genre}": ({", ".join(f"{x + 0:.0f}" for x in middle)}),', flush=True)
+            to = Aim(genre, middle, 0)
+        tilt = np.array([slope(one) for one in made])
+        far = np.array([off(one, to)[1] for one in made])
         tenths = ", ".join(f"{x:.1f}" for x in np.quantile(far, np.linspace(0, 1, 11)))
         low, high = np.quantile(tilt, (0.1, 0.9))
-        print(f'    "{genre}": (({low:.1f}, {high:.1f}), ({tenths})),  # {len(far)}', flush=True)
+        said = f'    "{genre}": (({low:.1f}, {high:.1f}), ({tenths})),  # {len(far)}'
+        print(f"{said}, slope {np.median(tilt):.1f}", flush=True)
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), sys.argv[2:])

@@ -59,6 +59,11 @@ def _main() -> int:
     look_.add_argument("--one", type=float, metavar="SECOND", help="where some bar of it begins")
     look_.add_argument("--bpm", type=float, help="its tempo, more or less")
     look_.add_argument("--whole", action="store_true", help="it is one who plays alone, or a stem")
+    near = act.add_parser("zoom", help="how loud some files are at each moment, and their pitch")
+    near.add_argument("files", type=Path, nargs="+", help="as many as you like: stems/*.flac")
+    near.add_argument("--at", nargs="+", metavar="TIME", help="72.5, or 1:12.5 1:14, not all of it")
+    near.add_argument("--bars", nargs="+", metavar="BAR",
+                      help="of a piece made here: a bar, first and last, or a section")  # fmt: skip
     spot = act.add_parser("spot", help="find the cuts of a film and the tempo that they fall on")
     spot.add_argument("film", type=Path)
     spot.add_argument("--bpm", type=float, nargs="+", default=[70, 160], metavar="N",
@@ -176,11 +181,32 @@ def _see(said: argparse.Namespace) -> None:
         from levare.tape import keep_the_room
 
         keep_the_room()
+        _of_a_part(said, said.song)
         song = take(said.song, said.one, said.bpm, said.whole, _going)
         if said.to:
             said.to.write_bytes(midi.whole(song))
             print(said.to)
     show(song)
+
+
+def _zoom(said: argparse.Namespace) -> None:
+    from levare import files, loupe, midi
+
+    if missing := [str(path) for path in said.files if not path.is_file()]:
+        raise LevareError(f"there is no {', '.join(missing)}")
+    if said.at and said.bars:
+        raise LevareError("say --at or --bars, and not both")
+    score = None if said.at else midi.beside(said.files[0])
+    if said.bars and not score:
+        raise LevareError(f"no score is beside {said.files[0]} to count its bars: say --at instead")
+    if score:
+        grid = loupe.by_bars(score, said.bars or [])
+    elif said.at:
+        begin, *end = map(loupe.moment, said.at)
+        grid = loupe.by_seconds(begin, end[0] if end else begin + 0.5)
+    else:
+        grid = loupe.by_seconds(0, max(map(files.lasts, said.files)))
+    print(loupe.look(said.files, grid))
 
 
 def _spot(said: argparse.Namespace) -> None:
@@ -195,6 +221,19 @@ def _spot(said: argparse.Namespace) -> None:
         print(f"\n{film.sheet(seen, said.picture)}")
 
 
+def _of_a_part(said: argparse.Namespace, file: Path) -> None:
+    """A stem is one who plays alone, and the score of its piece says its tempo."""
+    from levare import midi
+
+    if file.resolve().parent.name != "stems" and not file.resolve().parent.name.endswith("-parts"):
+        return
+    said.whole = True
+    score = midi.beside(file)
+    if score and said.bpm is None and said.one is None:
+        said.bpm, said.one = score.bpm, 0.0
+        print(f"[stem] heard alone, at the {score.bpm:g} bpm of its piece", file=sys.stderr)
+
+
 def _going(done: str) -> None:
     print(f"[apart] {done}", file=sys.stderr)
 
@@ -204,7 +243,7 @@ def _hear(said: argparse.Namespace) -> None:
     from levare.tape import keep_the_room
 
     keep_the_room()
-
+    _of_a_part(said, said.file)
     print(hear(said.file, one=said.one, bpm=said.bpm, whole=said.whole, say=_going).told())
 
 

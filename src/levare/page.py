@@ -31,7 +31,7 @@ FINE = 24  # parts of a beat: any third and quarter, and their halves, fall on o
 MARKS = ((102, "X"), (80, "x"), (50, "o"), (0, "g"))  # as `Drums.steps` reads them
 
 
-def place(song: Song, said: Sequence[str]) -> tuple[int, int]:
+def place(song: Song, said: Sequence[str], most: int = MOST) -> tuple[int, int]:
     """'9', '9 16' or the name of a section, as its first bar and its last."""
     size = song.beats_per_bar
     whole = max(1, int(np.ceil(song.end / size)))
@@ -46,7 +46,7 @@ def place(song: Song, said: Sequence[str]) -> tuple[int, int]:
         starts = [start for _, start in song.sections] + [song.end]
         index = names.index(wanted)
         first = int(starts[index] // size) + 1
-        last = min(first + MOST - 1, int(np.ceil(starts[index + 1] / size)))
+        last = min(first + most - 1, int(np.ceil(starts[index + 1] / size)))
     if not 1 <= first <= whole or last < first:
         raise LevareError(f"the song has {whole} bars: ask for some of them, first and last")
     return first, min(last, whole)
