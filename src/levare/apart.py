@@ -17,14 +17,16 @@ from typing import Any
 
 import numpy as np
 import scipy
+import soundfile
 
 from levare import engine
 from levare.aside import alone, aside
 from levare.dsp import Audio, cut, power
+from levare.engine import RATE
 from levare.errors import LevareError
 from levare.files import save, taped
 from levare.sounds import HOME
-from levare.tape import Block, flowing, poured, wound
+from levare.tape import flowing, poured, wound
 from levare.together import Together
 from levare.weights import tables
 
@@ -64,8 +66,12 @@ def _laid(table: Table) -> Table:
 
 
 @cache
-def _known() -> dict[str, Table]:
+def _read() -> dict[str, Table]:
     return {name: _laid(table) for name, table in tables(FILE).items()}
+
+
+def _known() -> dict[str, Table]:
+    return _read()
 
 
 _us = Together()  # who does the sums
@@ -528,7 +534,8 @@ def _piece(audio: Audio, begin: int, parts: Table) -> None:
         _us.each(len(parts), 1, told)
 
 
-def _joined(audio: Audio, say: Callable[[str], object]) -> Iterator[Block]:
+def _joined(audio: Audio, say: Callable[[str], object]) -> Iterator[Table]:
+    """The parts from the first sample to the last, a stretch at a time."""
     global _us
     size, step = audio.shape[1], WHOLE - FADE
     many = -(-(size + FADE) // step)
@@ -554,10 +561,10 @@ def _joined(audio: Audio, say: Callable[[str], object]) -> Iterator[Block]:
             piece[:, :FADE] = piece[:, :FADE] * up + before
             before = piece[:, step:] * up[::-1]
             begin = i * step - FADE
-            here = slice(max(0, begin), min(size, begin + step))
-            yield here, piece[:, here.start - begin : here.stop - begin].copy()
+            yield piece[:, max(0, -begin) : min(step, size - begin)]
     finally:
-        _us = Together()  # what they shared goes with it
+        _us = Together()  # what they shared goes with it, and what they know, that is as large
+        _read.cache_clear()
 
 
 def apart(audio: Audio, say: Callable[[str], object] = lambda _: None) -> Audio:
@@ -569,10 +576,11 @@ def apart(audio: Audio, say: Callable[[str], object] = lambda _: None) -> Audio:
     engine.CACHE.mkdir(parents=True, exist_ok=True)
     kept = engine.CACHE / f"{digest.hexdigest()[:32]}.wav"
     if not kept.exists():
-        parts = wound(poured(audio, _joined(audio, say), (len(PARTS), audio.shape[1])))
         with tempfile.TemporaryDirectory(dir=engine.CACHE) as folder:
             fresh = Path(folder) / kept.name
-            save(fresh, parts)
+            with soundfile.SoundFile(fresh, "w", RATE, len(PARTS), "PCM_16") as file:
+                for some in _joined(audio, say):
+                    file.write(some.T)
             fresh.replace(kept)
     kept.touch()
     return taped(kept, len(PARTS))
