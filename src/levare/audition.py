@@ -5,6 +5,8 @@ from typing import Any
 
 import numpy as np
 
+from levare import cast
+from levare.breath import breathe
 from levare.dsp import Audio
 from levare.engine import RATE, Instrument, Sfz, facts, render, unending
 from levare.loudness import loudness
@@ -15,7 +17,18 @@ from levare.touch import Hand, given, lacks, strengths
 type Table = Any
 
 STRENGTHS = (40, 80, 115)
+WORTH = 0.2  # the chance from which who it could be is worth a word
 DOWN = 10.0  # seconds that a key is held to know how long it sounds
+# What it plays for the ear to say who it is, in semitones: something short, something held.
+PHRASE = (
+    (0.5, 0.5, 0),
+    (1, 0.5, 3),
+    (1.5, 1, 5),
+    (2.5, 0.5, 3),
+    (3, 0.5, 0),
+    (3.5, 2, -2),
+    (6, 2, 0),
+)
 
 
 @dataclass
@@ -78,6 +91,21 @@ def audition(instrument: Instrument, keys: list[int] | None = None) -> list[Hear
         cents = None if hz is None else 1200 * np.log2(hz / 440) - 100 * (key - 69)
         found.append(Heard(key, cents, onset, tuple(round(loudness(t), 1) for t in takes)))
     return found
+
+
+def taken_for(instrument: Instrument, keys: list[int]) -> dict[str, float]:
+    """Who the ear says that plays, the likeliest first, when the instrument plays a phrase low, in
+    the middle and high, softly and with strength."""
+    song, places = Song("who", 80), np.quantile(keys, (0.35, 0.5, 0.65)).round().astype(int)
+    track = song.track("solo", instrument)
+    for turn, strength in enumerate((60, 95)):
+        for index, home in enumerate(places.tolist()):
+            for start, length, step in PHRASE:
+                track.note((turn * 3 + index) * 8 + start, home + step, length, strength)
+    breathe(song, "solo")
+    audio = render(song, say=lambda _: None, raw=True)["solo"][:, : round(48 * 0.75 * RATE)]
+    chances = cast.players(cast.heard(audio / (2 * np.abs(audio).max() + 1e-9)))
+    return dict(sorted(chances.items(), key=lambda one: -one[1]))
 
 
 def holds(instrument: Instrument, keys: list[int]) -> dict[str, list[Any]]:
@@ -203,4 +231,8 @@ def report(instrument: Instrument) -> str:
         lines.append(f"  key {name:10} {off:15} {loud}  {_lasts(lasts, still, round_)}{flag}")
     if struck:
         lines.append("  Each key tells another pitch, as what is struck does: go by their names.")
+    if cast.ready() and getattr(instrument, "tuned", True):
+        chances = taken_for(instrument, found["keys"])
+        who = [f"{name} {chance:.0%}" for name, chance in chances.items() if chance > WORTH]
+        lines.append(f"  The ear takes it for: {', '.join(who[:3]) or 'nobody that it can name'}")
     return "\n".join(lines)
