@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.33.0 (2026-12-27)
+
 Two beats were good and ended as if somebody had pulled the plug, and the check of the ending had passed both. **Nothing sounds another way.**
 
 - **`ending` says how long a piece takes to leave** after its last full moment, and sooner than how many of a hundred songs: under 1.5 s it warns that it is cut short. A jingle, a cue and a loop may stop as they like.
