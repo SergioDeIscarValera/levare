@@ -79,10 +79,12 @@ def measure(
     lowest: float = 0,
     who: Callable[[float, float], str] | None = None,
     takes: Mapping[str, Any] | None = None,
+    stems: Mapping[str, Any] | None = None,
 ) -> list[Finding]:
     """Against a genre, pop when nobody says, or against another file. `audio` is what the file
     holds, for who has it at hand. Nothing is missed under the `lowest` note, in hertz, `who` says
-    which parts live between two frequencies, and in `takes` is each of them as it was played."""
+    which parts live between two frequencies, in `takes` is each of them as it was played, and in
+    `stems` as its effects left it."""
     audio = taped(path) if audio is None else audio
     to = to or of_genre("pop")
     out = []
@@ -130,7 +132,7 @@ def measure(
     say(lost < 3, "mono", f"a phone speaker loses {lost:.1f} dB", "warn")
     say(side < -12, "bass", f"sides {side:.0f} dB under the centre below 110 Hz", "warn")
     say(abs(audio[:, -480:]).max() < 0.003, "ending", "the tail dies out before the file ends")
-    clicks = _blamed(_clicks(audio), takes or {})
+    clicks = _blamed(_clicks(audio), takes or {}, stems or {})
     places = ", ".join(f"{int(at // 60)}:{at % 60:06.3f}{whose}" for at, whose in clicks[:5])
     also = f", at {places}{' and later' if len(clicks) > 5 else ''}" if clicks else ""
     say(not clicks, "clicks", f"{len(clicks)} jumps in the wave{also}")
@@ -179,28 +181,39 @@ def _clicks(audio: Audio) -> list[float]:
     return found
 
 
-def _blamed(clicks: list[float], takes: Mapping[str, Any]) -> list[tuple[float, str]]:
+def _jumping(at: float, parts: Mapping[str, Any]) -> dict[str, bool]:
+    """The parts whose wave jumps at a second, and if that is how something struck begins."""
+    begin, out = max(0, round(at * RATE) - 960), {}
+    for name, part in parts.items():
+        wave = part[:, begin : begin + 1920].mean(0)
+        jump = np.abs(np.diff(wave, n=2))
+        near = max(0, round(at * RATE) - begin - 8)
+        top = near + int(jump[near : near + 16].argmax()) if len(jump) > near else 0
+        if not len(jump) or jump[top] < ALONE * (np.sqrt((jump**2).mean()) + 1e-4):
+            continue
+        before, after = (np.sqrt((side**2).mean()) if side.size else 0.0
+                         for side in (wave[max(0, top - 148) : max(0, top - 4)],
+                                      wave[top + 6 : top + 150]))  # fmt: skip
+        out[name] = bool(after > STRUCK * before)
+    return out
+
+
+def _blamed(
+    clicks: list[float], takes: Mapping[str, Any], stems: Mapping[str, Any]
+) -> list[tuple[float, str]]:
     """The same with the parts that jump there by themselves, but for the ones that are how a clap
-    or a shaker begins: in the middle of a loud band nobody would know them for something struck."""
+    or a shaker begins: in the middle of a loud band nobody would know them for something struck.
+    A jump that nobody played is of whoever has it once the effects are done."""
     out = []
     for at in clicks:
-        begin = max(0, round(at * RATE) - 960)
-        whose = []
-        for name, take in takes.items():
-            wave = take[:, begin : begin + 1920].mean(0)
-            jump = np.abs(np.diff(wave, n=2))
-            near = max(0, round(at * RATE) - begin - 8)
-            top = near + int(jump[near : near + 16].argmax()) if len(jump) > near else 0
-            if not len(jump) or jump[top] < ALONE * (np.sqrt((jump**2).mean()) + 1e-4):
-                continue
-            before, after = (np.sqrt((side**2).mean()) if side.size else 0.0
-                             for side in (wave[max(0, top - 148) : max(0, top - 4)],
-                                          wave[top + 6 : top + 150]))  # fmt: skip
-            whose.append((name, bool(after > STRUCK * before)))
-        if not any(struck for _, struck in whose):
-            names = " and ".join(name for name, _ in whose)
-            said = names or "in no part as it was played, so an effect made it"
-            out.append((at, f" ({said})" if takes else ""))
+        whose = _jumping(at, takes)
+        if any(whose.values()):
+            continue
+        said = " and ".join(whose)
+        if not whose:
+            after = " and ".join(_jumping(at, stems)) or "a bus or the master"
+            said = f"in no part as it was played: the effects of {after} made it"
+        out.append((at, f" ({said})" if takes else ""))
     return out
 
 
@@ -243,6 +256,13 @@ def masking(parts: dict[str, Audio], lead: str) -> list[tuple[str, float]]:
     return [(name, round(100 * share)) for name, share in sorted(found, key=lambda f: -f[1])]
 
 
+def _called(song: Song, pitch: int, start: float, bar: int) -> str:
+    """The name of a note in a bar, and where it comes from if it was struck in another before."""
+    began = int((start + 0.05) // song.beats_per_bar) + 1
+    held = f" held from bar {began}" if began < bar else ""
+    return f"{NAMES[pitch % 12]}{pitch // 12 - 1}{held}"
+
+
 def _rubs(song: Song, tonal: dict[str, Track]) -> list[str]:
     """Two parts a semitone apart for long, wherever in the bar it begins. Not when one of them has
     both notes, since that is the colour of its chord, nor when the one that came last is early for
@@ -255,7 +275,7 @@ def _rubs(song: Song, tonal: dict[str, Track]) -> list[str]:
         return {(pitch, name) for a, b, pitch, name in every if a <= when < b}
 
     out = []
-    for i, (_, end, x, one) in enumerate(every):
+    for i, (begun, end, x, one) in enumerate(every):
         for start, stop, y, other in every[i + 1 :]:
             if start >= end:
                 break
@@ -272,7 +292,7 @@ def _rubs(song: Song, tonal: dict[str, Track]) -> list[str]:
             )
             if not coloured and not early:
                 bar = int(start // song.beats_per_bar) + 1
-                names = [f"{NAMES[p % 12]}{p // 12 - 1}" for p in (x, y)]
+                names = [_called(song, p, at, bar) for p, at in ((x, begun), (y, start))]
                 out.append(f"bar {bar} {one} {names[0]} / {other} {names[1]}, {long:.1f} s")
     return out
 
@@ -328,7 +348,7 @@ def score_findings(song: Song) -> list[Finding]:
     for bar in range(int(song.end // song.beats_per_bar)):
         beat = bar * song.beats_per_bar
         sounding = [
-            (name, n.pitch, f"{NAMES[n.pitch % 12]}{n.pitch // 12 - 1}")
+            (name, n.pitch, _called(song, n.pitch, n.start, bar + 1))
             for name, t in tonal.items()
             for n in t.notes
             if n.start <= beat + 0.05 < n.start + n.length

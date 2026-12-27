@@ -393,13 +393,14 @@ def apart(audio: Audio, say: Callable[[str], object] = lambda _: None) -> Audio:
 
 
 def written(path: Path, folder: Path, say: Callable[[str], object] = lambda _: None) -> list[str]:
-    """The parts of a recording as files, and how loud each one is against all of it."""
+    """The parts of a recording as files in `NAME-parts`, and how loud each one is against all of
+    it."""
     if not ready():
         raise LevareError(f"what takes a recording apart is not here: {BRING}")
     audio = taped(path)
     parts = apart(audio, say)
+    folder, out = folder / f"{path.stem}-parts", []
     folder.mkdir(parents=True, exist_ok=True)
-    out = []
     for name in PARTS:
         file, one = folder / f"{name}.flac", only(parts, name)
         save(file, one)

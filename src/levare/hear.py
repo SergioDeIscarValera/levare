@@ -115,6 +115,7 @@ class Heard:
     # The chance that each instrument plays, bar by bar: of the ones that are named in some.
     players: dict[str, list[float]] = field(default_factory=dict)
     whole: bool = True  # it was heard as it is, and nobody took it apart
+    asked: bool = False  # who plays was asked of somebody who knows
 
     @property
     def bpm(self) -> float:
@@ -172,7 +173,7 @@ class Heard:
 
     def _how(self) -> str:
         if self.whole:
-            said = "Heard whole: a voice covers what plays under it, and nobody says who plays."
+            said = "Heard whole: a voice covers what plays under it."
             # Whoever installed it before there were ears reads it here.
             lacks = not (apart.ready() and cast.ready())
             return f"{said} What does both is not here: {apart.BRING}." if lacks else said
@@ -211,7 +212,7 @@ class Heard:
             out += [
                 "",
                 f"{letter}, bars {first} to {last}{under}".replace("-0 LU", "0 LU"),
-                *([] if self.whole else [f"  plays   {self.plays(first, last)}"]),
+                *([f"  plays   {self.plays(first, last)}"] if self.asked else []),
                 f"  chords  {self.harmony(first, last)}",
             ]
             out.append(f"  tune    {self.melody(first, last)}")
@@ -286,8 +287,8 @@ def hear(
         under=_under(audio, [beats[first + (bar - 1) * meter] for _, bar in sections]),
         loops=_loops(played, notes[first:], beats[first:], meter, sections, inside),
     )
-    if parts is not None:
-        found.voice, found.whole = voice, False
+    found.voice, found.whole, found.asked = voice, whole, cast.ready()
+    if found.asked:
         _who(found, audio, parts)
     return found
 
@@ -300,10 +301,9 @@ def _voice(parts: Audio) -> str:
     return cast.does(cast.heard(voice)[:, [at // long for at in best]])
 
 
-def _who(found: Heard, audio: Audio, parts: Audio) -> None:
-    """How loud each part is in each bar, and who plays the ones that have no name."""
-    rest = ("rest",) if found.voice else ("rest", "voice")
-    names = {"drums": ("drums",), "bass": ("bass",), "voice": ("voice",), "rest": rest}
+def _who(found: Heard, audio: Audio, parts: Audio | None) -> None:
+    """How loud each part is in each bar, and who plays the ones that have no name: or who plays in
+    all of it, if nobody took it apart."""
     starts = found.beats[found.first :: found.meter][: found.bars]
     edges = np.append(starts, found.beats[-1] if len(starts) < 2 else 2 * starts[-1] - starts[-2])
     spans = [(int(a * RATE), int(b * RATE)) for a, b in itertools.pairwise(edges)]
@@ -312,15 +312,20 @@ def _who(found: Heard, audio: Audio, parts: Audio) -> None:
         power = [float((some[:, a:b].mean(0) ** 2).mean()) if b > a else 0.0 for a, b in spans]
         return 10 * np.log10(np.array(power) + 1e-10)
 
-    top = levels(audio).max()
-    for name, those in names.items():
-        loud = levels(apart.only(parts, *those)) - top
-        digits = np.clip(np.round(9 + loud / TOLD_APART), 0, 9)
-        found.rows[name] = [int(digit) for digit in digits]
-    if not found.voice:
-        found.rows["voice"] = [0] * len(spans)
-    there = loud > -SILENT  # the rest, that is the last of them
-    known = cast.heard(apart.only(parts, *rest))
+    rest, loud = audio, levels(audio)
+    top = loud.max()
+    if parts is not None:
+        kept = ("rest",) if found.voice else ("rest", "voice")
+        rest = apart.only(parts, *kept)
+        names = {"drums": ("drums",), "bass": ("bass",), "voice": ("voice",), "rest": kept}
+        for name, those in names.items():
+            loud = levels(apart.only(parts, *those))
+            digits = np.clip(np.round(9 + (loud - top) / TOLD_APART), 0, 9)
+            found.rows[name] = [int(digit) for digit in digits]
+        if not found.voice:
+            found.rows["voice"] = [0] * len(spans)
+    there = loud > top - SILENT  # the rest, that is the last of them
+    known = cast.heard(rest)
     rows = []
     for a, b in spans:
         more = max(0.0, LISTENED * RATE - (b - a)) / 2

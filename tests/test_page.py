@@ -115,3 +115,14 @@ def test_the_weights_are_those_of_the_signs() -> None:
     assert Path(page.DATA).stat().st_size < 10_000
     signs = page.signs([[]], 1, 4).shape[2]
     assert len(page._known()) == signs * len(hear.HEARD) + 4
+
+
+def test_a_drum_under_another_has_the_name_of_its_part():
+    song = Song("t", 90)
+    drums = Drums(song, "vintage")
+    drums.steps(0, snare="....X.......X...", kick="X...............")
+    drums.layer("snare", "rock", gain=0.7)
+    song.end = 4
+    rows = [row.split()[0] for row in page.page(song, 1, 1).splitlines()]
+    assert rows.count("snare") == 1
+    assert rows.count("snare_rock") == 1

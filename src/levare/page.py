@@ -79,7 +79,14 @@ def page(song: Song, first: int, last: int, parts: Sequence[str] = ()) -> str:
     for part, track in tracks.items():
         if some := here[part]:
             if kits[part]:
-                rows += steps(some, begin, end, size, kits[part], _parts(struck, begin))
+                written = {name for name, _ in rows}
+                # What `Drums.layer` puts under a drum goes by the name of its part.
+                rows += [
+                    (part if piece in written else piece, row)
+                    for piece, row in steps(
+                        some, begin, end, size, kits[part], _parts(struck, begin)
+                    )
+                ]
                 continue
             line, hard = words(some, begin, end, size, inside)
             off = float(np.mean([note.start - _near(note.start) for note in some]))

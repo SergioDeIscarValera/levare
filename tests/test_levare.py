@@ -284,10 +284,25 @@ def test_a_click_has_a_name_and_an_attack_is_none():
     ring = np.arange(RATE // 2) / RATE
     clap[:, 3 * RATE : 3 * RATE + len(ring)] = 0.5 * np.cos(1800 * ring) * np.exp(-20 * ring)
     takes = {"pad": cut, "claps": clap}
-    at, said = zip(*ear._blamed([2 + 60 / RATE, 3.0, 4.0], takes), strict=True)
+    at, said = zip(*ear._blamed([2 + 60 / RATE, 3.0, 4.0], takes, {}), strict=True)
     assert at == (2 + 60 / RATE, 4.0)
-    assert said == (" (pad)", " (in no part as it was played, so an effect made it)")
-    assert ear._blamed([4.0], {}) == [(4.0, "")]
+    nobody = " (in no part as it was played: the effects of {} made it)"
+    assert said == (" (pad)", nobody.format("a bus or the master"))
+    assert ear._blamed([4.0], {}, {}) == [(4.0, "")]
+    broken = np.roll(tone(300, level=0.5), 40, 1)
+    broken[:, 3 * RATE + RATE // 2 :] *= -1
+    stems = {"pad": cut, "bells": broken}
+    assert ear._blamed([3.5], takes, stems) == [(3.5, nobody.format("bells"))]
+
+
+def test_a_note_that_rubs_from_the_bar_before_says_so():
+    song = Song("t", 60)
+    song.track("guitar", engine.Sfz("g")).note(3, "Bb4", 4)
+    song.track("keys", engine.Sfz("k")).note(4, "A4", 4)
+    song.end = 8
+    said = {f.check: f.said for f in ear.score_findings(song)}
+    assert "bar 2 guitar Bb4 held from bar 1 / keys A4" in said["clashes"]
+    assert "bar 2 guitar Bb4 held from bar 1 / keys A4, 3.0 s" in said["rubs"]
 
 
 def test_a_piece_that_begins_with_a_blow_has_no_click(heard):
