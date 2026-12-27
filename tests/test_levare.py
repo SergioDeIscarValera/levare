@@ -113,7 +113,7 @@ def test_a_motif_comes_back_whole():
 def test_an_sfz_says_its_keys_through_includes_and_defines(tmp_path):
     (tmp_path / "part.txt").write_text("<region> sample=a.wav lokey=c4 hikey=e4\n")
     (tmp_path / "i.sfz").write_text(
-        "#define $SW 24\n<control> label_cc1=Bow\n"
+        "#define $SW 24\n<control> label_cc1=Bow set_cc1=30 set_hdcc20=0.5\n"
         '<group> sw_last=$SW sw_label=Long #include "part.txt"\n'
         "<group> trigger=release <region> sample=r.wav key=90\n"
     )
@@ -121,6 +121,7 @@ def test_an_sfz_says_its_keys_through_includes_and_defines(tmp_path):
     assert facts["keys"] == set(range(60, 65))
     assert facts["switches"] == {24: "Long"}
     assert facts["controls"] == {1: "Bow"}
+    assert facts["starts"] == {1: 30, 20: 64}
     assert facts["answers"] == ALWAYS
     (tmp_path / "bow.sfz").write_text(
         "<control> default_path=sounds/ label_cc2=Air set_cc3=5\n"

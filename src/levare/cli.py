@@ -279,7 +279,10 @@ def _show(said: argparse.Namespace) -> None:
         print(path.relative_to(engine.SOUNDS), f"{facts['regions']} regions")
         print("keys:", ranges(facts["keys"]))
         print("keyswitches:", facts["switches"] or "none")
-        print("controls:", facts["controls"] or "none")
+        told = (
+            f"{cc} {name} ({facts['starts'].get(cc, 0)})" for cc, name in facts["controls"].items()
+        )
+        print("controls:", ", ".join(told) or "none")
         if other := sorted(facts["answers"] - {*facts["controls"], *ALWAYS}):
             print("also answers to CC", ", ".join(map(str, other)))
     if place := next((place for place in atlas.places() if place.name == name), None):

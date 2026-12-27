@@ -14,6 +14,7 @@ Two pieces had the tempo, the chords and the drums of a song, and whoever asked 
 - **`levare run` warns of the bars that are nearly lost**, `faint`: those where somebody comes in 15 LU under the rest of their section, which is what a fader found for its loud bars does to the quiet ones.
 - **`balance` warns of a piece that weighs 2 dB more on one side**, and names the parts that pull it there.
 - `dynamics` no longer says "under 3 it is flat" of a piece whose fault is to move more than the recording it is measured against.
+- `levare show` says where each control of an instrument starts, so that somebody can turn the noise of a hammer up or down and know from where. The guide of sounds has an upright piano.
 - The skill asks for three words of character before anything else, and has a recording read for its character before its chords.
 
 ## 0.30.0 (2026-12-27)
