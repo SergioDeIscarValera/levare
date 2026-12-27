@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.35.0 (2026-12-28)
+
 What whoever composes trips over, counted in 39 sessions of agents at work. **Nothing sounds another way.**
 
 - **The checks of tone no longer cry wolf.** `bands` warned at 36 of 39 pieces on their first render, and at 27 of them on the last, and nobody read it any more: held to the same rule, more than eight in ten real recordings of any genre fail. 2,600 of those were asked how far they lie from their own genre, and now `bands` says "2.6 dB from rock on the whole, more than 5 of a hundred recordings of it", and warns over eighty. Where it is farthest, and who plays there, it still says. `tone` allows the slopes that eight in ten of them have. Against a recording, near is what only four in a hundred pairs of songs are.
