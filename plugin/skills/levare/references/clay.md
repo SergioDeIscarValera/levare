@@ -68,7 +68,7 @@ When nothing obeys, the error names the fewest things that cannot live together.
 - A walking bass: `walk(chords, key)`, in [api.md](api.md). It is `mould` with `style="walk"`, for when you want holes in it: `mould("1 _ _ _ | _ _ 5 _", chords, key, "walk", low="E1", high="G3")`
 
 ## From a recording
-`levare hear FILE` reads any format that ffmpeg does. It takes the recording apart first, drums, bass, voice and the rest, and hears the chords and the tune without whoever sings. That is a minute for each two of music, once: it is kept.
+`levare hear FILE` reads any format that ffmpeg does. It takes the recording apart first, drums, bass, voice and the rest, and hears the chords and the tune without whoever sings. That is a minute for each two of music, once: it is kept. A piece of yours takes a few seconds, while its `stems/` are beside it: hear it as often as you change it.
 
 ```
 2:01, 151.9 bpm, 4/4, E minor. Bar 1 begins at 0.00 s.
