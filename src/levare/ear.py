@@ -25,6 +25,7 @@ STRUCK = 2.0  # times louder in three thousandths: it is no click, but something
 FAINT = 15.0  # LU under its section: a bar that somebody plays and nobody will hear
 RANGE = 4.0  # LU: two pieces that breathe more or less the same differ by less
 WIDER = 5.0  # dB: and two that are as wide, by less than this
+LEANS = 2.0  # dB of one side over the other: of seven records, the one that leans most has 1.2
 THIN = -20.0  # dB under the centre: sides that nobody misses
 WIDTHS = {
     "body": (CENTRES >= 150) & (CENTRES < 1000),
@@ -47,9 +48,9 @@ def short_term(audio: Audio) -> tuple[Audio, Audio]:
     return starts / 10 + 1.5, np.array([gated(steps[start : start + 30]) for start in starts])
 
 
-def _sides(audio: Audio) -> tuple[float, float, float]:
-    """How alike both speakers are, what is lost when they are one, in dB, and how far the sides
-    are over the centre in the bass."""
+def _sides(audio: Audio) -> tuple[float, float, float, float]:
+    """How alike both speakers are, what is lost when they are one, in dB, how far the sides are
+    over the centre in the bass, and how far the left is over the right."""
     low = filtered(scipy.signal.butter(4, 110, "low", fs=RATE, output="sos"), audio)
     sums, both, deep = np.zeros(2), np.zeros((2, 2)), np.zeros((2, 2))
     for (_, some), (_, bass) in zip(flowing(audio), flowing(low), strict=True):
@@ -63,12 +64,27 @@ def _sides(audio: Audio) -> tuple[float, float, float]:
     with np.errstate(invalid="ignore"):
         match = apart[0, 1] / np.sqrt(apart[0, 0] * apart[1, 1])
     lost = _over(np.trace(both) / 2, both.sum() / 4)
-    return float(match), lost, _over(np.trace(deep) / 4 - deep[0, 1] / 2, deep.sum() / 4)
+    side = _over(np.trace(deep) / 4 - deep[0, 1] / 2, deep.sum() / 4)
+    return float(match), lost, side, _over(both[0, 0], both[1, 1])
 
 
 def _over(one: float, other: float) -> float:
     """Of two energies, in dB."""
     return float(10 * np.log10((one + 1e-12) / (other + 1e-12)))
+
+
+def _leaning(lean: float, stems: Mapping[str, Any]) -> str:
+    """The parts that make most of it, and how much each one leans, with its `pan` and all."""
+    more = {}
+    for name, stem in stems.items():
+        whole = stem.take if hasattr(stem, "cues") else stem
+        some = [block for _, block in flowing(whole) if block is not None]
+        sides = [(block.astype(np.float64) ** 2).sum(1) for block in some]
+        left, right = np.sum(sides, 0) if sides else (0.0, 0.0)
+        more[name] = ((left - right) * np.sign(lean), _over(left, right))
+    most = max((much for much, _ in more.values()), default=0)
+    whose = [f"{name} {own:+.1f}" for name, (much, own) in more.items() if 0 < most / 3 <= much]
+    return f": {', '.join(whose)}, and `pan` mends it" if whose else ""
 
 
 def measure(
@@ -102,14 +118,14 @@ def measure(
             f"{level['lufs']} LUFS; {to.name} has {its}", "warn")  # fmt: skip
     say(level["peak"] <= ceiling + 0.05, "true peak", f"{level['peak']} dBTP, ceiling {ceiling}")
     punch, lra = level["peak"] - level["lufs"], level["lra"]
-    more, flat = ["", ""], lra < 3
+    peaks, moves, right = "", ", and under 3 it is flat", lra >= 3
     if to.levels:
-        more = [f"; {to.name} has {to.levels['peak'] - to.levels['lufs']:.1f}",
-                f"; {to.name} has {to.levels['lra']}"]  # fmt: skip
-        flat = abs(lra - to.levels["lra"]) > RANGE
-    said = f"peak to loudness {punch:.1f} dB, and under 8 it is squashed{more[0]}"
+        peaks = f"; {to.name} has {to.levels['peak'] - to.levels['lufs']:.1f}"
+        moves = f", and {to.name} has {to.levels['lra']}"
+        right = abs(lra - to.levels["lra"]) <= RANGE
+    said = f"peak to loudness {punch:.1f} dB, and under 8 it is squashed{peaks}"
     say(punch >= 8, "punch", said, "warn")
-    say(not flat, "dynamics", f"loudness range {lra} LU, and under 3 it is flat{more[1]}", "warn")
+    say(right, "dynamics", f"loudness range {lra} LU{moves}", "warn")
     power, sides = spread(audio)
     tilt = slope(power)
     say(abs(tilt - to.slope) <= 1.5, "tone",
@@ -128,9 +144,13 @@ def measure(
         told = ", ".join(f"{name} {a:.0f} against {b:.0f}" for name, (a, b) in pairs.items())
         far = max(abs(max(a, THIN) - max(b, THIN)) for a, b in pairs.values())
         say(far < WIDER, "width", f"sides over the centre in dB, {to.name} second: {told}", "warn")
-    match, lost, side = _sides(audio)
+    match, lost, side, lean = _sides(audio)
     say(match > 0.1, "phase", f"stereo correlation {match:.2f}", "warn")
     say(lost < 3, "mono", f"a phone speaker loses {lost:.1f} dB", "warn")
+    whose = _leaning(lean, stems or {}) if abs(lean) >= LEANS else ""
+    which = "left" if lean > 0 else "right"
+    said = f"the {which} is {abs(lean):.1f} dB over the other side{whose}"
+    say(abs(lean) < LEANS, "balance", said, "warn")
     say(side < -12, "bass", f"sides {side:.0f} dB under the centre below 110 Hz", "warn")
     say(abs(audio[:, -480:]).max() < 0.003, "ending", "the tail dies out before the file ends")
     clicks = _blamed(_clicks(audio), takes or {}, stems or {})

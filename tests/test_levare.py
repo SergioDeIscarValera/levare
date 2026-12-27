@@ -248,6 +248,13 @@ def heard(tmp_path):
     return listen
 
 
+def test_what_leans_to_a_side_says_who():
+    left, middle = np.stack([tone(300)[0], tone(300)[0] / 3]), tone(500, level=0.1)
+    said = ear._leaning(6.0, {"harp": left, "bass": middle, "nobody": 0 * middle})
+    assert said == ": harp +9.5, and `pan` mends it"
+    assert not ear._leaning(-6.0, {"harp": left})
+
+
 def test_the_ear_catches_what_is_wrong(heard):
     fine = noise() * np.linspace(1, 0, 6 * RATE) ** 2
     assert heard(fine)["ending"] == "ok"
@@ -256,6 +263,8 @@ def test_the_ear_catches_what_is_wrong(heard):
     assert heard(fine, lufs=-5)["loudness"] == "fail"
     assert heard(np.stack([fine[0], -fine[0]]))["phase"] == "warn"
     assert heard(np.stack([tone(60)[0], -tone(60)[0]]))["bass"] == "warn"
+    assert heard(np.stack([fine[0], fine[0] / 1.5]))["balance"] == "warn"
+    assert heard(np.stack([fine[0], fine[0] / 1.1]))["balance"] == "ok"
     cut = tone(200, level=0.5)
     cut[:, 2 * RATE + 60 :] *= -1
     assert heard(cut)["clicks"] == "fail"
