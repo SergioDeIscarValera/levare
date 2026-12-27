@@ -89,6 +89,39 @@ def test_what_remembers_is_done_here_and_in_its_order() -> None:
     assert {name for name, pid in made.items() if pid == os.getpid()} == {"b", "d"}
 
 
+def test_one_that_waits_lets_the_others_go_first() -> None:
+    """The bass needs what comes of the kick, and nobody else has to stand in line for it."""
+    pushed = list[str]()
+
+    def work(name: str) -> tuple[list[str], float]:
+        now = time.monotonic()
+        time.sleep(0.2 if name == "kick" else 0)
+        return [*pushed], now
+
+    made = {}
+    for name, some in aside(
+        work, ["kick", "bass", "pad"], 2, waits=lambda name: name == "bass" and not pushed
+    ):
+        made[name] = some
+        pushed.append(name)
+    assert list(made) == ["kick", "bass", "pad"]
+    assert "kick" in made["bass"][0]
+    assert made["pad"] < made["bass"]
+    # Whoever is asked for by its turn never waits, or nobody would ever come.
+    assert len(list(aside(work, ["kick", "bass"], waits=lambda _: True))) == 2
+
+
+def test_one_that_is_alone_may_start_others() -> None:
+    def work(name: str) -> int | set[int]:
+        if name == "here":
+            return os.getpid()
+        return {pid for _, pid in aside(lambda _: os.getpid(), "xy")} | {os.getpid()}
+
+    made = dict(aside(work, ["here", "there"], here=["here"]))
+    assert made["here"] == os.getpid()
+    assert len(made["there"]) == 3
+
+
 def test_what_cannot_travel_is_said() -> None:
     with pytest.raises(RuntimeError, match=r"one: .*pickle"):
         list(aside(lambda _: threading.Lock(), ["one", "two"]))
