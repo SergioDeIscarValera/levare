@@ -32,6 +32,7 @@ ROUND = 12 * FINE  # of an octave
 SEEN = 309  # of those, up to 10 kHz
 TURNS = 1 / (2 ** (1 / ROUND) - 1)  # of each frequency, that a look at it takes
 OVERTONES = (0.5, 1, 2, 3, 4, 5, 6, 7)
+AT_ONCE = 24  # looks that a layer goes over, so that they stay close to the processor
 PIECE, EDGE = 172, 15  # looks at once, two seconds as it was taught, and what it hears badly
 FAINT = 0.2  # how likely it has to be that a note begins to look closer at it
 REAL = 0.35  # and that it was played, once looked at, to be written
@@ -72,7 +73,8 @@ def looks(mono: Audio) -> Table:
         some = slice(max(0, SEEN - ROUND * (down + 1)), SEEN - ROUND * down)
         rate = RATE / 2**down
         less = size >> down
-        wave = scipy.fft.irfft(whole[: less // 2 + 1], less) / 2**down
+        wave = scipy.fft.irfft(whole[: less // 2 + 1], less)
+        wave /= 2**down
         longs = np.ceil(TURNS * rate / hertz[some]).astype(int)
         wide = int(longs.max()) + 2
         table = np.zeros((len(longs), wide), np.complex64)
@@ -81,7 +83,8 @@ def looks(mono: Audio) -> Table:
             turns = hz / rate * (np.arange(long) - long // 2)
             row[wide // 2 - long // 2 :][:long] = window / window.sum() * np.exp(2j * np.pi * turns)
         at = np.round(np.arange(many) * HOP / 2**down).astype(int)
-        padded = np.pad(wave, (wide // 2, wide)).astype(np.float32)
+        padded = np.pad(wave, (wide // 2, wide)).astype(np.float32, copy=False)
+        del wave  # they are long, and one is enough
         runs = np.lib.stride_tricks.sliding_window_view(padded, wide)
         for first in range(0, many, 512):
             these = runs[at[first : first + 512]]
@@ -91,37 +94,46 @@ def looks(mono: Audio) -> Table:
 
 
 def _through(x: Table, name: str, step: int = 1) -> Table:
-    """One layer: each cell of (channels, looks, thirds) with what is around it."""
+    """One layer: each cell of (channels, looks, thirds) with what is around it. The sums go row by
+    row of the kernel, always in the same order, so that not even the last bit of them moves."""
     kernel, bias = _known()[name], _known()[f"{name}_bias"]
-    many, _, tall, wide = kernel.shape
+    many, own, tall, wide = kernel.shape
     looks, thirds = x.shape[1:]
     cells = -(-thirds // step)
     before = ((cells - 1) * step + wide - thirds) // 2
     padded = np.pad(x, ((0, 0), (tall // 2, tall // 2), (before, wide)))
-    seen = np.lib.stride_tricks.sliding_window_view(padded, wide, axis=2)[:, :, ::step][
-        :, :, :cells
-    ]
-    seen = np.moveaxis(seen, 0, 2).reshape(looks + tall - 1, cells, -1)
+    seen = np.empty((AT_ONCE + tall - 1, cells, own, wide), np.float32)
     out = np.zeros((looks, cells, many), np.float32)
-    for row in range(tall):
-        out += seen[row : row + looks] @ kernel[:, :, row].reshape(many, -1).T
-    return np.moveaxis(out + bias, 2, 0)
+    for at in range(0, looks, AT_ONCE):
+        there = out[at : at + AT_ONCE]
+        here = padded[:, at : at + len(there) + tall - 1].transpose(1, 2, 0)
+        for j in range(wide):
+            seen[: len(here), :, :, j] = here[:, j::step][:, :cells]
+        for row in range(tall):
+            some = seen[row : row + len(there)].reshape(len(there), cells, -1)
+            there += some @ kernel[:, :, row].reshape(many, -1).T
+    out += bias
+    return out.transpose(2, 0, 1)
 
 
 def _far(x: Table, name: str) -> Table:
     """The same for a layer that looks at more than an octave: by its spectrum, that is less."""
     kernel, bias = _known()[name], _known()[f"{name}_bias"]
-    _, _, tall, wide = kernel.shape
+    many, _, tall, wide = kernel.shape
     looks, thirds = x.shape[1:]
     size = scipy.fft.next_fast_len(thirds + wide, real=True)
-    seen = scipy.fft.rfft(np.pad(x, ((0, 0), (tall // 2, tall // 2), (0, 0))), size)
-    table = np.conj(scipy.fft.rfft(kernel, size))
-    out = np.zeros((size // 2 + 1, looks, len(kernel)), np.complex64)
-    seen, table = seen.transpose(2, 1, 0), table.transpose(3, 2, 1, 0)
-    for row in range(tall):
-        out += seen[:, row : row + looks] @ table[:, row]
-    made = scipy.fft.irfft(out.transpose(2, 1, 0), size)
-    return np.roll(made, wide // 2, -1)[:, :, :thirds] + bias[:, None, None]
+    table = np.conj(scipy.fft.rfft(kernel, size)).transpose(3, 2, 1, 0)
+    padded = np.pad(x, ((0, 0), (tall // 2, tall // 2), (0, 0)))
+    out = np.empty((many, looks, thirds), np.float32)
+    for at in range(0, looks, AT_ONCE):
+        last = min(AT_ONCE, looks - at)
+        seen = scipy.fft.rfft(padded[:, at : at + last + tall - 1], size).transpose(2, 1, 0)
+        cells = np.zeros((size // 2 + 1, last, many), np.complex64)
+        for row in range(tall):
+            cells += seen[:, row : row + last] @ table[:, row]
+        made = scipy.fft.irfft(cells.transpose(2, 1, 0), size)
+        out[:, at : at + last] = np.roll(made, wide // 2, -1)[:, :, :thirds]
+    return out + bias[:, None, None]
 
 
 def _sure(x: Table) -> Table:
