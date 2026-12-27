@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+What agents wrote by hand, again and again, is a command. **Nothing sounds another way.**
+
+- **`levare zoom FILES`** looks at a stretch of any files close up: how loud each is at each moment, its pitch, how much it has of each octave, how wide it is, how it strikes and dies away, and the notes that sound in it. `--bars 12 13`, or a section, for a piece made here, whose stems find their score by themselves; `--at 1:12.5 1:13` for any recording; and all of it when nobody says where, a column for some bars. In 25 of 39 sessions an agent had written scripts for that, 89 in all.
+- **`levare see` and `levare hear` know a stem when they see one**: it is not taken apart, and it goes by the tempo of the score beside it. The notes of a sax took 34 s and came out in bars of 65 bpm in a piece at 85; now it takes 3, in its bars.
+
 ## 0.35.0 (2026-12-28)
 
 What whoever composes trips over, counted in 39 sessions of agents at work. **Nothing sounds another way.**

@@ -137,6 +137,7 @@ Three complete pieces are in [the examples of the skill](plugin/skills/levare/ex
 | `levare audition NAME` | plays it alone: tuning, attack, strength |
 | `levare feel SONG.py` | reads the score bar by bar, without playing it |
 | `levare see SONG.py [BARS or SECTION]` | writes down what each part plays, also of a MIDI file or of a recording |
+| `levare zoom FILES --bars 12 13` | how loud each file is at each moment, its pitch, its octaves and the notes in it: any stretch of a stem or a recording, `--at 1:12.5` |
 | `levare spot FILM --picture P.png` | finds the cuts and the titles of a film, and the tempo that has them fall on the beat |
 | `levare hear FILE` | writes down the character, who plays, tempo, key, chords, tune and form of a recording |
 | `levare apart FILE` | writes its drums, its bass, its voice and the rest as four files |

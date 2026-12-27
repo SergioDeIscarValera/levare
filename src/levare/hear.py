@@ -295,7 +295,10 @@ def sound(
     if not any(some is not None and np.abs(some).max() >= 1e-3 for _, some in flowing(audio)):
         raise LevareError(f"nothing sounds in {path}")
     if audio.shape[1] < SHORTEST * RATE:
-        raise LevareError(f"{path} lasts less than {SHORTEST} seconds: too little to have a beat")
+        raise LevareError(
+            f"{path} lasts less than {SHORTEST} seconds: too little to have a beat. What sounds in"
+            f" it: levare zoom {path}"
+        )
     if whole or not (apart.ready() and cast.ready()):
         return Sound(audio)
     parts = apart.apart(audio, say, path)
