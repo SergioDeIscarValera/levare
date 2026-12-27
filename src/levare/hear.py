@@ -294,11 +294,25 @@ def hear(
 
 
 def _voice(parts: Audio) -> str:
-    """What the voice does, from the moments where it is loudest."""
+    """What the voice does, from the moments where it is loudest. Nothing if they are as good as
+    silent, for that is what others leave in its part."""
     voice, long = apart.only(parts, "voice"), cast.MOMENT
     starts = range(0, voice.shape[1], long)
     best = sorted(starts, key=lambda at: -power(voice[:, at : at + long]))[:VOICED]
+    here = voice[:, best[0] : best[0] + long]
+    if power(here) < loudest(parts) * 10 ** (-SILENT / 10):
+        return ""
     return cast.does(cast.heard(voice)[:, [at // long for at in best]])
+
+
+def loudest(audio: Audio) -> float:
+    """The power of its loudest third of a second, in the channel that has it."""
+    long = cast.MOMENT
+    return max(
+        power(audio[row : row + 1, at : at + long])
+        for row in range(audio.shape[0])
+        for at in range(0, audio.shape[1], long)
+    )
 
 
 def _who(found: Heard, audio: Audio, parts: Audio | None) -> None:

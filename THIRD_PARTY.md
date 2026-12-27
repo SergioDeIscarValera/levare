@@ -22,6 +22,8 @@ Levare does not include or link any of them. If you distribute a bundle that car
 | [Hybrid Transformer Demucs](https://github.com/adefossez/demucs), by Simon Rouard, Francisco Massa and Alexandre Défossez | MIT, © Meta Platforms, Inc. and affiliates | tells drums, bass, a voice and the rest apart |
 | [EfficientAT](https://github.com/fschmid56/EfficientAT), by Florian Schmid, Khaled Koutini and Gerhard Widmer | MIT, © 2022 Florian Schmid | hears what makes each sound |
 
+And `levare see`, of a third one, whose weights are small and are here, in `src/levare/data/notes.npz`: [Basic Pitch](https://github.com/spotify/basic-pitch), by Rachel Bittner, Juan José Bosch, David Rubinstein, Gabriel Meseguer-Brocal and Sebastian Ewert, © 2022 Spotify AB, under the [Apache License 2.0](src/levare/data/basic-pitch-license.txt). They were taken out of its file `nmp.onnx` as they are and given other names. The four tables that begin with `real` in the same file are not of Spotify: they were learnt here from Levare's own instruments and from GuitarSet, below.
+
 ## Libraries
 
 Python libraries: NumPy, SciPy, soundfile, mido (permissive licences) and py7zr (LGPL-2.1).
