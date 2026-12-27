@@ -12,6 +12,8 @@ ROUND = 40 * STEP
 BREATH = 30  # tenths of a second: some beats of any tempo
 # How much a song moves, in dB: what each tenth of a thousand of the Free Music Archive stays under.
 MOVES = (0.2, 2.4, 3.4, 4.3, 5.1, 6.0, 7.0, 8.5, 10.6, 14.1, 30.0)
+# And the seconds that it takes them to leave, of the ends of 520 songs of free labels.
+LEAVES = (0.0, 0.3, 0.8, 1.7, 2.5, 3.7, 5.6, 7.6, 9.8, 13.4, 26.6)
 
 
 def _weighting() -> Audio:
@@ -75,3 +77,20 @@ def moves(audio: Audio) -> float:
 def moved(much: float) -> float:
     """Out of a hundred songs, how many move less than so many dB."""
     return float(np.interp(much, MOVES, np.linspace(0, 100, len(MOVES))))
+
+
+def leaves(audio: Audio) -> float:
+    """The seconds that a piece takes to leave: from the last moment that is as loud as its last
+    half minute, 3 dB less at most, to the last one that is not 30 dB under it."""
+    steps = np.convolve(energies(audio[:, -48 * RATE :]), np.full(4, 0.25), "valid")
+    loud = 10 * np.log10(steps + 1e-12)
+    end = int(np.flatnonzero(loud > loud.max() - 50)[-1])
+    before = steps[max(0, end - 400) : max(end - 80, end // 2 + 1)]
+    full = 10 * np.log10(before[before >= before.max() / 1000].mean() + 1e-12)
+    last, gone = (np.flatnonzero(loud >= full - under) for under in (3, 30))
+    return float(gone[-1] - last[-1]) / 10 if len(last) else 0.0
+
+
+def left(seconds: float) -> float:
+    """Out of a hundred songs, how many leave in less time."""
+    return float(np.interp(seconds, LEAVES, np.linspace(0, 100, len(LEAVES))))

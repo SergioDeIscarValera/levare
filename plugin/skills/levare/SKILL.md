@@ -62,7 +62,7 @@ Ask at most one question, and only if the genre or the use cannot be guessed. Ot
 - Every bar the same strength. `breathe` the lines, `swell` what is held.
 - Melody that runs up and down a scale. Repeat the motif; one highest note in each section.
 - Bass written an octave high. Its home is E1 to A2.
-- An ending that stops because the bars ran out. Write it.
+- An ending that stops because the bars ran out. Write it: people leave some bars before, and the last chord rings.
 
 ## After a complaint
 
