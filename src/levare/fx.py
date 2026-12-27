@@ -7,13 +7,14 @@ import os
 from collections.abc import Callable, Sequence
 from functools import cached_property, lru_cache
 from itertools import groupby
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import scipy
 import soundfile
 
-from levare import engine
+from levare import aim, engine
 from levare.dsp import (
     HOP,
     REACH,
@@ -116,6 +117,21 @@ def shelf_low(hz: float, gain: float) -> Effect:
 
 def shelf_high(hz: float, gain: float) -> Effect:
     return Filter(lambda: shelf(hz, gain, -1))
+
+
+def toned(like: Path | str, most: float = 24.0, lift: float = 6.0) -> Effect:
+    """The tone of a recording, by thirds of an octave: `most` dB less in any of them, and `lift`
+    more between 100 Hz and 8 kHz. Out of there nothing is raised, for what is not in a part is
+    noise. It is for a part that does what that recording does: a piano alone after a piano alone.
+    `Master(match=0)` then, or the master goes there once more."""
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        audio = wound(audio)
+        gap = aim.smoothed(aim.of_file(like).curve - aim.bands(audio)[1], 3)
+        gap -= np.quantile(gap[aim.BODY], 0.9)
+        return aim.shaped(audio, np.clip(gap, -most, np.where(aim.BODY, lift, 0)))
+
+    return effect
 
 
 def compress(

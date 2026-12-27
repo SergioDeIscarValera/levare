@@ -6,13 +6,12 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import scipy
 
 from levare import aim
-from levare.aim import BASS, BODY, CENTRES, EMPTY, Aim, bands, spread
+from levare.aim import BASS, BODY, CENTRES, EMPTY, Aim, bands, shaped, smoothed, spread
 from levare.aside import aside
 from levare.balance import Balance, Wish, balanced, excites, looks
-from levare.dsp import Audio, bent, convolved, each, halves, sounding, tops
+from levare.dsp import Audio, bent, each, halves, sounding, tops
 from levare.dynamics import compressor, held, limiter
 from levare.engine import RATE
 from levare.fx import Effect, db, low_cut, ours, run
@@ -215,32 +214,17 @@ def _matched(audio: Audio, to: Aim, amount: float) -> Audio:
     audio = wound(audio)
     if to.sides is None:
         gap = to.curve - bands(audio)[1]
-        return _toned(audio, np.clip(_smooth(gap - gap[BODY].mean(), 5) * amount, -3, 3))
+        return shaped(audio, np.clip(smoothed(gap - gap[BODY].mean(), 5) * amount, -3, 3))
     now, sides = spread(audio)
     wanted = np.where(sides < EMPTY, sides, np.minimum(to.sides, 0))
     # Of a tone, what is in the middle is the rest of what is at the sides.
     middles = [10 * np.log10(1 + 10 ** (over / 10)) for over in (sides, wanted)]
     gap = to.curve - now
-    tone = _smooth(gap - gap[BODY].mean() + middles[0] - middles[1], 3)
-    wider = _smooth(wanted - sides, 3)
+    tone = smoothed(gap - gap[BODY].mean() + middles[0] - middles[1], 3)
+    wider = smoothed(wanted - sides, 3)
     wider = np.where(CENTRES < BASS, np.minimum(wider, 0), wider)
     tone, wider = (np.clip(moves * amount, -6, 6) for moves in (tone, wider))
-    return halves(_toned(halves(audio), np.stack([tone, tone + wider])), 1)
-
-
-def _smooth(gap: Audio, many: int) -> Audio:
-    return np.convolve(np.pad(gap, many // 2, "edge"), np.ones(many) / many, "valid")
-
-
-def _toned(audio: Audio, gains: Audio) -> Audio:
-    """The audio with so many dB more in each band, or in each band of each channel."""
-    grid = np.linspace(0, RATE / 2, 2049)
-    at, bend = np.log2(np.maximum(grid, 20)), np.log2(CENTRES)
-    taps = [
-        scipy.signal.firwin2(4097, grid, db(np.interp(at, bend, row)), fs=RATE)
-        for row in np.atleast_2d(gains)
-    ]
-    return convolved(audio, np.stack(taps), early=2048)
+    return halves(shaped(halves(audio), np.stack([tone, tone + wider])), 1)
 
 
 def master(audio: Audio, how: Master, song: Song) -> Audio:

@@ -457,3 +457,14 @@ class Song:
         out = io.BytesIO()
         file.save(file=out)
         return out.getvalue()
+
+
+def ranged(bars: list[int]) -> str:
+    """Numbers in a row as the first and the last of them: 3-6, 9."""
+    rows: list[list[int]] = []
+    for bar in bars:
+        if rows and bar == rows[-1][1] + 1:
+            rows[-1][1] = bar
+        else:
+            rows.append([bar, bar])
+    return ", ".join(f"{a}" if a == b else f"{a}-{b}" for a, b in rows)

@@ -74,6 +74,10 @@ When nothing obeys, the error names the fewest things that cannot live together.
 2:01, 151.9 bpm, 4/4, E minor. Bar 1 begins at 0.00 s.
 Taken apart to be heard. Somebody sings in bars 9-24: the rest is without them.
 
+character, out of a hundred songs of all kinds, how many are less so
+  most    urban 99, groovy 98, cold 98, lazy 98, lo-fi 98, silky 95, dirty 90 ...
+  least   childlike 0, solemn 8, elegant 11, rude 12 ...
+
         A 1   B 5   B 9
 loud    6666  8788  8888 8888 ...
 drums   0000  8788  8888 8888 ...
@@ -87,9 +91,11 @@ B, bars 9 to 24, 0 LU
   tune    E5:1.5 G5:.5 F#5:1 E5:1 | ...
 ```
 
-**Read `plays` first, and ask which sound of all those names the song.** Two pieces were made after a song that somebody loves, chords, tempo and drums all in place, and both failed for one reason: it had a sax, a few soft notes in every second bar, and nobody had looked for it. What says whose song it is may be the quietest thing in it. Look where it plays and where it keeps quiet, against the digits of the others: it often answers when they stop.
+**Read `character` before any other number.** It is what the song is, and all the rest is only how it is made. Two pieces were made after a song with its tempo, its chords and its drums, and whoever asked for them said that they were good, and that they were jazz: "the original is dirty, rude, raw, it holds nothing back". Nobody had asked what it was like. Take the three or four words that say most, also those that it is *least*, and look for the two that do not usually go together, silk and dirt, sad and hopeful: that is where a song lives. Write them down as the person would say them, ask whether that is it, and let them decide what comes after: who plays, how hard, how near, how much is left out. The words are 64, from `raw` to `sparse`, and `scratched`. They are told without whoever sings, and at one loudness for all, so that a master does not pass for a feeling. A network that compared recordings with sentences says them. Of eighteen things that somebody had said of two pieces, one rawer, or harsher, or more like jazz than the other, it agreed with the fourteen where its numbers were 15 apart or more, and with three of the other four: under 15 there is little to hear.
 
-It knows sixteen: accordion, banjo, cello, clarinet, flute, guitar, mallets, mandolin, organ, piano, sax, strings, synth, trombone, trumpet, ukulele. A piano may be an electric one, a flute a soft lead. From 50 % take it as true, nine times in ten; under that, as a place to look. It names four in ten of those that play under a voice, so a silence proves nothing: when no name looks like the one, tell the person who you found and ask who is missing. They know that song by heart, and it is one question.
+**Then `plays`, and ask which sound of all those names the song.** Two pieces were made after a song that somebody loves, chords, tempo and drums all in place, and both failed for one reason: it had a sax, a few soft notes in every second bar, and nobody had looked for it. What says whose song it is may be the quietest thing in it. Look where it plays and where it keeps quiet, against the digits of the others: it often answers when they stop.
+
+It knows thirty-one, from the piano to the harp, the sitar and the steelpan. An electric guitar is a `guitar` as well, a flute may be a soft lead, and a harp that is picked is easily a guitar to it. From 30 % take it as true, nine times in ten. It names nearly half of those that play under a voice, so a silence proves nothing: when no name looks like the one, tell the person who you found and ask who is missing. They know that song by heart, and it is one question.
 
 `levare see FILE 9 12` writes down what is played there, note by note and chord by chord, as [it does with a score](#seeing-it): the bass, the voice, and the rest, that is all the others in one line. It is how you know what a guitar or a piano does, and not only that there is one: a note that is held through the chords, a stab that comes off the beat, how wide a hand opens. Somebody who plays alone, a stem of yours, or a file of `apart`: `--whole`, and no voice or bass is looked for. `--to FILE.mid` leaves all of it as MIDI, to be read in no time again and [played by other instruments](api.md). Of what sounds alone, a piano, a bass, a sax, a guitar that picks, it gets nine notes in ten, and seven of a guitar that strums. In a whole mix, seven of the bass and six of the rest, more if few play: trust what comes back bar after bar, and doubt a note that is there once. What it misses is an octave inside a chord or a pad that comes in slowly, and a line for somebody who raps means nothing.
 
@@ -118,12 +124,15 @@ A melody that somebody wrote is theirs, and so are a riff and a bass line. Take 
 ## Like a recording
 "I want it to sound like this one", and they give you the file. What can be taken from it is its form and its sound; the notes are yours.
 
-1. `levare hear REF` for who plays, the tempo, the key, how often the chords change, who comes in when. Name the one sound that people would know it by, and build the piece around yours. Each section says how many LU it is under the loudest: that is your `arc`.
+1. `levare hear REF` for its character first, then who plays, the tempo, the key, how often the chords change, who comes in when. Name the one sound that people would know it by, and build the piece around yours. Each section says how many LU it is under the loudest: that is your `arc`.
 2. Write the piece, with parts that live where those of the recording do. `levare find --like note.wav` finds the instrument nearest to one note of it that sounds alone.
 3. In the desk, `master=Master(like="REF")`. The master goes to the tone of that file, to how wide it is at each height and to its loudness, 6 dB at most, and never louder than -9.
 4. `levare run` then measures against it. `bands` names what is still far, and who lives there: that is the arrangement and not the master, so change a part, its octave or its digit. `width` far: `pan`, `fx.width`, `fx.double`.
+5. `levare check MINE --like REF` says what theirs is most, what yours lacks and what yours has over, in words. Run it on the first version that is whole, and again when something of substance changes. Ask of each gap what makes it, and answer with hands before an equalizer: "less tender" is a hard touch, a busy hand, no silence; "less raw" is notes that hold on, a clean loop, a drum too far back; "too rural" is a guitar with its strings too bright. Do not chase a word that a musician would not follow, and never make a piece worse to win a point.
 
-`levare check MINE --like REF --picture P.png` compares any two files and draws one spectrum over the other. For a mix that is already made, `Master(like=...)` in [api.md](api.md), `Mastering a file`.
+**A piece for one instrument is its tone.** Before you look for another piano, give the one you have the tone of theirs: `fx=[fx.low_cut(60), fx.toned("REF")]` on the part took one from 0.86 alike to 0.94, and no other piano of six came as near. Then `Master(-14, like="REF", match=0)`: the tone is right already, and a master that looks for the highs of a dark piano finds hiss.
+
+With `--picture P.png` it draws one spectrum over the other as well, of any two files. For a mix that is already made, `Master(like=...)` in [api.md](api.md), `Mastering a file`.
 
 ## From a voice
 Somebody hums, sings or whistles a tune alone, into a telephone. `levare hum FILE` writes what they meant, not what came out:

@@ -279,7 +279,10 @@ def _show(said: argparse.Namespace) -> None:
         print(path.relative_to(engine.SOUNDS), f"{facts['regions']} regions")
         print("keys:", ranges(facts["keys"]))
         print("keyswitches:", facts["switches"] or "none")
-        print("controls:", facts["controls"] or "none")
+        told = (
+            f"{cc} {name} ({facts['starts'].get(cc, 0)})" for cc, name in facts["controls"].items()
+        )
+        print("controls:", ", ".join(told) or "none")
         if other := sorted(facts["answers"] - {*facts["controls"], *ALWAYS}):
             print("also answers to CC", ", ".join(map(str, other)))
     if place := next((place for place in atlas.places() if place.name == name), None):
@@ -313,6 +316,16 @@ def _check(said: argparse.Namespace) -> bool:
     found = ear.measure(said.file, to, audio=audio)
     for finding in found:
         print(f"[{finding.level:4}] {finding.check}: {finding.said}")
+    if said.like:
+        from levare import apart, character
+
+        if character.ready():
+            from levare.hear import bare
+
+            theirs = character.of(bare(files.taped(said.like), _going))
+            print("\n".join(["", *character.against(theirs, character.of(audio))]))
+        else:
+            print(f"\nWhat compares their character is not here: {apart.BRING}.")
     if said.picture:
         from levare.picture import picture
 

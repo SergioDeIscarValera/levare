@@ -5,6 +5,7 @@
 | Need | Name | Notes |
 | --- | --- | --- |
 | Grand piano | `Sfz("salamander")` | 16 strengths; the best sound here |
+| Upright piano | `Sfz("Upright Piano, Knight")` | two strengths, darker and nearer than the grand. For a felt piano: soft hands, the `pedal`, and `fx.toned` if there is a recording to follow. `Sfz("Upright Piano, Yamaha")` is bright |
 | Rhodes | `Sfz("jRhodes3d-st.sfz")` | add `tremolo` and light `saturate` |
 | Drums | `Drums(song, "vintage" / "jazz" / "jazz-full" / "rock")` | mix kits: `{"kick": "rock"}`. The rock kick has the real low end. All of them play bongos, congas, claves, shaker, guiro, tambourine |
 | Electric bass | `Sfz("05-darkblack_pluck")` from B1, `Sfz("03-babyblue_all")` from E1 | `01-darkblack_keysw` has staccato, ghost |

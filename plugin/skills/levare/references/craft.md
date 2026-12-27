@@ -22,6 +22,8 @@
 - Fills lead into sections; a crash marks the first beat of the next.
 - The moment that a listener told us about, minute and all, was a way back in: four bars with no drums, and then the whole band plays the fill together, the snare and the toms down in sixteenths while the keys go up, a crash on the one and the loop at its full weight. Give each piece one of those, made of its own parts. A fill of the drummer alone is not it.
 - The first bars say where the one is and what the piece is. A long note alone over a beat that nobody has understood yet was "a bit odd at first".
+- What hooks in the first bars stays when the drop comes. A piece that began with a thin brushed break was "absolutely top" up to second 16, where the break left and a washed hit of snare, crash and open hat came in on every first and third beat: "strident, it throws me out". With the break kept to the end, no such hit, and the weight put in the bass, the kick and the chords, the same piece was one to play every day.
+- A base with nobody singing over it has nothing to cover an edge. Listen for what is bright, washed and always the same: once in a section it is an accent, twice in a bar it tires.
 
 ## Playing
 - No random jitter: listeners rate it no better than the grid, often worse (R). Feel is steady: a snare 10 to 20 ms late is laid back, a part 5 to 10 ms late sits behind.

@@ -2,9 +2,11 @@
 
 The network that listens is EfficientAT, a MobileNet that Florian Schmid and others trained to name
 what sounds in two million clips; what is here only does its sums. It was taught to tell a dog from
-a train as well as a flute from a violin, so what it says of the instruments goes through one more
-layer, learnt in `tools/learn/cast.py` from 15,000 recordings that people had listened to. It hears
-who is alone, or nearly: under a voice and drums it finds nobody, so `apart` goes first.
+a train as well as a flute from a violin, and it hears one thing at a time, so what it makes of the
+instruments goes through two layers more. `tools/learn/cast.py` taught them with 15,000 recordings
+that people had listened to, and with thousands of arrangements of two to six parts that were
+played here, so that it is known who is in them. Under a voice and drums it finds nobody, so `apart`
+goes first.
 """
 
 import os
@@ -15,7 +17,7 @@ from typing import Any
 import numpy as np
 
 from levare.aside import aside
-from levare.dsp import Audio, cut
+from levare.dsp import Audio
 from levare.engine import RATE
 from levare.sounds import HOME
 from levare.weights import weights
@@ -37,6 +39,7 @@ SOFT = 7  # from this block on, what bends each number is another curve
 DEEP = 15  # blocks
 NEAR = 1 << 16  # numbers that stay close to the processor
 MOMENT = CELL * HOP  # samples
+LASTS = (PIECE * CELL - 1) * HOP + SIZE  # samples of a piece
 DATA = Path(__file__).parent / "data" / "cast.npz"
 VOICES = {"sings": (27, 28, 32, 33), "raps": (0, 1, 2, 36)}  # places among its names
 PLAYED = slice(137, 216)  # and those of the instruments
@@ -140,40 +143,56 @@ def features(look: Table) -> Table:
 
 
 def heard(audio: Audio) -> Table:
-    """(960, moments) of a whole recording, ten seconds at a time and some of them at once."""
+    """(960, moments) of a whole recording, ten seconds at a time and some of them at once. A
+    silence before it begins or after it ends would change what it makes of all the rest, so each
+    piece is full: the first and the last are inside, and what is shorter than one goes round."""
     _known()  # before any process is born, so that all of them share it
-    many, inner = -(-audio.shape[1] // MOMENT), PIECE - 2 * EDGE
+    many = -(-audio.shape[1] // MOMENT)
+    last, inner = max(0, many - PIECE), PIECE - 2 * EDGE
+    firsts = [*range(0, last, inner), last]
+    turns = [0, *(first + EDGE for first in firsts[1:]), many]
 
-    def piece(at: str) -> Table:
-        start = (int(at) - EDGE) * MOMENT - SIZE // 2
-        mono = cut(audio, start, start + (PIECE * CELL - 1) * HOP + SIZE).mean(0)
+    def piece(number: str) -> Table:
+        first, begin, end = firsts[int(number)], *turns[int(number) : int(number) + 2]
+        start = max(0, first * MOMENT - SIZE // 2)
+        mono = np.resize(np.asarray(audio[:, start : start + LASTS]).mean(0), LASTS)
         loudest = max(0.05, float(np.abs(mono).max()))
-        return features(seen(mono / loudest))[:, EDGE : EDGE + inner]
+        return features(seen(mono / loudest))[:, begin - first : end - first]
 
-    work = aside(piece, map(str, range(0, many, inner)), min(8, os.cpu_count() or 1))
-    return np.concatenate([made for _, made in work], 1)[:, :many]
+    work = aside(piece, map(str, range(len(firsts))), min(8, os.cpu_count() or 1))
+    return np.concatenate([made for _, made in work], 1)
 
 
 @cache
-def _learnt() -> tuple[tuple[str, ...], Table, Table]:
+def _learnt() -> tuple[tuple[str, ...], Table, Table, Table, Table]:
     with np.load(DATA) as kept:
         names = tuple(str(name) for name in kept["names"])
-        return names, kept["weights"].astype(np.float32), kept["bias"].astype(np.float32)
+        first, lean, last, bias = (
+            kept[each].astype(np.float32) for each in ("first", "lean", "last", "bias")
+        )
+        return names, first, lean, last, bias
+
+
+def _said(what: Table) -> Table:
+    """How likely the network itself finds each of its 527 names, as logits."""
+    known = _known()
+    deep = _soft(known["classifier.2.weight"] @ what + known["classifier.2.bias"])
+    return known["classifier.5.weight"] @ deep + known["classifier.5.bias"]
 
 
 def players(what: Table) -> dict[str, float]:
     """How likely it is that each instrument plays, from what `heard` made of some moments."""
-    names, table, bias = _learnt()
-    chances = 1 / (1 + np.exp(-(what.mean(1) @ table + bias)))
+    names, first, lean, last, bias = _learnt()
+    mean = what.mean(1)
+    between = _hard(np.append(mean, _said(mean)[PLAYED]) @ first + lean)
+    chances = 1 / (1 + np.exp(-(between @ last + bias)))
     return dict(zip(names, chances.tolist(), strict=True))
 
 
 def does(what: Table) -> str:
     """What a voice does: it sings, or it raps, that when it is alone is to speak. Nothing if it is
     an instrument, for a sax or a flute that sings alone is easily taken for one."""
-    known = _known()
-    deep = _soft(known["classifier.2.weight"] @ what.mean(1) + known["classifier.2.bias"])
-    said = known["classifier.5.weight"] @ deep + known["classifier.5.bias"]
+    said = _said(what.mean(1))
     chances = {way: max(said[list(places)]) for way, places in VOICES.items()}
     way = max(chances, key=lambda way: chances[way])
     return way if chances[way] > max(said[PLAYED]) - DOUBT else ""
