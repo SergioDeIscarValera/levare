@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -336,6 +337,7 @@ def mixdown(
         raise ValueError(f"tracks and channels differ: {set(desk.channels) ^ set(takes)}")
     if wrong := desk.wrong(song):
         raise ValueError(wrong)
+    import_module("scipy.signal")  # all need the filters: once here, and not in each process
     size = getattr(takes, "size", 0) or next(iter(takes.values())).shape[1]
     # What was rendered is read from the disk by slices, and what somebody holds is an array.
     take: Callable[[str], Audio] = getattr(takes, "tape", takes.__getitem__)
