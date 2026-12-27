@@ -20,9 +20,9 @@ import threading
 import traceback
 import warnings
 from collections import deque
-from collections.abc import Callable, Container, Iterable, Iterator
+from collections.abc import Callable, Container, Iterable, Iterator, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from levare.errors import LevareError
 from levare.tape import File, keep_the_room
@@ -194,7 +194,31 @@ def aside[Made](
                         if not key.data.listen():
                             ears.unregister(key.fileobj)
                             done[key.data.name] = going.pop(key.fd).end()
+                start()  # who waits for this one may take a while with it
                 yield name, done.pop(name)
     finally:
         for one in going.values():
             one.stop()
+
+
+class Task[Made](NamedTuple):
+    """Something that several can make at once: what each of them does, and how what they bring is
+    put together, that is done here."""
+
+    parts: Sequence[Callable[[], Any]]
+    joined: Callable[[list[Any]], Made]
+
+
+def alone[Made](work: Callable[[], Made]) -> Task[Made]:
+    """What only one can make."""
+    return Task([work], lambda made: made[0])
+
+
+def tasks(some: Iterable[Task[Any]]) -> Iterator[Any]:
+    """What each task makes, in order and as soon as it is done, with the parts of all of them
+    under way at once."""
+    some = list(some)
+    parts = {f"{i} {j}": part for i, task in enumerate(some) for j, part in enumerate(task.parts)}
+    made = aside(lambda name: parts[name](), parts)
+    for task in some:
+        yield task.joined([next(made)[1] for _ in task.parts])
