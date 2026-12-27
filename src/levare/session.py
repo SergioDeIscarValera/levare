@@ -370,7 +370,7 @@ def _produced(
         (folder / f"{name}.mid").write_bytes(whole(song))
     done = dict(aside(lambda job: jobs[job](), jobs))
     found = [*empty, *ear.score_findings(song), *_watched(film, song), *_too_long(song)]
-    found += [*_unanswered(song), *done["measure"]]
+    found += [*_unanswered(song), *ear.faint(bars, song), *done["measure"]]
     wrong = balance.complaints(clock, stirs, mixed.balance)
     found += [ear.Finding("warn", "balance", said) for said in wrong]
     if joined:

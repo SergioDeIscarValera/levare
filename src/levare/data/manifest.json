@@ -18,5 +18,6 @@
   "orchestra": {"set": "core", "what": "VSCO 2 CE: strings, winds, brass, percussion", "licence": "CC0-1.0", "url": "https://codeload.github.com/sgossner/VSCO-2-CE/zip/refs/tags/1.1.0", "kind": "zip"},
   "world": {"set": "extended", "what": "VCSL: congas, bongos, vibraphone, claves, mallets, keys", "licence": "CC0-1.0", "url": "https://codeload.github.com/sgossner/VCSL/zip/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", "kind": "zip", "maps": {"repository": "https://github.com/sgossner/VCSL.git", "commit": "dfcf4a4918771eee884b96ad4493de82ef84daf6"}},
   "taken-apart": {"set": "ears", "what": "HTDemucs: tells drums, bass, a voice and the rest apart in a recording", "licence": "MIT", "url": "https://huggingface.co/adefossez/HTDemucs/resolve/cbc8a9b1a87023b7fd74e7b3412e6321c0eab003/955717e8.safetensors", "kind": "file"},
-  "who-plays": {"set": "ears", "what": "EfficientAT: tells who plays in a recording", "licence": "MIT", "url": "https://github.com/fschmid56/EfficientAT/releases/download/v0.0.1/mn10_as_mAP_471.pt", "kind": "file"}
+  "who-plays": {"set": "ears", "what": "EfficientAT: tells who plays in a recording", "licence": "MIT", "url": "https://github.com/fschmid56/EfficientAT/releases/download/v0.0.1/mn10_as_mAP_471.pt", "kind": "file"},
+  "character": {"set": "ears", "what": "The half of CLAP that hears: tells what a recording is like", "licence": "Apache-2.0", "url": "https://github.com/SergioDeIscarValera/levare/releases/download/character-1/character.safetensors", "kind": "file"}
 }

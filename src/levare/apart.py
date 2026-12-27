@@ -30,7 +30,7 @@ from levare.weights import tables
 type Table = Any
 
 LIBRARY = "taken-apart"
-BRING = "`levare sounds ears` brings it, 104 MB"
+BRING = "`levare sounds ears` brings it, 170 MB in all"
 FILE = HOME / LIBRARY / "955717e8.safetensors"
 PARTS = ("drums", "bass", "rest", "voice")
 LONG = 343_980  # samples that it hears at once: 7.8 seconds, at the 44,100 that it was taught with
@@ -70,7 +70,7 @@ def _some(places: int, cells: int) -> Iterator[tuple[int, int]]:
     return ((at, min(at + step, places)) for at in range(0, places, step))
 
 
-def _bent(x: Table) -> Table:
+def bent(x: Table) -> Table:
     """GELU: each number times how many of a normal crowd are under it, as Abramowitz and Stegun
     draw that curve (7.1.26), right to a ten-millionth. In place."""
     far = np.abs(x)
@@ -133,7 +133,7 @@ def _echoed(x: Table, name: str) -> Table:
         low /= np.sqrt(np.square(low).mean((0, 2), keepdims=True) + 1e-5)
         low *= known[f"{layer}.1.weight"][:, None, None]
         low += known[f"{layer}.1.bias"][:, None, None]
-        _bent(low)
+        bent(low)
         # How loud each place will be after the next sum is known before it is made.
         kernel, bias = known[f"{layer}.3.weight"][:, :, 0], known[f"{layer}.3.bias"]
         rows = low.transpose(1, 0, 2).astype(np.float64)
@@ -168,7 +168,7 @@ def _down(x: Table, name: str) -> Table:
     out = np.empty((many, places, looks), np.float32)
     for a, b in _some(places, 2 * many * looks):
         some = _around(x, a * STEP - 2, b * STEP + 2)
-        some = _bent(_slid(some, f"{name}.conv", STEP))
+        some = bent(_slid(some, f"{name}.conv", STEP))
         out[:, a:b] = some if wave else _gated(_slid(_echoed(some, name), f"{name}.rewrite"))
     if wave:
         _over_time(out, name)
@@ -202,7 +202,7 @@ def _up(x: Table, over: Table, name: str, size: int) -> Table:
         done = out[:, a * STEP : b * STEP if b < places else None]
         done += bias[:, None, None]
         if not name.endswith(f".{DEPTH - 1}"):
-            _bent(done)
+            bent(done)
     return out[:, 2 : 2 + size]
 
 
@@ -251,7 +251,7 @@ def _thought(x: Table, name: str, whom: Table | None = None) -> Table:
     for at in range(0, len(x), ROOM):
         some = x[at : at + ROOM]
         y = _level(some, f"{name}.norm{2 if whom is None else 3}")
-        y = _line(_bent(_line(y, f"{name}.linear1")), f"{name}.linear2")
+        y = _line(bent(_line(y, f"{name}.linear1")), f"{name}.linear2")
         some += known[f"{name}.gamma_2.scale"] * y
     return _level(x, f"{name}.norm_out", None)
 

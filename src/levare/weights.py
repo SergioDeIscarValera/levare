@@ -27,7 +27,7 @@ KINDS: dict[str, Any] = {
     "LongStorage": np.int64,
     "IntStorage": np.int32,
 }
-PRECISIONS = {"F16": np.float16, "F32": np.float32}
+PRECISIONS = {"F16": np.float16, "F32": np.float32, "I8": np.int8}
 
 
 def _table(

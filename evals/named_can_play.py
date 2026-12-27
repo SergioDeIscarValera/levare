@@ -14,9 +14,10 @@ from levare.drums import KITS
 from levare.engine import Instrument, RenderError, Sfz, Surge, facts
 
 DOC = Path(__file__).parents[1] / "plugin" / "skills" / "levare" / "references" / "sounds.md"
-# What they have to be taken for, at the first try or the second: a Rhodes is a piano to the ear.
+# What they have to be taken for, at the first try or the second.
 WHO = {
-    "piano": ("salamander", "jRhodes3d-st.sfz"),
+    "piano": ("salamander",),
+    "electric piano": ("jRhodes3d-st.sfz",),
     "guitar": ("EGuitarFSBS-clean bridge 20260807", "emily_clean", "Shinyguitar/Programs/main.sfz",
                "07-black_twang", "EGuitarFSBS-dist1", "SpanishClassicalGuitar"),
     "sax": ("Tenor Saxophone - Vibrato", "Tenor Saxophone - Non-Vibrato"),
@@ -45,7 +46,7 @@ def main() -> int:
             if who and cast.ready():
                 chances = taken_for(instrument, known["keys"])
                 bad = bad or who not in list(chances)[:2]
-                said += f", a {who} to the ear: {chances[who]:.0%}"
+                said += f", {who} to the ear: {chances[who]:.0%}"
         except RenderError as error:
             bad, said = True, str(error).splitlines()[0]
         failed += bad

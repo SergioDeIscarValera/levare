@@ -18,6 +18,7 @@ SAMPLE = re.compile(r"\bsample=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
 FOLDER = re.compile(r"\bdefault_path=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
 RELEASE = re.compile(r"\b(?:ampeg_release=\S+|loop_?mode=one_shot\b)")
 CC = re.compile(r"\b(?!label_|set_)\w*cc(\d+)=")
+STARTS = re.compile(r"\bset_(hd)?cc(\d+)=(\d*\.?\d+)")
 # What a library forgot to say of a sample. Without its turn this one plays with the first, and one
 # in four of the soft notes of the double bass, from G#3 up, is mute.
 LOST = {"pizz_a3_pd.wav": "seq_position=4"}
@@ -139,6 +140,7 @@ class Facts(TypedDict):
     keys: set[int]
     switches: dict[int, str]  # the label of each keyswitch
     controls: dict[int, str]  # the label of each CC
+    starts: dict[int, int]  # where a CC is when nobody moves it, 0 unless it is here
     answers: set[int]  # the CCs that change something
     regions: int
 
@@ -160,6 +162,7 @@ def inspect(path: Path) -> Facts:
     keys: set[int] = set()
     switches: dict[int, str] = {}
     controls: dict[int, str] = {}
+    starts: dict[int, int] = {}
     answers = set(ALWAYS)
     regions = 0
     here = "global"
@@ -184,6 +187,8 @@ def inspect(path: Path) -> Facts:
     for line in _lines(path, path.parent, {}):
         at = 0
         answers.update(map(int, CC.findall(line)))
+        for fine, cc, value in STARTS.findall(line):
+            starts[int(cc)] = round(float(value) * (127 if fine else 1))
         for part in [*(HEADER.finditer(line) if "<" in line else ()), None]:
             chunk = line[at : part.start() if part else len(line)]
             for name, value in OPCODE.findall(chunk):
@@ -197,7 +202,14 @@ def inspect(path: Path) -> Facts:
                     levels[level] = {}
                 at = part.end()
     close()
-    return Facts(keys=keys, switches=switches, controls=controls, answers=answers, regions=regions)
+    return Facts(
+        keys=keys,
+        switches=switches,
+        controls=controls,
+        starts=starts,
+        answers=answers,
+        regions=regions,
+    )
 
 
 def ranges(keys: set[int]) -> str:

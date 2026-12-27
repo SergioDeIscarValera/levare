@@ -113,7 +113,7 @@ def test_a_motif_comes_back_whole():
 def test_an_sfz_says_its_keys_through_includes_and_defines(tmp_path):
     (tmp_path / "part.txt").write_text("<region> sample=a.wav lokey=c4 hikey=e4\n")
     (tmp_path / "i.sfz").write_text(
-        "#define $SW 24\n<control> label_cc1=Bow\n"
+        "#define $SW 24\n<control> label_cc1=Bow set_cc1=30 set_hdcc20=0.5\n"
         '<group> sw_last=$SW sw_label=Long #include "part.txt"\n'
         "<group> trigger=release <region> sample=r.wav key=90\n"
     )
@@ -121,6 +121,7 @@ def test_an_sfz_says_its_keys_through_includes_and_defines(tmp_path):
     assert facts["keys"] == set(range(60, 65))
     assert facts["switches"] == {24: "Long"}
     assert facts["controls"] == {1: "Bow"}
+    assert facts["starts"] == {1: 30, 20: 64}
     assert facts["answers"] == ALWAYS
     (tmp_path / "bow.sfz").write_text(
         "<control> default_path=sounds/ label_cc2=Air set_cc3=5\n"
@@ -248,6 +249,13 @@ def heard(tmp_path):
     return listen
 
 
+def test_what_leans_to_a_side_says_who():
+    left, middle = np.stack([tone(300)[0], tone(300)[0] / 3]), tone(500, level=0.1)
+    said = ear._leaning(6.0, {"harp": left, "bass": middle, "nobody": 0 * middle})
+    assert said == ": harp +9.5, and `pan` mends it"
+    assert not ear._leaning(-6.0, {"harp": left})
+
+
 def test_the_ear_catches_what_is_wrong(heard):
     fine = noise() * np.linspace(1, 0, 6 * RATE) ** 2
     assert heard(fine)["ending"] == "ok"
@@ -256,6 +264,8 @@ def test_the_ear_catches_what_is_wrong(heard):
     assert heard(fine, lufs=-5)["loudness"] == "fail"
     assert heard(np.stack([fine[0], -fine[0]]))["phase"] == "warn"
     assert heard(np.stack([tone(60)[0], -tone(60)[0]]))["bass"] == "warn"
+    assert heard(np.stack([fine[0], fine[0] / 1.5]))["centre"] == "warn"
+    assert heard(np.stack([fine[0], fine[0] / 1.1]))["centre"] == "ok"
     cut = tone(200, level=0.5)
     cut[:, 2 * RATE + 60 :] *= -1
     assert heard(cut)["clicks"] == "fail"
@@ -542,3 +552,19 @@ def test_a_pedal_is_changed_at_each_beat_and_let_go_at_the_last():
     for wrong in ((0,), (4, 0), (0, 0)):
         with pytest.raises(ValueError, match="a pedal takes the beat"):
             piano.pedal(*wrong)
+
+
+def test_a_bar_that_is_nearly_lost_is_said() -> None:
+    song = Song("some", 120, sections=[("one", 0), ("two", 16)])
+    song.end = 32
+    notes = song.track("notes", None)
+    for beat in (*range(24), *range(28, 32)):  # in the seventh bar there is a rest
+        notes.note(beat, "A4", 1, 80)
+    t = np.arange(16 * RATE) / RATE
+    wave = np.repeat(np.sin(2 * np.pi * 440 * t)[None] / 4, 2, 0).astype(np.float32)
+    assert not ear.faint(wave, song)
+    wave[:, 4 * RATE : 6 * RATE] *= 0.1  # the third bar
+    wave[:, 12 * RATE : 14 * RATE] *= 0.001  # and the one of the rest
+    (said,) = ear.faint(wave, song)
+    assert said.level == "warn"
+    assert said.said == "one, bars 3: 20 LU under the rest of it"
