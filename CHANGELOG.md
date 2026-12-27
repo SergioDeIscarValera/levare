@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.31.0 (2026-12-27)
+
 Two pieces had the tempo, the chords and the drums of a song, and whoever asked for them said: "these are very jazz, the original is dirty, rude, raw". Nothing here could hear that. **Nothing sounds another way.**
 
 - **`levare hear` says what a recording is like**: the words that say most of it and least of it, raw, tender, hypnotic, cold, 64 of them, each as how many of a hundred songs are less so. Without whoever sings, and at one loudness for all.
