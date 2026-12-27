@@ -542,3 +542,19 @@ def test_a_pedal_is_changed_at_each_beat_and_let_go_at_the_last():
     for wrong in ((0,), (4, 0), (0, 0)):
         with pytest.raises(ValueError, match="a pedal takes the beat"):
             piano.pedal(*wrong)
+
+
+def test_a_bar_that_is_nearly_lost_is_said() -> None:
+    song = Song("some", 120, sections=[("one", 0), ("two", 16)])
+    song.end = 32
+    notes = song.track("notes", None)
+    for beat in (*range(24), *range(28, 32)):  # in the seventh bar there is a rest
+        notes.note(beat, "A4", 1, 80)
+    t = np.arange(16 * RATE) / RATE
+    wave = np.repeat(np.sin(2 * np.pi * 440 * t)[None] / 4, 2, 0).astype(np.float32)
+    assert not ear.faint(wave, song)
+    wave[:, 4 * RATE : 6 * RATE] *= 0.1  # the third bar
+    wave[:, 12 * RATE : 14 * RATE] *= 0.001  # and the one of the rest
+    (said,) = ear.faint(wave, song)
+    assert said.level == "warn"
+    assert said.said == "one, bars 3: 20 LU under the rest of it"

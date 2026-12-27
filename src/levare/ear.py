@@ -15,13 +15,14 @@ from levare.engine import RATE
 from levare.files import levels, taped
 from levare.guitarist import unheld
 from levare.loudness import energies, gated, loudness
-from levare.score import NAMES, Song, Track
+from levare.score import NAMES, Song, Track, ranged
 from levare.tape import flowing
 
 FLAM = 0.035  # seconds: from here on two notes are not one
 RUB = 0.7  # seconds that two notes a semitone apart may sound together before it is said
 ALONE = 8.0  # times what the wave around it does: a jump of a part, where the mix has one
 STRUCK = 2.0  # times louder in three thousandths: it is no click, but something that strikes
+FAINT = 15.0  # LU under its section: a bar that somebody plays and nobody will hear
 RANGE = 4.0  # LU: two pieces that breathe more or less the same differ by less
 WIDER = 5.0  # dB: and two that are as wide, by less than this
 THIN = -20.0  # dB under the centre: sides that nobody misses
@@ -224,6 +225,31 @@ def compare_sections(audio: Audio, song: Song) -> list[tuple[str, float]]:
         a, b = (round(song.seconds(x) * RATE) for x in (start, end))
         found.append((name, round(loudness(audio[:, a:b]), 1)))
     return found
+
+
+def faint(audio: Audio, song: Song) -> list[Finding]:
+    """The bars where somebody comes in and that are nearly lost: what a fader found for a section
+    that is loud somewhere else leaves of the bars where few play."""
+    steps, bars = energies(audio), int(np.ceil(song.end / song.beats_per_bar))
+    begins = {int(n.start // song.beats_per_bar) for t in song.tracks.values() for n in t.notes}
+    edges = [round(10 * song.seconds(bar * song.beats_per_bar)) for bar in range(bars + 1)]
+    sections = song.sections or [(song.title, 0)]
+    starts = [round(start / song.beats_per_bar) for _, start in sections]
+    out = []
+    for (name, _), a, b in zip(sections, starts, [*starts[1:], bars], strict=True):
+        whole = gated(steps[edges[a] : edges[b]])
+        lost = dict[int, float]()
+        for bar in range(a, b):
+            some = steps[edges[bar] : edges[bar + 1]]
+            if bar in begins and len(some):
+                under = whole + 0.691 - 10 * np.log10(float(some.mean()) + 1e-12)
+                if under > FAINT:
+                    lost[bar + 1] = under
+        if lost:
+            most = max(lost.values())
+            said = f"{name}, bars {ranged(list(lost))}: {most:.0f} LU under the rest of it"
+            out.append(Finding("warn", "faint", said))
+    return out
 
 
 WINDOW = SIZE  # samples: the one of the balance, so that one look serves both
