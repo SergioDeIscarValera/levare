@@ -381,19 +381,15 @@ def spectra(wave: Audio, size: int, flat: bool = False, around: bool = False) ->
     of one channel or of each of them. `flat` takes out the mean of each window; `around` centres
     the first on the first sample and goes on past the last."""
     window = scipy.signal.get_window("hann", size).astype(np.float32)
-    half, many, long = size // 2, max(1, 8 * BLOCK // size), wave.shape[-1]
+    # Few windows at a time: what the caches do not hold is waited for, and by all who work at once.
+    half, many, long = size // 2, max(4, BLOCK // size), wave.shape[-1]
     count = -(-long // half) + 1 if around else (long - size) // half + 1
     seen: Any = Window(wave) if isinstance(wave, Flow) else wave
     for first in range(0, count, many):
         last = min(first + many, count)
         begin = (first - around) * half
         some = cut(seen, begin, begin + (last - first + 1) * half)
-        rows = (
-            _runs(some, size, half)
-            if some.ndim == 1
-            else np.stack([_runs(one, size, half) for one in some])
-        )
+        rows = np.lib.stride_tricks.sliding_window_view(some, size, -1)[..., ::half, :]
         if flat:
-            rows -= rows.mean(-1, keepdims=True)
-        rows *= window
-        yield scipy.fft.rfft(rows, overwrite_x=True)
+            rows = rows - rows.mean(-1, keepdims=True)
+        yield scipy.fft.rfft(rows * window, overwrite_x=True)

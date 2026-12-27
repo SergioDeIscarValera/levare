@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import batched
 from pathlib import Path
 
 import numpy as np
@@ -38,8 +39,9 @@ def bands(audio: Audio | list[Audio]) -> tuple[Audio, Audio]:
     size = 16384
     power, count = np.zeros(size // 2 + 1), 0
     for channel in audio:
-        for rows in spectra(channel, size, flat=True):
-            power += (np.abs(rows) ** 2).sum(0, dtype=np.float64)
+        for some in batched(spectra(channel, size, flat=True), 4):
+            rows = np.concatenate([np.abs(few) ** 2 for few in some])
+            power += rows.sum(0, dtype=np.float64)
             count += len(rows)
     # The scale of a density: over the energy of the window, and both halves of the spectrum in one.
     power *= 2 / (RATE * size * 3 / 8) / max(1, count)

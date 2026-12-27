@@ -9,6 +9,7 @@ from levare.tape import wound
 
 STEP = RATE // 10  # a gate looks at four of these at a time
 ROUND = 40 * STEP
+FEW = 8 * STEP  # that go through at once: what the processor keeps at hand
 BREATH = 30  # tenths of a second: some beats of any tempo
 # How much a song moves, in dB: what each tenth of a thousand of the Free Music Archive stays under.
 MOVES = (0.2, 2.4, 3.4, 4.3, 5.1, 6.0, 7.0, 8.5, 10.6, 14.1, 30.0)
@@ -37,9 +38,13 @@ def energies(audio: Audio) -> Audio:
         end = min(at + ROUND, len(out) * STEP)
         if not near(audio, at - STEP, end):
             continue
-        heard = scipy.signal.sosfilt(WEIGHTING, cut(audio, at - STEP, end))[:, STEP:]
-        steps = heard.reshape(len(audio), -1, STEP)
-        out[at // STEP :][: steps.shape[1]] = np.einsum("cst,cst->s", steps, steps)
+        memory = np.zeros((len(WEIGHTING), len(audio), 2))
+        for start in range(at - STEP, end, FEW):
+            some = cut(audio, start, min(start + FEW, end))
+            heard, memory = scipy.signal.sosfilt(WEIGHTING, some, zi=memory)
+            steps = heard.reshape(len(audio), -1, STEP)[:, start < at :]
+            place = out[max(start, at) // STEP :][: steps.shape[1]]
+            place[:] = sum(np.einsum("st,st->s", one, one) for one in steps)
     return out / STEP
 
 
