@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.29.0 (2026-12-27)
+
+Where whoever made the next pair of pieces stumbled. **Nothing sounds another way.**
+
+- **`clicks` names whose effects made a jump** that nobody played, or says that it was a bus or the master.
+- `clashes` and `rubs` say when one of the two notes is still held from a bar before: the fault is there and not where it rubs.
+- `levare see` calls a drum that is under another by the name of its part, `snare_rock`, and no longer writes `snare` twice.
+- `levare hear --whole` says who plays too. With a voice over them it names fewer than when it takes the recording apart, but it is a matter of seconds for a stem.
+- `levare apart FILE --to FOLDER` puts `NAME-parts` in the folder. Two songs in the same one wrote over each other. The parts have one channel, and it says so.
+
 ## 0.28.0 (2026-12-27)
 
 A sax was put in that piece, and the one who asked for it heard something from the East. Part of it was in the notes. The rest was who played them: alone, the new ear gives `Weresax` 5 % of being a sax, and it was the one that the skill sent everybody to.

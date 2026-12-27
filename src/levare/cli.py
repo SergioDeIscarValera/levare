@@ -69,9 +69,16 @@ def _main() -> int:
     tell.add_argument("--one", type=float, metavar="SECOND", help="where some bar begins")
     tell.add_argument("--bpm", type=float, help="its tempo, more or less")
     tell.add_argument("--whole", action="store_true", help="quickly, and without taking it apart")
-    four = act.add_parser("apart", help="take a recording apart: drums, bass, voice and the rest")
+    four = act.add_parser(
+        "apart", help="take a recording apart: drums, bass, voice and the rest, in mono"
+    )
     four.add_argument("file", type=Path)
-    four.add_argument("--to", type=Path, metavar="FOLDER", help="NAME-parts beside it, unless told")
+    four.add_argument(
+        "--to",
+        type=Path,
+        metavar="FOLDER",
+        help="where to put NAME-parts, beside the file unless told",
+    )
     sung = act.add_parser("hum", help="write down a tune that somebody hums, sings or whistles")
     sung.add_argument("file", type=Path)
     sung.add_argument("--bpm", type=float, help="its tempo, more or less")
@@ -182,8 +189,7 @@ def _hear(said: argparse.Namespace) -> None:
 def _apart(said: argparse.Namespace) -> None:
     from levare.apart import written
 
-    folder = said.to or said.file.with_name(f"{said.file.stem}-parts")
-    print("\n".join(written(said.file, folder, _going)))
+    print("\n".join(written(said.file, said.to or said.file.parent, _going)))
 
 
 def _hum(said: argparse.Namespace) -> None:

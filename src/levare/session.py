@@ -326,6 +326,8 @@ def _produced(
             lambda low, high: balance.living(stirs, low, high),
             {part: Moved(short, tape) if short else tape
              for part, tape in ((part, takes.tape(part)) for part in takes)},
+            {part: Moved(short, some["stem"]) if short else some["stem"]
+             for part, some in mixed.taken.items() if stems},
         ),
         "rows": lambda: feel.strips(song, lead, bars),
         "picture": lambda: picture(path, folder / f"{name}.png", placed, master, how.aim),
