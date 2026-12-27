@@ -12,12 +12,13 @@ from levare.dsp import Audio, convolved, halves, spectra
 from levare.engine import RATE
 from levare.errors import LevareError
 from levare.files import ListenError, levels, taped
-from levare.genres import SLOPES
+from levare.genres import SLOPES, USUAL, Usual
 from levare.loudness import moves
 from levare.tape import wound
 
 CENTRES = 1000 * 2 ** (np.arange(-14, 13) / 3)  # hertz of each band
 BODY = (CENTRES > 100) & (CENTRES < 8000)  # where two curves are laid one on the other
+HIGHEST = 12000.0  # hertz: of what is over it nobody misses anything
 CLIFF = 14.0  # dB from one band to the next, high up: not the music, the codec of the file
 BASS = 120.0  # hertz: under this the sides are never raised
 EMPTY = -40.0  # dB under the middle: sides that are nothing, and that nothing is asked of
@@ -32,6 +33,7 @@ class Aim:
     slope: float  # dB by octave
     sides: Audio | None = None  # dB over the middle by band; a genre does not say
     levels: dict[str, float] | None = None  # as `files.levels`, and how much it `moves`
+    usual: Usual | None = None  # how near recordings of a genre are to it
 
 
 def bands(audio: Audio | list[Audio]) -> tuple[Audio, Audio]:
@@ -54,6 +56,16 @@ def bands(audio: Audio | list[Audio]) -> tuple[Audio, Audio]:
     return CENTRES, np.array(found)
 
 
+def off(power: Audio, to: Aim, lowest: float = 0.0) -> tuple[Audio, float]:
+    """How many dB each band is over what is aimed at, both level in the body, and how far all of
+    them are on the whole. Those that hardly anybody hears are left at nothing, and those that lie
+    under the `lowest` note, in hertz."""
+    gap = power - to.curve
+    heard = (CENTRES < HIGHEST) & (lowest <= CENTRES * 2 ** (1 / 6))
+    gap = np.where(heard, gap - gap[BODY].mean(), 0.0)
+    return gap, float(np.abs(gap[heard]).mean())
+
+
 def slope(power: Audio) -> float:
     inside = (CENTRES >= 100) & (CENTRES <= 4000)
     return float(np.polyfit(np.log2(CENTRES[inside]), power[inside], 1)[0])
@@ -68,7 +80,8 @@ def of_genre(genre: str) -> Aim:
     octaves = np.log2(CENTRES / 100)
     curve = slope * np.clip(octaves, 0, np.log2(40))
     curve += (slope - 3.5) * np.clip(np.log2(CENTRES / 4000), 0, None)
-    return Aim(genre, curve - 9 * np.clip(np.log2(60 / CENTRES), 0, None), slope)
+    curve -= 9 * np.clip(np.log2(60 / CENTRES), 0, None)
+    return Aim(genre, curve, slope, usual=USUAL[genre])
 
 
 def spread(audio: Audio) -> tuple[Audio, Audio]:
@@ -78,10 +91,16 @@ def spread(audio: Audio) -> tuple[Audio, Audio]:
     return 10 * np.log10(centre + sides), 10 * np.log10(sides / centre)
 
 
-def of_file(path: Path | str) -> Aim:
+def there(path: Path | str) -> Path:
+    """The file to sound like, if it is one. Asked before anybody plays, for a wrong name."""
     path = Path(path)
     if not path.is_file():
         raise ListenError(f"no file {path.absolute()} to sound like")
+    return path
+
+
+def of_file(path: Path | str) -> Aim:
+    path = there(path)
     return _of_file(path, path.stat().st_mtime_ns)
 
 

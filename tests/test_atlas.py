@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 import soundfile
 
-from levare import atlas
+from levare import atlas, ear
 from levare.atlas import HELD, TRAITS, WHOLE, traits
 from levare.cli import main
 from levare.engine import RATE, Sfz
@@ -119,3 +119,26 @@ def test_the_cast_of_a_piece_has_the_names_of_its_tracks(monkeypatch):
     song.track("kick", Sfz("kit", tuned=False))
     song.track("nobody", None)
     assert [(p.name, p.digits) for p in atlas.cast(song)] == [("hands", piano.digits)]
+
+
+def test_only_who_would_sound_another_way_is_told_that_it_plays_with_one_strength(monkeypatch):
+    touch = list(TRAITS).index("touch")
+    known = {place.digits[touch]: place.name for place in atlas.places()}
+    where = {Path(f"here/{digit}.sfz"): known[digit] for digit in (0, 9)}
+    monkeypatch.setattr(atlas, "instruments", lambda _, kind: where if kind == ".sfz" else {})
+    monkeypatch.setattr(Sfz, "path", property(lambda self: Path(f"here/{self.name}.sfz")))
+
+    def said(instrument: object, strengths: tuple[int, ...]) -> list[str]:
+        song = Song("t", 120)
+        part = song.track("who", instrument)
+        for beat in range(20):
+            part.note(beat, 60, 1, strengths[beat % len(strengths)])
+        return [found.said for found in ear.score_findings(song) if found.check == "touch"]
+
+    (found,) = said(Sfz("9"), (90, 70, 80))
+    assert found.endswith(": who 3")
+    assert not said(Sfz("9"), (90, 70, 80, 60))
+    assert not said(Sfz("0"), (90,))  # an organ
+    assert said(Sfz("kit", tuned=False), (90,))
+    assert not said(Sfz("kit", tuned=False), (90, 70))  # a beat with an accent
+    assert not said("a sampler of one's own", (90,))

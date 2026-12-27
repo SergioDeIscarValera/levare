@@ -1,13 +1,17 @@
 """A master that has to sound like a file, and the checks against it."""
 
+import re
+
 import numpy as np
 import pytest
 import soundfile
 
 from levare import aim, cli, ear, files, mix
 from levare.engine import RATE
+from levare.errors import LevareError
 from levare.fx import high_cut, shelf_high, toned, width
 from levare.loudness import loudness
+from levare.mix import Desk, Master
 from levare.score import Song
 from levare.tape import taped, whole
 
@@ -125,3 +129,37 @@ def test_a_part_may_take_the_tone_of_a_recording(liked):
     raised = aim.bands(whole(toned(bright)(dark, ONE)))[1] - aim.bands(dark)[1]
     assert raised[aim.CENTRES > 9000].max() < 1.5  # what is not there is noise
     assert np.ptp(raised) > 4
+
+
+def test_a_file_that_is_not_there_is_missed_before_anybody_plays():
+    with pytest.raises(LevareError, match=r"no file /.*nobody\.mp3 to sound like"):
+        Desk({}, master=Master(like="nobody.mp3")).wrong(ONE)
+    with pytest.raises(LevareError, match=r"no file /.*nobody\.mp3 to sound like"):
+        toned("nobody.mp3")
+
+
+def test_a_piece_is_far_from_a_genre_when_few_of_its_recordings_are_as_far(tmp_path):
+    def said(tilt: float, more: float = 0.0) -> dict[str, ear.Finding]:
+        to = aim.of_genre("rock")
+        gains = to.curve + tilt * np.log2(aim.CENTRES / 1000) - aim.bands(music())[1]
+        gains += np.where(np.abs(aim.CENTRES - 500) < 60, more, 0)
+        files.save(tmp_path / "x.wav", whole(aim.shaped(music(), gains - gains.max())))
+        return {found.check: found for found in ear.measure(tmp_path / "x.wav", to)}
+
+    near, one, far = said(0), said(0, 12), said(-6)
+    assert near["bands"].level == near["tone"].level == "ok"
+    assert "Most of all" not in near["bands"].said
+    # One band that is off does not make it another kind of music, but it is told where.
+    assert one["bands"].level == "ok"
+    assert re.search(r"Most of all 500 Hz \+\d", one["bands"].said)
+    assert far["bands"].level == far["tone"].level == "warn"
+    assert re.search(r"more than (8|9|10)\d of a hundred recordings", far["bands"].said)
+
+
+def test_what_nobody_plays_is_not_missed():
+    to = aim.of_genre("pop")
+    hollow = to.curve - np.where(aim.CENTRES < 90, 30, 0) - np.where(aim.CENTRES > 12000, 30, 0)
+    gap, far = aim.off(hollow, to, lowest=110)
+    assert far == pytest.approx(0)
+    assert not gap.any()
+    assert aim.off(hollow, to)[1] > 4
