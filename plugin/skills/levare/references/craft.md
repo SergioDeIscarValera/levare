@@ -20,6 +20,8 @@
 - Below 150 Hz only kick and bass. Pads live over 200 Hz.
 - Energy plan first, as the `arc` of the desk, in LU under the loudest section: a quiet one at -5 to -8, a verse at -1 to -3. It comes out as you write it.
 - Fills lead into sections; a crash marks the first beat of the next.
+- The moment that a listener told us about, minute and all, was a way back in: four bars with no drums, and then the whole band plays the fill together, the snare and the toms down in sixteenths while the keys go up, a crash on the one and the loop at its full weight. Give each piece one of those, made of its own parts. A fill of the drummer alone is not it.
+- The first bars say where the one is and what the piece is. A long note alone over a beat that nobody has understood yet was "a bit odd at first".
 
 ## Playing
 - No random jitter: listeners rate it no better than the grid, often worse (R). Feel is steady: a snare 10 to 20 ms late is laid back, a part 5 to 10 ms late sits behind.

@@ -23,7 +23,8 @@ You cannot hear. Say what you measured, never that it sounds good: the person is
 | Music that goes round for ever: a game, a page, a stream | compose it, and `produce(..., loop="section")`: [api.md](references/api.md), `Produce` |
 | Short pieces for the moments of a game or a video: a win, a miss, a sting | a section for each in one song, and `produce(..., cues=True)`: the same place |
 | Their MIDI played by real instruments, or a song out of it | `levare see FILE.mid`, then [api.md](references/api.md), `A MIDI file` |
-| What a recording holds: who plays, tempo, key, chords, tune, form | `levare hear FILE`: [clay.md](references/clay.md), `From a recording` |
+| What a recording holds: who plays, tempo, key, chords, tune, form | `levare hear FILE`, and `levare see FILE 9 12` for its notes: [clay.md](references/clay.md), `From a recording` |
+| Their own playing as a score, or by another instrument | `levare see FILE --whole --to NAME.mid`, then [api.md](references/api.md), `A MIDI file` |
 | Something that sounds like a recording they give you | [clay.md](references/clay.md), `Like a recording` |
 | A judgement on an audio file | `levare check FILE --genre G --picture P.png`, or `--like OTHER`, then open the picture |
 | A master of their mix | [api.md](references/api.md), `Mastering a file` |

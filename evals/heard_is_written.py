@@ -1,6 +1,6 @@
 """Plays the examples and listens to them as if they came from anybody: how much of what was
-written is heard. With `--voices`, also with people singing something else over them, 3 dB louder
-than the whole band: heard as it is, and taken apart.
+written is heard, and how many of its notes are taken down. With `--voices`, also with people
+singing something else over them, 3 dB louder than the whole band: heard as it is, and taken apart.
 
 The voices are vocadito, 40 recordings, CC BY 4.0: https://zenodo.org/records/5578807
 
@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 import soundfile
 
-from levare import files, hear, session
+from levare import apart, files, hear, notes, session
 from levare.engine import RATE, render
 from levare.mix import mixdown
 from levare.score import Song, chord
@@ -103,6 +103,28 @@ def compare(song: Song, leads: list[str], found: hear.Heard) -> dict[str, float]
     return out
 
 
+def taken_down(song: Song, master: Table) -> dict[str, float]:
+    """Of the notes of the bass and of all the others, how many are written, and of what is
+    written how much was played: both as one number."""
+    parts, out = apart.apart(master), {}
+    drums = ("kick", "snare", "hats", "toms", "cymbals", "perc", "timpani")
+    tonal = {
+        name: {(round(song.seconds(n.start) / 0.03), n.pitch) for n in track.notes}
+        for name, track in song.tracks.items() if not any(d in name for d in drums)
+    }  # fmt: skip
+    for part, low in (("rest", False), ("bass", True)):
+        there = set().union(*(some for name, some in tonal.items() if ("bass" in name) == low))
+        real = np.array(sorted(there)) * [0.03, 1]
+        some = notes.played(apart.only(parts, *(("bass",) if low else ("rest", "voice"))))
+        found = np.array([(note.begins, note.pitch) for note in some])
+        same = np.abs(real[:, None, 0] - found[None, :, 0]) < 0.07
+        same &= real[:, None, 1] == found[None, :, 1]
+        out[f"notes of the {part}"] = float(
+            (same.any(1).sum() + same.any(0).sum()) / sum(same.shape)
+        )
+    return out
+
+
 def offered(song: Song, found: hear.Heard) -> bool:
     """If the right way to count is the one that was heard, or one of those it says it could be."""
     one = float(found.beats[found.first])
@@ -160,7 +182,7 @@ def main(folder: Path | None, voices: list[Path]) -> bool:
         if not any(abs(found.beats[found.first :: found.meter] - song.seconds(0)) < 0.07):
             print(f"{path.stem}: {found.sure:.0%} sure, and wrong. It is told where bar 1 is")
             found = hear.hear(path, master, one=song.seconds(0))
-        row = compare(song, leads, found)
+        row = compare(song, leads, found) | taken_down(song, master)
         rows.append(row)
         print(f"{path.stem}: {song.bpm} bpm, {song.key}. Heard: {found.told().splitlines()[0]}")
         print("   " + "  ".join(f"{name} {value:.0%}" for name, value in row.items()))
@@ -170,7 +192,12 @@ def main(folder: Path | None, voices: list[Path]) -> bool:
             fair.append(under_a_voice(song, leads, sung_over(master, singers)))
     whole = {name: np.mean([row[name] for row in rows]) for name in rows[0]}
     print("all " + "  ".join(f"{name} {value:.0%}" for name, value in whole.items()))
-    return bool(all(fair) and whole["beats"] > 0.9 and whole["chords"] > 0.8)
+    return bool(
+        all(fair)
+        and whole["beats"] > 0.9
+        and whole["chords"] > 0.8
+        and whole["notes of the bass"] > 0.6
+    )
 
 
 if __name__ == "__main__":

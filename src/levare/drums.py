@@ -77,6 +77,8 @@ class Drums:
     def hit(self, piece: str, beat: float, velocity: float = 90, shift: float = 0.0) -> None:
         part = next((g for g, pieces in GROUPS.items() if piece in pieces), "percussion")
         sound, keys = self.kits[part]
+        if piece not in keys:
+            raise LevareError(f"a kit has no {piece}: there are {', '.join(GM)}")
         name = self.prefix + part
         track = self.song.tracks.get(name) or self.song.track(name, sound, **self.feel)
         track.note(beat, keys[piece], 0.2, velocity, shift)

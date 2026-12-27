@@ -1,6 +1,6 @@
 # Reference
 
-Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers. Velocity 1 to 127, and in every instrument twice as much is 12 dB: 90 speaks, 64 is 6 dB under it, 45 is a ghost. Organs and harpsichords do not answer to the hand.
+Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers, and `pitch("E4")`, of `levare.score`, is the number. Velocity 1 to 127, and in every instrument twice as much is 12 dB: 90 speaks, 64 is 6 dB under it, 45 is a ghost. Organs and harpsichords do not answer to the hand.
 
 ## Song (`levare.score`)
 - `Song(title, bpm, key, beats_per_bar=4, tempo=[(beat, bpm), ...])`: the tempo changes at each of those beats, in a step. `beats_per_bar=3` for a waltz, and then `beats=3` in `mould`, `progression`, `voices` and `changes`
@@ -69,7 +69,7 @@ A hand on all the parts, once they are written and before `breathe`:
 - One line to a track: a left hand in the same track as the tune hides its phrases
 
 ## Desk (`levare.mix`)
-- `Channel(heard=7, pan=0, fx=[fx], sends={"return": dB}, bus="", ride=[(beat, dB), ...])`
+- `Channel(heard=7, pan=0, fx=[fx], sends={"return": dB}, bus="", ride=[(beat, dB), ...])`: `ride` moves the fader in a straight line from each point to the next, so a step is two of them, a hundredth of a beat apart
 - `heard` is how much the part is heard among the others, to the ear and not to the meter: 9 in front, 1 behind, two digits less half as loud. Levare finds the fader, and moves it 3 dB at most from section to section to keep it there. `heard={"": 4, "solo": 9}` asks for more in one section. In every channel or in none; the table of [craft.md](craft.md) has the digits of each genre
 - `Channel(level, ...)`, with a number in place of `heard`, is a fader set by hand: LU under the reference while the part plays
 - `Desk(channels, returns={"hall": [fx.space(...)]}, buses={"drums": Bus([fx])}, ducks={"bass": Duck("kick", 3)}, scenes={"verse": -2, "build": (-8, -1)}, master=Master(lufs, genre=, match=, drive=, fade=(beat, beat)))`
