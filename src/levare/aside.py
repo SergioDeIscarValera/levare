@@ -43,6 +43,12 @@ def fit(each: int, most: int) -> int:
     return max(1, min(most, min(room, default=0) // each))
 
 
+def alone() -> bool:
+    """Whether what is asked for would be done in this process, one thing after another. One that
+    is born among threads may wait for one that it does not have."""
+    return _inside or threading.active_count() > 1
+
+
 class _Pickler(pickle.Pickler):
     def __init__(self, out: io.BytesIO, files: list[int]) -> None:
         super().__init__(out, protocol=pickle.HIGHEST_PROTOCOL)
@@ -169,7 +175,7 @@ def aside[Made](
     here, one after another: a process that is born among threads may wait for one that it does not
     have."""
     names, hands = list(names), hands or HANDS
-    if _inside or hands < 2 or len(names) < 2 or threading.active_count() > 1:
+    if hands < 2 or len(names) < 2 or alone():
         yield from ((name, work(name)) for name in names)
         return
     left = deque(name for name in names if name not in here)
