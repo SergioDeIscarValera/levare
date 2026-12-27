@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.30.0 (2026-12-27)
+
+To make a piece after another one has to know what is played in it, and `hear` stops at the chords and the tune. **Nothing sounds another way.**
+
+- **`levare see` reads a recording**: `levare see song.mp3 9 12` writes down the notes of those bars, chords and all, in the same words as a score: the bass, the voice and the rest. `--whole` for a stem or for somebody who plays alone, and `--to FILE.mid` to have it as MIDI, that other instruments can play.
+- How far to trust it, measured on what it had never heard: 88 % of the notes of an instrument alone, 90 of a guitar that picks and 73 of one that strums. In the masters of the three examples, 73 % of the bass and 60 of all the others together.
+- It does the sums of [Basic Pitch](https://github.com/spotify/basic-pitch), of Spotify, Apache-2.0, in numpy. Its 60 KB are inside: nothing to download. A layer that was learnt here tells the notes that somebody played from the ones that only ring.
+- `levare hear` no longer takes for a voice what is left of a piano in a part with nobody in it.
+- `drums.hit("hats", 0)` says which pieces there are, where it broke with a bare `KeyError`.
+- The skill says what a listener singled out in a piece: the bar in which the whole band plays its way back in.
+
 ## 0.29.0 (2026-12-27)
 
 Where whoever made the next pair of pieces stumbled. **Nothing sounds another way.**
