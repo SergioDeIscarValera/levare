@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- `levare zoom` over all the stems of a piece takes a third of the time and a quarter of the memory: 1.5 s and 0.18 GB for eleven of them, where it took 4.3 s and 0.77 GB. A blow counts as much in its octaves at the edge of a stretch as in the middle of it, where it counted for less.
+
 ## 0.36.0 (2026-12-28)
 
 What agents wrote by hand, again and again, is a command. **Nothing sounds another way.**

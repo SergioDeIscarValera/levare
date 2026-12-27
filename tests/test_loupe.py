@@ -48,7 +48,7 @@ def test_a_bar_of_a_stem_is_found_by_the_score_of_its_piece(piece, capsys, monke
     assert {*level["lead"]} == {"-29"}  # a twentieth of a sine
     assert {*pitch["lead"][1:]} == {"E4"}
     assert "hats" not in pitch
-    assert "a noise, with no lines" in said
+    assert "a noise, no lines" in said
 
 
 def test_a_whole_piece_has_a_column_for_each_bar(piece):
@@ -126,3 +126,15 @@ def test_a_stem_is_heard_alone_at_the_tempo_of_its_piece(piece, monkeypatch):
     monkeypatch.setattr("sys.argv", ["levare", "see", str(piece / "stems/lead.flac")])
     main()
     assert asked == {"one": 0.0, "bpm": 120, "whole": True}
+
+
+def test_the_octaves_add_up_to_the_level_wherever_the_sound_is():
+    blow = tone(1000, 0.1)
+    said = set()
+    for before in (0.0, 0.7, 1.9):
+        audio = np.zeros((2, 2 * RATE), np.float32)
+        audio[:, round(before * RATE) :][:, : blow.shape[1]] = blow
+        said.add(tuple(loupe._octaves(audio)))
+        assert loupe._lines(audio)[0][0] == pytest.approx(1000, abs=2)
+    (row,) = said
+    assert row[5] == "-22"  # a sine of half the scale is at -9, and it sounds a twentieth of it
