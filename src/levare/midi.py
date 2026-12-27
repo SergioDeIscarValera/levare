@@ -202,7 +202,7 @@ def whole(song: Song) -> bytes:
         for second, message in song.events(track):
             if pieces and message.type in ("note_on", "note_off"):
                 message = message.copy(note=GM.get(pieces.get(message.note, ""), message.note))
-            events.append((song.beat(second), message.copy(channel=channel)))
+            events.append((song.beat(second), message.copy(skip_checks=True, channel=channel)))
         file.tracks.append(_lane(events))
     out = io.BytesIO()
     file.save(file=out)
@@ -210,9 +210,11 @@ def whole(song: Song) -> bytes:
 
 
 def _lane(events: list[tuple[float, Any]]) -> mido.MidiTrack:
+    """A track of messages that were made for it."""
     lane, now = mido.MidiTrack(), 0
     for at, message in sorted(events, key=lambda event: event[0]):
         tick = max(now, round(at * TICKS))
-        lane.append(message.copy(time=tick - now))
+        message.time = tick - now
+        lane.append(message)
         now = tick
     return lane
