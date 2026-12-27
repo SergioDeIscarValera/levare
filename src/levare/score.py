@@ -428,8 +428,9 @@ class Song:
             level = max(0, min(127, round(value)))
             message = mido.Message("control_change", control=number, value=level)
             found.append((max(0, self.seconds(beat) + late), 1, message))
+        wide = track.wide  # it goes over all of the bends, so it is asked once
         for beat, semitones in track.bends:
-            wheel = max(-8192, min(8191, round(semitones / track.wide * 8192)))
+            wheel = max(-8192, min(8191, round(semitones / wide * 8192)))
             found.append(
                 (max(0, self.seconds(beat) + late), 1, mido.Message("pitchwheel", pitch=wheel))
             )
