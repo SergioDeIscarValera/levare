@@ -12,6 +12,9 @@ What a string quartet had to write by hand, and what made a reggae hurt. **What 
 - `levare hear` says where each of the 64 words of the character is, and not only the first ten and the last six: whoever wants a piece more tender can see it move.
 - **`shrill` finds the moment that hurts**: a listener said that a reggae had a strident noise, and every check was green. For a third of a second one line of its harmonica, at 3.9 kHz, was half of all that was heard. `levare run` and `levare check` look for the worst of those moments between 2500 and 6500 Hz, warn if only eight of a hundred published pieces have one like it, and say when, how high and who.
 - `drums.play(..., ride="-")` keeps the time on the hats. It took them away too, since one hand does both, and nothing said so.
+- **A song with no form no longer comes out silent.** With `heard` digits and neither `form` nor `end`, no section had anything in it and the faders were no number at all. It ends now with its last note.
+- **The guitar with the wah of the funk page is heard as a guitar**, 98 % sure and not 87 in the bars where all play: its dead strings are a track of their own, damped by a control of the instrument and not cut short, and both go through an amplifier after the pedal. Its trombone reaches over F4.
+- `bands` says how many of a hundred recordings a piece is nearer to its genre than, in place of how many it is farther than: 0 was the best and read as the worst.
 - The table `heard` marks with a dot a part that is written in a section and that its digit does not reach, because it is far softer there than elsewhere, and says what to do.
 
 ## 0.46.0 (2026-12-28)
