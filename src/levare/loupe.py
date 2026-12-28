@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 
+from levare.aside import aside
 from levare.audition import fundamental
 from levare.dsp import Audio
 from levare.engine import RATE
@@ -29,6 +30,7 @@ ONE = 0.5  # seconds: in a longer column there may be more than one note
 FAINT = 36.0  # dB under the strongest line: another is not worth its name
 SHARE = 0.4  # of the sound that lies on its lines: with less it is a noise
 AGREE = 0.7  # of one: how far the pitches agree on where A is
+LOOK = RATE // 2  # samples that are taken together to know their frequencies
 HOP = RATE // 500  # samples: a blow is timed by these
 
 
@@ -89,38 +91,59 @@ def moment(said: str) -> float:
     return 60 * float(minutes or 0) + float(seconds)
 
 
+@dataclass
+class Seen:
+    levels: list[float]  # dB of each column
+    pitches: list[float]  # hertz of each one, or nothing
+    octaves: list[str]
+    blow: str
+    lines: list[tuple[float, float]]  # hertz, and dB under the first
+
+
+def _seen(path: Path, grid: Grid) -> Seen:
+    """What one file has there. Its sound is let go: a piece has thirty."""
+    size = grid.edges[-1]
+    audio = stretch(path, grid.begin, size)
+    spans = list(pairwise(round(edge * RATE) for edge in grid.edges))
+    levels = [float(db(np.square(audio[:, a:b]).mean())) if b > a else -np.inf for a, b in spans]
+    if max(levels) < -FLOOR:
+        return Seen(levels, [], [], "", [])
+    pitches = _pitches(audio, spans, levels) if size / len(spans) <= ONE else []
+    near = size <= SHORT
+    blow, lines = (_blow(audio, grid.begin), _lines(audio)) if near else ("", [])
+    return Seen(levels, pitches, _octaves(audio), blow, lines)
+
+
 def look(paths: Sequence[Path], grid: Grid) -> str:
     names = [path.stem for path in paths]
     if len({*names}) < len(names):
         names = [str(path) for path in paths]
-    size = grid.edges[-1]
-    heard = {name: stretch(path, grid.begin, size) for name, path in zip(names, paths, strict=True)}
-    spans = list(pairwise(round(edge * RATE) for edge in grid.edges))
-    levels = {
-        name: [float(db(np.square(audio[:, a:b]).mean())) if b > a else -np.inf for a, b in spans]
-        for name, audio in heard.items()
-    }
+    files = dict(zip(names, paths, strict=True))
+    seen = dict(aside(lambda name: _seen(files[name], grid), names))
+    seen = {name: seen[name] for name in names}
     out = [grid.said, "", "level, dB under full scale"]
-    out += _table(grid.names, {name: list(map(_level, row)) for name, row in levels.items()})
-    there = {name: audio for name, audio in heard.items() if max(levels[name]) > -FLOOR}
+    out += _table(grid.names, {name: list(map(_level, one.levels)) for name, one in seen.items()})
+    there = {name: one for name, one in seen.items() if one.octaves}
     if not there:
         return "\n".join(out)
-    tuned = 0
-    if size / len(spans) <= ONE:
-        told = {name: _pitches(audio, spans, levels[name]) for name, audio in there.items()}
-        tuned = tuning([hz for row in told.values() for hz in row if hz])
+    tuned = tuning([hz for one in there.values() for hz in one.pitches if hz])
+    if notes := {
+        name: [called(hz, tuned) if hz else "." for hz in one.pitches]
+        for name, one in there.items()
+        if any(one.pitches)
+    }:
         off = f", all of it {tuned:+d} cents off A 440" if tuned else ""
-        notes = {n: [called(hz, tuned) if hz else "." for hz in row] for n, row in told.items()}
-        if notes := {name: row for name, row in notes.items() if any(told[name])}:
-            out += ["", f"pitch, where one note sounds{off}", *_table(grid.names, notes)]
+        out += ["", f"pitch, where one note sounds{off}", *_table(grid.names, notes)]
     out += ["", "by octave, dB under full scale, and its sides against its centre"]
     heads = [*(f"{hz:.0f}" if hz < 1000 else f"{hz / 1000:.0f}k" for hz in OCTAVES), "sides"]
-    out += _table(heads, {name: _octaves(audio) for name, audio in there.items()})
-    if size <= SHORT:
+    out += _table(heads, {name: one.octaves for name, one in there.items()})
+    if grid.edges[-1] <= SHORT:
         out += ["", "its loudest moment, and its strongest lines in dB under the first"]
         wide = max(map(len, there))
-        for name, audio in there.items():
-            out.append(f"  {name:{wide}}  {_blow(audio, grid.begin)}; {_lines(audio, tuned)}")
+        for name, one in there.items():
+            lines = [called(hz, tuned) + f" {under:.0f}" * (i > 0)
+                     for i, (hz, under) in enumerate(one.lines)]  # fmt: skip
+            out.append(f"  {name:{wide}}  {one.blow}; {', '.join(lines) or 'a noise, no lines'}")
     return "\n".join(out)
 
 
@@ -169,25 +192,26 @@ def _pitches(audio: Audio, spans: list[tuple[int, int]], levels: list[float]) ->
     return out
 
 
-def _spectrum(audio: Audio) -> tuple[Audio, Audio]:
-    """The power of each frequency, that adds up to that of the sound."""
-    window = np.hanning(audio.shape[1])
-    wide = max(len(window), 1 << 16)
-    power = (np.abs(np.fft.rfft(audio * window, wide)) ** 2).mean(0)
-    return np.fft.rfftfreq(wide, 1 / RATE), 2 * power / (window**2).sum() / wide
+def _spectrum(audio: Audio, window: Audio, hop: int, wide: int) -> Audio:
+    """The mean power of each frequency, that adds up to that of the sound. The squares of the
+    windows add up to the same everywhere, so a blow counts as much at an edge as in the middle."""
+    size, total = len(window), np.zeros(wide // 2 + 1)
+    around = np.pad(audio, ((0, 0), (size, size)))
+    # One at a time: a few of them together do not fit in the memory that a processor has at hand.
+    for at in range(0, around.shape[1] - size + 1, hop):
+        waves = np.fft.rfft(around[:, at : at + size] * window, wide)
+        total += (waves.real**2 + waves.imag**2).sum(0)
+    return total * 2 * hop / np.square(window).sum() / wide / audio.size
 
 
 def _octaves(audio: Audio) -> list[str]:
-    total, step = np.zeros(len(OCTAVES)), 4 * RATE
-    for at in range(0, audio.shape[1], step):
-        piece = audio[:, at : at + step]
-        if piece.shape[1] > HOP:
-            hz, power = _spectrum(piece)
-            inside = [(hz >= low / 2**0.5) & (hz < low * 2**0.5) for low in OCTAVES]
-            total += [power[some].sum() * piece.shape[1] for some in inside]
+    window = np.sin(np.pi * (np.arange(LOOK) + 0.5) / LOOK).astype(np.float32)
+    power = _spectrum(audio, window, LOOK // 2, LOOK)
+    cuts = np.ceil(np.r_[OCTAVES, 2 * OCTAVES[-1]] / 2**0.5 * LOOK / RATE).astype(int)
+    some = [float(db(power[a:b].sum())) for a, b in pairwise(cuts.tolist())]
     sides, centre = (float(np.square(some).sum()) for some in (audio[0] - audio[1], audio.sum(0)))
-    wide = "mono" if sides < 1e-6 * centre else f"{db(sides) - db(centre):+.0f}"
-    return [*map(_level, db(total / audio.shape[1]).tolist()), wide]
+    apart = "mono" if sides < 1e-6 * centre else f"{db(sides) - db(centre):+.0f}"
+    return [*map(_level, some), apart]
 
 
 def _blow(audio: Audio, begin: float) -> str:
@@ -204,18 +228,21 @@ def _blow(audio: Audio, begin: float) -> str:
     return f"{peak:.1f} dB at {clock(begin + at * HOP / RATE, 3)}, {rise}, {fall}"
 
 
-def _lines(audio: Audio, tuned: int) -> str:
-    hz, power = _spectrum(audio)
+def _lines(audio: Audio) -> list[tuple[float, float]]:
+    """The strongest frequencies, each a note away from the others, unless it is all noise."""
+    wide = 1 << 16
+    window = np.hanning(LOOK + 1)[:-1].astype(np.float32)
+    hz, power = np.fft.rfftfreq(wide, 1 / RATE), _spectrum(audio, window, LOOK // 4, wide)
     inside = (hz > 27) & (hz < 8000)
     hz, power = hz[inside], power[inside]
-    blur = 2 * RATE / audio.shape[1]  # hertz: as wide as a pure tone comes out
-    found: list[str] = []
+    blur = 2 * RATE / min(LOOK, audio.shape[1])  # hertz: as wide as a pure tone comes out
+    found: list[tuple[float, float]] = []
     left, held, most = power.copy(), 0.0, float(power.max())
     while len(found) < 8 and left.max() > most / 10 ** (FAINT / 10):
         top = int(left.argmax())
+        near = np.abs(hz - hz[top])
         if 0 < top < len(hz) - 1 and power[top] >= max(power[top - 1], power[top + 1]):
-            under = f" -{abs(float(db(power[top] / most))):.0f}" if found else ""
-            found.append(called(hz[top], tuned) + under)
-            held += float(left[np.abs(hz - hz[top]) < max(blur, 0.02 * hz[top])].sum())
-        left[np.abs(np.log2(hz / hz[top])) < 0.7 / 12] = 0
-    return ", ".join(found) if held > SHARE * power.sum() else "a noise, with no lines"
+            found.append((float(hz[top]), min(-0.0, float(db(power[top] / most)))))
+            held += float(left[near < max(blur, 0.02 * hz[top])].sum())
+        left[near < max(blur, 0.04 * hz[top])] = 0
+    return found if held > SHARE * power.sum() else []
