@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.50.0 (2026-12-28)
+
 A battle for an orchestra, made after a published one with the ear of a person from its base up, was preferred to it: "very even, ours better even, it has more soul". This is how it was made. **What sounded sounds the same.**
 
 - **A page for battle music**: an engine of low strings that never stops, two bars that fall and come running back, the big drums with their keys, a floor that moves by steps, and a tune that is the engine said very slowly by a brass that is kept for the end.
