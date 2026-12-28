@@ -13,7 +13,9 @@ at = song.form(("groove", 8), ("horns", 8))
 feel = {"swing": 1.15, "grid": 0.5}
 drums = Drums(song, "vintage", {"kick": "rock"}, **feel)
 bass = song.track("bass", Sfz("03-babyblue_all"), late=5, **feel)
-chank = song.track("chank", Sfz("07-black_twang", release=0.04), **feel)  # through fx.wah(touch=True)
+chank = song.track(
+    "chank", Sfz("07-black_twang", release=0.04), **feel
+)  # through fx.wah(touch=True)
 pick = song.track("pick", Sfz("emily_clean", release=0.05), late=4, **feel)
 clav = song.track("clav", Sfz("TX81Z - Clavisynth", release=0.03), **feel)
 trumpet, tenor, trombone = (song.track(name, Sfz(long, short=short), late=5, **feel) for name, long, short in (
@@ -29,19 +31,46 @@ LOW = [
 ]
 HAND = ["-..xX.x...x.xxX.", "-.xX..x.......xx", "-..xX.x...x.xxX.", "-.xX..xX......X."]
 CLAV = [
-    "-:1.25 G3:.25 G#3:.25 -:.25 B3:.25 D4:.25 -:1.5", "-:2.75 D4:.25 B3:.25 A3:.25 G3:.25 -:.25",
-    "-:1.25 G3:.25 G#3:.25 -:.25 B3:.25 D4:.25 -:1 E4:.25 D4:.25", "-:.75 D4:.25 E4:.25 -:2.75",
+    "-:1.25 G3:.25 G#3:.25 -:.25 B3:.25 D4:.25 -:1.5",
+    "-:2.75 D4:.25 B3:.25 A3:.25 G3:.25 -:.25",
+    "-:1.25 G3:.25 G#3:.25 -:.25 B3:.25 D4:.25 -:1 E4:.25 D4:.25",
+    "-:.75 D4:.25 E4:.25 -:2.75",
 ]
 for bar in range(16):
     beat, two = song.bar(bar + 1), bar % 4
     bass.line(beat, LOW[two], 104, gate=0.75)
-    chank.strums(beat, ["E3 G#3 D4 F#4 B4".split()], HAND[two].replace("X", "u"), step=0.25, velocity=88)
+    chank.strums(
+        beat, ["E3 G#3 D4 F#4 B4".split()], HAND[two].replace("X", "u"), step=0.25, velocity=88
+    )
     clav.line(beat, CLAV[two], 92, gate=0.6)
     if bar >= 4:  # one string, damped, always the same and always between the others
-        pick.line(beat, "-:.5 E4:.25 -:.25 D4:.25 -:.75 E4:.25 -:.75 B3:.25 -:.25 D4:.25 -:.25", 74, gate=0.5)
-drums.play(0, 7, kick="X..x..x...x..x..X.x.......x..x..", snare="....X..g.g..X..g", hat="x.x.x.x.x.x.x.x.", style="funk")
-drums.play(song.bar(9), 7, kick="X..x..x...x..x..X.x.......x..x..", snare="....X..g.g..X..g", hat="x.x.x.x.x.x.x.x.", style="funk", take=1)
-for beat in (song.bar(8), song.bar(16)):  # everybody strikes the one and shuts up, and the drums bring it back
+        pick.line(
+            beat,
+            "-:.5 E4:.25 -:.25 D4:.25 -:.75 E4:.25 -:.75 B3:.25 -:.25 D4:.25 -:.25",
+            74,
+            gate=0.5,
+        )
+drums.play(
+    0,
+    7,
+    kick="X..x..x...x..x..X.x.......x..x..",
+    snare="....X..g.g..X..g",
+    hat="x.x.x.x.x.x.x.x.",
+    style="funk",
+)
+drums.play(
+    song.bar(9),
+    7,
+    kick="X..x..x...x..x..X.x.......x..x..",
+    snare="....X..g.g..X..g",
+    hat="x.x.x.x.x.x.x.x.",
+    style="funk",
+    take=1,
+)
+for beat in (
+    song.bar(8),
+    song.bar(16),
+):  # everybody strikes the one and shuts up, and the drums bring it back
     stop(song, beat + 0.5, 3.5)
     drums.steps(beat, kick="X.........x.....", snare="..........x.xxXX")
 drums.hit("crash", at["horns"], 100)
