@@ -143,6 +143,22 @@ def test_each_recording_is_given_what_its_keys_lack_in_its_layer_and_its_turn(tm
     assert touch.evened(path, {None: []}, tmp_path, [(0, 128, 0, 40, [0.0])]) == path
 
 
+def test_what_melts_into_the_next_recording_keeps_its_ends(tmp_path):
+    path = tmp_path / "melts.sfz"
+    path.write_text(
+        "<region> sample=a.wav key=40 xfin_lovel=21 xfin_hivel=52 xfout_lovel=90 xfout_hivel=110\n"
+    )
+    rows = [(0, 64, 0, 40, [1.0]), (64, 128, 0, 40, [2.0])]
+    text = touch.evened(path, {None: []}, tmp_path / "held", rows).read_text()
+    regions = [one.body for one in sections(text) if one.header == "region"]
+    soft, strong = (body.split("gain_curvecc133")[1] for body in regions)
+    # Cut at the middle, nothing would sound where it comes in, nor where it leaves.
+    assert "hivel=63" in soft
+    assert "lovel" not in soft
+    assert "lovel=64" in strong
+    assert "hivel" not in strong
+
+
 def test_a_key_that_speaks_late_begins_sooner():
     song = Song("late", 60)
     flute = song.track("flute", Sfz("any"))
