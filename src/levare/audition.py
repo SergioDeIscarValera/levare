@@ -201,13 +201,16 @@ def octave_off(cents: list[float | None]) -> int:
     return -12 * most if octaves.count(most) >= max(3, len(cents) - 1) else 0
 
 
-CHORDS = "// Each key is a chord"  # what an SFZ says of itself, in its first lines
+def chordal(instrument: Instrument) -> bool:
+    """Whether each key is a chord, as its SFZ says in its first lines: it has no pitch to hear."""
+    said = "// Each key is a chord"
+    return isinstance(instrument, Sfz) and said in instrument.path.read_text(errors="replace")[:400]
 
 
 def learn(instrument: Instrument) -> dict[str, Any]:
     """What a render needs to know of an instrument. The octave counts when every key agrees."""
     heard = audition(instrument)
-    if isinstance(instrument, Sfz) and CHORDS in instrument.path.read_text(errors="replace")[:400]:
+    if chordal(instrument):
         heard = [replace(one, cents=None) for one in heard]  # its loudest note may not be the root
     octave = octave_off([h.cents for h in heard])
     return {

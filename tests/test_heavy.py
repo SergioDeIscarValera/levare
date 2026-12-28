@@ -53,6 +53,6 @@ def test_an_instrument_that_plays_chords_is_not_moved_an_octave(tmp_path, monkey
     monkeypatch.setattr(audition, "holds", lambda *_: {"still": [], "lasts": []})
     monkeypatch.setattr("levare.engine.SOUNDS", tmp_path)
     monkeypatch.setattr("levare.engine.find", lambda *_: tmp_path / "x.sfz")
-    for text, octave in (("<region> sample=*sine", -12), (f"{audition.CHORDS}: a fifth", 0)):
+    for text, octave in (("<region> sample=*sine", -12), ("// Each key is a chord: a fifth", 0)):
         (tmp_path / "x.sfz").write_text(text)
         assert audition.learn(Sfz("x"))["octave"] == octave
