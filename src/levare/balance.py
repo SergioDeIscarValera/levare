@@ -12,7 +12,7 @@ where every wish is met or missed by the same amount.
 """
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
@@ -282,14 +282,16 @@ def jumps(song: Song, parts: Mapping[str, Table]) -> list[str]:
     return out
 
 
-def filled(weighs: Mapping[str, Table], much: float) -> str:
+def filled(weighs: Mapping[str, Table], lead: Collection[str], much: float) -> str:
     """Why a piece moves no more than so `much`, from what each part carries at each look: who
-    sounds through the holes that the rest leave, and what the buses and the master press."""
+    sounds through the holes that the rest leave, but for the `lead`, that is there to sing over
+    them, and what the buses and the master press."""
     whole, many = np.sum(list(weighs.values()), axis=0), round(6 * RATE / SIZE)
     moves, out = stirred(whole, many), ""
-    more = {name: stirred(np.maximum(whole - own, 0), many) - moves for name, own in weighs.items()}
-    most = max(more, key=lambda name: more[name])
-    if more[most] > FILLS:
+    more = {name: stirred(np.maximum(whole - own, 0), many) - moves
+            for name, own in weighs.items() if name not in lead}  # fmt: skip
+    most = max(more, key=lambda name: more[name], default="")
+    if more.get(most, 0) > FILLS:
         out += (
             f". The holes are full of {most}: without it the piece would move {more[most]:.1f} dB"
             " more. End its notes sooner, leave it out of some beat of the bar, or a digit less"
