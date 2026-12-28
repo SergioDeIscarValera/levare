@@ -574,10 +574,17 @@ def _find(said: argparse.Namespace) -> None:
 
 
 def _code(name: str) -> str:
-    """What `fx.echo` or `score.Track.fall` takes and does, all that `score.Track` has, or all the
+    """What `fx.echo` or `Track.fall` takes and does, all that `score.Track` has, or all the
     functions of `fx`. Nothing, if no module of Levare is called so."""
-    module, *way = name.split(".")
-    if not module.isidentifier() or not (Path(__file__).parent / f"{module}.py").exists():
+    folder = Path(__file__).parent
+    module, *way = name.removeprefix("levare.").split(".")
+    if way and module[:1].isupper():  # `Track.fall`: whoever writes it knows the class and no more
+        homes = (
+            one for one in sorted(folder.glob("*.py")) if f"\nclass {module}" in one.read_text()
+        )
+        if home := next(homes, None):
+            module, way = home.stem, [module, *way]
+    if not module.isidentifier() or not (folder / f"{module}.py").exists():
         return ""
     here: Any = import_module(f"levare.{module}")
     said = module

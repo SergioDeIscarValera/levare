@@ -343,6 +343,9 @@ def test_levare_shows_what_its_own_functions_take_and_do(monkeypatch, capsys):
     assert (code, said.count("\n")) == (0, 1)
     assert said.startswith("fx.echo(beats=0.75, feedback=0.35, cut=3500.0, ping=True): Repeats in ")
     assert "\nfx.saturate(drive=6.0, mix=1.0, bias=0.08): " in shown("fx")[1]
+    assert shown("levare.fx.echo") == (0, said)
+    assert shown("Track.fall") == shown("score.Track.fall") == shown("levare.score.Track.fall")
+    assert shown("Track.fall")[1].startswith("score.Track.fall(")
     assert "\nscore.Track.fall(*beats, by=-6, over=1): " in shown("score.Track")[1]
     assert shown("fx.eco") == (1, "levare: levare.fx has no `eco`: it has echo\n")
     for path in (ROOT / "src" / "levare").glob("[!_]*.py"):

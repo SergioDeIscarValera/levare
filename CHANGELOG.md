@@ -15,6 +15,7 @@ What a string quartet had to write by hand, and what made a reggae hurt. **What 
 - **A song with no form no longer comes out silent.** With `heard` digits and neither `form` nor `end`, no section had anything in it and the faders were no number at all. It ends now with its last note.
 - **The guitar with the wah of the funk page is heard as a guitar**, 98 % sure and not 87 in the bars where all play: its dead strings are a track of their own, damped by a control of the instrument and not cut short, and both go through an amplifier after the pedal. Its trombone reaches over F4.
 - `bands` says how many of a hundred recordings a piece is nearer to its genre than, in place of how many it is farther than: 0 was the best and read as the worst.
+- `levare show Track.fall` and `levare show levare.fx.echo` find what they name: it had to be `score.Track.fall` and `fx.echo`.
 - The table `heard` marks with a dot a part that is written in a section and that its digit does not reach, because it is far softer there than elsewhere, and says what to do.
 
 ## 0.46.0 (2026-12-28)
