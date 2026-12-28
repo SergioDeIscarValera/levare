@@ -159,7 +159,7 @@ def test_a_piece_is_far_from_a_genre_when_few_of_its_recordings_are_as_far(tmp_p
     assert one["bands"].level == "ok"
     assert re.search(r"Most of all 500 Hz \+\d", one["bands"].said)
     assert far["bands"].level == far["tone"].level == "warn"
-    assert re.search(r"more than (8|9|10)\d of a hundred recordings", far["bands"].said)
+    assert re.search(r"nearer than 1?\d of a hundred recordings", far["bands"].said)
 
 
 def test_what_nobody_plays_is_not_missed():

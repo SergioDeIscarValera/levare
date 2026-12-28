@@ -352,13 +352,19 @@ def most(what: Table, many: int = 5) -> str:
 
 
 def told(what: Table) -> list[str]:
-    """What it is most and what it is least, to read."""
+    """What it is most, what it is least, and the rest of the words, to read: whoever changes a
+    piece to make it tender has to see tender move before it is among the first."""
     (at, far), words = _near(what), _read()["words"]
     order = np.argsort(-far)
+
+    def said(some: Table) -> str:
+        return ", ".join(f"{words[i]} {at[i]:.0f}" for i in some)
+
     return [
         f"character, {SAYS}",
-        f"  most    {most(what, MOST)}",
-        "  least   " + ", ".join(f"{words[i]} {at[i]:.0f}" for i in order[: -LEAST - 1 : -1]),
+        f"  most    {said(order[:MOST])}",
+        f"  least   {said(order[: -LEAST - 1 : -1])}",
+        f"  others  {said(order[MOST:-LEAST])}",
     ]
 
 

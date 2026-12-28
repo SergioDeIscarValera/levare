@@ -8,7 +8,7 @@ from scipy import signal
 
 from levare import dsp, fx
 from levare.engine import RATE
-from levare.loudness import leaves, left, loudness, moved, moves
+from levare.loudness import leaves, left, loudness, moved, moves, whistle, whistles
 
 SONG = types.SimpleNamespace(seconds=lambda beat: beat / 2, bpm=120)
 
@@ -179,3 +179,17 @@ def test_what_still_rings_at_the_end_falls_away():
         dsp.let_go((died * 32767).astype(np.int16)), (died * 32767).astype(np.int16)
     )
     assert dsp.let_go(np.ones((2, 5), np.float32)).shape == (2, 5)
+
+
+def test_a_whistle_is_found_in_its_place():
+    t = np.arange(8 * RATE) / RATE
+    under = sum(np.sin(2 * np.pi * hz * t) for hz in (220, 440, 660, 880, 1320))
+    high = 1.2 * np.sin(2 * np.pi * 3900 * t) * ((t > 5) & (t < 6))
+    calm, sharp = (np.tile(0.1 * wave, (2, 1)).astype(np.float32) for wave in (under, under + high))
+    assert whistle(calm)[0] < 0.01
+    share, at, hz = whistle(sharp)
+    assert 0.2 < share < 0.6
+    assert 4.95 < at < 6
+    assert hz == pytest.approx(3900, abs=RATE / 4096)
+    assert whistle(0 * calm) == whistle(calm[:, :1000]) == (0, 0, 0)
+    assert whistles(0) == 0 < whistles(0.2) < whistles(share) < whistles(1) == 100

@@ -4,6 +4,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.47.0 (2026-12-28)
+
+Ten duels against published records, heard by a person without knowing whose each was: two won, a metal and a big band, a tie, and seven lost. This is what they taught, and the reggae that lost was written again until it stood beside the other one. **What sounded sounds the same, but for a long note that `breathe` finds twice in a row, and a drummer who was asked for no ride.**
+
+- **`fx.damp(2.5)` makes a hit of a boom.** In two published reggaes a stroke of the drums falls 20 dB in 22 thousandths of a second, and in ours it took 122: "more of a hit", said who heard them. Each stroke dies so many times sooner, and its front stays as it was.
+- **`fx.air(-35)` is the room under it.** Damped drums leave holes of nothing, and that was heard at once. It is a breath so many dB under the part, from its first stroke to its last.
+- **The page of reggae and dub is that of the piece that was approved**: three things at once on the drop, dry and 2 to 4 dB over guitar and keys, a shaker that never stops, one event every second bar from somebody else each time, and a guitar that sings where there was a harmonica. It says how to be fresh and not heavy.
+- **`bow(song, "violin", "cello")`**, after `breathe`: the last note before a rest dies away in place of being let go like a switch, and the first of a phrase comes in from under and grows. `blown=True` for winds, that come in at once. As it was counted in 2148 notes that people hold in recordings. It is there for who plays alone: a person who heard a quartet with it and without preferred it without.
+- `breathe(..., shakes=0.4)` is a vibrato of less than half: `True` is that of a singer, and too much for a quartet.
+- A long note that is struck again is let go an eighth of a second before, and not an eighth of its length: two of four beats had a hole of half a second between them.
+- `levare hear` says where each of the 64 words of the character is, and not only the first ten and the last six: whoever wants a piece more tender can see it move.
+- **`shrill` finds the moment that hurts**: a listener said that a reggae had a strident noise, and every check was green. For a third of a second one line of its harmonica, at 3.9 kHz, was half of all that was heard. `levare run` and `levare check` look for the worst of those moments between 2500 and 6500 Hz, warn if only eight of a hundred published pieces have one like it, and say when, how high and who.
+- `drums.play(..., ride="-")` keeps the time on the hats. It took them away too, since one hand does both, and nothing said so.
+- **A song with no form no longer comes out silent.** With `heard` digits and neither `form` nor `end`, no section had anything in it and the faders were no number at all. It ends now with its last note.
+- **The guitar with the wah of the funk page is heard as a guitar**, 98 % sure and not 87 in the bars where all play: its dead strings are a track of their own, damped by a control of the instrument and not cut short, and both go through an amplifier after the pedal. Its trombone reaches over F4.
+- `bands` says how many of a hundred recordings a piece is nearer to its genre than, in place of how many it is farther than: 0 was the best and read as the worst.
+- `levare show Track.fall` and `levare show levare.fx.echo` find what they name: it had to be `score.Track.fall` and `fx.echo`.
+- The table `heard` marks with a dot a part that is written in a section and that its digit does not reach, because it is far softer there than elsewhere, and says what to do.
+
 ## 0.46.0 (2026-12-28)
 
 What three duels said. A person heard pieces made here beside published ones of the same style, with no names, and knew all three: a bossa hardly, a funk that was "simpler", a reggae that hurt. **What sounded sounds the same: this is about what is written.**
