@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.37.0 (2026-12-28)
+
+Four agents composed a bossa, a funk, an orchestral battle and a reggae with nothing but the skill, and this is what they tripped over. **Nothing sounds another way.**
+
+- **Six genres more, `funk`, `reggae`, `latin`, `blues`, `metal` and `dnb`**, for `Master(genre=)` and `levare check --genre`: each the middle of 77 to 238 recordings.
+- **`levare find funk` says who plays funk**: the performances of the drummer, with their tempos and the longest of them, the hands of the guitarist and the master. It said that no instrument is called so. Twenty-four instruments more that no library has say what does it here: a clavinet, a melodica, a wurlitzer, timbales, a kora.
+- `levare audition` of many names goes on after a wrong one, and says at the end which they were. `levare show` finds a synth without `surge:` before it, and `levare see --parts ride` one piece of a kit.
+- `levare see` of a script that never calls `produce` says so, where it drew nothing and said nothing.
+- `guitarist.fingers` takes a shape with the same fret on strings that do not lie together, `x57677`, when it is asked whether a hand can hold it.
+- The skill says how an effect of one's own is written, and what `song.played` and `song.seconds` give it.
+
 ## 0.36.1 (2026-12-28)
 
 - `levare zoom` over all the stems of a piece takes a third of the time and a quarter of the memory: 1.5 s and 0.18 GB for eleven of them, where it took 4.3 s and 0.77 GB. A blow counts as much in its octaves at the edge of a stretch as in the middle of it, where it counted for less.

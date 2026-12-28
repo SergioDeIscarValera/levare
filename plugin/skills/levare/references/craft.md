@@ -6,7 +6,7 @@
 - Phrases of 4 bars, sections of 8 to 16. One or two motifs in a piece; vary one thing at a time: rhythm, pitch, register, harmony or instrument.
 - Generated music fails first on long-range repetition (R). Use `copy()` and shared strings, so that a return is exact and then ornamented.
 - A melody moves mostly by step, turns back after a leap, and has one peak in each section. One note in four is the one before it again (R). In half of the pop tunes the longest run without a breath, over eight bars, is 12 notes or fewer (R): in doubt, take notes out.
-- People lean over the bar line: one bar in ten begins half a beat early and holds over it (R). `push` for the band, a note of `1.5` on the last half beat for a tune.
+- People lean over the bar line: one bar in ten begins half a beat early and holds over it (R). `push` for the band, a note of `1.5` on the last half beat for a tune, with no `|` in that place of the `line`: there a bar has to end.
 - A bar has the rhythm of the one before it one time in four, not every time (R). What comes back is the phrase, after one that was not it.
 - One or two chords a bar. Change the rate of harmony to change energy: slower is wider, faster pushes.
 - Inner voices move as little as they can: `voiced()`, and `wide=True` for ninths, elevenths and thirteenths.
@@ -61,6 +61,7 @@
 - `levare run` ends with a table, `heard`: the digit of each part in each section, as it came out, and its fader. Read it as you would listen: who is in front, who is lost, who never lets the lead through.
 - Few things in front. When five parts ask for an 8 nobody gets it, and the run says by how much. Take a part out of that section before you turn it down.
 - `clear` counts what covers the lead, and no more, as a tune that is written down again from the mix: it says nothing of a lead of one note, of a chord or of a record: listeners have not found what it finds. Low where the lead has its 9, look at the register or the rhythm, and not at the level. Two hands of one piano share their octave by nature: leave it.
+- A part has one fader in a section: a loud riff and the soft strokes under it, on one track, keep their distance. Give each its own. What an echo or a hall brings back is in no row of the table.
 - With `level` in place of `heard`, by hand: lead -4, bass -7, kick and snare -10, chords -13, pads -14, hats -19.
 - Low cut everything but kick and bass. Cut before you boost; boosts under 4 dB.
 - Two or three spaces for the whole piece, not one for each part. Pre-delay 5 to 10 ms small, 25 to 60 large. Low cut the reverb at 200.
@@ -74,8 +75,9 @@
 | Trailer | -14 to -12 | rock |
 | Jazz of a few players, folk, acoustic | -16 to -14 | jazz, folk |
 | Big band, swing with brass, funk of horns | -15 to -11 | bigband |
-| Pop, rock, latin | -13 to -10 | pop, rock |
-| House, techno, trap | -10 to -8 | electronic, hiphop |
+| Pop, rock, metal, blues | -13 to -10 | pop, rock, metal, blues |
+| Funk, reggae, dub, latin | -13 to -10 | funk, reggae, latin |
+| House, techno, trap, drum and bass | -10 to -8 | electronic, hiphop, dnb |
 
 Streaming plays everything near -14, so louder only buys density. True peak at or under -1 dBTP (R). Keep peak to loudness over 8 dB, but in hard techno, which is a wall: 7 is what it sounds like.
 
