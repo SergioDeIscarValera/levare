@@ -26,7 +26,7 @@ You cannot hear. Say what you measured, never that it sounds good: the person is
 | What a recording is like and what it holds: character, who plays, tempo, key, chords, tune, form | `levare hear FILE`, or several files, and `levare see FILE 9 12` for its notes: [clay.md](references/clay.md), `From a recording` |
 | Their own playing as a score, or by another instrument | `levare see FILE --whole --to NAME.mid`, then [api.md](references/api.md), `A MIDI file` |
 | Something that sounds like a recording they give you | [clay.md](references/clay.md), `Like a recording` |
-| A judgement on an audio file | `levare check FILE --genre G --picture P.png`, or `--like OTHER`, then open the picture |
+| A judgement on an audio file | `levare check FILE --genre G --picture P.png`, or `--like OTHER`, that lays their grooves side by side as well, then open the picture |
 | A master of their mix | [api.md](references/api.md), `Mastering a file` |
 | Somebody singing | Levare has no voice. Say so, and offer the instrumental |
 

@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.48.0 (2026-12-28)
+
+A salsa made after a published one had its tone, its levels and its character, and was thrown away: "the rhythm is not even the same". Nothing here could see it. **What sounded sounds the same, but for a master that goes by `genre="funk"`, `"latin"`, `"blues"` or `"metal"`.**
+
+- **`levare check MINE --like THEIRS` compares the grooves.** It lays two bars of each one over the other, eighth by eighth, in four heights, and says how alike they are, how many pairs of songs are less so, and how much each one changes from one loop to the next. It agrees with the five verdicts there were: the three versions that a person turned down are under 0.6, and the two that they approved are over. A second for each piece.
+- The skill says to start there: the drums, the hands and the bass alone beside the recording, and the rest when they are right.
+- **Funk, latin, blues and metal have their lows.** Their curves were the middle of recordings of which half have no bass. Under 125 Hz they go now by the fullest quarter: 5 to 11 dB more at 40 to 60 Hz, before the `match` of the master. Laid on both, published pieces are nearer to the new curves 24 times of 25.
+
 ## 0.47.0 (2026-12-28)
 
 Ten duels against published records, heard by a person without knowing whose each was: two won, a metal and a big band, a tie, and seven lost. This is what they taught, and the reggae that lost was written again until it stood beside the other one. **What sounded sounds the same, but for a long note that `breathe` finds twice in a row, and a drummer who was asked for no ride.**
