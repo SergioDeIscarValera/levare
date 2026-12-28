@@ -1,6 +1,7 @@
 """What a recording is like: the sums of the network, and what is said of them."""
 
 import json
+import re
 import struct
 from pathlib import Path
 
@@ -191,10 +192,11 @@ def test_a_character_is_said_in_words() -> None:
     at = character.places(one)
     assert at["raw"] > 99 > 50 > at["calm"]
     assert all(0 <= place <= 100 for place in at.values())
-    most, least = character.told(one)[1:]
+    most, least, others = character.told(one)[1:]
     assert "raw 100" in most
     assert "calm" not in most
     assert "raw" not in least
+    assert sorted(re.findall(r"([a-z-]+) \d", most + least + others)) == sorted(words)
     assert many < len(words)  # some are asked for and are no character
     said = character.against(one, other)
     assert "raw 100 (" in said[1]
