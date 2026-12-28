@@ -162,6 +162,10 @@ def test_a_name_that_nothing_has_brings_the_nearest(tmp_path):
     for asked, *found in (
         ("felt", "nothing is called felt. What does it here, by levare find upright piano:",
          "Upright Piano.sfz"),
+        ("felt celesta", "nothing is called felt. What does it here, by levare find upright piano:",
+         "Upright Piano.sfz",
+         "nothing is called celesta. What does it here, by levare find music box:",
+         "Music Box.sfz"),
         ("horn stab", "nothing is called all of that: horn stab. The nearest:",
          "Stab.sfz", "Horn Long.sfz", "Horn Short.sfz"),  # fewer are called stab
         ("lead --many 1", "Lead 1.sfz", "and 1 more"),

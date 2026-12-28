@@ -317,57 +317,86 @@ HEARD = "bright quick held tail noise bell rough moves wide touch"  # the digits
 # What people ask for under a name that no instrument has, and what does that here: its words, and
 # how it sounds.
 MADE_OF = {
+    "alegre": ("conga", ""),
     "audience": ("applause", ""),
     "balalaika": ("pluck", "bright quick expressive"),
     "bandoneon": ("accordion", ""),
     "bodhran": ("frame drum", ""),
+    "bombo": ("bass drum", ""),
     "bouzouki": ("pluck", "bright quick expressive"),
     "braam": ("brass", "aggressive held dark"),
     "cafe": ("people", ""),
     "campana": ("cowbell", ""),
     "castanets": ("claves", ""),
+    "castañuelas": ("claves", ""),
+    "cavaquinho": ("ukulele", ""),
     "celesta": ("music box", ""),
     "celeste": ("music box", ""),
+    "charango": ("ukulele", ""),
     "cicadas": ("crickets", ""),
+    "cimbalom": ("dulcimer", ""),
+    "cittern": ("spanish guitar", ""),
     "clavinet": ("clavisynth", ""),
     "concertina": ("accordion", ""),
     "crotales": ("glockenspiel", ""),
     "crowd": ("people", ""),
+    "cuatro": ("ukulele", ""),
     "dobro": ("pluck", "bright expressive"),
     "drop": ("bass", "dark long"),
     "euphonium": ("tuba", ""),
     "felt": ("upright piano", ""),
     "fiddle": ("violin", ""),
+    "flauta": ("flute", ""),
     "flugel": ("trumpet", "dark soft"),
     "flugelhorn": ("trumpet", "dark soft"),
     "footstep": ("steps", ""),
     "footsteps": ("steps", ""),
+    "gaita": ("bagpipe", ""),
     "gamelan": ("gong", ""),
+    "guacharaca": ("guiro", ""),
+    "guira": ("guiro", ""),
+    "güiro": ("guiro", ""),
     "handclap": ("claps", ""),
     "handpan": ("hang", ""),
+    "hurdy": ("button accordion", ""),
     "kora": ("folk harp", ""),
+    "laud": ("spanish guitar", ""),
+    "llamador": ("conga", ""),
     "lute": ("spanish guitar", ""),
     "lyre": ("folk harp", ""),
     "mandolin": ("pluck", "bright quick expressive"),
     "maraca": ("shaker", ""),
     "maracas": ("shaker", ""),
     "mellotron": ("string machine", ""),
-    "palmas": ("body", ""),
-    "castañuelas": ("claves", ""),
     "melodica": ("accordion", ""),
+    "mug": ("knock", ""),
+    "mugs": ("knock", ""),
     "murmur": ("people", ""),
+    "oud": ("spanish guitar", ""),
+    "palmas": ("body", ""),
+    "pandeiro": ("tambourine", ""),
+    "quena": ("recorder", ""),
+    "requinto": ("spanish guitar", ""),
     "santur": ("dulcimer", ""),
     "screech": ("lead", "aggressive rough bright"),
     "shamisen": ("koto", ""),
+    "shawm": ("oboe", ""),
     "solina": ("string machine", ""),
     "steelpan": ("steel drum", ""),
     "stinger": ("fx", "percussive ringing"),
+    "surdo": ("bass drum", ""),
     "tabla": ("bongos", ""),
+    "tabor": ("frame drum", ""),
+    "tambora": ("bass drum", ""),
+    "tankard": ("knock", ""),
     "timbal": ("conga", ""),
     "timbale": ("conga", ""),
     "timbales": ("conga", ""),
     "traffic": ("city", ""),
+    "tsimbl": ("dulcimer", ""),
+    "tumbadora": ("conga", ""),
     "wurlitzer": ("rhodes", ""),
+    "zurna": ("oboe", ""),
 }
 
 
@@ -465,6 +494,12 @@ def _digits(names: list[str]) -> list[str]:
     return out
 
 
+def _instead(word: str) -> str:
+    """How to look for what does it here under another name."""
+    called, sounds = MADE_OF[word]
+    return f"levare find {called}{' --sounds ' * bool(sounds)}{sounds}"
+
+
 def _find(said: argparse.Namespace) -> None:
     from levare.drums import GM
     from levare.engine import PATCHES, SOUNDS, instruments
@@ -478,7 +513,7 @@ def _find(said: argparse.Namespace) -> None:
             else atlas.search(said.words, " ".join(said.sounds))
         )
         print(atlas.table(some[: said.many or 20]))
-        return None
+        return
     words = [word.lower() for word in said.words]
     names = [
         f"{mark}{name}"
@@ -492,11 +527,12 @@ def _find(said: argparse.Namespace) -> None:
     found = [name for name in names if all(word.search(apart[name]) for word in begins)]
     found = found or [name for name in names if all(word in name.lower() for word in words)]
     keyed = _keyed(begins, set(found)) if words else []
-    people = [line for word in words if len(word) > 3 for line in _who_plays(word)]
+    people = [line for word in words if len(word) > 3 and word not in MADE_OF
+              for line in _who_plays(word)]  # fmt: skip
     if people:
         print("\n".join([f"{' '.join(words)} is a style.", *people]))
         if not found:
-            return None
+            return
         print("\nAnd by that name:")
     if words and names and not found and (pieces := {*words, "_".join(words)} & GM.keys()):
         raise LevareError(
@@ -505,12 +541,13 @@ def _find(said: argparse.Namespace) -> None:
         )
     if words and names and not found and not keyed:
         asked = " ".join(words)
-        if near := next((MADE_OF[word] for word in words if word in MADE_OF), None):
-            called, sounds = near
-            way = f"levare find {called}{' --sounds ' * bool(sounds)}{sounds}"
-            print(f"nothing is called {asked}. What does it here, by {way}:")
-            said.words, said.sounds = called.split(), sounds.split()
-            return _find(said)
+        if near := [word for word in words if word in MADE_OF]:
+            for word in near:
+                print(f"nothing is called {word}. What does it here, by {_instead(word)}:")
+                called, sounds = MADE_OF[word]
+                said.words, said.sounds = called.split(), sounds.split()
+                _find(said)
+            return
         # The nearest have the word that fewest of them have.
         there = [{name for name in names if word.search(apart[name])} for word in begins]
         worth = {name: sum(1 / len(some) for some in there if name in some) for name in names}
@@ -524,9 +561,11 @@ def _find(said: argparse.Namespace) -> None:
         print(line)
     if said.many and len(found) > said.many:
         print(f"and {len(found) - said.many} more")
+    for word in filter(MADE_OF.get, words):
+        print(f"What does a {word} here too: {_instead(word)}")
     if keyed:
         print("\n".join(["Some keys of these are that, and `levare show` says which:", *keyed]))
-    return None
+    return
 
 
 def _code(name: str) -> str:
