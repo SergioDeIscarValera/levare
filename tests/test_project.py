@@ -241,6 +241,27 @@ def test_a_synth_is_shown_by_its_name_alone(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out.startswith("surge:Hell Choir.fxp\nkeys: all of them")
 
 
+def test_percussion_is_shown_by_its_pieces_and_where_it_is_written(tmp_path, monkeypatch, capsys):
+    region = "<region> key={} sample=Shaker_{}_rr{}_f.wav\n"
+    hits = [(48, "Rattle"), (49, "Rattle"), (50, "Rim_Shot")]
+    text = "".join(region.format(key, name, turn) for key, name in hits for turn in (1, 2))
+    (tmp_path / "Shaker.sfz").write_text(text)
+    (tmp_path / "Bell.sfz").write_text("<region> key=60 sample=Bell_C4.wav\n")
+    for sample in "Bell_C4", *(f"Shaker_{name}_rr{turn}_f" for _, name in hits for turn in (1, 2)):
+        (tmp_path / f"{sample}.wav").touch()
+    monkeypatch.setattr(engine, "SOUNDS", tmp_path)
+    monkeypatch.setattr(engine, "facts", lambda _: {"octave": 12})
+    for name, first, *rest in (
+        ("shaker", "keys: C2-D2 (36-38)", "pieces: C2-C#2 (36-37) Rattle, D2 (38) Rim Shot"),
+        ("bell", "keys: C3 (48)"),
+    ):
+        monkeypatch.setattr(sys, "argv", ["levare", "show", name])
+        assert cli.main() == 0
+        said = capsys.readouterr().out.splitlines()
+        assert said[1] == first
+        assert [line for line in said if line.startswith("pieces")] == rest
+
+
 def test_any_script_runs_with_what_levare_has(tmp_path):
     script = "import sys, numpy, scipy, soundfile; print(__name__, sys.argv)"
     (tmp_path / "own.py").write_text(script)

@@ -426,7 +426,18 @@ def _show(said: argparse.Namespace) -> None:
         name = engine.instruments(engine.SOUNDS, ".sfz")[path]
         facts = inspect(path)
         print(path.relative_to(engine.SOUNDS), f"{facts['regions']} regions")
-        print("keys:", ranges(facts["keys"]))
+        # As they are written: it may be an octave away from what its file says, and that is undone.
+        moved = engine.facts(engine.Sfz(name))["octave"] if facts["keys"] else 0
+        print("keys:", ranges({key - moved for key in facts["keys"]}))
+        if facts["pieces"]:
+            runs: list[tuple[list[int], str]] = []
+            for key, piece in sorted(facts["pieces"].items()):
+                if runs and runs[-1][1] == piece and runs[-1][0][-1] == key - 1:
+                    runs[-1][0].append(key)
+                else:
+                    runs.append(([key], piece))
+            told = (f"{ranges({k - moved for k in some})} {what or '-'}" for some, what in runs)
+            print("pieces:", ", ".join(told))
         print("keyswitches:", facts["switches"] or "none")
         told = (
             f"{cc} {name} ({facts['starts'].get(cc, 0)})" for cc, name in facts["controls"].items()

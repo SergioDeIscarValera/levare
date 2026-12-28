@@ -136,6 +136,9 @@ def sections(text: str) -> Iterator[tuple[str, str, int, int]]:
         yield header, body, 0 if low is None else low, 127 if high is None else high
 
 
+MANY = 40  # names that somebody can read
+
+
 class Facts(TypedDict):
     keys: set[int]
     switches: dict[int, str]  # the label of each keyswitch
@@ -143,6 +146,7 @@ class Facts(TypedDict):
     starts: dict[int, int]  # where a CC is when nobody moves it, 0 unless it is here
     answers: set[int]  # the CCs that change something
     regions: int
+    pieces: dict[int, str]  # what each key plays, where the files say that it is another thing
 
 
 def _key(value: str) -> int | None:
@@ -165,6 +169,7 @@ def inspect(path: Path) -> Facts:
     starts: dict[int, int] = {}
     answers = set(ALWAYS)
     regions = 0
+    named: dict[int, set[str]] = {}  # the files of the keys that have some of their own
     here = "global"
 
     def close() -> None:
@@ -181,6 +186,8 @@ def inspect(path: Path) -> Facts:
         high = _key(own.get("hikey", own.get("key", "127")))
         if low is not None and high is not None and low >= 0:
             keys.update(range(low, high + 1))
+            if low == high and not own["sample"].startswith("*"):
+                named.setdefault(low, set()).add(re.split(r"[/\\]", own["sample"])[-1])
         if (last := _key(own.get("sw_last", ""))) is not None:
             switches.setdefault(last, own.get("sw_label", ""))
 
@@ -210,7 +217,29 @@ def inspect(path: Path) -> Facts:
         starts=starts,
         answers=answers,
         regions=regions,
+        pieces=_pieces(named) if len(named) == len(keys) and not switches else {},
     )
+
+
+# What a file name says of the strength, of the turn, of the note or of the microphone.
+TAKE = re.compile(
+    r"\d+|(rr|v|vl|vel|r|m|k)\d+|(p{1,4}|m[pf]|f{1,4})\d*|[a-g][#sb]?-?\d|mid|main|close|far|room|"
+    r"left|right|soft|hard|loud|quiet|wav|flac|ogg",
+    re.IGNORECASE,
+)
+
+
+def _pieces(files: dict[int, set[str]]) -> dict[int, str]:
+    """What tells the files of a key from those of the others, if they are not one instrument at
+    many pitches: a tom has its rim in one key and its rolls in another."""
+    words = {
+        key: [w for w in dict.fromkeys(re.split(r"[\s_.\-]+", " ".join(sorted(some))))
+              if w and not TAKE.fullmatch(w)]
+        for key, some in files.items()
+    }  # fmt: skip
+    common = set.intersection(*map(set, words.values())) if words else set()
+    said = {key: " ".join(w for w in some if w not in common) for key, some in words.items()}
+    return said if 1 < len(set(said.values())) <= MANY else {}
 
 
 def ranges(keys: set[int]) -> str:
@@ -222,6 +251,9 @@ def ranges(keys: set[int]) -> str:
             runs[-1][1] = key
         else:
             runs.append([key, key])
-    return ", ".join(
-        f"{NAMES[a % 12]}{a // 12 - 1}-{NAMES[b % 12]}{b // 12 - 1} ({a}-{b})" for a, b in runs
-    )
+
+    def said(a: int, b: int) -> str:
+        first, last = (f"{NAMES[key % 12]}{key // 12 - 1}" for key in (a, b))
+        return f"{first} ({a})" if a == b else f"{first}-{last} ({a}-{b})"
+
+    return ", ".join(said(*run) for run in runs)
