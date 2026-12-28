@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 import mido
 
+from levare import tonewheel
 from levare.errors import LevareError
 from levare.score import NAMES, Song, Track
 from levare.sfz import damped, inspect, plays, ranges
@@ -71,8 +72,14 @@ class Sfz:
 
     @property
     def pressed(self) -> bool:
-        """Whether it is a record that Levare made: it is on time, and as loud as it was made."""
+        """Whether it is a record that Levare made."""
         return self.name.startswith(str(records()))
+
+    @property
+    def known(self) -> bool:
+        """Whether Levare made it, a record or the organ: it is on time, in tune, and as loud as it
+        was made, so nobody has to listen to it."""
+        return self.pressed or self.name == tonewheel.NAME
 
 
 @dataclass(frozen=True)
@@ -108,6 +115,8 @@ type Job = tuple[Instrument, Path, bytes, float, Path]
 @lru_cache(maxsize=4)
 def instruments(root: Path, suffix: str) -> dict[Path, str]:
     """What can be played, by path. An SFZ that another includes is a part, not an instrument."""
+    if suffix == ".sfz":
+        tonewheel.put(root)
     paths = {
         Path(folder, name): os.path.relpath(os.path.join(folder, name), root)  # noqa: PTH118
         for folder, _, names in os.walk(root)
@@ -235,7 +244,7 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
     lacks for a stronger note to be louder: all of it, or each of the pieces that are `struck`."""
     from levare.audition import hand, holds, learn, pieces
 
-    if isinstance(instrument, Sfz) and instrument.pressed:
+    if isinstance(instrument, Sfz) and instrument.known:
         return {"octave": 0, "attack": 0, "hand": []}
 
     # Without its transposition, which an audition would take for a wrong octave and undo.
@@ -321,7 +330,7 @@ def played_from(song: Song, track: Track, kind: Instrument) -> Path:
     from levare.touch import evened
 
     path = (unending(kind) if outlasting(song, track) else None) or kind.path
-    if not isinstance(kind, Sfz) or kind.pressed:
+    if not isinstance(kind, Sfz) or kind.known:
         return path
     hands: dict[int | None, Hand] = {None: facts(kind)["hand"]}
     if not kind.tuned:
@@ -378,6 +387,8 @@ def asked(song: Song, raw: bool = False) -> dict[str, Job]:
         if missing := unplayable(track, shift):
             raise RenderError(f"track {name}: {missing}")
         events = [(max(0, at + early), _shifted(m, shift)) for at, m in song.events(track)]
+        if isinstance(kind, Sfz) and kind.name == tonewheel.NAME:
+            events = tonewheel.struck(events)
         first = []
         if isinstance(kind, Sfz):
             first = [mido.Message("control_change", control=c, value=v) for c, v in kind.controls]

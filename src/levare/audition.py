@@ -228,6 +228,8 @@ def _lasts(seconds: float, still: bool, round_: bool) -> str:
 
 def report(instrument: Instrument) -> str:
     found = facts(instrument)
+    if "cents" not in found:  # of what Levare made a render asks nothing
+        found = learn(instrument) | found
     said = f"{instrument.path.name}: attack {found['attack']} ms, octave moved by {found['octave']}"
     lines = [said + f" (both made up for); LUFS at {STRENGTHS}"]
     more = given(found["hand"], np.array(STRENGTHS))

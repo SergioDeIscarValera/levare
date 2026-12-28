@@ -83,7 +83,7 @@ A hand on all the parts, once they are written and before `breathe`:
 ## Effects (`levare.fx`)
 Each one goes in the list of a channel, a bus, a return or the master.
 
-`low_cut(hz) high_cut(hz) bell(hz, dB, q) shelf_low(hz, dB) shelf_high(hz, dB) compress(threshold, ratio, attack, release) saturate(drive, mix) amp(drive, bright, cab) cabinet(name) tremolo(per_beat, depth) double(ms, cents) chorus(hz, ms, mix) width(amount, mono_below) sweep((beat, hz), ..., resonance, high=False) swell((beat, dB), ..., bright=0.15) echo(beats, feedback) tape(beats, feedback, low, high, dirt, wow, wide) throw((beat, beats), ...) brake((beat, beats), ...) wah(rock=1) space(name, predelay, low, high, decay) toned(like, most=24, lift=6) ring(much=-10, seconds=2, strings) sampler(pitch, bits, rate) vinyl(dust) scratch(beat, ...)`
+`low_cut(hz) high_cut(hz) bell(hz, dB, q) shelf_low(hz, dB) shelf_high(hz, dB) compress(threshold, ratio, attack, release) saturate(drive, mix) amp(drive, bright, cab) cabinet(name) tremolo(per_beat, depth) double(ms, cents) chorus(hz, ms, mix) leslie((beat, "slow" or "fast"), ...) scanner("C3") width(amount, mono_below) sweep((beat, hz), ..., resonance, high=False) swell((beat, dB), ..., bright=0.15) echo(beats, feedback) tape(beats, feedback, low, high, dirt, wow, wide) throw((beat, beats), ...) brake((beat, beats), ...) wah(rock=1) space(name, predelay, low, high, decay) toned(like, most=24, lift=6) ring(much=-10, seconds=2, strings) sampler(pitch, bits, rate) vinyl(dust) scratch(beat, ...)`
 
 The cuts fall 12 dB an octave, 24 with `order=4`. The `threshold` of `compress` counts from the peak of the part, -18 unless told, whatever its level is; `attack` and `release` are milliseconds.
 

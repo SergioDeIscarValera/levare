@@ -7,6 +7,8 @@
 | Grand piano | `Sfz("salamander")` | 16 strengths; the best sound here |
 | Upright piano | `Sfz("Upright Piano, Knight")` | two strengths, darker and nearer than the grand. For a felt piano: soft hands, the `pedal`, and `fx.toned` if there is a recording to follow. `Sfz("Upright Piano, Yamaha")` is bright |
 | Rhodes | `Sfz("jRhodes3d-st.sfz")` | add `tremolo` and light `saturate` |
+| Electric organ | `organ("888000000", "third")` from `levare.tonewheel` | a Hammond, with drawbars, percussion and a speaker that turns: [below](#the-electric-organ). C1 to C6 |
+| Church organ | `Sfz("OrganLoud.sfz")`, `Sfz("Pipe Organ - Quiet.sfz")` | pipes, with `Pedal` files for the feet; into `fx.space("St Nicolaes Church")` |
 | Drums | `Drums(song, "vintage" / "jazz" / "jazz-full" / "rock")` | mix kits: `{"kick": "rock"}`. The rock kick has the real low end. All of them play bongos, congas, claves, shaker, guiro, tambourine |
 | Electric bass | `Sfz("05-darkblack_pluck")` from B1, `Sfz("03-babyblue_all")` from E1 | `01-darkblack_keysw` has staccato, ghost |
 | Upright bass | `Sfz("d_smolken_rubner_bass_pizz")`, `..._arco` | up to C4 |
@@ -25,6 +27,24 @@
 | World | harmonicas, recorders, saxello, Dan Tranh, harpsichords, two harps, mbiras, didgeridoo | `levare find world` |
 | Electronic drums | `Surge("Percussion/Kick 909ish")`, `levare find clap`, `levare find 808` | as tracks of their own, one pitch |
 | Synths | `Surge("Basses/...")`, `Leads`, `Pads`, `Plucks`, `Polysynths` | 3,000 patches: ask by sound, below, and audition the one you pick |
+
+## The electric organ
+
+```python
+from levare.tonewheel import draw, organ
+
+right = song.track("right", organ("888000000", "third"))
+left = song.track("left", organ("848000000"))
+draw(right, (at["solo"], "888400000"), (at["shout"], "888888888"))      # over=2 to pull them in two beats
+speaker = Bus([fx.scanner("C3"), fx.saturate(5, 0.7), fx.leslie((0, "slow"), (at["shout"], "fast"))])
+```
+
+- Nine digits, one for each drawbar, 0 to 8: how much of 16', 5 1/3', 8' (the note), 4', 2 2/3', 2', 1 3/5', 1 1/3' and 1'. `888000000` with `"third"` is jazz; `888888888` the shout of a gospel or a rock; `848000000` a left hand that stays behind; `800000888` a whistle over a rumble; `008000000` a flute.
+- It has no strength: `velocity` does nothing. What an organist has in its place is the bars, the foot, `fx.swell((beat, dB), ...)` on the bus, and the lever of the speaker.
+- The percussion, `"third"`, `"second"`, `"third slow"`, `"third soft"`, sounds only when no other key is down: tie a run with `~` and it has it in its first note, leave a gap and each note pings. With it, leave the ninth bar at 0, as in the real one.
+- A chord is held until the next one, with `~`: there is no pedal, and nothing rings.
+- Both hands go to one bus: it is one speaker. `fast` for the end of a phrase and for the top of the piece, `slow` for the rest: the lever is played as another key, and one that stays in fast is a carousel. The vibrato, V1 to V3 or C1 to C3, is part of the organ and goes before the `saturate`.
+- `fx.leslie` is for a guitar and a piano too.
 
 ## What each kit is made of
 
