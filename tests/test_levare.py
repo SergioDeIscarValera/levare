@@ -513,6 +513,17 @@ def test_a_shaker_with_two_keys_is_heard_on_them(monkeypatch):
     assert set(asked) == {60, 61}
 
 
+def test_there_is_room_for_an_echo_until_the_form_ends(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "CACHE", tmp_path)
+    song, take = Song("t", 60), tmp_path / "take.wav"
+    song.track("a", engine.Sfz("any")).note(0, 60, 1)
+    soundfile.write(take, np.zeros((3 * RATE, 2)), RATE)
+    jobs = {"a": (engine.Sfz("any"), tmp_path, b"", 7.0, take)}
+    assert engine.render(song, say=lambda _: None, jobs=jobs).size == 7 * RATE
+    song.end = 20
+    assert engine.render(song, say=lambda _: None, jobs=jobs).size == 26 * RATE
+
+
 def test_a_piece_without_a_pitch_clashes_with_nobody():
     song = Song("t", 60)
     song.track("horns", engine.Sfz("h")).note(0, "A4", 4)
