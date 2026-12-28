@@ -39,6 +39,8 @@
 - Bowed and blown parts also need hairpins over what they hold: `fx.swell((beat, -6), (beat + 8, 3))`, and notes that touch (`~`).
 - A soloist in jazz comes 25 ms late on the beat and in time off it, and swings less than the ride: 1.6 to 1 where the drums do 2 (R). `breathe(style="jazz")` and `swing=swinging(bpm)`.
 - Slow, solo or romantic: `song.sway` for the phrases and `song.ritard` for the end. A band with drums keeps its tempo until the last bar.
+- Short notes want recordings of short notes: `Sfz("TrumpetSus", short="TrumpetStac")` and the like for all that is blown or bowed. The long ones speak late and swell, and cut short they are sighs.
+- A folk tune without its ornaments is a scheme of it: `D5:1t`, `m`, `c`, `r`, `g`, `k` in a `line`, on the strong notes, and other ones when it comes back.
 - Bends into a note from a semitone below are what makes a guitar or a sax speak: `bend()`. A synth that leads slides: `glide=` in its `Surge`, on the notes that you tie.
 - A piano that rings has its pedal: `pedal()`, changed with the harmony. Two hands are two tracks: `breathe` the one that sings.
 
@@ -91,7 +93,7 @@ What a listener chose, of two that they liked, for "old school, boom bap, heavy"
 - `feel` complains that nothing varies, and that is the idea. An hour later what is left is the riff: spend the time on those two bars.
 
 ## Starting points
-Some have a page, short, with the groove written out, what it is made of and what spoils it. Read the one that you need and no other: [afrobeat](styles/afrobeat.md), [ambient](styles/ambient.md), [big band](styles/bigband.md), [chiptune](styles/chiptune.md), [country](styles/country.md), [disco](styles/disco.md), [flamenco](styles/flamenco.md), [gospel and slow soul](styles/gospel.md), [reggaeton](styles/reggaeton.md), [string quartet](styles/quartet.md), [samba, bossa and baião](styles/samba.md), [synthwave and the eighties](styles/synthwave.md), [tango](styles/tango.md), [trance](styles/trance.md), [music for a video that sells or explains](styles/uplifting.md).
+Some have a page, short, with the groove written out, what it is made of and what spoils it. Read the one that you need and no other: [afrobeat](styles/afrobeat.md), [ambient](styles/ambient.md), [big band](styles/bigband.md), [chiptune](styles/chiptune.md), [country](styles/country.md), [cumbia](styles/cumbia.md), [disco](styles/disco.md), [flamenco](styles/flamenco.md), [gospel and slow soul](styles/gospel.md), [klezmer](styles/klezmer.md), [reggaeton](styles/reggaeton.md), [string quartet](styles/quartet.md), [samba, bossa and baião](styles/samba.md), [synthwave and the eighties](styles/synthwave.md), [tango](styles/tango.md), [tavern, medieval](styles/tavern.md), [trance](styles/trance.md), [trap](styles/trap.md), [music for a video that sells or explains](styles/uplifting.md).
 
 | Genre | BPM | Bones |
 | --- | --- | --- |
@@ -109,7 +111,6 @@ Some have a page, short, with the groove written out, what it is made of and wha
 | Boom bap | 86 to 96 | the drums are the piece: one break, played once and looped, a kick and a snare that crack at 9, `sampler` on their bus. Two dark bars that hardly change, under `vinyl`, and a fat bass at 7 |
 | Hard rap of the west coast, 1990 to 1993 | 93 to 103 | the same, heavier: a bass riff that falls on the flat five or the flat second, horns that shout on that note, a `scratch` in the hooks. See below |
 | G-funk | 88 to 98 | a sine that whistles high with `glide`, a round synth bass, ninth chords on a Rhodes, clap over the snare |
-| Trap, slow | 60 to 75, or twice that | `Drums(song, "808")` and `Sfz("808 Bass")`; a loop of two bars, one with hardly anything low and one where all of it drops; a sub on the root for beats, a kick that falls on it from 150 Hz to 40 (`bend`), hats in sixteenths of all strengths, a dark chord that does not move, with no third |
 | House | 118 to 128 | `Drums(song, "909")`, four on the floor, off-beat hat, strong duck, `sweep` into the drop |
 | Techno | 128 to 142 | the `909`, few notes, long `sweep`s, `echo` |
 | Drum and bass | 168 to 176 | a human break cut in pieces, snare on two and four, kick on one and the and of three; a sub in long notes under it, and all the rest at half that speed |

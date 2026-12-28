@@ -8,7 +8,7 @@ that matter, in `tools/learn/character.py`, and what it made of them is in `data
 """
 
 import itertools
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from functools import cache, lru_cache, partial
 from pathlib import Path
 from typing import Any
@@ -18,6 +18,7 @@ import numpy as np
 from levare.apart import bent
 from levare.aside import Task, tasks
 from levare.dsp import Audio, power
+from levare.engine import RATE
 from levare.kept import kept
 from levare.loudness import loudness
 from levare.sounds import HOME
@@ -265,22 +266,37 @@ def features(squares: list[Table]) -> Table:
     return out / np.linalg.norm(out, axis=1, keepdims=True)
 
 
-def _pieces(audio: Audio) -> Task[Table]:
-    size = audio.shape[1]
-    many = min(MANY, max(1, round(size / PIECE)))
-    starts = np.linspace(0, max(0, size - PIECE), many).astype(int).tolist()
+def _looks(audio: Audio, spans: Iterable[tuple[int, int]]) -> Task[Table]:
+    """What each of those stretches is like, ten seconds at most and at one loudness for all."""
     gain = np.float32(10 ** ((EVEN - max(loudness(audio), QUIETEST)) / 20))
-    loud = [power(audio[:, at : at + PIECE]) for at in starts]
-    kept = [at for at, own in zip(starts, loud, strict=True) if own >= max(loud) * FAINTEST]
 
-    def some(these: tuple[int, ...]) -> Table:
-        monos = [np.asarray(audio[:, at : at + PIECE]).mean(0) for at in these]
+    def some(these: tuple[tuple[int, int], ...]) -> Table:
+        monos = [np.asarray(audio[:, at:to]).mean(0) for at, to in these]
         # What is short goes round.
         return features([seen(np.resize(mono, PIECE) * gain) for mono in monos])
 
     return Task(
-        [partial(some, these) for these in itertools.batched(kept, TOGETHER)], np.concatenate
+        [partial(some, these) for these in itertools.batched(spans, TOGETHER)], np.concatenate
     )
+
+
+def _pieces(audio: Audio) -> Task[Table]:
+    size = audio.shape[1]
+    many = min(MANY, max(1, round(size / PIECE)))
+    starts = np.linspace(0, max(0, size - PIECE), many).astype(int).tolist()
+    loud = [power(audio[:, at : at + PIECE]) for at in starts]
+    kept = [at for at, own in zip(starts, loud, strict=True) if own >= max(loud) * FAINTEST]
+    return _looks(audio, [(at, at + PIECE) for at in kept])
+
+
+def passing(audio: Audio, seconds: Sequence[tuple[float, float]]) -> Task[Table]:
+    """(stretches, 512): what each section is like, by the ten seconds in the middle of it."""
+    spans = []
+    for begin, end in seconds:
+        start, stop = round(begin * RATE), min(round(end * RATE), audio.shape[1])
+        start = max(0, min(start, stop - RATE))  # a second at least
+        spans.append((at := start + max(0, stop - start - PIECE) // 2, min(at + PIECE, stop)))
+    return _looks(audio, spans)
 
 
 def heard(audio: Audio) -> Table:
@@ -329,13 +345,19 @@ def places(what: Table) -> dict[str, float]:
     return dict(zip(_read()["words"].tolist(), _near(what)[0].tolist(), strict=True))
 
 
+def most(what: Table, many: int = 5) -> str:
+    """The words that it is most, in a line."""
+    (at, far), words = _near(what), _read()["words"]
+    return ", ".join(f"{words[i]} {at[i]:.0f}" for i in np.argsort(-far)[:many])
+
+
 def told(what: Table) -> list[str]:
     """What it is most and what it is least, to read."""
     (at, far), words = _near(what), _read()["words"]
     order = np.argsort(-far)
     return [
         f"character, {SAYS}",
-        "  most    " + ", ".join(f"{words[i]} {at[i]:.0f}" for i in order[:MOST]),
+        f"  most    {most(what, MOST)}",
         "  least   " + ", ".join(f"{words[i]} {at[i]:.0f}" for i in order[: -LEAST - 1 : -1]),
     ]
 

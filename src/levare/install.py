@@ -70,7 +70,9 @@ def missing(asked: tuple[str, ...] = ("git", "c++", "ffmpeg")) -> list[str]:
 
 
 def _run(*command: str | Path) -> None:
-    done = subprocess.run(command, check=False, capture_output=True, text=True)
+    done = subprocess.run(
+        command, stdin=subprocess.DEVNULL, check=False, capture_output=True, text=True
+    )
     if done.returncode:
         said = (done.stderr + done.stdout).strip()[-1500:]
         raise SetupError(f"{' '.join(map(str, command[:4]))}... failed:\n{said}")

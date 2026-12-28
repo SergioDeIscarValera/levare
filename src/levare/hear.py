@@ -123,6 +123,7 @@ class Heard:
     whole: bool = True  # it was heard as it is, and nobody took it apart
     asked: bool = False  # who plays was asked of somebody who knows
     like: Table | None = None  # what it is like, as `character` says it
+    likes: Table | None = None  # what each section is like
     moves: float = 0.0  # dB from its quiet moments to its loud ones, without whoever sings
 
     @property
@@ -228,6 +229,7 @@ class Heard:
             out += [
                 "",
                 f"{letter}, bars {first} to {last}{under}".replace("-0 LU", "0 LU"),
+                *([f"  like    {character.most(self.likes[i])}"] if self.likes is not None else []),
                 *([f"  plays   {self.plays(first, last)}"] if self.asked else []),
                 f"  chords  {self.harmony(first, last)}",
             ]
@@ -349,6 +351,10 @@ def hear(
     if asked:
         _who(found, here, next(made))
     found.loops = _loops(next(made), notes, beats[first:], meter, found.sections, found.key)
+    if likened:
+        starts = [float(beats[first + (bar - 1) * meter]) for _, bar in found.sections]
+        spans = [*itertools.pairwise([*starts, found.seconds])]
+        found.likes = next(tasks([character.passing(here.bare(), spans)]))
     return found
 
 

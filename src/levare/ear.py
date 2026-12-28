@@ -366,7 +366,9 @@ def _rubs(song: Song, tonal: dict[str, Track]) -> list[str]:
     both notes, since that is the colour of its chord, nor when the one that came last is early for
     the chord that follows: the others play it right after, and nobody the note that it rubbed."""
     every = sorted(
-        (n.start, n.start + n.length, n.pitch, name) for name, t in tonal.items() for n in t.notes
+        (n.start, n.start + n.length, n.pitch, name)
+        for name, t in tonal.items()
+        for n in t.sounding
     )
 
     def sounds(when: float) -> set[tuple[int, str]]:
@@ -467,7 +469,7 @@ def score_findings(song: Song) -> list[Finding]:
         sounding = [
             (name, n.pitch, _called(song, n.pitch, n.start, bar + 1))
             for name, t in tonal.items()
-            for n in t.notes
+            for n in t.sounding
             if n.start <= beat + 0.05 < n.start + n.length
         ]
         for i, (a, x, one) in enumerate(sounding):

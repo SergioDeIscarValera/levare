@@ -41,7 +41,7 @@ def frames(path: Path) -> tuple[Table, float]:
     asked = "stream=avg_frame_rate,r_frame_rate:stream_disposition=attached_pic"
     probe: list[str | Path] = ["ffprobe", "-v", "error", "-select_streams", "V:0"]
     run = subprocess.run(
-        [*probe, "-show_entries", asked, "-of", "json", path],
+        [*probe, "-show_entries", asked, "-of", "json", path], stdin=subprocess.DEVNULL,
         check=False, capture_output=True, text=True,
     )  # fmt: skip
     streams = json.loads(run.stdout or "{}").get("streams", [])
@@ -51,8 +51,8 @@ def frames(path: Path) -> tuple[Table, float]:
     rate = min(rate, FAST)
     look = f"fps={rate:.6f},scale={WIDE}:{HIGH}:flags=area,format=rgb24"
     command: list[str | Path] = ["ffmpeg", "-v", "error", "-i", path, "-map", "0:V:0"]
-    said = subprocess.run([*command, "-vf", look, "-f", "rawvideo", "-"], check=False,
-                          capture_output=True)  # fmt: skip
+    command += ["-vf", look, "-f", "rawvideo", "-"]
+    said = subprocess.run(command, stdin=subprocess.DEVNULL, check=False, capture_output=True)
     seen = np.frombuffer(said.stdout, np.uint8)
     size = WIDE * HIGH * 3
     if len(seen) < size * 2:

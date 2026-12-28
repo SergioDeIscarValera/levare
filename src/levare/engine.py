@@ -15,17 +15,17 @@ from contextlib import suppress
 from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import mido
 
 from levare import tonewheel
 from levare.errors import LevareError
-from levare.score import NAMES, Song, Track
+from levare.score import NAMES, Events, Song, Track
 from levare.sfz import damped, inspect, plays, ranges, sounding
 from levare.sounds import HOME, ROOT, Say
 from levare.still import stopped
-from levare.wheel import bent, turned
+from levare.wheel import bent, slid, turned
 
 if TYPE_CHECKING:  # to name an instrument takes no arithmetic, and numpy is slow to load
     from levare.dsp import Audio
@@ -59,7 +59,9 @@ class RenderError(LevareError):
 
 @dataclass(frozen=True)
 class Sfz:
-    """An SFZ of the sound library, by its path or by any part of it that names only one."""
+    """An SFZ of the sound library, by its path or by any part of it that names only one. With
+    `glide`, in milliseconds, it has one voice, and slides from a note to the next when they
+    touch."""
 
     name: str
     switch: int | None = None  # keyswitch held before the first note
@@ -69,10 +71,24 @@ class Sfz:
     release: float = 0  # seconds that a note rings once it is let go, or as its file says
     fingers: int = 1  # recordings that take turns for a note, where there was only one for each
     player: int = 0  # which of them comes first: two in unison have to differ
+    glide: float = 0
+    short: str = ""  # who plays the short notes: "ClarinetStac" for "ClarinetSus"
 
     @property
     def path(self) -> Path:
         return find(self.name, SOUNDS, ".sfz")
+
+    @property
+    def brother(self) -> "Sfz | None":
+        """The one that plays the short notes."""
+        if not self.short:
+            return None
+        return replace(self, name=self.short, switch=None, controls=(), glide=0, short="")
+
+    @property
+    def plain(self) -> "Sfz":
+        """The same with nothing that Levare does to its file, as an audition listens to it."""
+        return replace(self, transpose=0, release=0, fingers=1, player=0, glide=0, short="")
 
     @property
     def pressed(self) -> bool:
@@ -171,7 +187,7 @@ def _played(
     """Runs a player to its end, for as long as the longest piece could need."""
     try:
         return subprocess.run(
-            command, input=asked, env=around,
+            command, input=asked, stdin=None if asked else subprocess.DEVNULL, env=around,
             check=False, capture_output=True, text=True, timeout=900,
         )  # fmt: skip
     except FileNotFoundError:
@@ -232,7 +248,7 @@ def _take(
             raise RenderError(f"{kind.name} is silent")
     # Most of a take is silence, and written as a hole it takes no room on the disk.
     whole = fresh.with_suffix(".whole")
-    subprocess.run(["cp", "--sparse=always", fresh, whole], check=True)
+    subprocess.run(["cp", "--sparse=always", fresh, whole], stdin=subprocess.DEVNULL, check=True)
     whole.rename(kept)
 
 
@@ -259,6 +275,28 @@ def _prune(needed: set[Path]) -> None:
             take.unlink(missing_ok=True)
 
 
+def _known() -> dict[str, dict[str, Any]]:
+    return json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {}
+
+
+def _learnt(key: str, what: dict[str, Any]) -> None:
+    """Whole or not at all: another piece may be reading it, or have written in the meantime."""
+    new = CATALOGUE.with_suffix(f".{os.getpid()}")
+    new.write_text(json.dumps(_known() | {key: what}, indent=1, sort_keys=True) + "\n")
+    new.replace(CATALOGUE)
+
+
+def beside(held: Sfz, struck: Sfz) -> float:
+    """What the recordings of the short notes lack to be as loud as the long ones, in dB."""
+    from levare.audition import lacking
+
+    key = f"{held.path.relative_to(ROOT)} beside {struck.path.relative_to(ROOT)}"
+    if not (found := _known().get(key)):
+        found = {"dB": lacking(held.plain, struck.plain)}
+        _learnt(key, found)
+    return float(found["dB"])
+
+
 def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any]:
     """What an audition found: the octave it is off by, how long it takes to speak, and what it
     lacks for a stronger note to be louder: all of it, or each of the pieces that are `struck`."""
@@ -268,10 +306,9 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
         return {"octave": 0, "attack": 0, "hand": []}
 
     # Without its transposition, which an audition would take for a wrong octave and undo.
-    plain, tuned = replace(instrument, transpose=0), getattr(instrument, "tuned", True)
-    if isinstance(plain, Sfz):
-        plain = replace(plain, release=0, fingers=1, player=0)
-    known = json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {}
+    tuned = instrument.tuned
+    plain = instrument.plain if isinstance(instrument, Sfz) else replace(instrument, transpose=0)
+    known = _known()
     key = str(plain.path.relative_to(ROOT))
     # A keyswitch or a parameter makes another sound of the same file.
     settings = {k: v for k, v in asdict(plain).items() if k in ("switch", "controls", "set") and v}
@@ -292,11 +329,7 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
     if isinstance(plain, Sfz) and (fresh := [n for n in struck if str(n) not in heard]):
         old = old | {"pieces": heard | pieces(plain, fresh)}
     if old != known.get(key):
-        # Whole or not at all: another piece may be reading it, or have written in the meantime.
-        known = json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {}
-        new = CATALOGUE.with_suffix(f".{os.getpid()}")
-        new.write_text(json.dumps(known | {key: old}, indent=1, sort_keys=True) + "\n")
-        new.replace(CATALOGUE)
+        _learnt(key, old)
     return old if tuned else old | {"octave": 0, "hand": []}
 
 
@@ -309,7 +342,7 @@ def pitched(track: Track) -> bool:
     if not isinstance(kind, Surge) or len({note.pitch for note in track.notes}) != 1:
         return True
     try:
-        return kind.path.parent.name not in ("Drums", "Percussion")
+        return kind.path.parent.name not in ("Drums", "Percussion", "FX")
     except LevareError:  # it is not here
         return True
 
@@ -409,6 +442,50 @@ class Takes(Mapping[str, "Audio"]):
         return len(self.paths)
 
 
+def parts(song: Song, track: Track) -> list[Track]:
+    """The part, or the two that its long notes and its short ones are when each has a player."""
+    kind = track.instrument
+    if not isinstance(kind, Sfz) or not kind.brother:
+        return [track]
+    from levare.tongue import brief
+
+    held, struck = brief(song, track)
+    return [part for part in (held, replace(struck, instrument=kind.brother)) if part.notes]
+
+
+def _file(song: Song, track: Track, wide: int, raw: bool) -> Path:
+    """The file that plays a part, with all that is asked of it made."""
+    kind, folder = cast("Instrument", track.instrument), CACHE.parent / "held"
+    path = kind.path if raw else played_from(song, track, kind)
+    if not isinstance(kind, Sfz):
+        return path
+    if wide:
+        path = bent(path, wide, folder)
+    if raw:
+        return path
+    if kind.release:
+        path = damped(path, kind.release, folder)
+    if kind.fingers > 1 and kind.tuned:
+        from levare.fingers import fingered
+
+        path = fingered(path, kind.fingers, folder, kind.player)
+    return path
+
+
+def _events(song: Song, track: Track, known: dict[str, Any]) -> Events:
+    """What a player is told and when, for it to be heard on time and in its octave."""
+    kind = cast("Instrument", track.instrument)
+    shift = kind.transpose + known["octave"]
+    early = LEAD_IN - known["attack"] / 1000
+    # A note is asked for before it is to be heard, and a wheel is heard at once.
+    wait = known["attack"] / 1000 if track.graced else 0
+    events = [
+        (max(0, at + early + wait * (m.type == "pitchwheel")), _shifted(m, shift))
+        for at, m in song.events(track)
+    ]
+    return sorted(events, key=lambda one: one[0])
+
+
 def asked(song: Song, raw: bool = False) -> dict[str, Job]:
     """What each player is to be asked for, and where the take is kept."""
     jobs = {}
@@ -418,35 +495,39 @@ def asked(song: Song, raw: bool = False) -> dict[str, Job]:
         kind = track.instrument
         if not isinstance(kind, Sfz | Surge):
             raise RenderError(f"track {name} is played by {kind!r}, which is no Sfz and no Surge")
-        known = {"octave": 0, "attack": 0} if raw else facts(kind)
-        shift = kind.transpose + known["octave"]
-        early = LEAD_IN - known["attack"] / 1000
-        if missing := unplayable(track, shift):
-            raise RenderError(f"track {name}: {missing}")
-        events = [(max(0, at + early), _shifted(m, shift)) for at, m in song.events(track)]
+        if track.bends and kind.name == tonewheel.NAME:
+            raise RenderError(
+                f"track {name}: the wheels of an organ all turn on one motor: no bend"
+            )
+        if isinstance(kind, Sfz) and kind.glide:
+            track = slid(track, kind.glide)
+        both, wide = [track] if raw else parts(song, track), track.wide if track.bends else 0
+        files, events = [], []
+        for part in both:
+            plays = cast("Instrument", part.instrument)
+            known = {"octave": 0, "attack": 0} if raw else facts(plays)
+            if missing := unplayable(part, plays.transpose + known["octave"]):
+                raise RenderError(f"track {name}: {missing}")
+            files.append(_file(song, part, wide, raw))
+            events.append(_events(song, part, known))
+        path, told = files[0], events[0]
+        kind = cast("Instrument", both[0].instrument)
+        if len(both) > 1:
+            from levare.tongue import joined, together
+
+            more = beside(cast("Sfz", kind), cast("Sfz", both[1].instrument))
+            path = joined(files[0], files[1], more, CACHE.parent / "held")
+            told = together(events[0], events[1])
         first = []
         if isinstance(kind, Sfz):
             first = [mido.Message("control_change", control=c, value=v) for c, v in kind.controls]
             if kind.switch is not None:
                 first.append(mido.Message("note_on", note=kind.switch, velocity=1))
                 first.append(mido.Message("note_off", note=kind.switch, time=20))
-        midi = song.midi(track, first, events)
-        last = max(at for at, _ in events)
-        path = kind.path if raw else played_from(song, track, kind)
-        if track.bends and kind.name == tonewheel.NAME:
-            raise RenderError(
-                f"track {name}: the wheels of an organ all turn on one motor: no bend"
-            )
+        midi = song.midi(track, first, told)
+        last = max(at for at, _ in told)
         if track.bends and isinstance(kind, Surge):
             kind = replace(kind, set=(*kind.set, *turned(path, track.wide)))
-        elif track.bends:
-            path = bent(path, track.wide, CACHE.parent / "held")
-        if isinstance(kind, Sfz) and kind.release and not raw:
-            path = damped(path, kind.release, CACHE.parent / "held")
-        if isinstance(kind, Sfz) and kind.fingers > 1 and kind.tuned and not raw:
-            from levare.fingers import fingered
-
-            path = fingered(path, kind.fingers, CACHE.parent / "held", kind.player)
         changed = path.stat().st_mtime_ns
         whose = type(kind).__name__
         known = asdict(kind)
@@ -454,6 +535,8 @@ def asked(song: Song, raw: bool = False) -> dict[str, Job]:
             known.pop("release")  # it is in the file
             known.pop("fingers")
             known.pop("player")
+            known.pop("glide")  # it is in the notes
+            known.pop("short")
         else:
             known.pop("glide")
             known.pop("tuned")  # it plays the same
