@@ -404,7 +404,9 @@ def _produced(
             {part: Moved(short, some["stem"]) if short else some["stem"]
              for part, some in mixed.taken.items() if stems},
             partial(
-                balance.filled, {part: mixed.taken[part]["weighs"] for part in desk.channels}
+                balance.filled,
+                {part: mixed.taken[part]["weighs"] for part in desk.channels},
+                feel.leads(lead),
             ),
         ),
         "rows": lambda: feel.strips(song, lead, bars),

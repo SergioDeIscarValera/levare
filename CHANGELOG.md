@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 What three duels said. A person heard pieces made here beside published ones of the same style, with no names, and knew all three: a bossa hardly, a funk that was "simpler", a reggae that hurt. **What sounded sounds the same: this is about what is written.**
 
-- **`moves` knows its genre and says who fills the holes.** From the soft moments to the loud ones a salsa of ours had 4.8 dB, and the one beside it 11.7. 3800 recordings say now what is usual in each genre, `levare run` warns under the twentieth of a hundred of them, and names the part that holds on where the others stop: nearly always the bass, and without it a funk would move 4.4 dB more.
+- **`moves` knows its genre and says who fills the holes.** From the soft moments to the loud ones a salsa of ours had 4.8 dB, and the one beside it 11.7. 3800 recordings say now what is usual in each genre, `levare run` warns under the fifteenth of a hundred of them, and names the part that holds on where the others stop: nearly always the bass, and without it a funk would move 4.4 dB more.
 - **Two pages more, with a groove that runs: funk, and reggae and dub.** Theirs move 17 and 20 dB.
 - The loudness that the skill gives for funk, reggae, latin and big band is 1 to 2 LU lower, which is where the records are.
 
