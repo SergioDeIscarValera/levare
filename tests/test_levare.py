@@ -496,6 +496,23 @@ def test_an_audition_says_who_the_ear_takes_it_for(monkeypatch):
     assert "ear" not in audition.report(SimpleNamespace(path=Path("kit.sfz"), tuned=False))
 
 
+def test_a_shaker_with_two_keys_is_heard_on_them(monkeypatch):
+    asked = []
+
+    def render(song, **_):
+        asked.extend(note.pitch for note in song.tracks["solo"].notes)
+        return {"solo": np.ones((2, RATE), np.float32)}
+
+    monkeypatch.setattr(audition, "inspect", lambda _: {"keys": {20, 60, 61}})
+    monkeypatch.setattr(audition, "render", render)
+    monkeypatch.setattr(audition.cast, "heard", lambda audio: audio)
+    monkeypatch.setattr(audition.cast, "players", lambda _: {"shaker": 1.0})
+    shaker = engine.Sfz("any")
+    monkeypatch.setattr(engine.Sfz, "path", Path("any.sfz"))
+    assert audition.taken_for(shaker, [60, 61]) == {"shaker": 1.0}
+    assert set(asked) == {60, 61}
+
+
 def test_a_piece_without_a_pitch_clashes_with_nobody():
     song = Song("t", 60)
     song.track("horns", engine.Sfz("h")).note(0, "A4", 4)

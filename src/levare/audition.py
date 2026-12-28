@@ -80,12 +80,17 @@ def _an_octave(cents: float) -> bool:
     return bool(abs(cents - 1200 * round(cents / 1200)) <= 60)
 
 
+def compass(instrument: Sfz) -> list[int]:
+    """The longest run of keys is the instrument; what lies apart is noises and extras."""
+    every = sorted(inspect(instrument.path)["keys"])
+    runs = np.split(every, np.flatnonzero(np.diff(every) > 1) + 1) if every else []
+    return [int(k) for k in max(runs, key=len)] if runs else []
+
+
 def audition(instrument: Instrument, keys: list[int] | None = None) -> list[Heard]:
     if keys is None:
-        # The longest run of keys is the instrument; what lies apart is noises and extras.
-        every = sorted(inspect(instrument.path)["keys"]) if isinstance(instrument, Sfz) else []
-        runs = np.split(every, np.flatnonzero(np.diff(every) > 1) + 1) if every else []
-        range_ = [int(k) for k in max(runs, key=len)] if runs else [36, 52, 68, 84]
+        range_ = compass(instrument) if isinstance(instrument, Sfz) else []
+        range_ = range_ or [36, 52, 68, 84]
         middle = [k for k in range_ if 28 <= k <= 96] or range_
         keys = sorted(
             {int(np.quantile(middle, q, method="nearest")) for q in (0.05, 0.35, 0.65, 0.95)}
@@ -113,11 +118,14 @@ def taken_for(instrument: Instrument, keys: list[int]) -> dict[str, float]:
     """Who the ear says that plays, the likeliest first, when the instrument plays a phrase low, in
     the middle and high, softly and with strength."""
     song, places = Song("who", 80), np.quantile(keys, (0.35, 0.5, 0.65)).round().astype(int)
+    there = compass(instrument) if isinstance(instrument, Sfz) else []
     track = song.track("solo", instrument)
     for turn, strength in enumerate((60, 95)):
         for index, home in enumerate(places.tolist()):
             for start, length, step in PHRASE:
-                track.note((turn * 3 + index) * 8 + start, home + step, length, strength)
+                key = home + step  # or the last one there is, if the phrase goes past it
+                key = min(max(key, there[0]), there[-1]) if there else key
+                track.note((turn * 3 + index) * 8 + start, key, length, strength)
     breathe(song, "solo")
     audio = render(song, say=lambda _: None, raw=True)["solo"][:, : round(48 * 0.75 * RATE)]
     chances = cast.players(cast.heard(audio / (2 * np.abs(audio).max() + 1e-9)))
