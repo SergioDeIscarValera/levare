@@ -7,7 +7,7 @@ a filter in double. It may be an array or a tape: both are read by slices, and n
 of it at once.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from functools import lru_cache
 from typing import Any
 
@@ -294,6 +294,20 @@ def near(audio: Audio, start: int, stop: int) -> bool:
     here = (..., slice(max(0, start), max(0, stop)))
     # A tape knows by the block, and a curve may not leave a silence as it was.
     return sounds(audio, here) and (not isinstance(audio, Tape) or bool(audio[here].any()))
+
+
+def traced(places: Iterable[float], levels: Iterable[float]) -> Callable[[Audio], Audio]:
+    """Reads the line through some points at any places in order. Numpy copies every point that it
+    is given, so it gets the ones around those places: a long piece would pay for all in each block.
+    """
+    points, worth = np.fromiter(places, float), np.fromiter(levels, float)
+
+    def read(at: Audio) -> Audio:
+        first, last = np.searchsorted(points, at[0]), np.searchsorted(points, at[-1], "right")
+        some = slice(max(0, int(first) - 1), int(last) + 1)
+        return np.interp(at, points[some], worth[some])
+
+    return read
 
 
 def cut(audio: Audio, start: int, stop: int) -> Audio:
