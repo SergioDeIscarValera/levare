@@ -3,8 +3,10 @@
 import numpy as np
 import pytest
 
-from levare import touch
-from levare.sfz import damped, placed, resolved, sections
+from levare import audition, engine, touch
+from levare.engine import RATE, Sfz, prompt
+from levare.score import Song
+from levare.sfz import damped, in_turns, placed, resolved, sections
 
 STRONG = [16, 32, 48, 63, 64, 80, 96, 112, 127]
 LAW = touch.LAW * np.log10(np.array(STRONG) / 127)
@@ -80,6 +82,151 @@ def test_each_piece_of_a_kit_has_a_curve_and_the_ones_that_nobody_strikes_are_no
     assert "bell.wav" not in text
     assert kick.split("<")[0].split()[-1] == "gain_curvecc131=20"
     assert all(one.split("<")[0].split()[-1] == "gain_curvecc131=21" for one in (hat, open_))
+
+
+def test_a_key_is_as_loud_as_those_around_it():
+    keys = list(range(48, 84))
+    slope = np.linspace(-30, -18, len(keys))  # it is louder up there, and so it stays
+    zones = np.repeat([0, 5, -4, 0, 3, -5, 2, 0, -3, 4, 0, 1], 3)
+    takes = np.stack([slope + zones + 1, slope + zones - 1])
+    takes[:, 7], takes[1, 20] = -80, np.nan  # a noise among the notes, and a key with one turn
+    usual, first, second = touch.uneven(keys, takes)
+    even = np.delete(slope + zones + usual, [7, 20])
+    assert np.abs(np.diff(even)).max() < 2 < np.abs(np.diff(slope + zones)).max()
+    assert (even - np.delete(slope, [7, 20])).std() < 1
+    assert usual[7] == first[7] == second[7] == second[20] == 0
+    others = np.delete(np.arange(len(keys)), [7, 20])
+    assert (second - first)[others] == pytest.approx(2, abs=0.11)
+    assert not touch.uneven(keys[:2], takes[:, :2]).any()
+
+
+def test_each_recording_is_given_what_its_keys_lack_in_its_layer_and_its_turn(tmp_path):
+    path = tmp_path / "two.sfz"
+    path.write_text(
+        "<group> seq_length=2 lokey=40 hikey=41\n"
+        "<region> sample=soft.wav hivel=80 seq_position=1\n"
+        "<region> sample=again.wav hivel=80 seq_position=2\n<region> sample=loud.wav lovel=81\n"
+        "<group> lokey=42 hikey=43 <region> sample=all.wav\n"
+        "<region> sample=melts.wav xfin_lovel=70 xfin_hivel=92 key=44\n"
+    )
+    assert touch.layers(path, 8) == [(0, 81), (81, 128)]
+    assert touch.layers(path, 1) == [(0, 128)]
+    rows = [
+        (0, 81, 0, 40, [0.0, 0.0, 3.0, 3.0]),
+        (0, 81, 1, 40, [-6.0, 6.0, 0.0, 0.0]),
+        (0, 81, 2, 40, [1.0, 1.0, 0.0, 0.0]),
+        (81, 128, 0, 40, [2.0, 2.0, -2.0, -2.0]),
+    ]
+    assert touch.added(rows, 42, 60) == 3
+    assert touch.added(rows, 43, 81) == -2
+    assert touch.added(rows, 44, 60) == 0
+    text = touch.evened(path, {None: []}, tmp_path / "held", rows).read_text()
+    lines, curves = text.splitlines(), {}
+    for at, line in enumerate(lines):
+        if line.startswith("<curve>"):
+            curves[line.split("=")[1]] = dict(one.split("=") for one in lines[at + 1 : at + 129])
+    given = {}
+    for one in sections(text):
+        if one.header == "region":
+            curve = curves[one.body.split("gain_curvecc133=")[1].split()[0]]
+            name = one.body.split(".wav")[0].split("/")[-1]
+            given[name, one.soft] = one.strong, round(60 * float(curve[f"v{one.low:03}"]), 2)
+    assert given == {
+        ("soft", 0): (80, -6),
+        ("again", 0): (80, 1),
+        ("loud", 81): (127, 2),
+        ("all", 0): (80, 3),  # one recording for what others have two: each part has its own
+        ("all", 81): (127, -2),
+        ("melts", 81): (127, 0),
+    }
+    assert touch.evened(path, {None: []}, tmp_path, [(0, 128, 0, 40, [0.0])]) == path
+
+
+def test_a_key_that_speaks_late_begins_sooner():
+    song = Song("late", 60)
+    flute = song.track("flute", Sfz("any"))
+    flute.note(1, 60, 1, 80)
+    flute.note(2, 62, 1, 80)
+    flute.note(3, 62, 1, 110)  # struck again, and this one speaks later
+    flute.bend((2.5, -2.0), (2.99, -1.0), (3.5, 0.0))
+    before = song.events(flute)
+    rows = [(0, 101, 0, 60, [100, 0, -20]), (101, 128, 0, 60, [0, 0, 80])]
+    after = prompt(before, rows)
+    notes = [(round(at, 2), m.type[5:], m.note) for at, m in after if m.type != "pitchwheel"]
+    assert notes == [
+        *((0.9, "on", 60), (2.02, "off", 60), (2.02, "on", 62)),
+        *((2.92, "off", 62), (2.92, "on", 62), (4, "off", 62)),
+    ]
+    wheel = [[(at, m.pitch) for at, m in one if m.type == "pitchwheel"] for one in (before, after)]
+    assert [pitch for _, pitch in wheel[1]] == [pitch for _, pitch in wheel[0]]
+    assert wheel[0][-1][0] - wheel[1][-1][0] == pytest.approx(0.08)
+    assert wheel[1][0][0] - wheel[0][0][0] == pytest.approx(0.02)
+    assert prompt(before, []) is before
+    assert prompt(before, [(0, 128, 0, 60, [0, 0])]) is before
+
+
+def test_a_note_speaks_when_it_is_nearly_as_loud_as_it_will_be():
+    t = np.arange(round(0.6 * RATE)) / RATE
+    wave = np.sin(2 * np.pi * 440 * t)
+    swells = np.clip(t / 0.3, 0, 1) * wave
+    breath = 0.05 * wave * (t < 0.2) + wave * (t >= 0.2)
+    assert audition.speaks(np.stack([wave, wave])) < 8
+    assert audition.speaks(np.stack([swells, swells])) == pytest.approx(120, abs=8)
+    assert audition.speaks(np.stack([breath, breath])) == pytest.approx(200, abs=8)
+    assert np.isnan(audition.speaks(np.zeros((2, len(t)))))
+
+
+def test_every_key_is_heard_in_each_of_its_turns(monkeypatch, tmp_path):
+    """Twelve keys of two recordings that take turns, one 6 dB under the other, and the fifth key
+    speaks a tenth of a second late."""
+    path = tmp_path / "horn.sfz"
+    path.write_text(
+        "<group> lokey=60 hikey=71 seq_length=2\n"
+        "<region> sample=a.wav seq_position=1\n<region> sample=b.wav seq_position=2\n"
+    )
+    struck = []
+
+    class Heard(dict):
+        def __init__(self, audio):
+            super().__init__({"0": audio})
+            self.paths = {"0": tmp_path / "take.wav"}
+
+        def tape(self, name):
+            return self[name]
+
+    def render(song, **_):
+        (track,) = song.tracks.values()
+        struck.extend(track.notes)
+        out = np.zeros((2, round(song.end * RATE)))
+        for turn, note in enumerate(track.notes):
+            wait = 0.1 if note.pitch == 64 else 0.0
+            t = np.arange(round((note.length - wait) * RATE)) / RATE
+            at = round((note.start + wait) * RATE)
+            out[:, at : at + len(t)] = np.sin(2 * np.pi * 440 * t) / 10 / (1 + turn % 2)
+        return Heard(out)
+
+    monkeypatch.setattr(audition, "render", render)
+    monkeypatch.setattr(engine, "CACHE", tmp_path / "takes")
+    found = audition.keys(Sfz(str(path)), [0, 1, None, 2])
+    assert [note.pitch for note in struck[:4]] == [60, 60, 61, 61]
+    ((soft, strong, turn, first, usual), one, other) = found["even"]
+    assert (soft, strong, turn, first) == (0, 128, 0, 60)
+    assert np.abs(usual).max() < 1
+    assert np.subtract(other[-1], one[-1]) == pytest.approx(6, abs=0.3)
+    ((*_, late),) = found["late"]
+    assert late == pytest.approx([100 if key == 64 else 0 for key in range(60, 72)], abs=6)
+    assert audition.keys(Sfz(str(path)), [None, None, 2]) == {"even": [], "late": []}
+
+
+def test_who_drew_lots_takes_turns():
+    text = (
+        "<region> sample=a.wav hirand=0.333\n<region> sample=b.wav lorand=0.333 hirand=0.666\n"
+        "<region> sample=c.wav lorand=0.666\n<region> sample=d.wav\n"
+    )
+    said = [(one.turn, one.turns) for one in sections(in_turns(text))]
+    assert said == [(1, 3), (2, 3), (3, 3), (0, 0)]
+    assert "seq_length=3 seq_position=2" in in_turns(text)
+    assert in_turns("<region> sample=a.wav seq_length=2") == "<region> sample=a.wav seq_length=2"
 
 
 def test_a_hand_on_an_instrument_stops_all_of_it(tmp_path):
