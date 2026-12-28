@@ -17,7 +17,7 @@ What a klezmer, a cumbia, a trap and a round in a tavern tripped over. **What al
 - `levare see` and `levare feel` read a song that is not finished, with no desk and no `produce` in it.
 - `levare audition KIT` says which pieces strike late, or several times in one recording: a knock on wood that is five knocks, a stomp that lands 102 ms after the beat.
 - `levare find` knows what stands in for a gaita, a guacharaca, a tambora, a cittern or a mug, and says so also when something else has that name.
-- **A part that sounds alone in the silences of the rest**, a knock on the table where the band stops, comes out as loud as its digit: it was left up to 20 dB under everybody. No other part moves.
+- **A part that sounds alone in the silences of the rest**, a knock on the table where the band stops, comes out as loud as its digit: it was left up to 30 dB under everybody. No other part moves. If a `ride` was holding it up, take the ride out.
 - A note that a bend leaves on another is judged as that one, by `clashes`, `rubs` and the digits of `feel`.
 - What a shell had still to read is no longer eaten by `levare run`, when it is one line of a script that comes by its standard input.
 - The run names all the notes that are held for longer than their recording, and says it when digits were written in the place of a level.
