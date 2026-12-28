@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+A song of the eighties, made after a published one from its base up. The whole came back as "nearly: the professional one has occasional effects, and sounds more like stars, space", and with both in it: "now it has the touch". **What sounded sounds the same.**
+
+- **The page of the eighties is written again**, from the piece that was approved: a bass that gallops and weighs as much as all the drums, a riff that says one bar and shuts up in the next, a bright room, one far string, and what happens once in a while.
+- **`levare find WORDS --like FILE@SECOND` finds who sounds like one stroke of a recording.** It has each one play that very note, for as long as it lasts there, and lays both one over the other. The digits of `--like NOTE.wav`, that were learnt on long notes, had the right snare tenth and the right synth 98th: now both are second, a tenth of a dB from the first.
+- **`fx.backwards((4, 8))`** plays a stretch from its end to its beginning: the cymbal that grows into a chorus.
+- **`levare check --like` says where a piece is narrower than the other**, tenth by tenth. The width of the whole was ok, and the piece that lacked "space" was 7 dB narrower where it opens; the eight others with a verdict, 4 at most.
+- The first render of a piece with many synths that nobody has played before meets them all at once: 4.7 seconds in place of 12.5 with eight.
+
 ## 0.51.0 (2026-12-28)
 
 A jig made after a published one, from its base up: "the best piece that you have made so far", said who heard it. **What sounded sounds the same.**

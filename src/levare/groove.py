@@ -8,6 +8,7 @@ where it grows, where it lets go, and who is kept for the end.
 """
 
 import math
+from collections.abc import Callable
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -34,6 +35,10 @@ OTHER = 0.6
 # heavy or crowded those where they were so much shallower.
 DEEPER, SHALLOWER = 5.0, 8.0
 TENTHS, STEP = 10, 2.0  # parts of a piece to say how it grows, and dB of a digit there
+AROUND = slice(5, 8)  # the bands where the ear hears a room: from 800 Hz up
+# dB that a tenth is narrower than theirs. The piece that lacked "stars, space" was 7 in one of its
+# tenths, and as wide as theirs on the whole. The eight with other verdicts were 4 at most.
+NARROW = 5.0
 # How alike two published pieces are, each tenth of the 8515 pairs that there are in 131 of them.
 ALIKE = (0.00, 0.13, 0.18, 0.21, 0.25, 0.29, 0.33, 0.37, 0.43, 0.50, 0.85)
 
@@ -44,11 +49,13 @@ class Groove(NamedTuple):
     again: float  # dB from what an eighth has to what it has two bars later
     holes: Table  # dB from the hardest stroke of a loop to what is left between two, for each row
     grows: Table  # (rows, tenths of the piece): dB under the fullest tenth of its row
+    sides: Table  # (tenths,): dB of the sides over the centre, from 800 Hz up
 
 
-def groove(audio: Audio, eighths: Table | None = None) -> Groove | None:
+def groove(audio: Audio, eighths: Table | None = None, wide: Audio | None = None) -> Groove | None:
     """What comes back every two bars. `eighths` are the seconds where they fall, for who knows
-    them. None if it is too short to come back."""
+    them. Whoever sings is taken out in one channel: `wide` is the recording as it was, for its
+    sides. None if it is too short to come back."""
     at = _eighths(audio) if eighths is None else np.asarray(eighths, float)
     at = at[at < audio.shape[1] / RATE - 0.1]
     if len(at) < LEAST * LOOPS[0]:
@@ -64,20 +71,24 @@ def groove(audio: Audio, eighths: Table | None = None) -> Groove | None:
     cells = 10 * np.log10(seen[:, begin].max(2) + 1e-12)
     four, three = (_folded(cells, long) for long in LOOPS)
     loop, again = three if three[1] < SURE * four[1] else four
-    return Groove(30 / half, loop, again, _holes(looks, begin), _grows(looks))
+    sides = _looks(audio if wide is None else wide, _side)
+    return Groove(30 / half, loop, again, _holes(looks, begin), *_grows(looks, sides))
 
 
-def _grows(looks: Table) -> Table:
-    """What each row has in each tenth of the piece, from its first sound to its last."""
+def _grows(looks: Table, sides: Table) -> tuple[Table, Table]:
+    """What each row has in each tenth of the piece, from its first sound to its last, and how wide
+    the piece is there."""
     whole = looks.sum(0)
     heard = np.flatnonzero(whole > whole.max() * 1e-3)  # without the tail of its hall
-    looks = looks[:, heard[0] : heard[-1] + 1]
-    ends = np.linspace(0, looks.shape[1], TENTHS + 1).astype(int)
-    each = [
-        np.add.reduceat(looks[rows].sum(0), ends[:-1]) / np.diff(ends) for rows in ROWS.values()
-    ]
-    level = 10 * np.log10(np.array(each) + 1e-12)
-    return np.asarray(level - level.max(1, keepdims=True))
+    ends = np.linspace(heard[0], heard[-1] + 1, TENTHS + 1).astype(int)
+
+    def tenths(power: Table) -> Table:
+        each = np.add.reduceat(power[: ends[-1]], ends[:-1]) / np.diff(ends)
+        return 10 * np.log10(each + 1e-12)
+
+    level = np.array([tenths(looks[rows].sum(0)) for rows in ROWS.values()])
+    wide = tenths(sides[AROUND].sum(0)) - tenths(looks[AROUND].sum(0))
+    return level - level.max(1, keepdims=True), wide
 
 
 def _holes(looks: Table, begin: Table) -> Table:
@@ -119,7 +130,11 @@ def _eighths(audio: Audio) -> Table:
     return np.stack([beats, beats + halved(begins, beats) * gaps], 1).ravel()
 
 
-def _looks(audio: Audio) -> Table:
+def _side(some: Audio) -> Audio:
+    return (some[0] - some[-1]) / 2
+
+
+def _looks(audio: Audio, of: Callable[[Audio], Audio] = lambda some: some.mean(0)) -> Table:
     """(bands, looks): the energy of each band in each hundredth of a second."""
     window = np.hanning(SIZE).astype(np.float32)
     hertz = np.arange(SIZE // 2 + 1) * RATE / SIZE
@@ -128,7 +143,7 @@ def _looks(audio: Audio) -> Table:
     for look in range(0, many, TOGETHER):
         some = min(TOGETHER, many - look)
         begin = look * HOP - SIZE // 4  # a stroke is heard in the look that begins just before it
-        mono = cut(audio, begin, begin + (some - 1) * HOP + SIZE).mean(0)
+        mono = of(cut(audio, begin, begin + (some - 1) * HOP + SIZE))
         rows = np.lib.stride_tricks.sliding_window_view(mono, SIZE)[::HOP]
         power = np.abs(scipy.fft.rfft(rows * window)) ** 2
         out.append(np.add.reduceat(power, first, axis=1)[:, :-1].T)
@@ -206,5 +221,13 @@ def _shapes(theirs: Groove, yours: Groove) -> list[str]:
         for whose, each in ((name, theirs), ("", yours)):
             digits = np.clip(9 + each.grows[at] / STEP, 0, 9)
             out.append(f"  {whose:<16}{' '.join(f'{d:.0f}' for d in digits)}")
+    for whose, each in (("sides", theirs), ("", yours)):  # 9 as much as in the centre
+        digits = np.clip(9 + each.sides / STEP, 0, 9)
+        out.append(f"  {whose:<16}{' '.join(f'{d:.0f}' for d in digits)}")
+    if len(thin := np.flatnonzero(theirs.sides - yours.sides > NARROW)):
+        out.append(
+            f"                  yours is narrow in {', '.join(str(at + 1) for at in thin)} of 10:"
+            " theirs has a bright room, echoes or a chorus around whoever plays there"
+        )
     its, own = (float(np.abs(np.diff(each.grows)).mean()) for each in (theirs, yours))
     return [*out, f"  changes         {its:.1f} dB ({own:.1f}) from a tenth to the next"]

@@ -532,6 +532,32 @@ def brake(*stops: tuple[float, float]) -> Effect:
     return effect
 
 
+def backwards(*spans: tuple[float, float]) -> Effect:
+    """What sounds from the first beat of each span to the second is played from its end to its
+    beginning. A cymbal struck at the first one grows out of nothing, and is cut where whatever it
+    announces begins."""
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        audio = wound(audio)
+        ends = [(round(song.seconds(a) * RATE), round(song.seconds(b) * RATE)) for a, b in spans]
+
+        def work() -> Iterator[Block]:
+            for here, some in flowing(audio):
+                for start, stop in ends:
+                    first, last = max(here.start, start), min(here.stop, stop)
+                    if first >= last:
+                        continue
+                    size = here.stop - here.start
+                    some = np.zeros((2, size), np.float32) if some is None else some.copy()
+                    turned = cut(audio, start + stop - last, start + stop - first)[:, ::-1]
+                    some[:, first - here.start : last - here.start] = turned
+                yield here, some
+
+        return poured(audio, work())
+
+    return effect
+
+
 def ring(
     much: float = -10.0, seconds: float = 2.0, strings: Sequence[int | str] | None = None
 ) -> Effect:

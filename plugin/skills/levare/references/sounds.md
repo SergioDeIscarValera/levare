@@ -105,7 +105,7 @@ bright quick held tail noise bell rough moves wide touch
 
 - `levare find WORDS` writes the same ten digits beside each name, and `levare audition` under what it says of one: there is no need to play them to know which is dark, short or wide.
 - `--sounds WORDS`: best first. bright dark, quick slow, held short plucked, ringing dry, noisy breathy pure, metallic glassy, rough smooth, moving still, wide narrow, expressive even, and warm, soft, lush, thin, aggressive, percussive. Any other word filters by name.
-- `--like NAME`: what sounds nearest to an instrument, for a double, or for a second choice when one is out of range. `--like note.wav`: nearest to one note that somebody recorded.
+- `--like NAME`: what sounds nearest to an instrument, for a double, or for a second choice when one is out of range. `--like note.wav`: nearest to one long note that somebody recorded. `levare find surge snare --like drums.flac@74.7`, or `@74.7-74.9`: a stroke of a recording, that each one plays to be laid over it. 5 s for 40, 20 s for 200.
 - `levare audition NAME` ends with who the ear takes it for: `sax 45%, trumpet 24%`. If the piece needs somebody to say "that is a sax", an instrument that is taken for another will not do, however it is called.
 - A digit is a place among all: 9 is the tenth that has most of it. `touch` is how much a stronger hand changes it: a lead wants it, a pad does not.
 - `levare audition "Door Knock"` says which pieces of a kit or a thing strike late, or several times in one recording: its `Wood` is five knocks, and a stomp of `body.sfz` comes 0.1 s after the heel.

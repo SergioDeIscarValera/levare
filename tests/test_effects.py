@@ -226,3 +226,14 @@ def test_what_rises_begins_dark_and_faint_and_stops_on_the_beat():
     assert bright > 5 * dark
     assert again < late - 25  # the second one begins again from the bottom
     assert after < early - 25
+
+
+def test_what_is_played_backwards_ends_where_it_began_and_the_rest_stays():
+    noise = np.random.default_rng(2).normal(size=(2, 10 * RATE)).astype(np.float32) * 0.1
+    out = np.asarray(fx.backwards((4, 8), (12, 13))(noise, SONG))
+    for a, b in ((2, 4), (6, 6.5)):
+        here = slice(round(a * RATE), round(b * RATE))
+        assert np.array_equal(out[:, here], noise[:, here][:, ::-1])
+    for a, b in ((0, 2), (4, 6), (6.5, 10)):
+        here = slice(round(a * RATE), round(b * RATE))
+        assert np.array_equal(out[:, here], noise[:, here])
