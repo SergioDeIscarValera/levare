@@ -4,7 +4,7 @@ too, and give back what they were given."""
 
 import itertools
 import os
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from functools import cached_property, lru_cache
 from itertools import groupby
 from pathlib import Path
@@ -15,8 +15,10 @@ import scipy
 import soundfile
 
 from levare import aim, engine, taste
+from levare.again import again
 from levare.dsp import (
     HOP,
+    QUIET,
     REACH,
     Audio,
     around,
@@ -39,12 +41,12 @@ from levare.dsp import (
     together,
     tops,
 )
-from levare.dynamics import compressor
+from levare.dynamics import compressor, held
 from levare.engine import RATE
 from levare.errors import LevareError
-from levare.score import Song, pitch
+from levare.score import Points, Song, pitch
 from levare.sounds import HOME
-from levare.tape import BLOCK, taped, whole, wound
+from levare.tape import BLOCK, Block, flowing, poured, sounds, taped, whole, wound
 
 type Effect = Callable[[Audio, Song], Audio]
 
@@ -80,7 +82,7 @@ def run(audio: Audio, chain: list[Effect], song: Song) -> Audio:
                 if ours(effect):
                     audio = effect(audio, song)
                 else:
-                    out = np.asarray(effect(whole(audio), song), np.float32)
+                    out = again(effect, whole(audio), song)
                     audio = out if isinstance(audio, np.ndarray) else taped(out)
     return audio.astype(np.float32, copy=False) if isinstance(audio, np.ndarray) else audio
 
@@ -345,6 +347,113 @@ def echo(
     return effect
 
 
+def tape(
+    beats: float = 0.75, feedback: float | Points = 0.5, low: float = 250, high: float = 2600,
+    dirt: float = 6, wow: float = 0.3, wide: float = 0.6,
+) -> Effect:  # fmt: skip
+    """The echo of a dub: a loop of tape, that each repeat goes through again, narrower and dirtier.
+    `feedback` is how much of it goes back, or a hand on that knob, `((beat, 0.5), (beat, 1.05))`:
+    from 1 on it feeds itself and does not stop. The tape is pushed `dirt` dB, its motor is up to
+    `wow` hundredths off, and the repeats fall to one side and the other, `wide` of the way. Wet
+    only: put it on a return, after a `throw` for a hand that lets one stroke in."""
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        audio = wound(audio)
+        size, gap = audio.shape[1], song.seconds(beats) * RATE
+        turning = feedback if isinstance(feedback, Sequence) else [(0, feedback)]
+        times, much = zip(*song.timed(turning), strict=True)
+        off = wow / 100 * RATE / 7.85  # samples that the head is early or late, for that much speed
+        step, keep = min(BLOCK, int(gap - 2 * off) - 2), int(gap + 2 * off) + 3
+        if step < 64:
+            raise LevareError(f"{beats:g} beats are too few between the heads of a tape")
+        sos = scipy.signal.butter(1, [low, high], "band", fs=RATE, output="sos")
+        peak, push = float(tops(audio, 64).max(initial=0)) + 1e-9, db(dirt)
+        sides = np.sqrt((1 + wide * np.array([[-1, 1], [1, -1]])) / 2)
+
+        def work() -> Iterator[Block]:
+            loop, memory = np.zeros((2, keep)), np.zeros((1, 2, 2))
+            for start in range(0, size, step):
+                here = slice(start, min(start + step, size))
+                if not loop.any() and not sounds(audio, (..., here)):
+                    yield here, None
+                    continue
+                now = np.arange(here.start, here.stop)
+                turn = 2 * np.pi * now / RATE
+                late = gap + off * (0.6 * np.sin(0.55 * turn) + 0.4 * np.sin(2.3 * turn))
+                place = keep + now - start - late
+                left = place.astype(int)
+                heard = loop[:, left] + (loop[:, left + 1] - loop[:, left]) * (place - left)
+                heard, memory = scipy.signal.sosfilt(sos, heard, zi=memory)
+                # There are two tracks, and each goes back into the other: one has the odd repeats.
+                fresh = heard[::-1] * np.interp(now / RATE, times, much)
+                fresh[0] += audio[:, here].mean(0) / peak
+                loop = np.concatenate([loop, np.tanh(fresh * push) / push], axis=1)[:, -keep:]
+                if np.abs(loop).max() < QUIET:
+                    loop[:], memory[:] = 0, 0
+                yield here, (sides @ heard * peak).astype(np.float32)
+
+        return poured(audio, work())
+
+    return effect
+
+
+def throw(*windows: tuple[float, float], ease: float = 10) -> Effect:
+    """A hand on the send: only what sounds in these (beat, beats) gets through, and it takes `ease`
+    milliseconds to open and to shut. On a return, before its echo: one stroke of a bar repeats."""
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        hand, spans = ease / 1000, list[list[float]]()
+        for beat, long in sorted(windows):
+            on, off = song.seconds(beat), song.seconds(beat + long)
+            if spans and on - 2 * hand <= spans[-1][1]:
+                spans[-1][1] = max(spans[-1][1], off)
+            else:
+                spans.append([on, off])
+        shut = [(0.0, 0.0)] if not spans else [
+            one for on, off in spans for one in ((on - hand, 0), (on, 1), (off, 1), (off + hand, 0))
+        ]  # fmt: skip
+        times, levels = zip(*shut, strict=True)
+
+        def opened(here: slice, some: Audio) -> Audio:
+            at = np.arange(here.start, here.stop) / RATE
+            return some * np.interp(at, times, levels).astype(np.float32)
+
+        return each(audio, opened)
+
+    return effect
+
+
+def brake(*stops: tuple[float, float]) -> Effect:
+    """A finger on the record: at each (beat, beats) it slows down until it stops, and falls as it
+    does. Then it goes on where it would be: on the master, `brake((31, 1))` leaves a hole of a beat
+    before what comes at 32."""
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        audio = wound(audio)
+        spans = [(song.seconds(at) * RATE, song.seconds(at + long) * RATE) for at, long in stops]
+
+        def work() -> Iterator[Block]:
+            for here, some in flowing(audio):
+                now = np.arange(here.start, here.stop)
+                for start, stop in spans:
+                    there = np.flatnonzero((now >= start) & (now < stop))
+                    if not len(there):
+                        continue
+                    turn = (now[there] - start) / (stop - start)
+                    # Its speed is 1 - turn ** 1.3, and this is how far that has taken it.
+                    place = start + (turn - turn**2.3 / 2.3) * (stop - start)
+                    left = place.astype(int)
+                    wave = cut(audio, left[0], left[-1] + 2)
+                    one, two = wave[:, left - left[0]], wave[:, left - left[0] + 1]
+                    some = np.zeros((2, len(now)), np.float32) if some is None else some.copy()
+                    some[:, there] = (one + (two - one) * (place - left)) * (1 - turn**4)
+                yield here, some
+
+        return poured(audio, work())
+
+    return effect
+
+
 def ring(
     much: float = -10.0, seconds: float = 2.0, strings: Sequence[int | str] | None = None
 ) -> Effect:
@@ -484,6 +593,41 @@ def sweep(*points: tuple[float, float], resonance: float = 0.2, high: bool = Fal
         starts, (times, levels) = np.arange(0, audio.shape[1], hop), zip(*way, strict=True)
         hz = np.exp(np.interp(starts / RATE, times, levels))
         return moving(stages(np.tan(np.pi * np.minimum(hz, 0.45 * RATE) / RATE)), audio, hop)
+
+    return effect
+
+
+def wah(*foot: tuple[float, float], rock: float = 1, touch: bool = False) -> Effect:
+    """A pedal with the voice of a mouth, that a foot moves: `rock` times a beat, heel on it and toe
+    between, wacka wacka; or through (beat, 0 to 1) points, from heel to toe; or, with `touch`, no
+    foot at all: it opens as hard as each note is struck, for a clavinet or a bass."""
+    hop = 128
+
+    def stages(toe: Audio) -> Audio:
+        """What Julius Smith measured in a Cry Baby, at each place of the pedal."""
+        turn = 2 * np.pi * 450 * 2 ** (2.3 * toe) / RATE
+        size = 1 - turn / 2 / 2 ** (3 - 2 * toe)
+        much, none = 0.1 * 4**toe, np.zeros_like(toe)
+        rows = [much, -much, none, none + 1, -2 * size * np.cos(turn), size**2]
+        return np.stack(rows, axis=1)[:, None]
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        audio = wound(audio)
+        starts = np.arange(0, audio.shape[1], hop)
+        if touch:
+            level = 20 * np.log10(tops(audio, hop).max(0) + 1e-6)
+            level = held(level, 60 * hop / RATE / 0.5)  # it shuts in half a second
+            toe = np.clip((level - level.max(initial=-120) + 30) / 24, 0, 1)
+            keep = np.exp(-hop / RATE / 0.01)
+            toe = scipy.signal.lfilter([1 - keep], [1, -keep], toe)
+        elif foot:
+            times, toes = zip(*song.timed(foot), strict=True)
+            toe = np.interp(starts / RATE, times, toes)
+        else:
+            grid = np.arange(0, song.end + 16, 0.25)
+            beats = np.interp(starts / RATE, [song.seconds(beat) for beat in grid], grid)
+            toe = 0.5 - 0.5 * np.cos(2 * np.pi * rock * beats)
+        return moving(stages(np.clip(toe, 0, 1)), audio, hop)
 
     return effect
 

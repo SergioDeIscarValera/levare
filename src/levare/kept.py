@@ -6,9 +6,11 @@ so that the same broom sweeps it, under a name that holds all that could change 
 weights of the network, and all that is in Levare."""
 
 import hashlib
+import sys
 import tempfile
 from collections.abc import Callable
 from functools import cache
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -25,9 +27,9 @@ type Table = Any
 
 
 @cache
-def _levare() -> bytes:
-    """What tells this Levare from any other: its code and its data."""
-    said = hashlib.sha256()
+def levare() -> bytes:
+    """What tells this Levare from any other: its code, its data and what it stands on."""
+    said = hashlib.sha256(f"{sys.version} {np.__version__} {version('scipy')}".encode())
     for path in sorted(Path(__file__).parent.rglob("*")):
         if path.suffix in (".py", ".npz"):
             said.update(path.read_bytes())
@@ -35,7 +37,7 @@ def _levare() -> bytes:
 
 
 def _named(audio: Audio, what: str, weights: Path | None) -> Path:
-    said = hashlib.sha256(_levare() + what.encode())
+    said = hashlib.sha256(levare() + what.encode())
     if weights:
         found = weights.stat()
         said.update(f"{weights.name} {found.st_size} {found.st_mtime_ns}".encode())
@@ -45,6 +47,19 @@ def _named(audio: Audio, what: str, weights: Path | None) -> Path:
     return engine.CACHE / f"{said.hexdigest()[:32]}.wav"
 
 
+def read(path: Path) -> Table:
+    path.touch()  # the ones that nobody reads go first
+    return np.ascontiguousarray(soundfile.read(path, dtype="float32")[0].T)
+
+
+def write(path: Path, made: Table) -> None:
+    engine.CACHE.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=engine.CACHE) as folder:
+        fresh = Path(folder) / path.name
+        soundfile.write(fresh, made.T, RATE, "FLOAT")
+        fresh.replace(path)
+
+
 def kept(
     audio: Audio, what: str, task: Callable[[], Task[Table]], weights: Path | None = None
 ) -> Task[Table]:
@@ -52,18 +67,13 @@ def kept(
     single precision, in one row or in several."""
     path = _named(audio, what, weights)
     if path.exists():
-        path.touch()
-        made = soundfile.read(path, dtype="float32")[0].T
+        made = read(path)
         return Task([], lambda _: made)
     parts, joined = task()
 
     def keep(some: list[Any]) -> Table:
         made = np.asarray(joined(some), np.float32)
-        engine.CACHE.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=engine.CACHE) as folder:
-            fresh = Path(folder) / path.name
-            soundfile.write(fresh, made.T, RATE, "FLOAT")
-            fresh.replace(path)
+        write(path, made)
         return made
 
     return Task(parts, keep)

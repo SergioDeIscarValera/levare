@@ -108,7 +108,9 @@ BENDS = {
     **{"width": fx.width(1.4, 120), "double": fx.double(), "chorus": fx.chorus()},
     **{"space": fx.space("spring"), "sweep": fx.sweep((0, 400), (8, 4000))},
     **{"swell": fx.swell((0, -12), (8, 0)), "sampler": fx.sampler(), "vinyl": fx.vinyl()},
-    **{"ring": fx.ring(strings=(45, 52, 57), seconds=0.3)},
+    **{"ring": fx.ring(strings=(45, 52, 57), seconds=0.3), "tape": fx.tape(0.5, 0.9)},
+    **{"throw": fx.throw((1, 0.5), (3, 1)), "brake": fx.brake((2, 1), (7, 1))},
+    **{"wah": fx.wah(), "foot": fx.wah((0, 0), (4, 1)), "touch": fx.wah(touch=True)},
 }
 
 

@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 
 from levare import aim
+from levare.again import at_once
 from levare.aim import BASS, BODY, CENTRES, EMPTY, Aim, bands, shaped, smoothed, spread
 from levare.aside import aside
 from levare.balance import Balance, Wish, balanced, excites, looks
@@ -351,14 +352,17 @@ def mixdown(
     push: dict[str, list[Curve]] = {}
     ready: dict[str, _Strip] = {}
 
-    # What passes by an effect that somebody wrote stays in this process: its noise goes on from one
-    # part to the next, and each process would begin with the same one.
+    # What passes by an effect that somebody wrote stays in this process, until it is known to leave
+    # nothing behind: its noise may go on from one part to the next, and each process would begin
+    # with the same one.
     chains = [
         *((name, channel.fx) for name, channel in desk.channels.items()),
         *((RETURN + name, chain) for name, chain in desk.returns.items()),
         *((BUS + name, bus.fx) for name, bus in desk.buses.items()),
     ]
-    mine = {name for name, chain in chains if not all(map(ours, chain))}
+    theirs = {name: [some for some in chain if not ours(some)] for name, chain in chains}
+    heavy = {name for name, some in theirs.items() if some}
+    pair = at_once(effect for some in theirs.values() for effect in some)
 
     # The ones that push others down come first, and a push is worked out in its order.
     keys = {duck.by for some in desk.pushed.values() for duck in some}
@@ -379,7 +383,8 @@ def mixdown(
     ) -> Iterator[tuple[str, Made]]:
         # An array would have to travel from one process to another, and a tape does not.
         if taped:
-            return aside(work, names, here=mine, waits=waits)
+            here = () if pair else heavy
+            return aside(work, names, here=here, waits=waits, heavy=heavy, pair=pair)
         return ((name, work(name)) for name in names)
 
     def played(name: str) -> tuple[Audio, float]:
