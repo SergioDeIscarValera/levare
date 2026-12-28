@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.47.0 (2026-12-28)
+
 Ten duels against published records, heard by a person without knowing whose each was: two won, a metal and a big band, a tie, and seven lost. This is what they taught, and the reggae that lost was written again until it stood beside the other one. **What sounded sounds the same, but for a long note that `breathe` finds twice in a row, and a drummer who was asked for no ride.**
 
 - **`fx.damp(2.5)` makes a hit of a boom.** In two published reggaes a stroke of the drums falls 20 dB in 22 thousandths of a second, and in ours it took 122: "more of a hit", said who heard them. Each stroke dies so many times sooner, and its front stays as it was.
