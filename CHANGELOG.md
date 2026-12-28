@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+What a string quartet had to write by hand. **What sounded sounds the same, but for a long note that `breathe` finds twice in a row.**
+
+- **`bow(song, "violin", "cello")`**, after `breathe`: the last note before a rest dies away in place of being let go like a switch, and the first of a phrase comes in from under and grows. `blown=True` for winds, that come in at once. As it was counted in 2148 notes that people hold in recordings. The page of the quartet has it.
+- `breathe(..., shakes=0.4)` is a vibrato of less than half: `True` is that of a singer, and too much for a quartet.
+- A long note that is struck again is let go an eighth of a second before, and not an eighth of its length: two of four beats had a hole of half a second between them.
+- `levare hear` says where each of the 64 words of the character is, and not only the first ten and the last six: whoever wants a piece more tender can see it move.
+
 ## 0.46.0 (2026-12-28)
 
 What three duels said. A person heard pieces made here beside published ones of the same style, with no names, and knew all three: a bossa hardly, a funk that was "simpler", a reggae that hurt. **What sounded sounds the same: this is about what is written.**
