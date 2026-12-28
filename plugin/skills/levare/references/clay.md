@@ -180,7 +180,7 @@ tension 3445 4454  5455 5555 4344 4445  6544 6565
 away    0323 0033  0133 0233 0133 0232  3300 2232
 ```
 
-A digit for each bar: `away` from home, `rough` in the ear, `new` in the lead, `high` in its range, `busy`, `loud`, and `tension`, all together. Look for the shape: a piece climbs, falls and climbs higher. A flat row is a flat piece. `new` at 0 for eight bars is a loop; over 6 for eight is a stranger. `rough` over 6 down low is mud. `levare run` adds `clear`: how much of the tune an ear that does not know the piece can follow in the mix, 9 for all, `-` where there is none. Under 4 for some bars, the tune is lost there: thin out what plays at its height, or bring it up. A chordal or a doubled lead reads low by itself.
+A digit for each bar: `away` from home, `rough` in the ear, `new` in the lead, `high` in its range, `busy`, `loud`, and `tension`, all together. Look for the shape: a piece climbs, falls and climbs higher. A flat row is a flat piece. `new` at 0 for eight bars is a loop; over 6 for eight is a stranger. `rough` over 6 down low is mud. `levare run` adds `clear`: how much of the tune an ear that does not know the piece can follow in the mix, 9 for all, `-` where there is none. Under 4 for some bars, look there at what plays at its height or strikes with it, and change it only if the lead has not its 9 in `heard` either: listeners have not found what this one finds. A chordal or a doubled lead reads low by itself.
 
 Under the rows, `square` says where the piece is unlike the songs of people: twelve things counted in the score and in 8,589 of them. A sign is what nine of ten do not do. Two of three songs of theirs have none or one; what an agent writes at the first try has three or four.
 

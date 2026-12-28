@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+The rest of what those four composers tripped over. **Some pieces sound another way when they are rendered again**: those with a guitar over rich chords, those that tie a note to the same pitch, and those with a note that leans over the end of a `stop`.
+
+- **A tie is a tie.** `D5:.5~ | D5:1.5` is one note held over the bar line, as it is written and as `levare hear` writes it. It was struck twice. It holds from the end of a `line` into the beginning of the next one too, and in a chord for the notes that both have. To another pitch it joins them, as before.
+- **A guitar keeps the notes that give a chord its name**: its third, its seventh or sixth, and its last extension. In `pick` and `shapes`, one in five of the rich chords of a bossa lacked one of them, and one in five on four strings; now 3 % and none.
+- `stop` leaves the note that begins in its last beat and is held past it: it belongs to what comes after.
+- An echo that goes on after the last note is no longer cut where the note ended, in a piece with `song.end`.
+- **`levare show` says what each key of a percussion instrument plays**, `D2 (38) Rim Shot`, for 59 instruments whose files say it, and says the keys as they are written in a score: some were an octave away.
+- `levare audition` listens to an instrument of two or three keys, where it stopped with an error.
+- The run says who asks to be in front when too many do, and what a doubled line can ask for.
+
 ## 0.38.0 (2026-12-28)
 
 What whoever composes writes by hand is not made twice, and four of the things that they wrote are here. **Nothing sounds another way.**

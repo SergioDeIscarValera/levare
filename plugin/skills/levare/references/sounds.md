@@ -21,7 +21,7 @@
 | Tenor sax | `Sfz("Tenor Saxophone - Vibrato")` for the notes that stay, `Sfz("Tenor Saxophone - Non-Vibrato")` for the ones that run, as two parts with the same channel | G#2 to F6, soft up to 4 kHz and still a sax. `Tenor Saxophone - Staccato` for short tongued notes. `Weresax/Programs/Sax.sfz` bends well and is pretty, but the ear takes it for a synth: not where the sax is what names the piece |
 | Orchestra | `ViolinEnsSusVib`, `CelloEnsSpic`, `FHornSus`, `TrumpetStac`, `Harp`, `Timpani`... | winds, brass and percussion are strong; layer the strings with a Surge pad and a big hall |
 | Mallets, bells | `Sfz("Vibraphone - Soft Mallets")`, `Sfz("Struck Idiophones/Marimba.sfz")`, `Sfz("Kalimba, Kenya")` | the orchestra has some of the same names, so give the folder too. The vibraphone rings for seconds whatever length you write, as with its pedal down: `release=0.3` for a tune of short notes |
-| Hand percussion | `Sfz("Conga.sfz", tuned=False)`, Bongos, Cajon, Darbuka, Guiro, Claves, Cabasa, Shaker | `levare show` for the keys |
+| Hand percussion | `Sfz("Conga.sfz", tuned=False)`, Bongos, Cajon, Darbuka, Guiro, Claves, Cabasa, Shaker | `levare show` says what each key plays |
 | World | harmonicas, recorders, saxello, Dan Tranh, harpsichords, two harps, mbiras, didgeridoo | `levare find world` |
 | Electronic drums | `Surge("Percussion/Kick 909ish")`, `levare find clap`, `levare find 808` | as tracks of their own, one pitch |
 | Synths | `Surge("Basses/...")`, `Leads`, `Pads`, `Plucks`, `Polysynths` | 3,000 patches: ask by sound, below, and audition the one you pick |
