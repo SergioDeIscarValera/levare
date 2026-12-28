@@ -4,9 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
-What a string quartet had to write by hand, and what made a reggae hurt. **What sounded sounds the same, but for a long note that `breathe` finds twice in a row, and a drummer who was asked for no ride.**
+Ten duels against published records, heard by a person without knowing whose each was: two won, a metal and a big band, a tie, and seven lost. This is what they taught, and the reggae that lost was written again until it stood beside the other one. **What sounded sounds the same, but for a long note that `breathe` finds twice in a row, and a drummer who was asked for no ride.**
 
-- **`bow(song, "violin", "cello")`**, after `breathe`: the last note before a rest dies away in place of being let go like a switch, and the first of a phrase comes in from under and grows. `blown=True` for winds, that come in at once. As it was counted in 2148 notes that people hold in recordings. The page of the quartet has it.
+- **`fx.damp(2.5)` makes a hit of a boom.** In two published reggaes a stroke of the drums falls 20 dB in 22 thousandths of a second, and in ours it took 122: "more of a hit", said who heard them. Each stroke dies so many times sooner, and its front stays as it was.
+- **`fx.air(-35)` is the room under it.** Damped drums leave holes of nothing, and that was heard at once. It is a breath so many dB under the part, from its first stroke to its last.
+- **The page of reggae and dub is that of the piece that was approved**: three things at once on the drop, dry and 2 to 4 dB over guitar and keys, a shaker that never stops, one event every second bar from somebody else each time, and a guitar that sings where there was a harmonica. It says how to be fresh and not heavy.
+- **`bow(song, "violin", "cello")`**, after `breathe`: the last note before a rest dies away in place of being let go like a switch, and the first of a phrase comes in from under and grows. `blown=True` for winds, that come in at once. As it was counted in 2148 notes that people hold in recordings. It is there for who plays alone: a person who heard a quartet with it and without preferred it without.
 - `breathe(..., shakes=0.4)` is a vibrato of less than half: `True` is that of a singer, and too much for a quartet.
 - A long note that is struck again is let go an eighth of a second before, and not an eighth of its length: two of four beats had a hole of half a second between them.
 - `levare hear` says where each of the 64 words of the character is, and not only the first ten and the last six: whoever wants a piece more tender can see it move.
