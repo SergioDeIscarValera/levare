@@ -220,7 +220,7 @@ def _take(
 def _prune(needed: set[Path]) -> None:
     """Lets go of the oldest takes over the limit, and of none that is about to be read."""
     found = []
-    for take in CACHE.glob("*.wav"):
+    for take in (*CACHE.glob("*.wav"), *CACHE.glob("*.json")):
         with suppress(FileNotFoundError):  # another piece, that plays now, let go of it first
             found.append((take.stat(), take))
     total = 0

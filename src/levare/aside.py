@@ -37,9 +37,13 @@ def fit(each: int, most: int) -> int:
     """How many can work at once if each takes so many bytes: `most`, if there is room for them."""
     free = re.findall(r"MemAvailable:\s+(\d+) kB", Path("/proc/meminfo").read_text())
     room = [int(kilobytes) << 10 for kilobytes in free]
-    given = Path("/sys/fs/cgroup/memory.max")  # what a container may take, or "max"
-    if given.exists() and (told := given.read_text().strip()).isdecimal():
-        room.append(int(told))
+    # What a container may take, or whoever started this for it, or "max".
+    name = Path("/proc/self/cgroup").read_text().rpartition("::")[2].strip().lstrip("/")
+    mine = Path("/sys/fs/cgroup", name)
+    for group in (mine, *mine.parents[:-3]):
+        given = group / "memory.max"
+        if given.exists() and (told := given.read_text().strip()).isdecimal():
+            room.append(int(told))
     return max(1, min(most, min(room, default=0) // each))
 
 
@@ -169,12 +173,16 @@ def aside[Made](
     hands: int | None = None,
     here: Container[str] = (),
     waits: Callable[[str], bool] = lambda _: False,
+    heavy: Container[str] = (),
+    pair: int = 2,
 ) -> Iterator[tuple[str, Made]]:
     """What the work makes of each name, in order, by some processes at once. What it returns has to
     be plain: tapes, arrays, numbers. The names that are to be done `here` stay in this process, for
     what has to remember something from one to the next. One that `waits` for what comes of some
-    before it lets the others go first. Whoever runs threads gets all of it done here, one after
-    another: a process that is born among threads may wait for one that it does not have."""
+    before it lets the others go first. Of the `heavy` ones, that hold whole parts in memory and
+    would stand in each other's way, a `pair` goes at once and no more. Whoever runs threads gets
+    all of it done here, one after another: a process that is born among threads may wait for one
+    that it does not have."""
     names, hands = list(names), hands or HANDS
     if hands < 2 or len(names) < 2 or one_by_one():
         yield from ((name, work(name)) for name in names)
@@ -186,7 +194,8 @@ def aside[Made](
         with selectors.DefaultSelector() as ears:
 
             def held(other: str) -> bool:
-                return other != name and waits(other)
+                crowd = sum(one.name in heavy for one in going.values())
+                return (other in heavy and crowd >= pair) or (other != name and waits(other))
 
             def start() -> None:
                 while len(going) < hands and (some := next(filterfalse(held, left), None)):

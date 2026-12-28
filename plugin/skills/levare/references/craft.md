@@ -94,7 +94,8 @@ What a listener chose, of two that they liked, for "old school, boom bap, heavy"
 | --- | --- | --- |
 | Surf, rock and roll | 140 to 175 | twang lead, spring, snare doubled on the two |
 | Rock | 90 to 140 | two distorted guitars wide, `rock` kit, bass with the kick |
-| Funk, soul | 95 to 118 | human groove, sixteenth guitar, bass in the holes |
+| Funk, soul | 95 to 118 | human groove, sixteenth guitar, bass in the holes; a guitar through `wah()`, horns in stabs that answer |
+| Reggae, dub | 66 to 84 | kick and sidestick together on two and four and nothing on one, `grooves("reggae")`; chops of guitar or piano on every "and", a bass that sings low and leaves holes. In a dub the band goes and comes part by part, and one stroke at a time flies off: `throw` and `tape` on a return |
 | Bossa, latin | 100 to 140 | nylon, sidestick, congas and shaker, bass on one and the and of two |
 | Jazz, blues | 120 to 220 | `walk`, `comp` and `drums.play(style="jazz")` under a head, some solos and the head again; the lead rests every four bars |
 | Jazz ballad | 60 to 90 | piano or Rhodes, upright, soft drums (ghost notes, `sidestick`, `hat_pedal`), sax |
@@ -105,5 +106,6 @@ What a listener chose, of two that they liked, for "old school, boom bap, heavy"
 | Trap, slow | 60 to 75, or twice that | a loop of two bars, one with hardly anything low and one where all of it drops; a sub on the root for beats, a kick that falls on it from 150 Hz to 40 (`bend`), hats in sixteenths of all strengths, a dark chord that does not move, with no third |
 | House | 118 to 128 | four on the floor, off-beat hat, strong duck, `sweep` into the drop |
 | Techno | 128 to 142 | few notes, long `sweep`s, `echo` |
+| Drum and bass | 168 to 176 | a human break cut in pieces, snare on two and four, kick on one and the and of three; a sub in long notes under it, and all the rest at half that speed |
 | Hard techno | 150 to 170 | the kick is the piece: a synth kick through `saturate` on a bus with its rumble, that lets go before the next one; a hat off the beat, one shout of three or four notes, a flat second |
 | Film | free, `spot` | strings and brass, timpani, big hall, a wide `arc`: [film.md](film.md) |
