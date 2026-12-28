@@ -174,7 +174,8 @@ def measure(
         right |= low <= tilt <= high
         told += f", and most of it from {low:.1f} to {high:.1f}"
         over = float(np.interp(far, tenths, np.linspace(0, 100, len(tenths))))
-        near, place = over <= FAR, f", more than {over:.0f} of a hundred recordings of it"
+        near = over <= FAR
+        place = f", nearer than {100 - over:.0f} of a hundred recordings of it"
     say(right, "tone", f"{tilt:.1f} dB/octave, {told}", "warn")
     most = [
         f"{low:.0f}{f' to {high:.0f}' if high > low else ''} Hz {much:+.0f} dB"
