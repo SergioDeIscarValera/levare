@@ -418,7 +418,8 @@ def _who(found: Heard, here: Sound, known: Table) -> None:
     all of it, if nobody took it apart. From what is `known` of each moment of them."""
     starts = found.beats[found.first :: found.meter][: found.bars]
     edges = np.append(starts, found.beats[-1] if len(starts) < 2 else 2 * starts[-1] - starts[-2])
-    spans = [(int(a * RATE), int(b * RATE)) for a, b in itertools.pairwise(edges)]
+    long = here.audio.shape[1]  # the last bar can begin after the last sample
+    spans = [(int(a * RATE), min(int(b * RATE), long)) for a, b in itertools.pairwise(edges)]
     parts = {"drums": ("drums",), "bass": ("bass",), "voice": ("voice",), "rest": here.kept}
     rows = {name: [apart.PARTS.index(part) for part in some] for name, some in parts.items()}
     power = np.zeros((len(spans), 1 + len(rows)))  # of all of it, and of each
@@ -1061,7 +1062,9 @@ def _best_cuts(
 def _rows(audio: Audio, begins: Table, starts: Table) -> dict[str, list[int]]:
     from levare.loudness import loudness
 
-    ends = np.r_[starts[1:], min(audio.shape[1] / RATE, starts[-1] + np.median(np.diff(starts)))]
+    # The last one is as long as the others: one that is alone lasts as long as there is sound.
+    size = np.median(np.diff(starts)) if len(starts) > 1 else np.inf
+    ends = np.r_[starts[1:], min(audio.shape[1] / RATE, starts[-1] + size)]
     loud, bright, busy, wide = [], [], [], []
     for a, b in zip(starts, ends, strict=True):
         piece = audio[:, int(a * RATE) : int(b * RATE)]

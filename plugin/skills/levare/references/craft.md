@@ -91,6 +91,8 @@ What a listener chose, of two that they liked, for "old school, boom bap, heavy"
 - `feel` complains that nothing varies, and that is the idea. An hour later what is left is the riff: spend the time on those two bars.
 
 ## Starting points
+Some have a page, short, with the groove written out, what it is made of and what spoils it. Read the one that you need and no other: [afrobeat](styles/afrobeat.md), [ambient](styles/ambient.md), [big band](styles/bigband.md), [chiptune](styles/chiptune.md), [country](styles/country.md), [disco](styles/disco.md), [flamenco](styles/flamenco.md), [gospel and slow soul](styles/gospel.md), [reggaeton](styles/reggaeton.md), [string quartet](styles/quartet.md), [samba, bossa and baião](styles/samba.md), [synthwave and the eighties](styles/synthwave.md), [tango](styles/tango.md), [trance](styles/trance.md), [music for a video that sells or explains](styles/uplifting.md).
+
 | Genre | BPM | Bones |
 | --- | --- | --- |
 | Surf, rock and roll | 140 to 175 | twang lead, spring, snare doubled on the two |
@@ -107,9 +109,9 @@ What a listener chose, of two that they liked, for "old school, boom bap, heavy"
 | Boom bap | 86 to 96 | the drums are the piece: one break, played once and looped, a kick and a snare that crack at 9, `sampler` on their bus. Two dark bars that hardly change, under `vinyl`, and a fat bass at 7 |
 | Hard rap of the west coast, 1990 to 1993 | 93 to 103 | the same, heavier: a bass riff that falls on the flat five or the flat second, horns that shout on that note, a `scratch` in the hooks. See below |
 | G-funk | 88 to 98 | a sine that whistles high with `glide`, a round synth bass, ninth chords on a Rhodes, clap over the snare |
-| Trap, slow | 60 to 75, or twice that | a loop of two bars, one with hardly anything low and one where all of it drops; a sub on the root for beats, a kick that falls on it from 150 Hz to 40 (`bend`), hats in sixteenths of all strengths, a dark chord that does not move, with no third |
-| House | 118 to 128 | four on the floor, off-beat hat, strong duck, `sweep` into the drop |
-| Techno | 128 to 142 | few notes, long `sweep`s, `echo` |
+| Trap, slow | 60 to 75, or twice that | `Drums(song, "808")` and `Sfz("808 Bass")`; a loop of two bars, one with hardly anything low and one where all of it drops; a sub on the root for beats, a kick that falls on it from 150 Hz to 40 (`bend`), hats in sixteenths of all strengths, a dark chord that does not move, with no third |
+| House | 118 to 128 | `Drums(song, "909")`, four on the floor, off-beat hat, strong duck, `sweep` into the drop |
+| Techno | 128 to 142 | the `909`, few notes, long `sweep`s, `echo` |
 | Drum and bass | 168 to 176 | a human break cut in pieces, snare on two and four, kick on one and the and of three; a sub in long notes under it, and all the rest at half that speed |
 | Hard techno | 150 to 170 | the kick is the piece: a synth kick through `saturate` on a bus with its rumble, that lets go before the next one; a hat off the beat, one shout of three or four notes, a flat second |
 | Horror, dark ambient | free, 50 to 66 | one small tune that anybody could sing, in an instrument out of its place, with something wrong in it always at the same point: a note that lacks, a shadow a beat late. Drones and clusters behind, low; bowed metal (`levare find bowed`), `Choir - Ooh` far away, a clock, a door. The silence is what scares: a note that comes 20 dB over it is a cheap trick |

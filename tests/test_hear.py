@@ -230,6 +230,11 @@ def test_a_moment_is_too_little(tmp_path: Path) -> None:
         hear.hear(tmp_path / "x.wav", np.ones((2, RATE), np.float32) * 0.1)
 
 
+@pytest.mark.filterwarnings("error")
+def test_what_has_a_bar_and_little_more_is_heard(piece: np.ndarray) -> None:
+    assert hear.hear(Path("x.wav"), piece[:, : int(6.2 * RATE)]).bars < 3
+
+
 def test_a_note_is_in_the_quarters_where_it_sounds_and_not_before_the_first() -> None:
     some = [Played(-1.0, -0.6, 60, 90), Played(-0.2, 0.3, 64, 90), Played(0.49, 1.0, 67, 127)]
     there = hear.struck(some, np.arange(9) / 4)

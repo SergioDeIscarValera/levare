@@ -12,8 +12,8 @@ from levare.drums import Drums
 from levare.errors import LevareError
 from levare.laws import Resolves
 from levare.mix import Channel, Desk
-from levare.score import CHORDS, Song, Track
-from levare.trio import _led, colours, comp, everybody, spreads, traits, walk
+from levare.score import CHORDS, Song, Track, chord
+from levare.trio import _led, colours, comp, everybody, four, spreads, traits, walk
 
 BLUES = "F7 | Bb7 | F7 | F7 | Bb7 | Bb7 | F7 | D7 | Gm7 | C7 | F7 D7 | Gm7 C7"
 
@@ -226,3 +226,13 @@ def test_who_lives_where():
     gap = np.array([-12.0, -9, -2, 8, 9, 0])
     runs = ear._runs(centres, gap, 7)
     assert runs == [(50, 63, -12), (100, 500, 9)]
+
+
+def test_a_swing_guitar_plays_three_strings_on_each_beat():
+    song = Song("t", 170)
+    guitar = song.track("guitar", "guitar")
+    four(guitar, 4, "Eb6 | C7 Fm7")
+    assert sorted({note.start for note in guitar.notes}) == list(range(4, 12))
+    assert {sum(note.start == beat for note in guitar.notes) for beat in range(4, 12)} == {3}
+    c7 = {note.pitch % 12 for note in guitar.notes if note.start in (8, 9)}
+    assert c7 <= {key % 12 for key in chord("C7")}

@@ -775,6 +775,27 @@ def swell(*points: tuple[float, float], bright: float = 0.15) -> Effect:
     return effect
 
 
+def rise(*spans: tuple[float, float], low: float = 250, high: float = 9000) -> Effect:
+    """What is held climbs from a beat to another, from `low` to `high` Hz and out of nothing, and
+    is gone there. On `Surge("Noise Make")` it is the riser of a dance floor, and on a chord it is
+    a band that comes nearer."""
+    opens = [point for a, b in spans for point in ((a, low), (b, high), (b + 0.01, low))]
+    shut = -90.0  # dB
+    grows = [
+        point
+        for a, b in spans
+        for point in ((a - 0.01, shut), (a, -30.0), (b - 0.02, 0.0), (b, shut))
+    ]
+    # In the order of their beats, and at the same one as they are here: it is shut and it opens.
+    opens, grows = (sorted(some, key=lambda point: point[0]) for some in (opens, grows))
+    chain = [sweep(*opens, resonance=0.35), swell(*grows, bright=0)]
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        return run(audio, chain, song)
+
+    return effect
+
+
 @lru_cache(maxsize=16)
 def impulse(name: str) -> Audio:
     """An impulse response of the library by part of its name, at the rate of the studio."""
@@ -792,6 +813,7 @@ def impulse(name: str) -> Audio:
 
 EARLY = 0.08  # seconds: the walls that are told apart, and that say what place it is
 LONGEST = 15.0  # seconds that a space may last
+SHUTS = 0.05  # seconds that the door of a gated one takes
 
 
 @lru_cache(maxsize=4)
@@ -887,9 +909,12 @@ def space(
     low: float = 200.0,
     high: float = 9000.0,
     decay: float = 1.0,
+    gate: float = 0.0,
 ) -> Effect:
     """A reverb return, wet only. `name` is an impulse of the library, or 'spring'. With `decay` it
-    dies away in so many times as long: 0.5 is a drier room, and 3 makes a cathedral of a hall."""
+    dies away in so many times as long: 0.5 is a drier room, and 3 makes a cathedral of a hall. With
+    `gate` somebody shuts the door so many seconds after each stroke: 0.25 of a large hall is the
+    snare of the eighties."""
 
     def effect(audio: Audio, song: Song) -> Audio:
         room = spring_impulse() if name == "spring" else impulse(name)
@@ -898,7 +923,26 @@ def space(
         elif decay < 1:
             size = max(1, round(room.shape[1] * decay))
             room = room[:, :size] * np.linspace(1, 0, size) ** 1.5
+        audio = wound(audio) if gate else audio
         wet = convolved(audio, room, early=-round(predelay / 1000 * RATE))
-        return run(wet, [low_cut(low), high_cut(high)], song)
+        wet = run(wet, [low_cut(low), high_cut(high)], song)
+        return _shut(wet, audio, predelay / 1000 + gate) if gate else wet
 
     return effect
+
+
+def _shut(wet: Audio, dry: Audio, after: float) -> Audio:
+    """A door that opens with each stroke of what goes into a room, and closes so long after it."""
+    hop = RATE // 200
+    level = tops(dry, hop).max(0)
+    # A stroke is louder than all that came in the twenty milliseconds before it.
+    before = np.max([np.r_[np.zeros(late), level[: len(level) - late]] for late in (1, 2, 3, 4)], 0)
+    strokes = (level > 2 * before) & (level > 0.05 * level.max(initial=0))
+    times = np.arange(len(level)) * hop / RATE
+    since = times - np.maximum.accumulate(np.where(strokes, times, -np.inf))
+    door = np.clip(1 + (after - since) / SHUTS, 0, 1)
+
+    def closed(here: slice, some: Audio) -> Audio:
+        return some * np.interp(np.arange(here.start, here.stop) / RATE, times, door)
+
+    return together(closed, wet)

@@ -108,6 +108,11 @@ class Desk:
             return (
                 "every level is over the reference: `Channel(-8)` is LU, `Channel(heard=8)` a digit"
             )
+        for name, bus in self.buses.items():
+            if not isinstance(bus.gain, int | float):
+                return (
+                    f"a bus has effects and a gain: the sends go in its channels, not in {name!r}"
+                )
         pushing = {duck.by for some in self.pushed.values() for duck in some}
         named: list[tuple[str, set[str], Iterable[str]]] = [
             ("sections", {*self.scenes, *self.arc}, names),

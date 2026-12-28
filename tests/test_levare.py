@@ -459,7 +459,7 @@ def test_a_drum_is_not_out_of_tune_and_a_flute_is(monkeypatch):
     known |= {"loud": [(-30, -20, -10)] * 4, "hand": [(40, -9.0), (80, -4.0), (115, 0.0)]}
     known |= {"lasts": [10.0, 5.0, 2.0, 10.0], "still": [False, True, False, False]}
     for cents, said, unsaid in (
-        ([-53, 761, -1189, -1840], "go by their names", "OUT OF TUNE"),
+        ([-53, 761, -1189, -1840], "a pitch of its own", "OUT OF TUNE"),
         (
             [2, 41, -1, 1200],
             "+41 cents       (-39.0, -24.0, -10.0)  recorded for 5.0 s  <-- OUT OF TUNE",
@@ -533,6 +533,24 @@ def test_a_piece_without_a_pitch_clashes_with_nobody():
         song.end = 4
         (found,) = [f for f in ear.score_findings(song) if f.check == "clashes"]
         assert found.level == level
+
+
+def test_a_drum_of_a_synth_has_no_pitch_unless_it_plays_a_tune(tmp_path, monkeypatch):
+    for name in ("Drums/Kick", "Basses/Sub"):
+        (tmp_path / name).parent.mkdir()
+        (tmp_path / f"{name}.fxp").touch()
+    monkeypatch.setattr(engine, "PATCHES", tmp_path)
+
+    def asks(kind, line):
+        track = Song("t", 60).track("low", kind)
+        track.line(0, line)
+        return engine.pitched(track)
+
+    assert not asks(engine.Surge("Kick"), "C2:1 C2:1")
+    assert asks(engine.Surge("Kick"), "C2:1 Eb2:1")  # somebody tuned it
+    assert not asks(engine.Surge("Kick", tuned=False), "C2:1 Eb2:1")
+    assert asks(engine.Surge("Sub"), "C2:1 C2:1")
+    assert asks(engine.Surge("one that is not here"), "C2:1 C2:1")
 
 
 def test_a_bar_that_was_counted_wrong_is_told():

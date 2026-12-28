@@ -2,7 +2,7 @@
 
 import pytest
 
-from levare.band import harmony, loop, push, stop
+from levare.band import brass, catch, harmony, loop, push, stop
 from levare.drums import Drums
 from levare.engine import Sfz
 from levare.errors import LevareError
@@ -134,3 +134,48 @@ def test_a_note_falls_off_its_end_and_the_next_one_is_in_tune() -> None:
     assert levels[-1] == 100
     with pytest.raises(ValueError, match="no note begins on beat 9"):
         horn.fall(9)
+
+
+def test_a_section_slides_into_a_chord_from_the_same_one_a_semitone_under() -> None:
+    song = Song("horns", 120)
+    one, two = song.track("1", Sfz("1")), song.track("2", Sfz("2"))
+    harmony([one, two], 8, "C5:3.5 Gb4:.5 | G4:2", "Eb6 | Eb6", slide=[4])
+    for track in (one, two):
+        _, before, there = track.notes
+        assert there.pitch - before.pitch == 1
+        assert before.start + before.length == there.start == 12
+    with pytest.raises(LevareError, match="slide with into beat 0"):
+        harmony([one, two], 16, "C5:4", "Eb6", slide=[0])
+
+
+def test_the_trombones_say_the_chord_of_the_trumpets_an_octave_under() -> None:
+    song = Song("horns", 120)
+    high = [song.track(f"trumpet {i}", Sfz("t")) for i in range(4)]
+    low = [song.track(f"trombone {i}", Sfz("b")) for i in range(3)]
+    brass(high, low, 0, "Eb5:1 G5:2", "Eb6 | Eb6")
+    assert [len(track.notes) for track in (*high, *low)] == [2] * 7
+    for at in (0, 1):
+        up = {track.notes[at].pitch for track in high}
+        down = [track.notes[at].pitch for track in low]
+        assert down == sorted(down, reverse=True)
+        assert max(down) <= pitch("F4")
+        assert {key % 12 for key in down} <= {key % 12 for key in up}
+
+
+def test_a_drummer_catches_the_hits_of_the_band() -> None:
+    song = Song("horns", 120)
+    catch(Drums(song, "jazz"), 4, 7.5, crash=[7.5])
+    assert [note.start for note in song.tracks["snare"].notes] == [4, 7.5]
+    assert [note.start for note in song.tracks["cymbals"].notes] == [7.5]
+
+
+def test_a_lip_that_shakes_a_note_leaves_it_where_it_was() -> None:
+    song = Song("horns", 120)
+    horn = song.track("1", Sfz("1")).line(0, "G5:4 F5:1")
+    horn.shake(0, by=2)
+    assert max(up for _, up in horn.bends) == 2
+    assert min(up for _, up in horn.bends) == 0
+    assert horn.bends[-1][1] == 0
+    assert horn.bends[-1][0] < 4
+    with pytest.raises(ValueError, match="a beat or more begins on 9"):
+        horn.shake(9)
