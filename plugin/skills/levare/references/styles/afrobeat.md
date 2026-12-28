@@ -17,7 +17,7 @@ bass = song.track("bass", Sfz("03-babyblue_all"), late=5, **feel)
 tenor = song.track("tenor guitar", Sfz("emily_clean"), **feel)
 chops = song.track("chops", Sfz("07-black_twang"), **feel)
 bari = song.track("bari", Sfz("MTG Baritone Sax.sfz"), **feel)
-trumpet = song.track("trumpet", Sfz("TrumpetSus"), **feel)
+trumpet = song.track("trumpet", Sfz("TrumpetSus", short="TrumpetStac"), **feel)
 for bar in range(0, 8, 2):
     beat = song.bar(bar + 1)
     drums.steps(
@@ -40,7 +40,7 @@ for bar in range(0, 8, 2):
 ```
 
 - **Nobody plays the whole pattern.** Six rhythms of one or two bars, each with holes where another speaks: bass, tenor guitar with muted single notes, a chop off the beat, claves or sticks, congas, shaker, and the drums that talk with all of them. Not one of them changes for minutes: who comes in and who leaves is the form.
-- **The drums** have no backbeat that is always there: the snare falls just before or after where you wait for it, ghost notes all along, the hat open at the end of two bars.
+- **The drums** have no backbeat that is always there: the snare falls just before or after where you wait for it, ghost notes all along, the hat open at the end of two bars. `grooves("afrobeat")` has thirteen performances by people, some of four minutes, and `grooves("highlife")` two: one of them under a long piece breathes as no bar that comes back does. Write the fills and the whisper yourself.
 - **Horns** come at the third minute, in unison, a riff that shouts and is answered; baritone sax under it. Then a solo of tenor sax or organ over the groove, `breathe(style="jazz")`.
 - **Harmony**: one minor chord with its sixth and its ninth, or two a tone apart.
 - **Highlife**: I IV V in major, two clean guitars in thirds that turn like bells, high, one in each ear, with a trumpet.

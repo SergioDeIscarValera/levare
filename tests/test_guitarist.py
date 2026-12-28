@@ -170,3 +170,7 @@ def test_a_chord_that_no_hand_holds_is_told():
     low = Song("t", 90)
     low.track("low", Sfz("emily guitar")).note(0, [33, 40, 45, 49, 52, 57], 1)
     assert not guitarist.unheld(low)
+    # Whoever stands in for a mandolin has the neck of a mandolin.
+    other = Song("t", 90)
+    other.track("mandolin", Sfz("emily guitar")).note(0, [60, 61, 62], 1)
+    assert not guitarist.unheld(other)

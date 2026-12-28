@@ -186,6 +186,8 @@ def measure(
     clicks = _blamed(_clicks(audio), takes or {}, stems or {})
     places = ", ".join(f"{int(at // 60)}:{at % 60:06.3f}{whose}" for at, whose in clicks[:5])
     also = f", at {places}{' and later' if len(clicks) > 5 else ''}" if clicks else ""
+    if clicks and not takes:
+        also += ". Something struck in a loud band begins so too: `levare run` tells them apart"
     say(not clicks, "clicks", f"{len(clicks)} jumps in the wave{also}")
     return out
 

@@ -1,24 +1,30 @@
 """The same strength, the same loudness, in every instrument. A sampler gives 12 dB to a note that
 is struck twice as hard, and that is what people were measured by, but some libraries level each of
 their layers: there a crescendo falls off a cliff where one layer ends and the next begins. Here
-each note is given what its instrument lacks."""
+each note is given what its instrument lacks. And so from a key to the next. Three or four of them
+share a recording, and the one beside it was made on another day, or nearer to the microphone: in
+most libraries a melody meets jumps of 3 to 10 dB that nobody wrote."""
 
 import hashlib
 import json
 import os
 import re
 from collections.abc import Mapping, Sequence
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from levare.sfz import placed, resolved, sections
+from levare.sfz import in_turns, placed, resolved, sections
 
 type Table = Any
 type Hand = Sequence[tuple[int, float]]  # dB to be added at some strengths
+# From a strength to another, in one of the turns of its recordings, or 0 for all of them, what is
+# to be added from a key on, in dB.
+type Row = tuple[int, int, int, int, Sequence[float]]
 
-VERSION = 2  # of how the file is written
+VERSION = 4  # of how the file is written
 LAW = 40.0  # dB for a hand ten times as strong
 NEAR = 3.0  # dB off the law that are let be: a real piano is as far
 SHARED = 0.85  # of what a key is off the law: what may be left of it by what the others lack
@@ -26,6 +32,9 @@ SOFT = 30  # under it hardly anybody plays, and what is soft is as good as softe
 USUAL = np.arange(60, 116)
 DEAF = 2.0  # dB from the softest to the loudest
 DEEP = 60.0  # dB that the curve goes through
+AROUND = 9  # semitones: what is as loud as the keys so far away is how the instrument is
+STRANGE = 14.0  # dB from the keys around it: it is a noise, or it is mute
+MOST = 9.0  # dB that a key is given or taken
 CURVE = re.compile(r"\bcurve_index=(\d+)")
 
 
@@ -33,13 +42,54 @@ def strengths(path: Path, many: int = 24, key: int | None = None) -> list[int]:
     """The strengths that tell one layer from another, and some between them. Those of one piece, if
     it is a kit."""
     edges = set[int]()
-    for _, body, low, high in sections("\n".join(resolved(path))):
-        if key is not None and not low <= key <= high:
+    for one in sections("\n".join(resolved(path))):
+        if key is not None and not one.low <= key <= one.high:
             continue
-        for side, value in re.findall(r"\b(lo|hi)vel=(\d+)", body):
+        for side, value in re.findall(r"\b(lo|hi)vel=(\d+)", one.body):
             edges |= {int(value) - 1, int(value)} if side == "lo" else {int(value), int(value) + 1}
     inside = sorted(edge for edge in edges if 16 <= edge <= 127)
     return sorted({*inside[:: len(inside) // many + 1], *range(16, 128, 16), 127})
+
+
+def layers(path: Path, many: int) -> list[tuple[int, int]]:
+    """From which strength to which each recording is played: where some keys have two of them and
+    others three, all the parts. If they are too many, some of them go together."""
+    regions = [one for one in sections("\n".join(resolved(path))) if one.header == "region"]
+    edges = {edge for one in regions for edge in (one.soft, one.strong + 1)}
+    inside = sorted(edge for edge in edges if SOFT + 8 < edge < 120)
+    inside = [
+        inside[round(at)] for at in np.linspace(0, len(inside) - 1, min(len(inside), many - 1))
+    ]
+    return list(pairwise([0, *inside, 128]))
+
+
+def around(keys: Table, loud: Table) -> Table:
+    """How loud each key would be if it were as those around it, by a line through them that the
+    nearest say most about."""
+    apart = np.subtract.outer(keys, keys).T.astype(float)
+    near = np.clip(1 - np.abs(apart / AROUND) ** 3, 0, None) ** 3
+    one, two, three = (near.sum(1), (near * apart).sum(1), (near * apart**2).sum(1))
+    level, slope = near @ loud, (near * apart) @ loud
+    return (three * level - two * slope) / (one * three - two**2 + 1e-9)
+
+
+def uneven(keys: Sequence[int], loud: Table) -> Table:
+    """What each key lacks to be as loud as those around it, in dB: as it usually is, and then in
+    each of the turns of its recordings, that are the rows of `loud`. One that is nearly mute, or
+    far from all of them, was meant to be another thing, and nothing is learnt from it. A key with
+    less turns than another has no number there."""
+    here, usual = np.asarray(keys), np.nanmedian(loud, axis=0)
+    there = np.isfinite(usual)
+    level = [
+        np.median(usual[there & (abs(here - key) <= AROUND)]) if one else np.inf
+        for key, one in zip(keys, there, strict=True)
+    ]
+    there[there] = np.abs(usual - level)[there] < STRANGE
+    out = np.zeros((1 + len(loud), len(keys)))
+    if there.sum() > 2:
+        more = around(here[there], usual[there]) - np.vstack([usual, loud])[:, there]
+        out[:, there] = np.clip(np.nan_to_num(more, posinf=0), -MOST, MOST)
+    return out.round(1)
 
 
 def lacks(strong: Sequence[int], loud: Table) -> Hand:
@@ -77,33 +127,68 @@ def given(hand: Hand, velocity: Table) -> Table:
     return np.interp(velocity, *np.array(hand, float).T)
 
 
-def evened(path: Path, hands: Mapping[int | None, Hand], folder: Path) -> Path:
+def added(rows: Sequence[Row], key: int, velocity: int) -> float:
+    """What a key is usually given at a strength, in dB."""
+    for soft, strong, turn, first, more in rows:
+        if soft <= velocity < strong and not turn and 0 <= key - first < len(more):
+            return more[key - first]
+    return 0.0
+
+
+def evened(
+    path: Path, hands: Mapping[int | None, Hand], folder: Path, rows: Sequence[Row] = ()
+) -> Path:
     """The same instrument with what it lacks, made once and kept in the folder: one hand for all
-    of it, under None, or one for each piece of a kit, and then the kit has only those pieces. The
-    sampler weighs each note by the strength that it had, whatever is struck after it."""
-    if not any(hands.values()):
+    of it, under None, or one for each piece of a kit, and then the kit has only those pieces; and
+    in the `rows`, what each key lacks in each layer. The sampler weighs each note by the strength
+    and the key that it had, whatever is struck after it."""
+    if not any(any(more) for *_, more in rows):
+        rows = ()
+    if not any(hands.values()) and not rows:
         return path
-    said = json.dumps([VERSION, str(path), path.stat().st_mtime_ns, [*hands.items()]])
+    said = json.dumps([VERSION, str(path), path.stat().st_mtime_ns, [*hands.items()], [*rows]])
     made = folder.resolve() / f"{hashlib.sha256(said.encode()).hexdigest()[:24]}.sfz"
     if made.is_file():
         return made
     text = "\n".join(placed(path)) + "\n"
+    text = in_turns(text) if rows else text
     index = max([19, *map(int, CURVE.findall(text))]) + 1
     curves = {key: index + i for i, key in enumerate(hands)}
+    drawn = [(curves[key], given(hand, np.arange(128))) for key, hand in hands.items()]
+    for place, (*_, first, more) in enumerate(rows, index + len(hands)):
+        drawn.append((place, np.pad(more, (first, 128 - first - len(more)))))
     out = [
-        f"<curve> curve_index={curves[key]}\n"
-        + "".join(f"v{v:03}={given(hand, v) / DEEP:.5f}\n" for v in range(128))
-        for key, hand in hands.items()
+        f"<curve> curve_index={place}\n"
+        + "".join(f"v{at:03}={dB / DEEP:.5f}\n" for at, dB in enumerate(curve))
+        for place, curve in drawn
     ]
-    for header, body, low, high in sections(text):
-        out.append(f"<{header}>{body}" if header else body)
-        if header != "region":
+    for one in sections(text):
+        whole = f"<{one.header}>{one.body}" if one.header else one.body
+        if one.header != "region":
+            out.append(whole)
             continue
-        whose = [key for key in hands if key is None or low <= key <= high]
-        if whose:
-            out.append(f"\ngain_oncc131={DEEP:g} gain_curvecc131={curves[whose[0]]}\n")
-        else:
-            out.pop()
+        whose = [key for key in hands if key is None or one.low <= key <= one.high]
+        if not whose:
+            continue
+        whole += f"\ngain_oncc131={DEEP:g} gain_curvecc131={curves[whose[0]]}\n"
+        # What is said of its turn, or of all of them where nothing is. A recording whose neighbours
+        # are two, one for each strength, is in two parts here.
+        own = {
+            (soft, strong): (place, max(soft, one.soft), min(strong - 1, one.strong))
+            for place, (soft, strong, turn, *_) in enumerate(rows, index + len(hands))
+            if turn in (0, one.turn)
+        }
+        parts = sorted((part for part in own.values() if part[1] <= part[2]), key=lambda p: p[1])
+        for place, soft, strong in parts:
+            out.append(f"{whole}gain_oncc133={DEEP:g} gain_curvecc133={place}\n")
+            # The first and the last go on to where the recording does, that may be far into the
+            # next one, where they melt.
+            if place != parts[0][0]:
+                out.append(f"lovel={soft}\n")
+            if place != parts[-1][0]:
+                out.append(f"hivel={strong}\n")
+        if not parts:
+            out.append(whole)
     folder.mkdir(parents=True, exist_ok=True)
     fresh = made.with_suffix(f".{os.getpid()}")
     fresh.write_text("".join(out))

@@ -46,7 +46,7 @@ flute.line(0, "-:.5 A5:.25 B5:.25 A5:.5 F#5:.75 E5:.25 D5:1.5~ | D5:1 -:3 | "
 - **What never stops** is the sixteenth, from the ganza and the pandeiro, strong, weak, weak, strong. It leans, neither even nor in thirds: `grid=0.5, swing=1.1 to 1.2`.
 - **The tamborim** says the two bars, `x.x.x.xx.x.x.xx.` and its turn, and the cavaquinho and the right hand of the guitar say the same: who disagrees with it is heard.
 - **Harmony** of songs, rich: 6/9, ninths, thirteenths, a diminished between two chords, ii V everywhere, the IV minor.
-- **Bossa** is a samba for one guitar: thumb on one and three, fingers on the tamborim, `pick(..., "bossa")`, brushes or a side stick, no surdo, and a tune that is nearly spoken, off the beat.
+- **Bossa** is a samba for one guitar: thumb on one and three, fingers on the tamborim, `pick(..., "bossa")`, brushes or a side stick, no surdo, and a tune that is nearly spoken, off the beat. It comes in two: the quiet one, of warm chords, that can do without drums for a whole section, and the one that sways, happy and playful, where a shaker or a stick is there in every bar, the piano answers the bass in the holes, and whole beats stay empty: that one moves twice as much between its soft moments and its loud ones.
 - **Baião**: `kick="x..x..x.x..x..x."`, triangle in sixteenths open on the "and", accordion, and a scale with a flat seventh and a sharp fourth at once.
 - **Mix**: near and dry, cuíca and whistles far to a side. `genre="latin"`, -13.
 - **What spoils it**: a kick on every beat of a disco, a crash, a salsa piano. It is another country.

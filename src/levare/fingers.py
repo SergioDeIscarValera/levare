@@ -8,6 +8,7 @@ side is the third.
 
 import hashlib
 import json
+from collections.abc import Mapping
 from functools import cache, lru_cache
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -15,9 +16,9 @@ from typing import Any, NamedTuple
 import numpy as np
 import soundfile
 
-from levare.sfz import kept, key_of, owned, placed
+from levare.sfz import kept, key_of, placed, sections
 
-type Said = dict[str, str]
+type Said = Mapping[str, str]
 
 VERSION = 1  # of how the file is written
 FAR = 4  # semitones that a recording is moved, at most
@@ -47,9 +48,9 @@ class Region(NamedTuple):
 
 def _regions(path: Path) -> list[Region]:
     return [
-        Region(body, said, low, high)
-        for header, body, said, low, high in owned("\n".join(placed(path)) + "\n")
-        if header == "region"
+        Region(one.body, one.said, one.low, one.high)
+        for one in sections("\n".join(placed(path)) + "\n")
+        if one.header == "region"
     ]
 
 
@@ -118,7 +119,10 @@ def fingered(path: Path, many: int, folder: Path, first: int = 0) -> Path:
 
 
 def _written(path: Path, many: int, first: int = 0) -> str:
-    every = list(owned("\n".join(placed(path)) + "\n"))
+    every = [
+        (one.header, one.body, one.said, one.low, one.high)
+        for one in sections("\n".join(placed(path)) + "\n")
+    ]
     # The regions of each key in the order of the file, which is that of their strengths.
     there: dict[int, list[int]] = {}
     for at, (header, body, own, low, high) in enumerate(every):

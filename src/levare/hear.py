@@ -308,7 +308,7 @@ def sound(
 
 
 def hear(
-    path: Path,
+    path: Path | str,
     audio: Audio | None = None,
     one: float | None = None,
     bpm: float | None = None,
@@ -322,6 +322,7 @@ def hear(
     takes."""
     from levare import loops
 
+    path = Path(path)
     here = sound(path, audio, whole, say)
     alone_, band, asked, likened = here.alone(), here.band(), cast.ready(), character.ready()
     # Each one listens for something else and none waits for another, so all of them go at once.

@@ -148,6 +148,17 @@ def test_the_desk_gives_each_part_its_digit(song: Song, band: dict[str, Table]) 
     assert not list(engine.CACHE.iterdir())
 
 
+def test_a_bus_has_a_row_as_one_part(song: Song, stirs: dict[str, Table]) -> None:
+    lone, *rest = stirs
+    before = balance.heard(song, stirs)
+    rows = balance.told(song, stirs, None, {"few": rest, "one": [lone]}).splitlines()
+    assert len(rows) == len(stirs) + 2  # who is alone in its bus has said it all
+    assert rows[-1].startswith(f"few, all {len(rest)}")
+    few = balance.together(song, stirs, {"few": rest})[f"few, all {len(rest)}"]
+    each = zip(*(before[name] for name in rest), strict=True)
+    assert all(whole >= max(some) for whole, some in zip(few, each, strict=True))
+
+
 def test_says_what_is_wrong(song: Song, stirs: dict[str, Table]) -> None:
     asked = balance.balanced(song, stirs, dict.fromkeys(stirs, 9))
     said = " ".join(balance.complaints(song, stirs, asked))

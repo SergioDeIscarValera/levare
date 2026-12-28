@@ -79,7 +79,8 @@ def _main() -> int:
                       help="cuts that do not matter, by their number")  # fmt: skip
     spot.add_argument("--picture", type=Path, help="what is seen after each cut, as a PNG")
     tell = act.add_parser("hear", help="write down the beat, chords, tune and form of a recording")
-    tell.add_argument("file", type=Path)
+    tell.add_argument("files", type=Path, nargs="+", metavar="file",
+                      help="several together take less than one by one")  # fmt: skip
     tell.add_argument("--one", type=float, metavar="SECOND", help="where some bar begins")
     tell.add_argument("--bpm", type=float, help="its tempo, more or less")
     tell.add_argument("--whole", action="store_true", help="quickly, and without taking it apart")
@@ -283,15 +284,20 @@ def _hear(said: argparse.Namespace) -> None:
     from levare.tape import keep_the_room
 
     keep_the_room()
-    _of_a_part(said, said.file)
-    score = own.score(said.file) if said.one is None and said.bpm is None else None
-    if score:
-        print(
-            "[score] its own is beside it, and says the beats and the bars. A copy of the file"
-            " somewhere else is heard as anybody would",
-            file=sys.stderr,
-        )
-    print(hear(said.file, None, said.one, said.bpm, said.whole, _going, score).told())
+    if len(said.files) > 1 and (said.one is not None or said.bpm is not None):
+        raise LevareError("--one and --bpm are of one recording, and here there are several")
+    for file in said.files:
+        this = argparse.Namespace(**vars(said))
+        _of_a_part(this, file)
+        score = own.score(file) if this.one is None and this.bpm is None else None
+        if score:
+            print(
+                "[score] its own is beside it, and says the beats and the bars. A copy of the file"
+                " somewhere else is heard as anybody would",
+                file=sys.stderr,
+            )
+        found = hear(file, None, this.one, this.bpm, this.whole, _going, score).told()
+        print(f"== {file}\n{found}\n" if len(said.files) > 1 else found, flush=True)
 
 
 def _apart(said: argparse.Namespace) -> None:
@@ -319,11 +325,10 @@ HEARD = "bright quick held tail noise bell rough moves wide touch"  # the digits
 MADE_OF = {
     "alegre": ("conga", ""),
     "audience": ("applause", ""),
-    "balalaika": ("pluck", "bright quick expressive"),
-    "bandoneon": ("accordion", ""),
+    "balalaika": ("strumstick", ""),
     "bodhran": ("frame drum", ""),
     "bombo": ("bass drum", ""),
-    "bouzouki": ("pluck", "bright quick expressive"),
+    "bouzouki": ("strumstick", ""),
     "braam": ("brass", "aggressive held dark"),
     "cafe": ("people", ""),
     "campana": ("cowbell", ""),
@@ -337,7 +342,7 @@ MADE_OF = {
     "cimbalom": ("dulcimer", ""),
     "cittern": ("spanish guitar", ""),
     "clavinet": ("clavisynth", ""),
-    "concertina": ("accordion", ""),
+    "concertina": ("concert accordion", ""),
     "crotales": ("glockenspiel", ""),
     "crowd": ("people", ""),
     "cuatro": ("ukulele", ""),
@@ -364,7 +369,7 @@ MADE_OF = {
     "llamador": ("conga", ""),
     "lute": ("spanish guitar", ""),
     "lyre": ("folk harp", ""),
-    "mandolin": ("pluck", "bright quick expressive"),
+    "mandolin": ("strumstick", ""),
     "maraca": ("shaker", ""),
     "maracas": ("shaker", ""),
     "mellotron": ("string machine", ""),

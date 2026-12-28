@@ -3,10 +3,11 @@
 import hashlib
 import os
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from functools import lru_cache
 from pathlib import Path
-from typing import TypedDict
+from types import MappingProxyType
+from typing import NamedTuple, TypedDict
 
 from levare.score import NAMES, pitch
 
@@ -16,6 +17,7 @@ INCLUDE = re.compile(r'#include\s+"([^"]+)"')
 OPCODE = re.compile(r"(\w+)=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
 SAMPLE = re.compile(r"\bsample=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
 FOLDER = re.compile(r"\bdefault_path=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
+SHARE = re.compile(r"\d*\.?\d+")
 RELEASE = re.compile(r"\b(?:ampeg_release=\S+|loop_?mode=one_shot\b)")
 CC = re.compile(r"\b(?!label_|set_)\w*cc(\d+)=")
 STARTS = re.compile(r"\bset_(hd)?cc(\d+)=(\d*\.?\d+)")
@@ -113,33 +115,80 @@ def damped(path: Path, seconds: float, folder: Path) -> Path:
     return kept(everywhere(text + "\n", f"ampeg_release={seconds:g}"), folder)
 
 
-def sections(text: str) -> Iterator[tuple[str, str, int, int]]:
-    """An SFZ in pieces: each header, what comes under it, and for a region the lowest and the
-    highest key that play it, wherever that was said."""
-    for header, body, _, low, high in owned(text):
-        yield header, body, low, high
+class Section(NamedTuple):
+    """A piece of an SFZ: a header, what comes under it, and who plays it: the lowest and the
+    highest key, the softest and the strongest hand, and in which turn of how many if it is one of
+    several recordings, wherever that was said."""
+
+    header: str
+    body: str
+    low: int = 0
+    high: int = 127
+    soft: int = 0
+    strong: int = 127
+    turn: int = 0
+    turns: int = 0
+    said: Mapping[str, str] = MappingProxyType({})  # all that counts for it
 
 
-def owned(text: str) -> Iterator[tuple[str, str, dict[str, str], int, int]]:
-    """The same pieces, and all that counts for each one, wherever that was said."""
+def sections(text: str) -> Iterator[Section]:
     order = ["global", "master", "group", "region"]
     said: dict[str, dict[str, str]] = {}
     marks = [*HEADER.finditer(text)]
     if before := text[: marks[0].start()] if marks else text:
-        yield "", before, {}, 0, 127
+        yield Section("", before)
     for mark, after in zip(marks, [*(m.start() for m in marks[1:]), len(text)], strict=True):
         header, body = mark[1], text[mark.end() : after]
         if header not in order:
-            yield header, body, {}, 0, 127
+            yield Section(header, body)
             continue
         for level in order[order.index(header) :]:
             said[level] = {}
         said[header] = {name: value.strip() for line in body.splitlines()
                         for name, value in OPCODE.findall(line)}  # fmt: skip
-        own = {name: value for level in order for name, value in said.get(level, {}).items()}
-        low, high = (key_of(own.get(name, own.get("key", or_)))
-                     for name, or_ in (("lokey", "0"), ("hikey", "127")))  # fmt: skip
-        yield header, body, own, 0 if low is None else low, 127 if high is None else high
+        own = _own(said, order)
+        low, high = _middle(own, "lokey", or_=0), _middle(own, "hikey", or_=127)
+        soft = max(_middle(own, "lovel", or_=0), _middle(own, "xfin_lovel", "xfin_hivel", or_=0))
+        strong = min(
+            _middle(own, "hivel", or_=127), _middle(own, "xfout_lovel", "xfout_hivel", or_=127)
+        )
+        turn, turns = (key_of(own.get(f"seq_{name}", "1")) or 1 for name in ("position", "length"))
+        first, last = (
+            float(own.get(name, "")) if SHARE.fullmatch(own.get(name, "")) else or_
+            for name, or_ in (("lorand", 0.0), ("hirand", 1.0))
+        )
+        if turns == 1 and 0 < last - first < 0.9:
+            turns = round(1 / (last - first))
+            turn = round(first * turns) + 1
+        when = (turn, turns) if turns > 1 else ()
+        yield Section(header, body, low, high, soft, strong, *(when or (0, 0)), own)
+
+
+def _own(said: dict[str, dict[str, str]], order: list[str]) -> dict[str, str]:
+    """What holds for a region: the nearest to it, and one key is the lowest and the highest."""
+    out: dict[str, str] = {}
+    for level in order:
+        here = said.get(level, {})
+        out |= dict.fromkeys(("lokey", "hikey"), here["key"]) if "key" in here else {}
+        out |= here
+    return out
+
+
+def _middle(own: dict[str, str], *names: str, or_: int) -> int:
+    """What a file says under these names: the middle, where a recording melts into the next."""
+    known = [value for name in names if (value := key_of(own.get(name, ""))) is not None]
+    return sum(known) // len(known) if known else or_
+
+
+def in_turns(text: str) -> str:
+    """An SFZ that takes turns between its recordings wherever it drew lots: each comes when it is
+    known, and none twice in a row."""
+    out = []
+    for one in sections(text):
+        out.append(f"<{one.header}>{one.body}" if one.header else one.body)
+        if one.header == "region" and one.turns and "rand=" in text:
+            out.append(f"\nlorand=0 hirand=1 seq_length={one.turns} seq_position={one.turn}\n")
+    return "".join(out)
 
 
 MANY = 40  # names that somebody can read
@@ -188,9 +237,7 @@ def inspect(path: Path) -> Facts:
         nonlocal regions, first
         if here != "region":
             return
-        own: dict[str, str] = {}
-        for level in order:
-            own |= levels.get(level, {})
+        own = _own(levels, order)
         if own.get("sample") in (None, "*silence") or own.get("trigger", "attack") == "release":
             return
         regions += 1

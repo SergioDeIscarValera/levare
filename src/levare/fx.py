@@ -41,6 +41,7 @@ from levare.dsp import (
     sounding,
     together,
     tops,
+    traced,
 )
 from levare.dynamics import compressor, held
 from levare.engine import RATE
@@ -440,11 +441,10 @@ def throw(*windows: tuple[float, float], ease: float = 10) -> Effect:
         shut = [(0.0, 0.0)] if not spans else [
             one for on, off in spans for one in ((on - hand, 0), (on, 1), (off, 1), (off + hand, 0))
         ]  # fmt: skip
-        times, levels = zip(*shut, strict=True)
+        hand_at = traced(*zip(*shut, strict=True))
 
         def opened(here: slice, some: Audio) -> Audio:
-            at = np.arange(here.start, here.stop) / RATE
-            return some * np.interp(at, times, levels).astype(np.float32)
+            return some * hand_at(np.arange(here.start, here.stop) / RATE).astype(np.float32)
 
         return each(audio, opened)
 
@@ -617,7 +617,7 @@ def _turned(lever: Points, size: int, rotor: tuple[float, ...]) -> Callable[[Aud
         now += (goal - now) * (1 - math.exp(-step / (up if goal > now else down)))
         turns.append(turns[-1] + now * step)
     times = np.arange(len(turns)) * step
-    return lambda t: np.interp(t, times, turns)
+    return traced(times, turns)
 
 
 def leslie(*lever: tuple[float, str]) -> Effect:
@@ -759,14 +759,16 @@ def wah(*foot: tuple[float, float], rock: float = 1, touch: bool = False) -> Eff
 def swell(*points: tuple[float, float], bright: float = 0.15) -> Effect:
     """A hairpin through (beat, dB) points, on what is already sounding: a held note grows. The
     highs grow by `bright` more than the rest, as they do when somebody bows harder: 0.1 in the
-    strings and 0.3 in the brass of the orchestra that Levare downloads."""
+    strings and 0.3 in the brass of the orchestra that Levare downloads. All that is before the
+    first point is as loud as it, and what is after the last one as that: a part that also plays
+    elsewhere begins and ends at 0 dB, `(23.9, 0), (24, -9), (32, 0)`."""
     split = scipy.signal.butter(1, 1500 / (RATE / 2), output="sos")
 
     def effect(audio: Audio, song: Song) -> Audio:
-        times, levels = zip(*song.timed(points), strict=True)
+        hairpin = traced(*zip(*song.timed(points), strict=True))
 
         def grown(here: slice, some: Audio, low: Audio) -> Audio:
-            level = np.interp(np.arange(here.start, here.stop) / RATE, times, levels)
+            level = hairpin(np.arange(here.start, here.stop) / RATE)
             return low * db(level) + (some - low) * db(level * (1 + bright))
 
         audio = wound(audio)
@@ -940,9 +942,9 @@ def _shut(wet: Audio, dry: Audio, after: float) -> Audio:
     strokes = (level > 2 * before) & (level > 0.05 * level.max(initial=0))
     times = np.arange(len(level)) * hop / RATE
     since = times - np.maximum.accumulate(np.where(strokes, times, -np.inf))
-    door = np.clip(1 + (after - since) / SHUTS, 0, 1)
+    door = traced(times, np.clip(1 + (after - since) / SHUTS, 0, 1))
 
     def closed(here: slice, some: Audio) -> Audio:
-        return some * np.interp(np.arange(here.start, here.stop) / RATE, times, door)
+        return some * door(np.arange(here.start, here.stop) / RATE)
 
     return together(closed, wet)

@@ -4,6 +4,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.45.0 (2026-12-28)
+
+A scale sounds like a scale. **Whatever sampled instruments play sounds another way.**
+
+- **Every key is as loud as the keys around it.** Libraries share a recording between three or four keys, and the next one was made on another day: in 109 of 126 instruments two neighbours were more than 3 dB apart, and in 57 more than 6. A tune had accents that nobody wrote. Each key is heard in each of its layers and in each of the recordings that take turns, and is given what it lacks: 1.5 dB off became 0.6 in the instruments that the skill names. Repeated notes of a pizzicato no longer jump 5 dB either.
+- **Every key speaks on time.** In a third of them some keys were 30 to 200 thousandths of a second later than the rest, and the engine made up for the usual lateness only. Each note begins as much sooner as its own key needs. A flute went from 45 thousandths of a second off to 2, a clarinet from 41 to 3, a tenor sax from 19 to 1.
+- **The library comes measured.** An instrument that plays for the first time does not have to be learnt, which took 2 to 15 seconds for each and a minute for a kit.
+- What draws lots between recordings takes turns: the same one never comes twice in a row.
+- `levare audition` says how uneven the keys were, and `evals/keys_are_even.py` plays the scales.
+- **The right hand of a guitar in a bar of marks**: `t.strums(beat, grips, "b.dua.du")`, with strokes down and up, damped, the bass of the thumb, and one string at a time, a grip for each bar: `"43214321"` is a roll of banjo.
+- **Tango, `levare.tango`**: `walk` is the band that keeps the beat without a drum, bar by bar in marcato, sincopa, yumba, 3+3+2 or in two, `drag` the bow that climbs into the beat, and `fraseo` how a tune is said behind it.
+- **Thirteen players who play alone**: `Sfz("Solo Violin")`, viola, cello and double bass, flute, oboe, clarinet, bassoon and alto sax, trumpet, horn, trombone and tuba. One person each, every semitone recorded in three strengths, with their own vibrato: a soft note is another colour and not the same with less. And **a bandoneon**, `Sfz("Bandoneon")`, two dry reeds to a key. They come from TinySOL, of Ircam, 250 MB, and with them `Solo Violin - Plain`, `- Spiccato` and `- Pizz`, and so the viola and the cello, of the University of Iowa, 110 MB: `levare sounds soloists solo-strings`, or `levare setup` again.
+- **A long piece is mixed in a third of the time**: eight minutes of a band of 22 in 91 s and not in 265, with the same samples. Each block read the whole curve of a pump, a fader or a leslie, so the time grew with the square of the length.
+- `levare check` says that a jump may be how something struck begins, which `levare run` knows because it has the parts.
+- The table `heard` has a row for each bus with several parts, as if they were one: six horns in unison are in front, and each of them read as somebody behind.
+- `levare hear ONE.mp3 TWO.mp3` hears several recordings, and takes less than one by one.
+- The pages of the skill say how many human performances `grooves` has of each style, what a swell does before its first point, that a bus has no sends, and where the violins end.
+- A brush that goes round is one in the MIDI file too, for whoever opens it in another program.
+- `levare find` knows what stands in for a mandolin, a balalaika and a bouzouki, and a guitar in the place of a mandolin or a banjo is no longer asked for grips of a guitar.
+
 ## 0.44.0 (2026-12-28)
 
 What a klezmer, a cumbia, a trap and a round in a tavern tripped over. **What already sounded sounds the same, but for a part that plays alone in the silences of the rest.**

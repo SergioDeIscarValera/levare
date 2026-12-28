@@ -311,17 +311,38 @@ def living(parts: Mapping[str, Table], low: float, high: float) -> str:
     return " and ".join(n for n in order if much[n] > 0.25 * whole) or "nobody"
 
 
-def told(song: Song, parts: Mapping[str, Table], how: Balance | None = None) -> str:
-    """A row for each part, the ones in front first, and a digit for each section."""
+def together(
+    song: Song, parts: Mapping[str, Table], groups: Mapping[str, list[str]]
+) -> dict[str, list[int]]:
+    """The digits of each bus that several parts go through, as if they were a single one: six horns
+    in unison are in front of everybody, and each of them reads as one that is behind."""
+    out = {}
+    for bus, inside in groups.items():
+        if len(inside) > 1:
+            rest = {name: stirred for name, stirred in parts.items() if name not in inside}
+            whole = np.sum([parts[name] for name in inside], axis=0)
+            out[f"{bus}, all {len(inside)}"] = heard(song, {**rest, bus: whole})[bus]
+    return out
+
+
+def told(
+    song: Song,
+    parts: Mapping[str, Table],
+    how: Balance | None = None,
+    groups: Mapping[str, list[str]] | None = None,
+) -> str:
+    """A row for each part, the ones in front first, and a digit for each section. The buses come
+    after them, each as one part."""
     rows = heard(song, parts)
     names = [name for name, _ in song.sections] or ["all"]
     order = sorted(
         rows, key=lambda name: -sum(rows[name]) / max(1, sum(d >= 0 for d in rows[name]))
     )
+    rows |= (all_ := together(song, parts, groups or {}))
     wide = max(len(name) for name in [*rows, "heard"])
     out = [f"{'heard':{wide}}  {'  '.join(names)}"]
-    for name in order:
+    for name in [*order, *all_]:
         cells = [f"{'-' if d < 0 else d:<{len(s)}}" for d, s in zip(rows[name], names, strict=True)]
-        fader = f"  {how.levels[name]:5.1f} LU" if how else ""
+        fader = f"  {how.levels[name]:5.1f} LU" if how and name in how.levels else ""
         out.append(f"{name:{wide}}  {'  '.join(cells)}{fader}".rstrip())
     return "\n".join(out)
