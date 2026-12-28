@@ -1,6 +1,7 @@
 """What holds the project together: its licence, its commands and its documents."""
 
 import ast
+import importlib
 import inspect
 import json
 import os
@@ -411,3 +412,13 @@ def test_what_the_page_on_clay_says_in_passing_works_too():
         ):
             call = call.replace(shown, meant)
         assert eval(call, said)  # noqa: S307
+
+
+def test_a_style_with_a_module_of_its_own_brings_it(monkeypatch):
+    monkeypatch.setattr(drums, "grooves", lambda _: [])
+    assert "montuno(TRACK, BEAT, CHORDS)" in cli._who_plays("salsa")[0]
+    for words, module, what in cli.BANDS:
+        there = vars(importlib.import_module(f"levare.{module}"))
+        said = set(re.findall(r"(?<![.\w])([a-z]+)\(", what))
+        assert said, words
+        assert said <= there.keys(), words

@@ -29,7 +29,8 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `feel.py` | tension, distance, roughness, surprise: a digit for each bar |
 | `square.py`, `data/people.npz` | where a score is unlike the songs of people |
 | `rhythm.py`, `data/rhythms.npz` | when the notes of a tune begin, as people place them |
-| `band.py` | what all the parts do at once: come in before the bar, go round, and stop |
+| `band.py` | what all the parts do at once: come in before the bar, go round, and stop; and a tune in as many voices as a section has |
+| `clave.py` | the hands, the piano and the bass of a salsa band, each on its side of the clave |
 | `chop.py` | some bars played and mixed as a record, and the instrument that plays it from any beat |
 | `tones.py` | from a recording to what begins in each moment and which notes sound |
 | `hear.py`, `data/hearing.npz` | the beat, the key, the chords, the tune and the form of a recording, as the solver finds them |

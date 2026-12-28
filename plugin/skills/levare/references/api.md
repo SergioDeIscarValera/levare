@@ -57,6 +57,14 @@ A hand on all the parts, once they are written and before `breathe`:
 - `push(song, at["chorus"], at["chorus"] + 16, by=0.5, but=["lead"])`: the band comes in half a beat before each of those beats and holds over it. What begins on the beat begins before, what it meets gives way; of a kit, the kick and the crashes. `but` are the ones that wait. `by=0.25` in funk. Two or three in a chorus, where the tune does it too, and not on every bar
 - `stop(song, at["chorus"] - 1, 1, but=["fiddle"])`: nobody plays for a beat, but one. The loudest thing before a chorus. A note that begins in its last beat and is held past it stays: it announces what comes
 - `loop(song, 0, 8, at["outro"])`: what is written in the first 8 beats goes round until there, the same to the last stroke, a take of `d.play` too. Write the loop, call it, and then what goes over it
+- `harmony([trumpet, second, (trombone, -12), low], at["mambo"], LINE, CHORDS, velocity=96)`: a section that moves as one. The first track has the line; each of the next, the nearest note of the chord a third or more under the one before; a pair plays the tune itself so many semitones away, and who comes after goes under that. For horns, two guitars, voices or strings
+- `t.fall(beat, by=-6, over=1)`: the note that begins there drops off its end and fades, as a horn section lets go of a long one; the next one has to leave room. `t.scoop(beat, by=-1, over=0.12)`: it is reached from below. Two or three in a chorus. Neither on a piano
+
+## A salsa band (`levare.clave`)
+All of it agrees with one clave, that is said by the side of its first bar, `side=3` or `side=2`. Count each section in pairs of bars and never change it:
+- `percussion(Drums(song, "jazz-full"), at["theme"], 16, "tune", side=3)`: congas, shaker and kick, and over them the clave, the shell of the timbales and the bongo under a `"tune"`; the two bells and the guiro in a `"chorus"` or a mambo; little under a `"solo"`. A section at a time, and leave the fills to `d.steps`
+- `montuno(piano, at["theme"], CHORDS, side=3)`: both hands, two bars that go round with the chords. `full=True` at the top of the song, `near="F#4"` is where it is, `then="Cm"` the chord that comes after the last of these
+- `tumbao(bass, at["theme"], CHORDS, then="Cm")`: the "and" of two and a four that is already the next chord. `busy=True` in the mambo
 
 ## A record to cut up (`levare.chop`)
 - `record = chop(old, old_desk, 0, 1.5, 4, pitch=4)`: writes, plays and mixes some bars of another `Song`, with its own `Desk`, and hands them over as one instrument. `C2` plays them from beat 0, `C#2` from beat 1.5, `D2` from beat 4, each until its note ends or another begins. `tune=-25` leaves it a quarter of a semitone flat and in time, as a loop taken from vinyl: a bass that has to agree with it gets `t.bend((0, -0.25))`: `song.track("record", record).line(0, "C2:8")` is all of it, and `"C2:1.5 D2:.5 C2:1 C#2:1"` is another tune out of the same bars

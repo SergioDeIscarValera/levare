@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **A salsa band, `levare.clave`**: `percussion`, `montuno` and `tumbao` write the hands, the piano and the bass, each on its side of a clave that never turns round.
+- **`levare.band.harmony`**: a tune for a section, in as many voices as it has. `Track.fall` lets go of a long note as horns do, down and softer, and `Track.scoop` reaches one from below.
+- `levare find salsa` and `levare find jazz` say which module writes them.
+
 - **A choir**: `Sfz("Choir - Aah")`, `Oh` and `Ooh`, of men, of women or of both, soft and strong, made of twenty people who sang alone (VocalSet, CC BY 4.0). It sings vowels and no words. `levare sounds choir` brings it, 84 MB.
 - **An electric organ**: `organ("888000000", "third")` from `levare.tonewheel`, a Hammond with its nine drawbars, that `draw` moves while it plays, its click, and its percussion, that sounds in the first note of a phrase and not in the tied ones. Levare plays it by itself, wheel by wheel: there is nothing to download.
 - **An accordion, a bagpipe, a ukulele and a hang**, in the public domain, 40 MB: `levare sounds accordion bagpipe ukulele hang`, or `levare setup` again.

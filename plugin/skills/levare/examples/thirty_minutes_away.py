@@ -45,11 +45,6 @@ timpani = song.track("timpani", Sfz("Timpani.sfz"))
 drums = Drums(song, "vintage", {"kick": "rock", "cymbals": "jazz", "hats": "jazz"})
 
 
-def slide_in(track, beat, semis=-1.0, over=0.12):
-    """The finger arrives on the note from below."""
-    track.bend((beat - 0.01, semis), (beat + over, 0.0))
-
-
 def picked(track, beat, name, beats, soft=70, loud=98):
     """Tremolo picking: sixteenths that swell and lean on the beat."""
     count = round(beats * 4)
@@ -62,7 +57,7 @@ def picked(track, beat, name, beats, soft=70, loud=98):
 def melody(track, start, closed_at_end=True, velocity=96):
     track.line(start, A.format(end=CLOSED if closed_at_end else OPEN), velocity)
     for bar in (0, 2, 4, 6):
-        slide_in(track, start + bar * BAR)
+        track.scoop(start + bar * BAR)
 
 
 def surf_bass(start, chords, velocity=98):
@@ -215,7 +210,7 @@ sax.line(
     88,
 )
 for when, semis in ((1.5, -1), (10, -2), (16.5, -2), (24, -1.5)):
-    slide_in(sax, s + when, semis, 0.22)
+    sax.scoop(s + when, by=semis, over=0.22)
 lead.line(s + 6, "-:.5 B3:.5 E4:.5 F#4:.5", 72)
 lead.line(s + 14.5, "D#4:.5 F#4:.5 B4:.5", 74)
 lead.line(s + 22, "-:.5 G4:.5 F#4:.5 D4:.5", 76)
@@ -245,7 +240,7 @@ organ.line(
 )
 organ.line(s + 16, "-:4 | -:4 | C5:1.5 D5:.5 E5:1 C5:1 | B4:1 D#5:1 F#5:2", 98)
 lead.line(s + 16, "G4:.5 A4:.5 B4:.5 D5:.5 E5:1.5! D5:.5 | B4:1 A4:.5 G4:.5 D4:1 G4:1", 98)
-slide_in(lead, s + 18, -2, 0.18)
+lead.scoop(s + 18, by=-2, over=0.18)
 sax.line(
     s + 16, "-:4 | -:2 G4:.5 B4:.5 D5:1 | E5:1.5! D5:.5 C5:1 A4:1 | F#4:1 A4:.5 B4:.5 D#5:2!", 100
 )
@@ -282,7 +277,7 @@ timpani.note(s + 28, "B2", 1, 100)
 s = at["coda"]
 for turn in range(2):
     lead.line(s + turn * 8, f"{CALL} | {'B3:3 -:1' if turn == 0 else 'D#4:4'}", 100 - 8 * turn)
-    slide_in(lead, s + turn * 8)
+    lead.scoop(s + turn * 8)
 surf_bass(s, ["Em", "Em", "C", "B7"], 98)
 chops(s, ["Em", "Em", "C", "B7"], 76)
 beat(s, 3)
