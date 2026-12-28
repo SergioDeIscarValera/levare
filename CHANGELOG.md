@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.39.0 (2026-12-28)
+
 The rest of what those four composers tripped over. **Some pieces sound another way when they are rendered again**: those with a guitar over rich chords, those that tie a note to the same pitch, and those with a note that leans over the end of a `stop`.
 
 - **A tie is a tie.** `D5:.5~ | D5:1.5` is one note held over the bar line, as it is written and as `levare hear` writes it. It was struck twice. It holds from the end of a `line` into the beginning of the next one too, and in a chord for the notes that both have. To another pitch it joins them, as before.
