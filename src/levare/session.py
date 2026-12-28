@@ -476,7 +476,8 @@ def _produced(
     if film:
         print(f"[film] {done['film']}")
     print(feel.told(song, done["rows"] | ({"clear": done["clear"]} if tune else {})))
-    print("\n" + balance.told(clock, stirs, mixed.balance), end="\n\n")
+    groups = {bus: [n for n, one in desk.channels.items() if one.bus == bus] for bus in desk.buses}
+    print("\n" + balance.told(clock, stirs, mixed.balance, groups), end="\n\n")
     print("[form]", "  ".join(f"{n} {level}" for n, level in levels))
     for part in feel.leads(lead):
         covers = [f"{n} {share}%" for n, share in ear.masking(heard, part)[:5]]

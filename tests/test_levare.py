@@ -371,7 +371,7 @@ def test_the_ear_says_when_each_click_happens(tmp_path):
         cut[:, second * RATE + 60 :] *= -1
     soundfile.write(tmp_path / "x.wav", cut.T, RATE, subtype="FLOAT")
     said = next(f.said for f in ear.measure(tmp_path / "x.wav") if f.check == "clicks")
-    assert said == "2 jumps in the wave, at 0:02.001, 0:03.001"
+    assert said.startswith("2 jumps in the wave, at 0:02.001, 0:03.001. Something struck")
 
 
 def test_a_click_has_a_name_and_an_attack_is_none():
