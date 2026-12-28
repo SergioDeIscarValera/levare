@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.51.0 (2026-12-28)
+
 A jig made after a published one, from its base up: "the best piece that you have made so far", said who heard it. **What sounded sounds the same.**
 
 - **A page for Celtic music**, from the piece that was approved: a big frame drum, strings that are its air and not its motor, one strum every four bars, and one tune that everybody says with ornaments of their own.
