@@ -20,7 +20,12 @@ piano = song.track("piano", Sfz("Upright Piano, Knight", release=0.05), late=4, 
 organ = song.track("organ", wheels("868000000"), late=4, **feel)
 horns = [song.track(name, Sfz(which), late=10, **feel) for name, which in (
     ("trumpet", "TrumpetSus"), ("tenor", "Tenor Saxophone - Vibrato"), ("trombone", "TromboneSus"))]  # fmt: skip
-GRIPS = {"Am": [57, 60, 64, 69], "Dm": [57, 62, 65, 69], "G": [55, 59, 62, 67], "Em": [55, 59, 64, 67]}
+GRIPS = {
+    "Am": [57, 60, 64, 69],
+    "Dm": [57, 62, 65, 69],
+    "G": [55, 59, 62, 67],
+    "Em": [55, 59, 64, 67],
+}
 RIDDIM = ("-:.5 A1:.5 A1:.25 C2:.25 E2:.5 -:.5 D2:.25 C2:.25 A1:.5 -:.5",
           "-:.5 G1:.5 G1:.25 B1:.25 D2:.5 -:1 E2:.25 D2:.25 G1:.25 -:.25")  # fmt: skip
 CHORDS = ["Am", "G"] * 4 + ["Dm", "Em", "Am", "G"]
@@ -29,7 +34,9 @@ for bar, name in enumerate(CHORDS):
     up = {"Dm": 5, "Em": 7}.get(name, 0)
     bass.line(beat, RIDDIM[0 if up else bar % 2], 100, gate=0.8, up=up)
     for k in range(4):
-        skank.strum(beat + k + 0.5, [key + 12 for key in grip[:3]], 0.14, 92 if k % 2 else 82, ms=7, up=True)
+        skank.strum(
+            beat + k + 0.5, [key + 12 for key in grip[:3]], 0.14, 92 if k % 2 else 82, ms=7, up=True
+        )
         piano.note(beat + k + 0.5, grip[:3], 0.12, 80 if k % 2 else 72)
         if bar >= 4:  # the left hand shuffles round the chop of the right one
             organ.note(beat + k + 0.25, grip[0], 0.14, 62).note(beat + k + 0.75, grip[0], 0.14, 70)

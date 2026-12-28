@@ -240,6 +240,7 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 | `uv run python evals/records_turn_true.py` | presses a record at its pace and four semitones faster: when it plays, each note is the one that was written, and nothing comes late | after a change to `chop.py`, or a new version of sfizz |
 | `uv run python evals/settings_are_heard.py` | what is set on top of a patch changes its sound, and a glide takes its time | after a change to `surge.py`, or a new version of Surge |
 | `uv run python evals/named_can_play.py` | every instrument the skill names exists, sounds and is in tune | after a change to `sounds.md` or a library |
+| `uv run python evals/pages_can_play.py` | the groove of every style page is within reach of the instruments that the page names | after a change to a page or a library |
 
 ## Where it breaks
 
