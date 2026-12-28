@@ -16,6 +16,7 @@ from levare import (
     atlas,
     audition,
     cli,
+    drummer,
     drums,
     engine,
     fx,
@@ -440,3 +441,23 @@ def test_a_style_with_a_module_of_its_own_brings_it(monkeypatch):
         said = set(re.findall(r"(?<![.\w])([a-z]+)\(", what))
         assert said, words
         assert said <= there.keys(), words
+
+
+STYLES = sorted((SKILL / "references" / "styles").glob("*.md"))
+
+
+@pytest.mark.parametrize("page", STYLES, ids=lambda page: page.stem)
+def test_the_page_of_a_style_is_told_of_and_its_groove_is_played(page, monkeypatch):
+    assert f"(styles/{page.name})" in (SKILL / "references" / "craft.md").read_text()
+    text = page.read_text()
+    assert len(text.split()) < 700  # it is read whole, in the middle of a job
+    monkeypatch.setattr(drummer, "seek", lambda *_: drummer.Take("ann", "rock", 100, 1, 32, ()))
+    (code,) = re.findall(r"```python\n(.*?)```", text, re.S)
+    said: dict = {}
+    exec(code, said)  # noqa: S102
+    song, known = said["song"], [f"/{place.name}".lower() for place in atlas.places()]
+    for name, track in song.tracks.items():
+        assert track.notes, name
+        assert max(n.start for n in track.notes) < song.end, name
+        asked = track.instrument.name.lower()
+        assert any(asked in there for there in known), asked

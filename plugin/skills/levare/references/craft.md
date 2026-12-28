@@ -91,6 +91,8 @@ What a listener chose, of two that they liked, for "old school, boom bap, heavy"
 - `feel` complains that nothing varies, and that is the idea. An hour later what is left is the riff: spend the time on those two bars.
 
 ## Starting points
+Some have a page, short, with the groove written out, what it is made of and what spoils it. Read the one that you need and no other: [afrobeat](styles/afrobeat.md), [ambient](styles/ambient.md), [chiptune](styles/chiptune.md), [country](styles/country.md), [disco](styles/disco.md), [gospel and slow soul](styles/gospel.md), [string quartet](styles/quartet.md), [samba, bossa and baião](styles/samba.md), [tango](styles/tango.md), [trance](styles/trance.md), [music for a video that sells or explains](styles/uplifting.md).
+
 | Genre | BPM | Bones |
 | --- | --- | --- |
 | Surf, rock and roll | 140 to 175 | twang lead, spring, snare doubled on the two |
