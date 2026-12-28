@@ -363,13 +363,15 @@ def _produced(
             for _ in flowing(audio):
                 pass
             return out
-        looks, tune = [], []
+        looks, tune, weighs = [], [], []
         for rows in spectra(audio, balance.SIZE, around=True):
             looks.append(balance.banded(rows))
+            weighs.append(looks[-1].sum(1))
             if lead:
                 tune.append(ear.presence(rows.mean(0)))
         return out | {
             "stirs": balance.spread(looks),
+            "weighs": np.concatenate(weighs),
             "heard": np.concatenate(tune).T if lead else 0,
         }
 
@@ -401,6 +403,9 @@ def _produced(
              for part, tape in ((part, takes.tape(part)) for part in takes)},
             {part: Moved(short, some["stem"]) if short else some["stem"]
              for part, some in mixed.taken.items() if stems},
+            partial(
+                balance.filled, {part: mixed.taken[part]["weighs"] for part in desk.channels}
+            ),
         ),
         "rows": lambda: feel.strips(song, lead, bars),
         "bars": lambda: (ear.faint(bars, song), ear.compare_sections(bars, song)),
