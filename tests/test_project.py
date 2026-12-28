@@ -11,7 +11,20 @@ from pathlib import Path
 
 import pytest
 
-from levare import atlas, audition, cli, drums, engine, fx, install, laws, sounds, surge, wheel
+from levare import (
+    atlas,
+    audition,
+    cli,
+    drums,
+    engine,
+    fx,
+    install,
+    laws,
+    session,
+    sounds,
+    surge,
+    wheel,
+)  # fmt: skip
 
 ROOT = Path(__file__).parents[1]
 SKILL = ROOT / "plugin" / "skills" / "levare"
@@ -198,6 +211,7 @@ def test_the_drummers_of_a_style_are_counted(monkeypatch):
 def test_a_song_that_nobody_produces_is_told(tmp_path, monkeypatch, capsys):
     song = tmp_path / "song.py"
     song.write_text("made = True")
+    monkeypatch.setattr(session, "produce", session.produce)  # what `see` puts there, it leaves
     monkeypatch.setattr(sys, "argv", ["levare", "see", str(song)])
     assert cli.main() == 1
     assert "never calls produce" in capsys.readouterr().err
