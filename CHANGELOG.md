@@ -4,6 +4,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.49.0 (2026-12-28)
+
+The salsa that was thrown away is approved, beside the published one that it was made after: "now it is at its level". This is what was missing. **What sounded sounds the same.**
+
+- **A page for salsa**, from the piece that was approved: the hands that go round, the guitar and the small piano that never stop behind, the trumpets that come in, stop and leave it to the street. `levare.clave` stays for the one that is danced fast.
+- **`levare check --like` says what there is between two strokes**: where a piece falls to nothing and the other does not, somebody behind it never stops, a strum, a shaker, an organ. It was missed twice by the same person, in a reggae and in a salsa, and no number here could say it.
+- The groove of a waltz, or of a piece in six, is laid in bars of three.
+- The skill says to write down who is silent, and to believe `levare hear` over what a page says of a recording.
+
 ## 0.48.0 (2026-12-28)
 
 A salsa made after a published one had its tone, its levels and its character, and was thrown away: "the rhythm is not even the same". Nothing here could see it. **What sounded sounds the same, but for a master that goes by `genre="funk"`, `"latin"`, `"blues"` or `"metal"`.**

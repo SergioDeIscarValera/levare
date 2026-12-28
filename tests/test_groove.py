@@ -2,12 +2,13 @@ import numpy as np
 import pytest
 
 from levare.engine import RATE
-from levare.groove import LOOP, OTHER, against, alike, groove
+from levare.groove import OTHER, against, alike, groove
 
 EIGHTH = 0.2
 # Two bars in eighths: a thud, a skin and a click.
 TUMBAO = ("x..x..x....x..x.", "......xx......x.", "x.x.x.x.x.x.x.x.")
 MARCH = ("x...x...x...x...", "..x...x...x...x.", "xxxxxxxxxxxxxxxx")
+WALTZ = ("x.....x.....", "..x.x...x.x.", "x.x.x.x.x.xx")  # two of three beats
 
 
 def played(loop, bars=16, start=0.0, loud=lambda bar: 1.0):
@@ -16,7 +17,7 @@ def played(loop, bars=16, start=0.0, loud=lambda bar: 1.0):
     strokes = [np.sin(2 * np.pi * hz * t) * np.exp(-t * 40) for hz in (55, 250, 6000)]
     for each, stroke in zip(loop, strokes, strict=True):
         for i in range(bars * 8):
-            if each[i % LOOP] == "x":
+            if each[i % len(each)] == "x":
                 at = int((start + i * EIGHTH) * RATE)
                 out[:, at : at + len(stroke)] += 0.2 * loud(i // 8) * stroke
     return out
@@ -58,3 +59,23 @@ def test_both_are_laid_one_over_the_other_to_be_read():
     assert "another rhythm" in said
     assert next(line for line in said.splitlines() if line.startswith("  low")).count("9") >= 2
     assert "another rhythm" not in "\n".join(against(beaten(MARCH), beaten(MARCH)))
+
+
+def test_a_waltz_is_folded_in_threes_and_is_nothing_like_a_march():
+    waltz, march = beaten(WALTZ), beaten(MARCH)
+    assert waltz.loop.shape[1] == 12
+    assert march.loop.shape[1] == 16
+    assert alike(waltz.loop, waltz.loop) == (pytest.approx(1), 0)
+    assert alike(march.loop, waltz.loop)[0] < OTHER
+    said = against(waltz, march)
+    assert "Theirs goes in threes" in "\n".join(said)
+    assert said[1].split() == ["1", "&", "2", "&", "3", "&", "4", "&"] * 2
+
+
+def test_what_never_stops_behind_is_missed():
+    bare, audio = beaten(TUMBAO), played(TUMBAO)
+    hiss = np.random.default_rng(1).normal(0, 0.01, audio.shape).astype(np.float32)
+    behind = groove(audio + hiss, np.arange(16 * 8) * EIGHTH)
+    assert "yours falls to nothing in" in "\n".join(against(behind, bare))
+    assert "yours leaves no hole in" in "\n".join(against(bare, behind))
+    assert "yours" not in "\n".join(against(behind, behind)[-1:])
