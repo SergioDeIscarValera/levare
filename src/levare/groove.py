@@ -35,7 +35,7 @@ OTHER = 0.6
 DEEPER, SHALLOWER = 5.0, 8.0
 TENTHS, STEP = 10, 2.0  # parts of a piece to say how it grows, and dB of a digit there
 # How alike two published pieces are, each tenth of the 8515 pairs that there are in 131 of them.
-ALIKE = (0.00, 0.12, 0.17, 0.20, 0.24, 0.28, 0.32, 0.36, 0.42, 0.49, 0.85)
+ALIKE = (0.00, 0.13, 0.18, 0.21, 0.25, 0.29, 0.33, 0.37, 0.43, 0.50, 0.85)
 
 
 class Groove(NamedTuple):
@@ -55,16 +55,16 @@ def groove(audio: Audio, eighths: Table | None = None) -> Groove | None:
         return None
     looks = _looks(audio)
     begin = np.clip((at * RATE / HOP).round().astype(int), 0, looks.shape[1] - 1)
-    lasts = max(4, int(np.median(np.diff(at)) * RATE / HOP * 0.75))
+    # Half a beat, and not what there is from one to the next: in a jig one is twice the other.
+    half = float(np.median(np.diff(at[::2]))) / 2
+    lasts = max(4, int(half * RATE / HOP * 0.75))
     seen = np.lib.stride_tricks.sliding_window_view(
         np.pad(looks, ((0, 0), (0, lasts))), lasts, axis=1
     )
     cells = 10 * np.log10(seen[:, begin].max(2) + 1e-12)
     four, three = (_folded(cells, long) for long in LOOPS)
     loop, again = three if three[1] < SURE * four[1] else four
-    return Groove(
-        30 / float(np.median(np.diff(at))), loop, again, _holes(looks, begin), _grows(looks)
-    )
+    return Groove(30 / half, loop, again, _holes(looks, begin), _grows(looks))
 
 
 def _grows(looks: Table) -> Table:

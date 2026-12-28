@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.51.0 (2026-12-28)
+
+A jig made after a published one, from its base up: "the best piece that you have made so far", said who heard it. **What sounded sounds the same.**
+
+- **A page for Celtic music**, from the piece that was approved: a big frame drum, strings that are its air and not its motor, one strum every four bars, and one tune that everybody says with ornaments of their own.
+- **`levare hear` keeps the beat of a tune in pairs over a drum in threes.** It went from 144 to 108 and back six times in that jig. Where one tempo explains nearly as much as a path that jumps, it is one tempo: of 135 published pieces whose author wrote the tempo, those that are counted right from end to end go from 78 to 82 of a hundred, and real changes of tempo stay. `levare check --like` lays its groove on the same beats, and says the tempo of what swings, and not five sixths of it.
+- The skill says to read who fills the holes before a base is sent, for that number had said "heavy going" before the person did.
+
 ## 0.50.0 (2026-12-28)
 
 A battle for an orchestra, made after a published one with the ear of a person from its base up, was preferred to it: "very even, ours better even, it has more soul". This is how it was made. **What sounded sounds the same.**
