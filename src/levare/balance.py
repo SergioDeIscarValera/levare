@@ -23,7 +23,7 @@ import scipy
 from levare.dsp import Audio, spectra
 from levare.engine import RATE, pitched
 from levare.loudness import WEIGHTING, stirred
-from levare.score import Song, ranged
+from levare.score import Song, Track, ranged
 
 type Table = Any
 type Wish = float | dict[str, float]  # a digit, or one for each section and "" for the rest
@@ -52,6 +52,7 @@ JUMP, AROUND, FEW = (
 )  # dB over the loudest of the notes so many seconds around, if so many
 APART, FAR = 0.5, 0.5  # of what a part sounds, in the silences of the rest, and what is silence
 HERE = 0.08  # of its loudness: from here on a part plays in a section
+WRITTEN = 0.2  # of a section, with notes in it: who has more was meant to be heard there
 
 
 HERTZ = np.fft.rfftfreq(SIZE, 1 / RATE)
@@ -363,9 +364,34 @@ def told(
     )
     rows |= (all_ := together(song, parts, groups or {}))
     wide = max(len(name) for name in [*rows, "heard"])
-    out = [f"{'heard':{wide}}  {'  '.join(names)}"]
+    out, lost = [f"{'heard':{wide}}  {'  '.join(names)}"], False
     for name in [*order, *all_]:
-        cells = [f"{'-' if d < 0 else d:<{len(s)}}" for d, s in zip(rows[name], names, strict=True)]
+        marks = [str(d) if d >= 0 else "-" for d in rows[name]]
+        if name in song.tracks:
+            much = _written(song, song.tracks[name])
+            marks = [
+                "." if m == "-" and w > WRITTEN else m for m, w in zip(marks, much, strict=True)
+            ]
+            lost |= "." in marks
+        cells = [f"{mark:<{len(s)}}" for mark, s in zip(marks, names, strict=True)]
         fader = f"  {how.levels[name]:5.1f} LU" if how and name in how.levels else ""
         out.append(f"{name:{wide}}  {'  '.join(cells)}{fader}".rstrip())
+    if lost:
+        out.append(
+            ". : written there, and so far under itself elsewhere that its digit does not reach it."
+            " On a track of its own it has a fader of its own"
+        )
     return "\n".join(out)
+
+
+def _written(song: Song, track: Track) -> list[float]:
+    """How much of each section has a note of that part in it, from 0 to 1."""
+    out = []
+    spans = sorted((song.seconds(n.start), song.seconds(n.start + n.length)) for n in track.notes)
+    for begin, end in song.spans():
+        so_far, sum_ = begin, 0.0
+        for on, off in spans:
+            sum_ += max(0.0, min(off, end) - max(on, so_far))
+            so_far = max(so_far, min(off, end))
+        out.append(sum_ / max(end - begin, 1e-9))
+    return out

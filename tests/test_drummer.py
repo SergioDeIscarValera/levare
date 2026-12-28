@@ -256,3 +256,11 @@ def test_a_roll_grows_in_the_room_that_it_has():
     assert [note.start for note in hats] == pytest.approx([3 + one / 6 for one in range(6)])
     assert (hats[0].velocity, hats[-1].velocity) == (52, 96)
     assert hats[0].length <= 1 / 6
+
+
+def test_who_is_asked_for_no_ride_keeps_the_time_on_the_hats():
+    song = Song("t", 130)
+    found = Drums(song).play(0, 4, style="jazz", ride="-")
+    assert found.drummer == "cat"
+    assert "cymbals" not in song.tracks
+    assert {at for at, _ in heard(song, "hats")} == {0, 4, 7, 8, 12, 15}

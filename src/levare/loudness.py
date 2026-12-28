@@ -5,7 +5,7 @@ import scipy
 
 from levare.dsp import Audio, cut, near, shared, shelf
 from levare.engine import RATE
-from levare.tape import wound
+from levare.tape import sounds, wound
 
 STEP = RATE // 10  # a gate looks at four of these at a time
 ROUND = 40 * STEP
@@ -15,6 +15,11 @@ BREATH = 30  # tenths of a second: some beats of any tempo
 MOVES = (0.2, 2.4, 3.4, 4.3, 5.1, 6.0, 7.0, 8.5, 10.6, 14.1, 30.0)
 # And the seconds that it takes them to leave, of the ends of 520 songs of free labels.
 LEAVES = (0.0, 0.3, 0.8, 1.7, 2.5, 3.7, 5.6, 7.6, 9.8, 13.4, 26.6)
+# Where an ear hurts soonest, in hertz, and how much of all that is heard one line has there in the
+# worst moment of a piece: what each tenth of 131 published ones stays under.
+KEEN = 2500, 6500
+WHISTLES = (0.0, 0.02, 0.04, 0.07, 0.09, 0.11, 0.13, 0.17, 0.23, 0.35, 0.81)
+LOOK, HELD = 4096, 4  # samples, and the looks that make a moment: a third of a second
 
 
 def _weighting() -> Audio:
@@ -107,3 +112,50 @@ def leaves(audio: Audio) -> float:
 def left(seconds: float) -> float:
     """Out of a hundred songs, how many leave in less time."""
     return float(np.interp(seconds, LEAVES, np.linspace(0, 100, len(LEAVES))))
+
+
+def _by_ear() -> Audio:
+    """What a middling loudness is to an ear at each pitch, as power: the A curve of IEC 61672."""
+    hz = np.fft.rfftfreq(LOOK, 1 / RATE) ** 2
+    poles = (hz + 20.6**2) * (hz + 12194**2) * np.sqrt((hz + 107.7**2) * (hz + 737.9**2))
+    return (12194**2 * hz**2 / poles) ** 2
+
+
+BY_EAR = _by_ear()
+
+
+def lines(audio: Audio) -> tuple[Audio, Audio]:
+    """In each look, all that is heard, and what each line has from 2500 to 6500 Hz: 47 Hz wide, as
+    a partial of a note is seen."""
+    low, high = (round(hz * LOOK / RATE) for hz in KEEN)
+    mono = audio.mean(0)
+    looks = mono[: len(mono) // LOOK * LOOK].reshape(-1, LOOK) * np.hanning(LOOK)
+    heard = np.abs(np.fft.rfft(looks)) ** 2 * BY_EAR
+    each = np.lib.stride_tricks.sliding_window_view(heard[:, low : high + 4], 4, 1).sum(2)
+    return heard.sum(1), each
+
+
+def whistle(audio: Audio) -> tuple[float, float, float]:
+    """The worst moment of a piece for an ear: how much of what is heard one line between 2500 and
+    6500 Hz has for a third of a second, from 0 to 1, at which second and how high, in hertz."""
+    many = audio.shape[1] // LOOK
+    whole, tops, places = np.zeros(many), np.zeros(many), np.zeros(many, int)
+    for at in range(0, many, 64):
+        here = slice(at, min(at + 64, many))
+        if not sounds(audio, (..., slice(here.start * LOOK, here.stop * LOOK))):
+            continue
+        whole[here], each = lines(audio[:, here.start * LOOK : here.stop * LOOK])
+        tops[here], places[here] = each.max(1), each.argmax(1)
+    if many < HELD or not whole.any():
+        return 0.0, 0.0, 0.0
+    full = whole > np.quantile(whole, 0.95) / 16  # 12 dB
+    share = np.where(full, tops / np.maximum(whole, 1e-12), 0)
+    held = np.convolve(share, np.full(HELD, 1 / HELD), "valid")
+    at = int(held.argmax())
+    line = places[at + int(share[at : at + HELD].argmax())]
+    return float(held[at]), at * LOOK / RATE, float(KEEN[0] + (line + 1.5) * RATE / LOOK)
+
+
+def whistles(share: float) -> float:
+    """Out of a hundred published pieces, how many never have so much in one line."""
+    return float(np.interp(share, WHISTLES, np.linspace(0, 100, len(WHISTLES))))

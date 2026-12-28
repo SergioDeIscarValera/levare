@@ -309,3 +309,16 @@ def test_two_sections_do_not_share_a_name() -> None:
     assert [*range(song.form(("a", 2), ("b", 1))["b"])] == [*range(8)]
     with pytest.raises(ValueError, match="two sections are called 'a'"):
         song.form(("a", 2), ("a", 1))
+
+
+def test_a_song_with_no_form_ends_with_its_last_note():
+    song = Song("t", 120)
+    session._closed(song)
+    assert song.end == 0
+    song.track("a", None).note(0, 60, 2).note(4, 62, 3)
+    session._closed(song)
+    assert song.end == 7
+    assert song.spans() == [(0, 3.5)]
+    song.end = 16
+    session._closed(song)
+    assert song.end == 16

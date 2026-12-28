@@ -192,10 +192,17 @@ class Drums:
         self.song.sources.add("grooves")
         wanted = {p: t.replace(" ", "").replace("|", "") for p, t in lanes.items()}
         beats = self.song.beats_per_bar
+        # One hand keeps the time, on the hats or on the ride: with no ride it is on the hats.
+        turned = dict[str, str]()
+        timed = {"hat", "hat_open", "ride", "bell"} & set(wanted)
+        if timed == {"ride"} and not set(wanted["ride"]) & set(drummer.LEVELS):
+            turned = {"ride": "hat", "bell": "hat"}
+            del wanted["ride"]
         found = drummer.seek(wanted, bars, beats, step, self.song.pace(at), style, fill, take)
         swung = self.feel.get("swing", 1.0) != 1
         for hit in drummer.played(found, wanted, step, fill, swung):
-            self.hit(hit.piece, at + hit.beat, hit.velocity, hit.shift)
+            piece = turned.get(hit.piece, hit.piece)
+            self.hit(piece, at + hit.beat, hit.velocity, hit.shift)
         return found
 
     def groove(

@@ -42,6 +42,7 @@ from levare.dsp import (
     together,
     tops,
     traced,
+    turned,
 )
 from levare.dynamics import compressor, held
 from levare.engine import RATE
@@ -202,20 +203,69 @@ def vinyl(dust: float = -30.0, seed: int = 0) -> Effect:
     first sound to its last. It turns 33 times a minute, and every eight turns the dust is the
     same. Once in a piece, on the bus of the loop."""
 
+    return lambda audio, song: _under(audio, dust, _dust(seed))
+
+
+def _under(audio: Audio, much: float, laid: Audio, fade: int = 0) -> Audio:
+    """A sound that goes round under a part, `much` dB against it, while there is a part."""
+    audio = wound(audio)
+    heard = list(sounding(audio))
+    if not heard:
+        return audio
+    long = sum(here.stop - here.start for here in heard) / audio.shape[1]
+    level = np.float32(db(much) * np.sqrt(power(audio) / long))
+    begin, end = heard[0].start, heard[-1].stop
+    if fade:  # it goes when the last stroke has, and not when the last echo of nothing has
+        tall = tops(audio, RATE // 100).max(0)
+        end = min(end, int(np.flatnonzero(tall > tall.max() / 300)[-1]) * (RATE // 100) + fade)
+    out = silence(audio)
+    for at in range(begin, end, BLOCK // 2):
+        to = min(at + BLOCK // 2, end)
+        place = np.arange(at - begin, to - begin)
+        some = level * laid[:, place % laid.shape[1]]
+        if fade:
+            some *= np.clip(np.minimum(place, end - begin - place) / fade, 0, 1).astype(np.float32)
+        out[:, at:to] = audio[:, at:to] + some
+    out[:, end:] = audio[:, end:]
+    return out
+
+
+def air(hiss: float = -35.0, seed: int = 0) -> Effect:
+    """The room where people play, and their amplifiers: a breath so many dB under the part, from
+    its first sound to its last. Drums that are shut leave holes of nothing, and no room has them.
+    Once in a piece, on the bus of the drums. Whoever hears it as a noise has too much."""
+
+    return lambda audio, song: _under(audio, hiss, _breath(seed), 2 * RATE)
+
+
+@lru_cache(maxsize=1)
+def _breath(seed: int) -> Audio:
+    """Eleven seconds of it, that end as they begin."""
+    size, luck = 11 * RATE, np.random.default_rng(seed)
+    sos = scipy.signal.butter(1, (250, 9000), "bandpass", fs=RATE, output="sos")
+    long = scipy.signal.sosfilt(sos, luck.standard_normal((2, size + RATE)))
+    turn = np.linspace(0, np.pi / 2, RATE)
+    out = long[:, :size].copy()
+    out[:, :RATE] = out[:, :RATE] * np.sin(turn) + long[:, size:] * np.cos(turn)
+    return (out / np.sqrt((out**2).mean())).astype(np.float32)
+
+
+def damp(times: float = 2.5, most: float = 16.0) -> Effect:
+    """A cloth on a drum: each stroke dies so many `times` sooner, and its front stays as it was.
+    It makes a hit of a boom: in two published reggaes a stroke falls 20 dB in 22 thousandths of a
+    second, and in one that sounded soft beside them, in 122. It shuts `most` dB and no more, for
+    behind a drum there is a room."""
+    hop = RATE // 1000
+
     def effect(audio: Audio, song: Song) -> Audio:
         audio = wound(audio)
-        heard = list(sounding(audio))
-        if not heard:
-            return audio
-        long = sum(here.stop - here.start for here in heard) / audio.shape[1]
-        level = np.float32(db(dust) * np.sqrt(power(audio) / long))
-        turn, begin, end = _dust(seed), heard[0].start, heard[-1].stop
-        out = silence(audio)
-        for at in range(begin, end, BLOCK // 2):
-            to = min(at + BLOCK // 2, end)
-            place = np.arange(at - begin, to - begin) % turn.shape[1]
-            out[:, at:to] = audio[:, at:to] + level * turn[:, place]
-        return out
+        level = 20 * np.log10(tops(audio, hop).max(0) + 1e-6)
+        under = held(level, 60 / 900) - level  # its last stroke, that is forgotten in a second
+        gain = 10 ** (-np.minimum((times - 1) * under, most) / 20)
+        ahead = np.pad(gain, 2, "edge")
+        gain = np.maximum(gain, ahead[4:])  # it opens before the next one comes
+        gain = np.convolve(np.pad(gain, 1, "edge"), (0.25, 0.5, 0.25), "valid")
+        return turned(audio, gain, hop)
 
     return effect
 

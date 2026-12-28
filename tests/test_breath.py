@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 
 from levare import fx
-from levare.breath import breathe, phrases, swinging
+from levare.breath import bow, breathe, phrases, swinging
 from levare.engine import RATE
 from levare.errors import LevareError
-from levare.score import Song
+from levare.score import VOLUME, Song
 
 LINE = "A4:1 C5:.5 D5:.5 E5:2 | -:1 D5:.5 C5:.5 B4:1 A4:1 | A4:.5 A4:.5 E5:.5 A5:.5 E5:2"
 
@@ -75,6 +75,15 @@ def test_the_same_note_again_is_let_go_and_phrases_leave_room_for_air():
     long = [n.length for n in song.tracks["lead"].notes]
     assert long[0] < long[1] == 0.5
     assert long[3] == pytest.approx(2.5 - 0.24)  # an eighth of a second, at 120
+
+
+def test_a_long_note_again_is_let_go_no_longer_than_a_short_one():
+    song = Song("t", 60)
+    song.track("lead", None).line(0, "A4:4 A4:4 A4:.5 A4:.5 B4:1", 80, gate=1)
+    breathe(song, "lead")
+    first, _, short, *_ = (n.length for n in song.tracks["lead"].notes)
+    assert first == pytest.approx(4 - 0.12)
+    assert short == pytest.approx(0.5 * 0.87)
 
 
 def test_jazz_is_late_on_the_beat_and_not_off_it():
@@ -149,3 +158,56 @@ def test_a_swell_grows_and_the_highs_grow_more():
         first, last = out[0, : RATE // 2].std(), out[0, -RATE // 2 :].std()
         assert 20 * np.log10(last / first) == pytest.approx(grown, abs=0.5)
         assert first == pytest.approx(wave[0].std(), rel=0.02)
+
+
+def bowed(text: str, **how: object) -> list[tuple[float, float]]:
+    """The volume that a bow writes on a line at 60, where a beat is a second."""
+    song = Song("t", 60)
+    song.track("lead", None).line(0, text, 80, gate=1)
+    bow(song, "lead", **how)
+    return [(at, 40 * np.log10(v / 100)) for at, number, v in song.tracks["lead"].controls]
+
+
+def test_the_first_note_of_a_phrase_grows_and_the_last_dies():
+    moves = bowed("C4:2 D4:1 E4:2 -:3 G4:2 A4:2")
+    times, levels = map(np.array, zip(*moves, strict=True))
+    level = lambda at: levels[np.abs(times - at).argmin()]  # noqa: E731
+    assert level(0) == pytest.approx(-5.5)
+    assert level(0.4) == pytest.approx(-2.5)
+    assert level(1.5) == level(2.5) == 0
+    assert level(3.5) > level(4.5) > level(4.8) > level(5) == pytest.approx(-13)
+    assert level(8) == pytest.approx(-5.5)
+
+
+def test_the_volume_is_back_before_anything_else_sounds():
+    moves = bowed("C4:1 -:1 E4:.25 F4:.25 G4:.25", blown=True)
+    last = max(moves)
+    assert last[0] == pytest.approx(1.98)
+    assert last[1] == 0
+
+
+def test_a_wind_begins_at_once_and_a_short_note_is_left_alone():
+    assert min(bowed("C4:2 D4:2", blown=True))[1] == 0
+    assert bowed("C4:.25 -:.75 D4:.4 -:.6 E4:.25") == []
+
+
+def test_how_much_a_bow_moves():
+    deep = [min(level for _, level in bowed("C4:3", much=much)) for much in (0, 0.5, 1)]
+    assert deep == pytest.approx([0, -6.5, -13])
+
+
+def test_a_volume_that_somebody_wrote_is_theirs():
+    song = Song("t", 60)
+    track = song.track("lead", None).line(0, "C4:2 -:1 D4:2", 80, gate=1)
+    track.control(VOLUME, (0, 100), (1, 60))
+    mine = list(track.controls)
+    bow(song, "lead")
+    assert [c for c in track.controls if c[0] < 2.5] == mine
+    assert len(track.controls) > len(mine)
+
+
+def test_shakes_may_be_a_little():
+    def wide(shakes: bool | float) -> float:
+        return max(b for _, b in played(shakes=shakes).tracks["lead"].bends)
+
+    assert wide(0.4) == pytest.approx(0.4 * wide(True))
