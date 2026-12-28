@@ -1,5 +1,6 @@
 """The strength of a note, in instruments that were levelled layer by layer."""
 
+import mido
 import numpy as np
 import pytest
 
@@ -161,6 +162,8 @@ def test_a_key_that_speaks_late_begins_sooner():
     assert [pitch for _, pitch in wheel[1]] == [pitch for _, pitch in wheel[0]]
     assert wheel[0][-1][0] - wheel[1][-1][0] == pytest.approx(0.08)
     assert wheel[1][0][0] - wheel[0][0][0] == pytest.approx(0.02)
+    run = [(at / 10, mido.Message("note_on", note=60, velocity=80)) for at in (10, 12, 14)]
+    assert [round(at, 2) for at, _ in prompt(run, [(0, 128, 0, 60, [200])])] == [0.8, 1.1, 1.3]
     assert prompt(before, []) is before
     assert prompt(before, [(0, 128, 0, 60, [0, 0])]) is before
 

@@ -393,16 +393,19 @@ class Takes(Mapping[str, "Audio"]):
 
 def prompt(events: Events, late: "Sequence[Row]") -> Events:
     """Each note as much sooner as its key speaks later than the others, with its bends and its
-    swells: what is written together is heard together. It ends where it is written."""
+    swells: what is written together is heard together. It ends where it is written, and in a run
+    it begins in the second half of the note before, not to tread on it."""
     from levare.touch import added
 
     if not any(any(more) for *_, more in late):
         return events
-    begun, by = [], []
+    begun, by = list[float](), list[float]()
     for at, message in events:
         if message.type == "note_on":
+            last = bisect_right(begun, at - BEFORE)
+            room = (at - begun[last - 1]) / 2 if last else at
             begun.append(at)
-            by.append(added(late, message.note, message.velocity) / 1000)
+            by.append(min(room, added(late, message.note, message.velocity) / 1000))
     out: Events = []
     ends, notes = dict[int, int](), iter(by)
     for at, message in events:
