@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+The players that were missing, a page for each of fifteen styles, and what a reggaeton, a flamenco, a big band and a synthwave tripped over. **Nothing that already sounded sounds another way.**
+
 - **A drum kit with brushes**: `Drums(song, "brushes")`, which taps, and stirs with `d.stir(beat, beats)`. **Four saxes**, soprano, alto, tenor and baritone, for a section. **A banjo**, **a steel drum**, three electric pianos besides the Rhodes (a CP80, a Wurlitzer and a Pianet), and **claps, snaps and stomps** of real hands and feet. 280 MB: `levare sounds brushes saxophones banjo steel-drum electric-pianos hands-and-feet`, or `levare setup` again.
 - **Four drum machines**: `Drums(song, "808")`, `"909"`, `"eighties"` and `"dembow"`, that play as any other kit: `hit`, `steps`, `play`, `layer` and `swap`. They are made from their circuits, in the public domain, 13 MB: `levare sounds machines`, or `levare setup` again. **`Sfz("808 Bass")`** is the kick of the 808 in tune over the whole keyboard.
 - **A kit has a `clap`**, on a track and a channel of its own, and `timbale_high` and `timbale_low`. The kits of real drums borrow the clap of the 909.
@@ -18,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 - A drum of a synth no longer clashes with the bass for the key that it is written on, and `Surge(..., tuned=False)` says so of any other.
 - The 64 words that `levare hear` has for the character of a piece are written down, to choose from them.
 - The run names the one note that jumps out of its part, 8 dB over the loudest of those around it.
+- The run says when the sends of a channel were given to a bus, before anybody plays, and `levare hear` listens to a single bar without a warning of its own arithmetic.
 - `levare audition` says which note each drum and each thing sounds, to tune a tom or a bell to the key.
 
 ## 0.42.0 (2026-12-28)

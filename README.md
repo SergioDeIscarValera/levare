@@ -67,7 +67,7 @@ You need Linux on x86_64, [uv](https://docs.astral.sh/uv/), git, a C++ compiler 
 
 ```bash
 uv tool install "levare[synths] @ git+https://github.com/SergioDeIscarValera/levare"
-levare setup        # builds the sampler and downloads the sounds: 7 GB, no sudo
+levare setup        # builds the sampler and downloads the sounds: 8 GB, no sudo
 ```
 
 > [!TIP]

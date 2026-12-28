@@ -11,7 +11,7 @@ You cannot hear. Say what you measured, never that it sounds good: the person is
 
 ## Before the first piece
 
-`levare sounds` lists the libraries that are here. If there is no such command, read [setup.md](references/setup.md): the install takes a while and 7 GB, so say so and ask before you start it.
+`levare sounds` lists the libraries that are here. If there is no such command, read [setup.md](references/setup.md): the install takes a while and 8 GB, so say so and ask before you start it.
 
 ## Which way
 
