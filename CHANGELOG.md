@@ -15,6 +15,7 @@ A scale sounds like a scale. **Whatever sampled instruments play sounds another 
 - **Tango, `levare.tango`**: `walk` is the band that keeps the beat without a drum, bar by bar in marcato, sincopa, yumba, 3+3+2 or in two, `drag` the bow that climbs into the beat, and `fraseo` how a tune is said behind it.
 - **A string quartet of four players and not of four sections**: `Sfz("Solo Cello - Vibrato", short="Solo Cello - Spiccato")`, and so a violin and a viola, with vibrato, plain, bounced and plucked. They were made from the recordings of the University of Iowa. 178 MB: `levare sounds solo-strings`, or `levare setup` again.
 - `levare hear ONE.mp3 TWO.mp3` hears several recordings, and takes less than one by one.
+- The pages of the skill say how many human performances `grooves` has of each style, what a swell does before its first point, that a bus has no sends, and where the violins end.
 - A brush that goes round is one in the MIDI file too, for whoever opens it in another program.
 - `levare find` knows what stands in for a mandolin, a balalaika and a bouzouki, and a guitar in the place of a mandolin or a banjo is no longer asked for grips of a guitar.
 
