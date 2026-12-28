@@ -39,6 +39,7 @@ BAR = 16  # sixteenths
 MANY = 160  # grips of each chord that are taken on to look for the way
 NEAR = 0.5  # for each fret away from where it was asked for, as the learnt ones below
 LOST = 12  # the column of `looks` that says that the bass is another note
+NAMELESS = 4.0  # for each note that a chord is known by and that is not in the grip
 ALONE = 3.0  # when nobody else has the bass, against another note than the one of the chord there
 
 
@@ -169,6 +170,21 @@ def looks(some: Table, name: str, struck: Table | None = None) -> Table:
     ]).astype(float)  # fmt: skip
 
 
+def unsaid(some: Table, name: str) -> Table:
+    """How many of the notes that give a chord its name each grip leaves out: its third, or what is
+    in its place, its seventh or its sixth, and the last one, that is written after it. The root is
+    in the bass and the fifth in the root: people leave those out first, and so does this."""
+    tonic, kind = root(name)
+    steps = CHORDS[kind]
+    named = {next((s for s in steps if s in those), 0) for those in ((3, 4), (9, 10, 11))}
+    if not named & {3, 4}:
+        named |= {s for s in steps if s in (2, 5)}
+    named = (named | {steps[-1] if steps[-1] > 11 else 0}) - {0}
+    tones = np.where(some >= 0, (OPEN + some) % 12, -1)
+    gone = [~(tones == (tonic + step) % 12).any(1) for step in named]
+    return sum((one.astype(float) for one in gone), np.zeros(len(some)))
+
+
 def moves(some: Table, then: Table) -> tuple[Table, Table]:
     """From each grip to each of the next ones: how far a string goes, and how many stay."""
     both = (some[:, None] >= 0) & (then[None] >= 0)
@@ -279,7 +295,7 @@ def shapes(chords: str, strings: int = 6, fret: int = -1) -> list[tuple[str, lis
         some = grips(name)
         some = some[(some[:, : 6 - strings] == QUIET).all(1)]
         some = some[(some >= 0).sum(1) >= min(4, strings)]
-        cost = -looks(some, name) @ everybody()[2][1, :-2]
+        cost = NAMELESS * unsaid(some, name) - looks(some, name) @ everybody()[2][1, :-2]
         ways.append(some)
         alone.append(cost + (NEAR * np.abs(_first(some) - fret) if fret >= 0 else 0))
     return [(tab(g), (OPEN + g)[g >= 0].tolist()) for g in held(ways, alone)]
@@ -424,7 +440,8 @@ def _left(pieces: list[_Piece], low: int, own: dict[str, Table]) -> Table:
                 here = here[here[:, string] >= 0]
             here = here[(here >= 0).any(1)]
             some.append(here)
-            cost.append(-looks(here, piece.name, struck) @ weights)
+            much = -looks(here, piece.name, struck) @ weights
+            cost.append(much + (piece.name not in own) * NAMELESS * unsaid(here, piece.name))
         found, against = np.concatenate(some), np.concatenate(cost)
         if not len(found):
             raise LevareError(f"nothing of {piece.name} is on the strings that this passage plays")

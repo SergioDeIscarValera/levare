@@ -39,6 +39,7 @@ RIDES = 3.0  # dB that a fader moves by itself from one section to another
 OWN = 12.0  # and when it was asked to
 LOST = 1  # the digit of what might as well not be there
 CROWDED = 1.8  # digits short, all together
+AHEAD = 7  # the digit from which a part is in front
 LOUDEST = 2.0  # LU: from here on it is not the fader that is wrong
 MOST = 6.0  # LU: no fader goes over this, whatever a part would need to get to its digit
 HERE = 0.08  # of its loudness: from here on a part plays in a section
@@ -162,6 +163,7 @@ class Balance:
     levels: dict[str, float]  # LU, as in a channel
     rides: dict[str, list[float]]  # dB more or less in each section
     over: list[float]  # digits that everybody gets over the wishes in each section, or under
+    front: list[list[str]]  # who asks there to be in front
 
 
 def balanced(song: Song, parts: Mapping[str, Table], wishes: Mapping[str, Wish]) -> Balance:
@@ -202,7 +204,12 @@ def balanced(song: Song, parts: Mapping[str, Table], wishes: Mapping[str, Wish])
         dict(zip(wishes, faders.tolist(), strict=True)),
         dict(zip(wishes, rides.tolist(), strict=True)),
         over,
-    )
+        [
+            [who for who, on, wish in zip(wishes, there[:, i], asked[:, i], strict=True)
+             if on > 0 and wish >= AHEAD]
+            for i in range(len(where))
+        ],
+    )  # fmt: skip
 
 
 def _wish(wish: Wish, section: str) -> float:
@@ -219,9 +226,11 @@ def complaints(song: Song, parts: Mapping[str, Table], how: Balance | None = Non
         names = [name for name, _ in song.sections] or ["the piece"]
         out += [
             f"in {name} all are {-over:.0f} digits under their wish: too much is in front"
-            for name, over in zip(names, how.over, strict=True)
+            + (f". {len(who)} ask for {AHEAD} or more, {', '.join(who)}, and there is room for two:"
+               " who doubles a line can ask for 4" if len(who) > 2 else "")
+            for name, over, who in zip(names, how.over, how.front, strict=True)
             if over < -CROWDED
-        ]
+        ]  # fmt: skip
         out += [
             f"{name} {'does not get' if level > MOST - 0.5 else 'gets'} to its digit with a fader"
             f" at {level:+.0f} LU: it is thin, short or it dies away. More notes, more body, or a"

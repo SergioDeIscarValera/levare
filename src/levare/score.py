@@ -148,6 +148,7 @@ class Track:
     controls: list[tuple[float, int, float]] = field(default_factory=list)
     bends: list[tuple[float, float]] = field(default_factory=list)
     lines: list[float] = field(default_factory=list)  # the beats where a line drew its bars
+    tied: dict[int, tuple[float, Note]] = field(default_factory=dict, repr=False)  # till what beat
 
     def note(
         self,
@@ -172,8 +173,9 @@ class Track:
         gate: float | None = None,
         accent: float = 8,
     ) -> "Track":
-        """'E4:1 G4:.5 -:.5 A4:1!' : note:beats, '-' rests, '!' accents, '?' ghosts, '~' ties on.
-        A note sounds for `gate` of its beats: 0.95, and all of them in a record."""
+        """'E4:1 G4:.5 -:.5 A4:1!' : note:beats, '-' rests, '!' accents, '?' ghosts, '~' ties on: to
+        another pitch the two touch, and to the same one it is one note, held, from a line to the
+        next one too. A note sounds for `gate` of its beats: 0.95, and all of them in a record."""
         at = start
         if gate is None:
             gate = 1.0 if getattr(self.instrument, "pressed", False) else 0.95
@@ -185,10 +187,20 @@ class Track:
             beats = lasts(rest)
             if name != "-":
                 level = velocity + accent * rest.count("!") - 35 * rest.count("?")
-                keys = name.split("+")
-                self.note(at, keys, beats * (1.02 if "~" in rest else gate), level)
-                for note in self.notes[-len(keys) :]:
-                    note.mark = ("!" in rest) - ("?" in rest)
+                long = beats * (1.02 if "~" in rest else gate)
+                for key in map(pitch, name.split("+")):
+                    until, held = self.tied.get(key, (-1.0, None))
+                    if (
+                        held
+                        and abs(until - at) < 0.001
+                        and any(held is n for n in self.notes[::-1])
+                    ):
+                        held.length = at - held.start + long
+                    else:
+                        held = self.note(at, key, long, level).notes[-1]
+                        held.mark = ("!" in rest) - ("?" in rest)
+                    if "~" in rest:
+                        self.tied[key] = at + beats, held
             at += beats
         return self
 

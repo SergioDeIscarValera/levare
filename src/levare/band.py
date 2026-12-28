@@ -68,10 +68,14 @@ def loop(song: Song, start: float, beats: float, until: float, but: Sequence[str
 
 def stop(song: Song, beat: float, beats: float, but: Sequence[str] = ()) -> None:
     """Nobody plays from a beat on, for so many: what was sounding ends there, and what would have
-    begun is not played. `but` are the ones that go on, and are left alone in front."""
+    begun is not played, but for one that leans over the end: begun in the last beat and held past
+    it, it belongs to what comes. `but` are the ones that go on, and are left alone in front."""
+    end = beat + beats
     for track in _others(song, but):
         track.notes = [
-            n for n in track.notes if not beat - NEAR <= n.start < beat + beats - NEAR
+            n for n in track.notes
+            if not beat - NEAR <= n.start < end - NEAR
+            or (n.start >= max(end - 1, beat + NEAR) and n.start + n.length > end + NEAR)
         ]  # fmt: skip
         for note in track.notes:
             if note.start < beat < note.start + note.length:

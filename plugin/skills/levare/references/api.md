@@ -7,7 +7,7 @@ Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers, and `pitch("E4")`,
 - `at = song.form(("verse", 8), ("chorus", 8))` gives the first beat of each section. Names must differ.
 - `t = song.track("name", Sfz("...") or Surge("..."), late=ms, swing=ratio, grid=beats)`
 - `t.note(beat, "E4" or ["E3", "G3"], beats, velocity, shift=ms)`
-- `t.line(beat, "E4:1.5! G4:.5 -:1 | C4+E4:1? B3:2~", velocity, gate=0.95)`: `gate` is how much of its beats a note sounds, all of them in a record of `chop`; `!` accent, `?` ghost, `~` joined to the next, `-` rest, `+` together, `|` where a bar ends: it changes nothing, and the run says so when it is not there, `C4:1/3` a third of a beat
+- `t.line(beat, "E4:1.5! G4:.5 -:1 | C4+E4:1? B3:2~", velocity, gate=0.95)`: `gate` is how much of its beats a note sounds, all of them in a record of `chop`; `!` accent, `?` ghost, `~` joined to the next (another pitch touches it, the same one is held on as one note, over a bar line or into the next `line`), `-` rest, `+` together, `|` where a bar ends: it changes nothing, and the run says so when it is not there, `C4:1/3` a third of a beat
 - `t.strum(beat, notes, beats, velocity, ms=16, up=False)`
 - `t.bend((beat, semitones), ...)`, up to 24 either way and the same in every instrument: `t.bend((b, 23), (b + 0.2, 0))` on an E1 is a kick that falls from 160 Hz to 41; `t.control(cc, (beat, value), ...)`; both are curves
 - `t.pedal(beat, beat, ...)` is the right foot of a pianist: down at the first, changed at each of the next, where the harmony changes, and up at the last
@@ -44,7 +44,7 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 - It returns who it was, with its digits: ask for the next section with others, or the same song comes again
 
 ## A guitarist (`levare.guitarist`)
-- `pick(track, beat, "Am7 | D9 | Gmaj7 | C G/B", "folk", bpm=90)`: somebody plays your chords on a guitar, in the style of `bossa funk jazz rock folk`. The right hand, its strokes, its time and its strength, is one of 180 accompaniments of six guitarists. The left hand is worked out: every grip can be held with four fingers, and is the one that people choose
+- `pick(track, beat, "Am7 | D9 | Gmaj7 | C G/B", "folk", bpm=90)`: somebody plays your chords on a guitar, in the style of `bossa funk jazz rock folk`. The right hand, its strokes, its time and its strength, is one of 180 accompaniments of six guitarists. The left hand is worked out: every grip can be held with four fingers, has the third, the seventh and the last extension that give the chord its name wherever the strings allow it, and is the one that people choose
 - Wishes, a digit from 0 to 9: `busy=3, full=8, off=5, held=7, high=2`. `full` 0 plucks the strings one by one and 9 strums them all, `high` is where on the neck. `take=1` is the next that fits
 - Each chord has its root in the bass. `low="D3"` leaves the low end to a bass, and with it that care
 - `own={"G": "320033", "Cadd9": "x32033"}` gives it your grips for those chords
@@ -55,7 +55,7 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 ## The band (`levare.band`)
 A hand on all the parts, once they are written and before `breathe`:
 - `push(song, at["chorus"], at["chorus"] + 16, by=0.5, but=["lead"])`: the band comes in half a beat before each of those beats and holds over it. What begins on the beat begins before, what it meets gives way; of a kit, the kick and the crashes. `but` are the ones that wait. `by=0.25` in funk. Two or three in a chorus, where the tune does it too, and not on every bar
-- `stop(song, at["chorus"] - 1, 1, but=["fiddle"])`: nobody plays for a beat, but one. The loudest thing before a chorus
+- `stop(song, at["chorus"] - 1, 1, but=["fiddle"])`: nobody plays for a beat, but one. The loudest thing before a chorus. A note that begins in its last beat and is held past it stays: it announces what comes
 - `loop(song, 0, 8, at["outro"])`: what is written in the first 8 beats goes round until there, the same to the last stroke, a take of `d.play` too. Write the loop, call it, and then what goes over it
 
 ## A record to cut up (`levare.chop`)
