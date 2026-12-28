@@ -3,7 +3,8 @@
 The tone of a piece, its levels and its character say nothing of it. A salsa that was within 1.6 dB
 of the one it was made after, and more like it than any pair of a hundred, was heard at once as
 another rhythm. So the piece is cut in eighths by its beats, each eighth is looked at in eight
-bands, and two bars of that are laid on two bars of the other.
+bands, and two bars of that are laid on two bars of the other. Then the whole of it, in tenths:
+where it grows, where it lets go, and who is kept for the end.
 """
 
 import math
@@ -32,6 +33,7 @@ OTHER = 0.6
 # a shaker in the versions whose holes were so much deeper than those of the other piece, and found
 # heavy or crowded those where they were so much shallower.
 DEEPER, SHALLOWER = 5.0, 8.0
+TENTHS, STEP = 10, 2.0  # parts of a piece to say how it grows, and dB of a digit there
 # How alike two published pieces are, each tenth of the 8515 pairs that there are in 131 of them.
 ALIKE = (0.00, 0.12, 0.17, 0.20, 0.24, 0.28, 0.32, 0.36, 0.42, 0.49, 0.85)
 
@@ -41,6 +43,7 @@ class Groove(NamedTuple):
     loop: Table  # (bands, eighths): dB under the hardest of its band
     again: float  # dB from what an eighth has to what it has two bars later
     holes: Table  # dB from the hardest stroke of a loop to what is left between two, for each row
+    grows: Table  # (rows, tenths of the piece): dB under the fullest tenth of its row
 
 
 def groove(audio: Audio, eighths: Table | None = None) -> Groove | None:
@@ -59,7 +62,22 @@ def groove(audio: Audio, eighths: Table | None = None) -> Groove | None:
     cells = 10 * np.log10(seen[:, begin].max(2) + 1e-12)
     four, three = (_folded(cells, long) for long in LOOPS)
     loop, again = three if three[1] < SURE * four[1] else four
-    return Groove(30 / float(np.median(np.diff(at))), loop, again, _holes(looks, begin))
+    return Groove(
+        30 / float(np.median(np.diff(at))), loop, again, _holes(looks, begin), _grows(looks)
+    )
+
+
+def _grows(looks: Table) -> Table:
+    """What each row has in each tenth of the piece, from its first sound to its last."""
+    whole = looks.sum(0)
+    heard = np.flatnonzero(whole > whole.max() * 1e-3)  # without the tail of its hall
+    looks = looks[:, heard[0] : heard[-1] + 1]
+    ends = np.linspace(0, looks.shape[1], TENTHS + 1).astype(int)
+    each = [
+        np.add.reduceat(looks[rows].sum(0), ends[:-1]) / np.diff(ends) for rows in ROWS.values()
+    ]
+    level = 10 * np.log10(np.array(each) + 1e-12)
+    return np.asarray(level - level.max(1, keepdims=True))
 
 
 def _holes(looks: Table, begin: Table) -> Table:
@@ -154,7 +172,13 @@ def against(theirs: Groove, yours: Groove) -> list[str]:
         said += f". Theirs goes in {'threes' if beats[0] == 3 else 'fours'} and yours does not"
     paces = f"{theirs.bpm:.0f} bpm ({yours.bpm:.0f})"
     back = f"an eighth is {theirs.again:.1f} dB ({yours.again:.1f}) from itself two bars later"
-    return [*out, said, f"  comes back      {back}, at {paces}", *_between(theirs, yours)]
+    return [
+        *out,
+        said,
+        f"  comes back      {back}, at {paces}",
+        *_between(theirs, yours),
+        *_shapes(theirs, yours),
+    ]
 
 
 def _between(theirs: Groove, yours: Groove) -> list[str]:
@@ -173,3 +197,14 @@ def _between(theirs: Groove, yours: Groove) -> list[str]:
             " they ring for too long"
         )
     return out
+
+
+def _shapes(theirs: Groove, yours: Groove) -> list[str]:
+    """How each one grows, to read: no number of these says which is better."""
+    out = ["", "shape, in tenths, theirs over yours: 9 the fullest of its row, 1 less each 2 dB"]
+    for at, name in enumerate(ROWS):
+        for whose, each in ((name, theirs), ("", yours)):
+            digits = np.clip(9 + each.grows[at] / STEP, 0, 9)
+            out.append(f"  {whose:<16}{' '.join(f'{d:.0f}' for d in digits)}")
+    its, own = (float(np.abs(np.diff(each.grows)).mean()) for each in (theirs, yours))
+    return [*out, f"  changes         {its:.1f} dB ({own:.1f}) from a tenth to the next"]

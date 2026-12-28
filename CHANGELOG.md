@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+A battle for an orchestra, made after a published one with the ear of a person from its base up, was preferred to it: "very even, ours better even, it has more soul". This is how it was made. **What sounded sounds the same.**
+
+- **A page for battle music**: an engine of low strings that never stops, two bars that fall and come running back, the big drums with their keys, a floor that moves by steps, and a tune that is the engine said very slowly by a brass that is kept for the end.
+- **`levare check --like` lays the shape of the two pieces side by side**, in tenths and in four heights: who comes in too soon, who is kept for the end, and how much each piece changes on its way. The reggae that was called flat changed half as much as the record.
+- The page for films says on which keys the big drums are.
+
 ## 0.49.0 (2026-12-28)
 
 The salsa that was thrown away is approved, beside the published one that it was made after: "now it is at its level". This is what was missing. **What sounded sounds the same.**
