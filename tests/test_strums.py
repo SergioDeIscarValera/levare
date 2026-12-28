@@ -28,6 +28,17 @@ def test_the_bars_of_a_strum_go_round_and_a_damped_one_is_short():
     assert {note.length for note in guitar.notes if 1 <= note.start < 2} == {0.06}
 
 
+def test_a_string_alone_rings_until_it_is_plucked_again():
+    banjo = Song("t", 100).track("banjo", None)
+    banjo.strums(0, [("D3", "G3", "B3", "D4", "G4")], "32153-1.", step=0.25)
+    assert [note.pitch for note in banjo.notes] == [
+        pitch(key) for key in ("B3", "D4", "G4", "D3", "B3", "G4")
+    ]
+    assert [round(note.length / 0.98 / 0.25, 3) for note in banjo.notes] == [4, 4, 3, 2, 1, 2]
+    lute = Song("t", 100).track("lute", None).strums(0, [("D3", "A3")], "6")
+    assert lute.notes[0].pitch == pitch("D3")
+
+
 @pytest.mark.parametrize(("bar", "why"), [("DxQ.", "no stroke is Q"), ("D. | | u.", "no strokes")])
 def test_a_stroke_that_nobody_knows(bar, why):
     with pytest.raises(ValueError, match=why):

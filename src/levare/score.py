@@ -41,8 +41,9 @@ VOLUME = 7  # the control that every player obeys, 100 if nobody touches it
 USUAL, MOST = 2, 24  # semitones: where a wheel goes when nobody says, and where none goes past
 ON, STAYS = 0.25, 0.1  # semitones from a note that are that note, and seconds for it to be one
 ORNAMENTS = "tmcrgk"  # the letters of `levare.graces`
-STROKES = "D d U u x b a . -"  # of the right hand, in `Track.strums`
+STROKES = "D d U u x b a 1 2 3 4 5 6 . -"  # of the right hand, in `Track.strums`
 HARD = {"D": 0, "d": 14, "U": 8, "u": 20, "x": 16, "b": 6, "a": 10}  # how much softer each one is
+PLUCKED = 8  # and one string alone, that a finger takes
 FINE = 4  # steps in each semitone of a bend, at least: fewer are heard as steps
 REACH = 101, 100, 6  # the controls that say it: which setting, in two parts, and its value
 TICKS = 9600  # to the second: MIDI is written at 60 bpm, so a tick is a tenth of a millisecond
@@ -272,9 +273,10 @@ class Track:
     ) -> "Track":
         """The right hand of a guitar, a mark for each `step`: `D` a stroke down over all the
         strings, `d` a plain one over the four thin ones, `U` and `u` up, `x` damped, `b` the lowest
-        string alone and `a` the next one, `.` lets it ring and `-` stops it. A chord for each bar,
-        and the bars of the text, that `|` parts, go round over them: `strums(0, [G, C],
-        "b.dua.du")` is a country guitar."""
+        string alone and `a` the next one, `.` lets it ring and `-` stops it. `1` to `6` is one
+        string alone, `1` the highest note of the chord, that rings until it is plucked again:
+        `"32153215"` is a roll of banjo. A chord for each bar, and the bars of the text, that `|`
+        parts, go round over them: `strums(0, [G, C], "b.dua.du")` is a country guitar."""
         bars = ["".join(bar.split()) for bar in text.strip(" |").split("|")]
         if (wrong := {*"".join(bars)} - {*STROKES}) or not all(bars):
             said = f"no stroke is {' '.join(sorted(wrong))}" if wrong else "a bar has no strokes"
@@ -289,8 +291,16 @@ class Track:
                 rest = bar[at + 1 :]
                 long = step * (1 + len(rest) - len(rest.lstrip("."))) * 0.98
                 # Never twice as hard: a hand is not a machine, and in time it is one.
-                hard = velocity - HARD[mark] + zlib.crc32(f"{self.name}{now}".encode()) % 7 - 3
-                if mark in "ba":
+                hard = (
+                    velocity
+                    - HARD.get(mark, PLUCKED)
+                    + zlib.crc32(f"{self.name}{now}".encode()) % 7
+                    - 3
+                )
+                if mark.isdecimal():
+                    long = step * (1 + min(rest.find(end) % (len(rest) + 1) for end in (mark, "-")))
+                    self.note(now, keys[-min(int(mark), len(keys))], long * 0.98, hard)
+                elif mark in "ba":
                     self.note(now, keys[min("ba".index(mark), len(keys) - 1)], long, hard)
                 else:  # on its way back, and when it is light, the hand takes the thin strings
                     many = {"D": 0, "u": -3}.get(mark, -4)
