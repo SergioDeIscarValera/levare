@@ -50,7 +50,7 @@ def strips(
     where two of them play it is the higher one."""
     size, bars = song.beats_per_bar, max(1, round(song.end / song.beats_per_bar))
     tonal = [
-        n for name, t in song.tracks.items() if not _drum(name) and pitched(t) for n in t.notes
+        n for name, t in song.tracks.items() if not _drum(name) and pitched(t) for n in t.sounding
     ]
     every = [n for t in song.tracks.values() for n in t.notes]
     inside = home(song.key, tonal)
@@ -61,7 +61,7 @@ def strips(
         "busy": _busy(every, size, bars),
         "loud": loud,
     }
-    if tune := _tune([n for name in leads(lead) for n in song.tracks[name].notes]):
+    if tune := _tune([n for name in leads(lead) for n in song.tracks[name].sounding]):
         rows["high"] = _high(tune, size, bars)
         rows["new"] = _new(tune, inside, size, bars)
     # What one does alone is felt less than what all do at once.

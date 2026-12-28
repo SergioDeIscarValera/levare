@@ -342,7 +342,7 @@ def pitched(track: Track) -> bool:
     if not isinstance(kind, Surge) or len({note.pitch for note in track.notes}) != 1:
         return True
     try:
-        return kind.path.parent.name not in ("Drums", "Percussion")
+        return kind.path.parent.name not in ("Drums", "Percussion", "FX")
     except LevareError:  # it is not here
         return True
 

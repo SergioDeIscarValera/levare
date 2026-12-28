@@ -39,6 +39,7 @@ type Points = Sequence[tuple[float, float]]  # of a curve: a beat, or a second, 
 
 VOLUME = 7  # the control that every player obeys, 100 if nobody touches it
 USUAL, MOST = 2, 24  # semitones: where a wheel goes when nobody says, and where none goes past
+ON, STAYS = 0.25, 0.1  # semitones from a note that are that note, and seconds for it to be one
 ORNAMENTS = "tmcrgk"  # the letters of `levare.graces`
 FINE = 4  # steps in each semitone of a bend, at least: fewer are heard as steps
 REACH = 101, 100, 6  # the controls that say it: which setting, in two parts, and its value
@@ -287,6 +288,41 @@ class Track:
     def wide(self) -> int:
         """How far its wheel has to go, in semitones: what is usual, or what its bends ask for."""
         return max([USUAL, *(math.ceil(abs(semitones)) for _, semitones in self.bends)])
+
+    @property
+    def sounding(self) -> list[Note]:
+        """Its notes as they are heard: one that a bend leaves on another for a while is that one
+        from there on. A shake, a slide and a quarter of a tone leave it where it was."""
+        if not self.bends:
+            return self.notes
+        curve, out = sorted(self.bends, key=lambda one: one[0]), list[Note]()
+        beats = [beat for beat, _ in curve]
+        for note in self.notes:
+            first = bisect.bisect_right(beats, note.start + 1e-6) - 1
+            last = bisect.bisect_left(beats, note.start + note.length)
+            inside = [(max(at, note.start), by) for at, by in curve[max(0, first) : last]]
+            if not inside or inside[0][0] > note.start:
+                inside.insert(0, (note.start, 0.0))
+            runs: list[tuple[float, float, int]] = []  # where it stays, until when, and how far
+            ends = [at for at, _ in inside[1:]] + [note.start + note.length]
+            for (at, by), end in zip(inside, ends, strict=True):
+                near = round(by)
+                if abs(by - near) > ON:
+                    continue
+                if runs and runs[-1][2] == near and at - runs[-1][1] < 1e-6:
+                    runs[-1] = (runs[-1][0], end, near)
+                else:
+                    runs.append((at, end, near))
+            stays = [one for one in runs if (one[1] - one[0]) * 60 / self.pace(one[0]) >= STAYS]
+            if len({by for _, _, by in stays}) < 2 and (not stays or not stays[0][2]):
+                out.append(note)
+                continue
+            begins = [note.start, *(at for at, _, _ in stays[1:])]
+            for at, end, (_, _, by) in zip(
+                begins, [*begins[1:], note.start + note.length], stays, strict=True
+            ):
+                out.append(replace(note, start=at, length=end - at, pitch=note.pitch + by))
+        return out
 
     @property
     def reach(self) -> list[mido.Message]:
