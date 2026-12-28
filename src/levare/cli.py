@@ -330,6 +330,28 @@ MADE_OF = {
 }
 
 
+BANDS = (  # the styles that have a module of their own
+    (
+        {"salsa", "mambo", "montuno", "guaracha", "tumbao"},
+        "clave",
+        "the hands, the piano and the bass, percussion(DRUMS, BEAT, BARS, PART), "
+        'montuno(TRACK, BEAT, CHORDS), tumbao(TRACK, BEAT, CHORDS), Master(genre="latin")',
+    ),
+    (
+        {"metal", "thrash", "djent", "metalcore"},
+        "heavy",
+        'two guitars that mute with the palm, guitars(song, low="D2"), its '
+        '.riff(BEAT, "x6 Eb/2 x4 F/4") and its .channels(), through fx.high_gain()',
+    ),
+    (
+        {"jazz", "swing", "bebop"},
+        "trio",
+        "a bass and a left hand, TRACK.line(BEAT, walk(CHORDS, KEY)), "
+        "comp(TRACK, BEAT, CHORDS, KEY)",
+    ),
+)
+
+
 def _who_plays(style: str) -> list[str]:
     """The people here that play a style, and the master that knows it: a name for no instrument."""
     from levare.drums import grooves
@@ -350,6 +372,7 @@ def _who_plays(style: str) -> list[str]:
         )
     if style in STYLES:
         out.append(f'guitar: pick(TRACK, BEAT, CHORDS, "{style}")')
+    out += [f"by `levare.{module}`: {what}" for words, module, what in BANDS if style in words]
     if style in SLOPES:
         out.append(f'master: Master(genre="{style}")')
     return out

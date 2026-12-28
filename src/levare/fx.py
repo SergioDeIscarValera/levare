@@ -306,6 +306,33 @@ def amp(drive: float = 8.0, bright: float = 2.0, cab: str = "Direct Cabinet N1")
     return lambda audio, song: run(audio, chain, song)
 
 
+def high_gain(
+    gain: float = 45.0, tight: float = 930.0, bright: float = 0.0, cab: str = "Direct Cabinet N3"
+) -> Effect:
+    """The amplifier of a metal guitar, with the pedal before it. The pedal evens the strokes and
+    takes the lows out, under `tight`, so that they do not blur what the valve does; the speaker
+    gives them back, and has its middle scooped out. `gain` goes from 25, that breaks up, to 60. It
+    wants a clean guitar with no amplifier, and chords of no more than a root and a fifth."""
+    chain = [
+        low_cut(80),
+        compress(-25, 4, 3, 80),
+        low_cut(tight, order=1),
+        bell(900, 2, 0.7),
+        shelf_high(2700, 7),
+        saturate(gain, bias=0.2),
+        low_cut(100),
+        high_cut(6200),
+        cabinet(cab),
+        compress(-15, 3, 3, 80),
+        bell(130, 8.7, 0.8),
+        bell(770, -8.3, 0.8),
+        bell(905, -2.3, 0.8),
+        bell(3600, bright - 1.7, 0.8),
+        high_cut(6200),
+    ]
+    return lambda audio, song: run(audio, chain, song)
+
+
 def tremolo(per_beat: float = 4.0, depth: float = 0.6) -> Effect:
     """The amplifier's: volume in time with the song."""
 

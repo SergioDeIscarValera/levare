@@ -21,7 +21,9 @@
 | Archtop | `Sfz("Shinyguitar/Programs/main.sfz")` | jazz; CC 101 is the tone, CC 110 mutes |
 | Acoustic guitar | `Sfz("Shinyguitar/Programs/main.sfz", controls=((100, 115),))` | the same one through a microphone: folk, strums. `levare audition Shinyguitar/Programs/main.sfz --cc 100=115` |
 | Second electric | `Sfz("07-black_twang")` | E2 to D6; `08-black_staccato` for muted parts. The green one is 26 cents sharp at the bottom |
-| Distorted guitar | `Sfz("EGuitarFSBS-dist1")` | fifths, twice, hard to each side |
+| Metal guitars | `guitars(song, low="D2")` from `levare.heavy` | two of them, muted by the palm and open: `riff` writes them. Each key of `Sfz("Heavy Muted L")` and `Sfz("Heavy Open L")` is a chord of a fifth by its root, B1 to G3, with no amplifier: into `high_gain()` |
+| Lead guitar | `Sfz("Heavy Single L")` | B1 to E6, clean, into `high_gain(24)` or `amp()`. `R` is another take, for a second voice |
+| Distorted guitar | `Sfz("EGuitarFSBS-dist1")` | the amplifier is in the recording: single notes and fifths |
 | Nylon | `Sfz("SpanishClassicalGuitar")` | small, fine in a mix. Over B4 a note is gone in a second |
 | Harp | `Sfz("Concert Harp")` with `fx.ring(-9)` | E1 to F#7. Nobody damps a harp: give it no `release`, which cuts each string and turns it into a piano, but where the harmony moves, 3. It leans to the left: `pan=0.12` or more, until `centre` is quiet. `Harp`, of the orchestra, is for a chord that ripples behind others |
 | Tenor sax | `Sfz("Tenor Saxophone - Vibrato")` for the notes that stay, `Sfz("Tenor Saxophone - Non-Vibrato")` for the ones that run, as two parts with the same channel | G#2 to F6, soft up to 4 kHz and still a sax. `Tenor Saxophone - Staccato` for short tongued notes. `Weresax/Programs/Sax.sfz` bends well and is pretty, but the ear takes it for a synth: not where the sax is what names the piece |

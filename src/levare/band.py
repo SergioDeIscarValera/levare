@@ -1,13 +1,15 @@
-"""What a band does all together: it comes in before the bar, goes round and stops.
+"""What a band does all together: it comes in before the bar, goes round, stops, and plays a tune in
+as many voices as there are horns.
 
 A program writes each part on its own, over the same bars, and so nothing ever goes over a bar line.
 Here a hand is laid on all the parts once they are written, as whoever leads a rehearsal does."""
 
 from collections.abc import Sequence
 
+from levare.clay import changes
 from levare.drums import kit
 from levare.errors import LevareError
-from levare.score import Note, Song, Track
+from levare.score import Note, Song, Track, chord
 
 NEAR = 0.02  # beats: what is this close begins at the same time
 STRUCK = ("kick", "crash", "crash2", "splash")  # of a kit, what goes with the band: hands keep time
@@ -80,6 +82,48 @@ def stop(song: Song, beat: float, beats: float, but: Sequence[str] = ()) -> None
         for note in track.notes:
             if note.start < beat < note.start + note.length:
                 note.length = beat - note.start
+
+
+def harmony(
+    tracks: Sequence[Track | tuple[Track, int]],
+    beat: float,
+    line: str,
+    chords: str,
+    velocity: float = 90,
+    gate: float | None = None,
+) -> None:
+    """A tune for a section, of horns or of whoever moves as one: the first track plays the line and
+    each of the next the nearest note of the chord that is a third or more under the one before. A
+    pair, `(trombone, -12)`, plays the tune itself so many semitones away, and who comes after it is
+    under that. The chord that a note leans into is the one that counts."""
+    if not tracks or isinstance(tracks[0], tuple):
+        raise LevareError("the first of a section has the tune as it is written: name its track")
+    lead, said = tracks[0], changes(chords)
+    old = {id(n) for n in lead.notes}
+    lead.line(beat, line, velocity, gate)
+    for note in [n for n in lead.notes if id(n) not in old]:
+        steps = _under(note, note.start - beat, said)
+        key = note.pitch
+        for each in tracks[1:]:
+            track, away = each if isinstance(each, tuple) else (each, None)
+            if away is None:
+                key = next(k for k in range(key - 3, key - 16, -1) if k % 12 in steps)
+            else:
+                key = note.pitch + away
+            track.note(note.start, key, note.length, note.velocity - 4)
+
+
+def _under(note: Note, at: float, said: list[tuple[float, str]]) -> set[int]:
+    """The notes of the chord that is under this one, or that it comes in on before the bar."""
+    now = next((name for start, name in reversed(said) if start <= at + NEAR), said[0][1])
+    steps = {key % 12 for key in chord(now)}
+    near = [name for start, name in said if at + NEAR < start <= at + 0.5 + NEAR]
+    if near:
+        after = {key % 12 for key in chord(near[0])}
+        start = next(start for start, name in said if start > at + NEAR)
+        if at + note.length > start + 0.2 or note.pitch % 12 not in steps - after:
+            return after
+    return steps
 
 
 def _others(song: Song, but: Sequence[str]) -> list[Track]:

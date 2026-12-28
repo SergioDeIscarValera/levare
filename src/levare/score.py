@@ -5,6 +5,7 @@ import io
 import itertools
 import math
 import re
+import zlib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
@@ -36,6 +37,7 @@ type Pitches = int | str | Sequence[int | str]
 type Events = list[tuple[float, mido.Message]]  # each with its second
 type Points = Sequence[tuple[float, float]]  # of a curve: a beat, or a second, and its value
 
+VOLUME = 7  # the control that every player obeys, 100 if nobody touches it
 USUAL, MOST = 2, 24  # semitones: where a wheel goes when nobody says, and where none goes past
 FINE = 4  # steps in each semitone of a bend, at least: fewer are heard as steps
 REACH = 101, 100, 6  # the controls that say it: which setting, in two parts, and its value
@@ -125,6 +127,12 @@ def lasts(said: str) -> float:
     """The beats that a word of a line lasts, `1.5` or `1/3`, whatever its marks. Nothing is one."""
     over, _, under = said.rstrip("!?~").partition("/")
     return float(over or 1) / float(under or 1)
+
+
+def loose(who: str, wide: int) -> int:
+    """Something from -wide to wide, always the same for the same words: no two strokes of a hand
+    are as hard, and a song rendered again is the same song."""
+    return zlib.crc32(who.encode()) % (2 * wide + 1) - wide
 
 
 def _whole(beat: float) -> float:
@@ -277,6 +285,37 @@ class Track:
             steps = max(1, round((b - a) * 48), round(abs(y - x) * FINE))
             self.bends += [(a + (b - a) * i / steps, x + (y - x) * i / steps) for i in range(steps)]
         self.bends.append(points[-1])
+        return self
+
+    def scoop(self, *beats: float, by: float = -1, over: float = 0.12) -> "Track":
+        """The notes that begin there are reached from below: a finger, or a lip, that arrives."""
+        for beat in beats:
+            self.bend((beat - 0.01, by), (beat + over, 0))
+        return self
+
+    def fall(self, *beats: float, by: float = -6, over: float = 1) -> "Track":
+        """The notes that begin there drop off their end, as a horn section lets go of them: slowly
+        and then fast, and softer as they go, for so many beats if nothing comes before."""
+        for beat in beats:
+            here = [n for n in self.notes if abs(n.start - beat) < 0.02]
+            if not here:
+                raise ValueError(f"{self.name}: no note begins on beat {beat:g}, to fall off")
+            after = min((n.start for n in self.notes if n.start > beat + 0.02), default=math.inf)
+            start = max(beat + 0.05, max(n.start + n.length for n in here) - over / 2)
+            end = min(start + over, after - 0.06)
+            if end <= start:
+                raise ValueError(f"{self.name}: no room to fall off beat {beat:g} before the next")
+            for note in here:
+                note.length = end - note.start
+            back = min(end + 2, after - 0.04)  # the wheel goes back when nobody hears it
+            way = [i / 8 for i in range(9)]
+            self.bend(*((start + (end - start) * x, by * x**2) for x in way), (back, by))
+            self.bend((back + 0.01, 0))
+            level = next(
+                (v for b, c, v in reversed(self.controls) if c == VOLUME and b <= start), 100
+            )
+            self.control(VOLUME, *((start + (end - start) * x, level * (1 - 0.7 * x)) for x in way))
+            self.control(VOLUME, (back, level))
         return self
 
     def copy(self, start: float, end: float, to: float | Sequence[float]) -> "Track":
