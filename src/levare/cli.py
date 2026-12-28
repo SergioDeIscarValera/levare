@@ -717,6 +717,7 @@ def _audition(said: argparse.Namespace) -> None:
 def _check(said: argparse.Namespace) -> bool:
     from levare import aim, apart, character, ear, files
     from levare.aside import alone, tasks
+    from levare.groove import against, groove
     from levare.tape import keep_the_room
 
     keep_the_room()
@@ -724,12 +725,18 @@ def _check(said: argparse.Namespace) -> bool:
     to = aim.of_file(said.like) if said.like else aim.of_genre(said.genre)
     likened = said.like and character.ready()
     measured = alone(lambda: ear.measure(said.file, to, audio=audio))
+
+    def grooves(theirs: Any) -> list[Any]:
+        return [alone(lambda: groove(theirs)), alone(lambda: groove(audio))]
+
     if likened:
         from levare.hear import bare
 
         theirs = bare(said.like, say=_going)
         some = (character.listening(theirs), character.listening(audio))
-        found, its, own = tasks([measured, *some])
+        found, its, own, *beats = tasks([measured, *some, *grooves(theirs)])
+    elif said.like:
+        found, *beats = tasks([measured, *grooves(files.taped(said.like))])
     else:
         (found,) = tasks([measured])
     for finding in found:
@@ -743,6 +750,8 @@ def _check(said: argparse.Namespace) -> bool:
         print(f"  moves           {much:.1f} dB ({less:.1f}) from quiet to loud, {places}")
     elif said.like:
         print(f"\nWhat compares their character is not here: {apart.BRING}.")
+    if said.like and all(beats):
+        print("\n".join(["", *against(*beats)]))
     if said.picture:
         from levare.picture import picture
 
