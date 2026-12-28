@@ -60,7 +60,7 @@
 | Brass, percussion, toms | 4 to 5 | 6 | 4 | 4 |
 | Pads, strings behind | 2 to 3 | 6 | 3 | 4 |
 
-- `levare run` ends with a table, `heard`: the digit of each part in each section, as it came out, and its fader. Read it as you would listen: who is in front, who is lost, who never lets the lead through.
+- `levare run` ends with a table, `heard`: the digit of each part in each section, as it came out, and its fader. Read it as you would listen: who is in front, who is lost, who never lets the lead through. A bus with several parts has a row at the end, as if it were one: six horns in unison are a 9, and each of them a 4.
 - A sub alone in its octave needs little: 3 or 4 is a wall. Look at `bands` in the run, that says by how many decibels it is over a record of its genre.
 - Few things in front. When five parts ask for an 8 nobody gets it, and the run says by how much. Take a part out of that section before you turn it down.
 - `clear` counts what covers the lead, and no more, as a tune that is written down again from the mix: it says nothing of a lead of one note, of a chord or of a record: listeners have not found what it finds. Low where the lead has its 9, look at the register or the rhythm, and not at the level. Two hands of one piano share their octave by nature: leave it.

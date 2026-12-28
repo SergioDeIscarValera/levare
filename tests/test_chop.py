@@ -80,7 +80,7 @@ def test_a_record_is_pressed_once_and_nothing_has_to_be_learnt_of_it(asked, monk
     assert first.path.stat().st_mtime_ns == pressed
     assert chop.chop(song, desk, 2) != first
     assert first.pressed
-    assert facts(first) == {"octave": 0, "attack": 0, "hand": []}
+    assert facts(first) == {"octave": 0, "attack": 0, "hand": [], "even": [], "late": []}
     assert not Sfz("salamander").pressed
     beat = Song("beat", 90)
     beat.track("record", first).line(0, "C2:8")

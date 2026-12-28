@@ -20,6 +20,8 @@ from levare.score import MOST, REACH, USUAL, Note, Song, Track
 
 TICKS = 480  # in a beat
 DRUMS = 9  # the channel that plays a kit, whatever its program
+BRUSHED, SWIRL = 40, 40  # the program of a kit with brushes, and the key of one that goes round
+OUTSIDE = GM | dict.fromkeys(("stir", "stir_fast", "flutter"), SWIRL)  # what other programs read
 PEDAL, WHEEL, SWELL = 64, 1, 11
 KEPT = (PEDAL, WHEEL, SWELL)  # what a hand moves while it plays: the rest is the mixer of others
 # A key with more than seven sharps or flats, or neither major nor minor, as one file in five
@@ -208,9 +210,11 @@ def whole(song: Song) -> bytes:
         events: list[tuple[float, Any]] = [(0, mido.MetaMessage("track_name", name=part))]
         if track.wide != USUAL:  # who opens the file has to turn the wheel as far
             events += [(0, message.copy(channel=channel)) for message in track.reach]
+        if pieces and "stir" in pieces.values():
+            events.append((0, mido.Message("program_change", channel=DRUMS, program=BRUSHED)))
         for second, message in song.events(track):
             if pieces and message.type in ("note_on", "note_off"):
-                message = message.copy(note=GM.get(pieces.get(message.note, ""), message.note))
+                message = message.copy(note=OUTSIDE.get(pieces.get(message.note, ""), message.note))
             events.append((song.beat(second), message.copy(skip_checks=True, channel=channel)))
         file.tracks.append(_lane(events))
     out = io.BytesIO()

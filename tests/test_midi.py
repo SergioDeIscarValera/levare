@@ -60,6 +60,17 @@ def test_any_kit_goes_out_in_the_keys_that_everybody_has(tmp_path: Path) -> None
     assert all(one == {9} for one in channels[1:])
 
 
+def test_a_brush_that_goes_round_does_so_in_other_programs():
+    song = Song("t", 100)
+    drums = Drums(song, "brushes")
+    drums.stir(0, 4)
+    drums.hit("snare", 4)
+    lane = mido.MidiFile(file=io.BytesIO(midi.whole(song))).tracks[1]
+    assert [m.program for m in lane if m.type == "program_change"] == [40]
+    assert [m.note for m in lane if m.type == "note_on" and m.velocity][-1] == 38
+    assert 40 in {m.note for m in lane if m.type == "note_on"}
+
+
 def test_a_beat_is_the_inverse_of_a_second() -> None:
     song = band()
     song.ritard(12, 16)

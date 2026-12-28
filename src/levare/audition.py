@@ -6,22 +6,24 @@ from typing import Any
 import numpy as np
 import scipy
 
-from levare import atlas, cast
+from levare import atlas, cast, engine
 from levare.breath import breathe
 from levare.dsp import Audio
 from levare.engine import RATE, Instrument, Sfz, facts, render, unending
 from levare.errors import LevareError
-from levare.loudness import WEIGHTING, loudness
+from levare.loudness import STEP, WEIGHTING, energies, loudness
 from levare.score import NAMES, Song
-from levare.sfz import inspect, sounding
-from levare.touch import Hand, given, lacks, strengths
+from levare.sfz import Section, in_turns, inspect, kept, placed, sections, sounding
+from levare.touch import SOFT, Hand, Row, added, given, lacks, layers, strengths, uneven
 
 type Table = Any
 
 STRENGTHS = (40, 80, 115)
+LATE = -60, 200  # milliseconds that a note is moved by, at most
+VOICE = scipy.signal.butter(2, (80, 8000), "bandpass", fs=RATE, output="sos")
 WORTH = 0.2  # the chance from which who it could be is worth a word
 WITHIN = 2 ** (50 / 1200)  # of the note that was asked for: further than that it is another
-LATE = 40  # milliseconds from the start of a piece to its loudest: from here on it is told
+TARDY = 40  # milliseconds from the start of a piece to its loudest: from here on it is told
 DOWN = 10.0  # seconds that a key is held to know how long it sounds
 # What it plays for the ear to say who it is, in semitones: something short, something held.
 PHRASE = (
@@ -169,6 +171,73 @@ def hand(instrument: Instrument, keys: list[int]) -> Hand:
     return lacks(strong, np.stack(_struck(instrument, dict.fromkeys(keys, strong))))
 
 
+def speaks(audio: Table) -> float:
+    """How many milliseconds a note takes to be nearly as loud as it will be. Nobody waits for its
+    breath, nor for the finger on the key."""
+    hop = RATE // 500
+    wave = scipy.signal.sosfilt(VOICE, audio.mean(0))
+    level = (wave[: len(wave) // hop * hop].reshape(-1, hop) ** 2).mean(1)
+    level = np.sqrt(np.convolve(level, np.ones(5) / 5, "same"))
+    usual = np.percentile(level, 80)
+    return float(np.argmax(level > 0.4 * usual) * 2) if usual > 1e-7 else np.nan
+
+
+def keys(instrument: Instrument, cents: list[float | None]) -> dict[str, list[Row]]:
+    """What each key lacks, in each layer, to be as loud as the keys around it, and how much later
+    than the others it speaks, in milliseconds."""
+    nothing: dict[str, list[Row]] = {"even": [], "late": []}
+    # A synth has no recordings, and where no key tells its note each may be another thing.
+    if not isinstance(instrument, Sfz) or 2 * cents.count(None) > len(cents):
+        return nothing
+    every = [key for key in compass(instrument) if 21 <= key <= 108]
+    if len(every) < 12:
+        return nothing
+    text = in_turns("\n".join(placed(instrument.path)) + "\n")
+    plain = replace(instrument, name=str(kept(text, engine.CACHE.parent / "held")))
+    regions = [one for one in sections(text) if one.header == "region"]
+    turns = min(8, max(1, *(one.turns for one in regions)))
+    bands, song, each = layers(plain.path, max(2, 16 // turns)), Song("even", 60), 1.5
+    struck = {}
+    for soft, strong in bands:
+        track, hit = song.track(str(soft), plain), (max(soft, SOFT) + strong - 1) // 2
+        struck[soft, strong] = _strokes(regions, every, hit)
+        for index, (i, _) in enumerate(struck[soft, strong]):
+            track.note(index * each, every[i], 1.2, hit)
+    song.end, out, late = max(map(len, struck.values())) * each, list[Row](), []
+    takes, size = render(song, say=lambda _: None, raw=True), round(each * RATE / STEP)
+    for ((soft, strong), hits), name in zip(struck.items(), takes, strict=True):
+        tape: Any = takes.tape(name)
+        heard = energies(tape)[: len(hits) * size].reshape(-1, size)[:, :12]
+        starts = range(0, len(hits) * size * STEP, size * STEP)
+        spoke = [speaks(tape[:, at : at + round(0.6 * RATE)]) for at in starts]
+        takes.paths[name].unlink(missing_ok=True)  # minutes that nobody asks for again
+        sounds = heard > heard.mean(1, keepdims=True) / 10
+        loud = np.full((max(turn for _, turn in hits) + 1, len(every)), np.nan)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            level = 10 * np.log10((heard * sounds).sum(1) / sounds.sum(1))
+        when = loud.copy()
+        for (i, turn), one, ms in zip(hits, level, spoke, strict=True):
+            loud[turn, i], when[turn, i] = one, ms
+        late.append(np.nanmedian(when, axis=0))
+        lacking = uneven(every, loud).tolist()[: turns + 1 if turns > 1 else 1]
+        out += [(soft, strong, turn, every[0], row) for turn, row in enumerate(lacking)]
+    # Next to how they speak when they are played as most are.
+    usual = np.nanmedian(late[next(i for i, (_, end) in enumerate(bands) if end > STRENGTHS[1])])
+    off = np.nan_to_num(np.clip(late - usual, *LATE)).round().astype(int).tolist()
+    slow = [(*band, 0, every[0], row) for band, row in zip(bands, off, strict=True)]
+    return {"even": out, "late": slow}
+
+
+def _strokes(regions: list[Section], every: list[int], hit: int) -> list[tuple[int, int]]:
+    """Each key by its place, as many times as it has turns at that strength, and which of them it
+    is: so the next key begins with the first."""
+    out = []
+    for i, key in enumerate(every):
+        turns = (o.turns for o in regions if o.low <= key <= o.high and o.soft <= hit <= o.strong)
+        out += [(i, turn) for turn in range(max(1, *turns, 1))]
+    return out
+
+
 def pieces(kit: Sfz, keys: list[int]) -> dict[str, Hand]:
     """The same for each of some pieces of a kit: they have layers of their own."""
     asked = {key: strengths(kit.path, key=key) for key in keys}
@@ -253,7 +322,7 @@ def odd(kit: Sfz, attack: float) -> list[str]:
         if len(found) > 1:
             times = ", ".join(str(at - found[0]) for at in found)
             said = f"{len(found)} strokes, at {times} ms"
-        elif found and (late := round(found[0] - attack)) > LATE:
+        elif found and (late := round(found[0] - attack)) > TARDY:
             said = f"is at its loudest {late} ms after the beat: `late=-{late}` in its track"
         else:
             continue
@@ -312,6 +381,10 @@ def report(instrument: Instrument) -> str:
     more = given(found["hand"], np.array(STRENGTHS))
     if found["hand"]:
         lines.append("  Recorded at uneven strengths: each note is given what it lacked.")
+    if most := max((abs(dB) for *_, row in found["even"] for dB in row), default=0):
+        lines.append(f"  Keys recorded up to {most:.0f} dB off the ones around them: made up for.")
+    if (most := max((max(row) - min(row) for *_, row in found["late"]), default=0)) > 20:
+        lines.append(f"  Some keys speak {most} ms later than others: they begin sooner.")
     # An instrument that is out of tune is so in one key or by the same in all. One that is struck
     # has overtones that belong to no note, and every key tells another thing.
     clear = [cents for cents in found["cents"] if cents is not None]
@@ -333,7 +406,8 @@ def report(instrument: Instrument) -> str:
         wrong = cents is not None and abs(cents - 1200 * far) > 25 and not struck
         flag = "  <-- OUT OF TUNE" if wrong else ""
         name = f"{NAMES[key % 12]}{key // 12 - 1} ({key})"
-        loud = tuple(round(float(level), 1) for level in np.array(loud) + more)
+        own = [added(found["even"], key, strength) for strength in STRENGTHS]
+        loud = tuple(round(float(level), 1) for level in np.array(loud) + more + own)
         lines.append(f"  key {name:10} {off:15} {loud}  {_lasts(lasts, still, round_)}{flag}")
     if struck:
         lines.append(

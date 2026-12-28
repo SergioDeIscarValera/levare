@@ -92,11 +92,17 @@ def holds(keys: frozenset[int]) -> bool:
     return bool((fingers(some, WIDE + 1, flat=True) <= FINGERS).any())
 
 
+# What a guitar is made to pass for, with other strings.
+OTHERS = "mandol|banjo|lute|ukulele|bouzouki|cuatro|cavaquinho|cittern|charango|oud|sitar|harp|koto"
+
+
 def unheld(song: Song) -> list[str]:
     """The chords written for a guitar that no left hand can hold: the first of each part."""
     out = []
     for name, track in song.tracks.items():
         if not track.notes or not re.search("guitar", _where(track), re.I):
+            continue
+        if re.search(OTHERS, name, re.I):
             continue
         together: dict[float, set[int]] = {}
         for note in track.notes:

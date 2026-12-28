@@ -13,7 +13,7 @@ from levare.again import at_once
 from levare.aim import BASS, BODY, CENTRES, EMPTY, Aim, bands, shaped, smoothed, spread
 from levare.aside import aside
 from levare.balance import Balance, Wish, balanced, excites, looks
-from levare.dsp import Audio, bent, each, halves, sounding, tops
+from levare.dsp import Audio, bent, each, halves, sounding, tops, traced
 from levare.dynamics import compressor, held, limiter
 from levare.engine import RATE
 from levare.fx import Effect, db, low_cut, ours, run
@@ -160,8 +160,8 @@ def _gain(level: Audio) -> Audio:
 
 
 def _curve(points: Sequence[tuple[float, float]], song: Song) -> Curve:
-    times, levels = zip(*song.timed(points), strict=True)
-    return lambda here: _gain(np.interp(np.arange(here.start, here.stop) / RATE, times, levels))
+    level = traced(*zip(*song.timed(points), strict=True))
+    return lambda here: _gain(level(np.arange(here.start, here.stop) / RATE))
 
 
 def _scenes(levels: Iterable[Move], song: Song) -> Curve:
@@ -197,9 +197,9 @@ def _ducking(key: Audio, duck: Duck) -> Curve:
     peaks = tops(key, hop)[:, : key.shape[1] // hop].max(0).astype(np.float64)
     peaks = np.minimum(1, peaks / (np.percentile(peaks[peaks > 1e-4], 90) + 1e-9))
     fall = hop / RATE / (duck.release / 1000)
-    level = np.exp(held(np.log(peaks + 1e-30), fall))
-    at = np.arange(len(level)) * hop
-    return lambda here: _gain(-duck.depth * np.interp(np.arange(here.start, here.stop), at, level))
+    loud = np.exp(held(np.log(peaks + 1e-30), fall))
+    level = traced(np.arange(len(loud)) * hop, loud)
+    return lambda here: _gain(-duck.depth * level(np.arange(here.start, here.stop)))
 
 
 def _ridden(audio: Audio, level: float, *curves: Curve) -> Audio:

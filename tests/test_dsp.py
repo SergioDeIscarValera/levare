@@ -153,6 +153,17 @@ def test_a_beginning_that_was_cut_has_no_step():
     assert dsp.settled(np.ones((2, 5), np.float32)).shape == (2, 5)
 
 
+@pytest.mark.parametrize("points", [1, 2, 7, 5000])
+def test_a_curve_is_read_the_same_out_of_the_points_around(points):
+    rng = np.random.default_rng(points)
+    # To the tenth, so some of them fall in one place and the line jumps there.
+    places, levels = np.sort(rng.uniform(1, 9, points)).round(1), rng.normal(size=points)
+    line = dsp.traced(places, levels)
+    for start in (0, places[0], 4.95, places[-1], 9.5):
+        at = start + np.arange(4096) / 44100
+        assert np.array_equal(line(at), np.interp(at, places, levels))
+
+
 def test_what_still_rings_at_the_end_falls_away():
     t = np.arange(5 * RATE) / RATE
     rings = np.stack([0.3 * np.sin(2 * np.pi * 220 * t)] * 2).astype(np.float32)

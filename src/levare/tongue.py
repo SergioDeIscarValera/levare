@@ -20,7 +20,7 @@ LATE = 30.0  # milliseconds: from here on a recording is slow to speak
 MANY = 12  # short notes in it, for somebody to be told
 # What the libraries call a note that was held, and one that was struck.
 _HELD = re.compile(
-    r"(sustain|sus ?vib|sus ?vb|sus ?nv|sus|vibrato|vib|nv)(-quiet)?$", re.IGNORECASE
+    r"(sustain|sus ?vib|sus ?vb|sus ?nv|sus|vibrato|vib|nv|plain)(-quiet)?$", re.IGNORECASE
 )
 _STRUCK = "Stac", "Spic", "Staccato", "Spiccato"
 _CURVE = re.compile(r"\bcurve_index=(\d+)")

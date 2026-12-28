@@ -80,6 +80,15 @@ def test_a_piece_is_heard_in_the_bars_of_its_score(studio, tmp_path, monkeypatch
     assert asked[1:3] == [None, None]
     assert asked[3].seconds(8) == asked[0].seconds(8)
     assert capsys.readouterr().err.count("[score]") == 2
+    # Several go together, each with its own score or none, and a tempo is of one.
+    monkeypatch.setattr("sys.argv", ["levare", "hear", str(path), str(copy)])
+    assert cli.main() == 0
+    assert asked[4] is not None
+    assert asked[5] is None
+    assert capsys.readouterr().out == f"== {path}\nheard\n\n== {copy}\nheard\n\n"
+    monkeypatch.setattr("sys.argv", ["levare", "hear", str(path), str(copy), "--bpm", "90"])
+    assert cli.main() == 1
+    assert "of one recording" in capsys.readouterr().err
 
 
 def test_a_file_that_is_not_as_it_was_left_is_anybodys(studio, tmp_path):

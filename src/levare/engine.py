@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import lzma
 import math
 import os
 import re
@@ -9,7 +10,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Collection, Iterator, Mapping
+from bisect import bisect_right
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import suppress
 from dataclasses import asdict, dataclass, replace
@@ -30,13 +32,14 @@ from levare.wheel import bent, slid, turned
 if TYPE_CHECKING:  # to name an instrument takes no arithmetic, and numpy is slow to load
     from levare.dsp import Audio
     from levare.tape import Take
-    from levare.touch import Hand
+    from levare.touch import Hand, Row
 
 RATE = 48_000
 SOUNDS = HOME
 SFIZZ = ROOT / "bin" / "sfizz_render"
 SURGE = ROOT / "surge" / "lib" / "vst3" / "Surge XT.vst3"
 PATCHES = ROOT / "surge" / "share" / "surge-xt"
+LEARNT = Path(__file__).parent / "data" / "facts.json.xz"  # of the library, by whoever made this
 CACHE = Path.home() / ".cache" / "levare" / "takes"
 CACHE_BYTES = 3 << 30
 RECENT = 600  # seconds that a take is let be since it was asked for: a piece may be reading it
@@ -45,6 +48,8 @@ VERSIONS = {"Sfz": "2", "Surge": "3"}  # of how each player is asked
 CATALOGUE = ROOT / "catalogue.json"
 RECORDS = "libraries.json"  # beside a record of one's own: what plays in it
 LEGATO = 0.8  # the play mode of Surge with one voice, that slides only between notes that touch
+BEFORE = 0.05  # seconds: a bend that is so near to the next note belongs to it
+RANK = {"note_off": 0, "note_on": 2}  # of what happens at once
 LEAD_IN = 0.15  # seconds of room before the first beat, so that a slow attack can start early
 
 
@@ -297,13 +302,27 @@ def beside(held: Sfz, struck: Sfz) -> float:
     return float(found["dB"])
 
 
+def signed(path: Path) -> str:
+    """What tells a file from another of the same name."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+
+
+@lru_cache(maxsize=1)
+def learnt() -> dict[str, Any]:
+    """What is known of the library before anybody plays it."""
+    if not LEARNT.exists():
+        return {}
+    known: dict[str, Any] = json.loads(lzma.decompress(LEARNT.read_bytes()))
+    return known
+
+
 def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any]:
     """What an audition found: the octave it is off by, how long it takes to speak, and what it
     lacks for a stronger note to be louder: all of it, or each of the pieces that are `struck`."""
-    from levare.audition import hand, holds, learn, pieces
+    from levare.audition import hand, holds, keys, learn, pieces
 
     if isinstance(instrument, Sfz) and instrument.known:
-        return {"octave": 0, "attack": 0, "hand": []}
+        return {"octave": 0, "attack": 0, "hand": [], "even": [], "late": []}
 
     # Without its transposition, which an audition would take for a wrong octave and undo.
     tuned = instrument.tuned
@@ -317,6 +336,12 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
     if settings:
         key += f" {json.dumps(settings, sort_keys=True)}"
     old: dict[str, Any] = known.get(key, {})
+    # The instruments of the library come with what is known of them.
+    given = learnt().get(key, {})
+    if given and given["file"] == signed(plain.path):
+        pieces_ = given.get("pieces", {}) | old.get("pieces", {})
+        old = given | old | ({"pieces": pieces_} if pieces_ else {})
+    already = old
     strange = old.get("way", 1) < 3 and any(abs(c or 0) > 100 for c in old.get("cents", ()))
     if strange or not old:
         old = learn(plain)
@@ -325,12 +350,14 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
         old = old | holds(plain, old["keys"])
     if tuned and "hand" not in old:
         old = old | {"hand": hand(plain, old["keys"])}
+    if tuned and "late" not in old:
+        old = old | keys(plain, old["cents"])
     heard = old.get("pieces", {})
     if isinstance(plain, Sfz) and (fresh := [n for n in struck if str(n) not in heard]):
         old = old | {"pieces": heard | pieces(plain, fresh)}
-    if old != known.get(key):
+    if old != already:
         _learnt(key, old)
-    return old if tuned else old | {"octave": 0, "hand": []}
+    return old if tuned else old | {"octave": 0, "hand": [], "even": [], "late": []}
 
 
 def pitched(track: Track) -> bool:
@@ -402,12 +429,13 @@ def played_from(song: Song, track: Track, kind: Instrument) -> Path:
     path = (unending(kind) if outlasting(song, track) else None) or kind.path
     if not isinstance(kind, Sfz) or kind.known:
         return path
-    hands: dict[int | None, Hand] = {None: facts(kind)["hand"]}
+    known = facts(kind)
+    hands: dict[int | None, Hand] = {None: known["hand"]}
     if not kind.tuned:
         struck = sorted({note.pitch + kind.transpose for note in track.notes})
         found = facts(kind, struck)["pieces"]
         hands = {key: found[str(key)] for key in struck}
-    return evened(path, hands, CACHE.parent / "held")
+    return evened(path, hands, CACHE.parent / "held", known.get("even", ()))
 
 
 def unending(kind: Instrument) -> Path | None:
@@ -483,7 +511,45 @@ def _events(song: Song, track: Track, known: dict[str, Any]) -> Events:
         (max(0, at + early + wait * (m.type == "pitchwheel")), _shifted(m, shift))
         for at, m in song.events(track)
     ]
-    return sorted(events, key=lambda one: one[0])
+    return prompt(sorted(events, key=lambda one: one[0]), known.get("late", ()))
+
+
+def prompt(events: Events, late: "Sequence[Row]") -> Events:
+    """Each note as much sooner as its key speaks later than the others, with its bends and its
+    swells: what is written together is heard together. It ends where it is written, and in a run
+    it begins in the second half of the note before, not to tread on it."""
+    from levare.touch import added
+
+    if not any(any(more) for *_, more in late):
+        return events
+    begun, by = list[float](), list[float]()
+    for at, message in events:
+        if message.type == "note_on":
+            last = bisect_right(begun, at - BEFORE)
+            room = (at - begun[last - 1]) / 2 if last else at
+            begun.append(at)
+            by.append(min(room, added(late, message.note, message.velocity) / 1000))
+    out: Events = []
+    ends, notes = dict[int, int](), iter(by)
+    for at, message in events:
+        # What is a moment before a note was written for it.
+        own = max(0, bisect_right(begun, at + BEFORE) - 1)
+        if message.type == "note_on":
+            at -= next(notes)
+            if message.note in ends:
+                # A string that is struck again is let go before.
+                last = ends.pop(message.note)
+                out[last] = min(at, out[last][0]), out[last][1]
+        elif message.type == "note_off":
+            ends[message.note] = len(out)
+            # It waits for one that comes after it and begins later than it was to.
+            at -= min(0, by[own]) if abs(begun[own] - at) < BEFORE else 0
+        else:
+            at -= by[own]
+            if own + 1 < len(begun):
+                at = min(at, begun[own + 1] - BEFORE - by[own + 1])
+        out.append((max(0, at), message))
+    return sorted(out, key=lambda one: (one[0], RANK.get(one[1].type, 1)))
 
 
 def asked(song: Song, raw: bool = False) -> dict[str, Job]:
