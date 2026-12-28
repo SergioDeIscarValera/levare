@@ -192,3 +192,37 @@ def test_a_harp_has_the_strings_of_its_key():
     assert {note % 12 for note in fx._harp("G major")} == {7, 9, 11, 0, 2, 4, 6}
     assert fx._harp("G major")[0] == 24
     assert len(fx._harp("")) == 80
+
+
+def test_somebody_shuts_the_door_of_a_gated_room(monkeypatch):
+    rng = np.random.default_rng(1)
+    room = rng.normal(size=(2, 3 * RATE)) * np.linspace(1, 0.5, 3 * RATE) * 0.01
+    monkeypatch.setattr(fx, "impulse", lambda _: room)
+    dry = np.zeros((2, 6 * RATE), np.float32)
+    for at in (1, 3):
+        dry[:, at * RATE : at * RATE + 4000] = rng.normal(size=4000) * np.linspace(0.5, 0, 4000)
+    wet = fx.space("a hall", predelay=0, gate=0.25)(dry, SONG)
+
+    def loud(a, b):
+        return float(np.sqrt((wet[:, round(a * RATE) : round(b * RATE)] ** 2).mean()))
+
+    rings, shut = [(1, 1.25), (3, 3.25)], [(0, 0.98), (1.32, 2.98), (3.32, 6)]
+    assert min(loud(a, b) for a, b in rings) > 0.01
+    assert max(loud(a, b) for a, b in shut) < 1e-6
+
+
+def test_what_rises_begins_dark_and_faint_and_stops_on_the_beat():
+    noise = np.random.default_rng(2).normal(size=(2, 10 * RATE)).astype(np.float32) * 0.1
+    out = fx.rise((4, 12), (12, 16))(noise, SONG)
+
+    def seen(beat):
+        part = out[0, round(beat / 2 * RATE) :][: RATE // 4]
+        power = np.abs(np.fft.rfft(part)) ** 2
+        hz = np.fft.rfftfreq(len(part), 1 / RATE)
+        return 10 * np.log10(power.sum() + 1e-9), (power * hz).sum() / (power.sum() + 1e-9)
+
+    (early, dark), (late, bright), (again, _), (after, _) = map(seen, (4.5, 11.4, 12.2, 16.2))
+    assert late > early + 25
+    assert bright > 5 * dark
+    assert again < late - 25  # the second one begins again from the bottom
+    assert after < early - 25

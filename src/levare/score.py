@@ -275,8 +275,11 @@ class Track:
     def bend(self, *points: tuple[float, float]) -> "Track":
         """A curve of (beat, semitones), that stays where the last one leaves it. What there was
         in its place, as the shakes of a player, gives way to it."""
-        if any(b < a for (a, _), (b, _) in itertools.pairwise(points)):
-            raise ValueError(f"{self.name}: a bend goes from each beat to a later one")
+        if back := [(a, b) for (a, _), (b, _) in itertools.pairwise(points) if b < a]:
+            a, b = back[0]
+            raise ValueError(
+                f"{self.name}: a bend goes from each beat to a later one, not from {a:g} to {b:g}"
+            )
         if any(abs(semitones) > MOST for _, semitones in points):
             raise ValueError(f"{self.name}: a bend goes {MOST} semitones at most, up or down")
         begin, end = points[0][0], points[-1][0]
@@ -291,6 +294,21 @@ class Track:
         """The notes that begin there are reached from below: a finger, or a lip, that arrives."""
         for beat in beats:
             self.bend((beat - 0.01, by), (beat + over, 0))
+        return self
+
+    def shake(self, *beats: float, by: float = 1.6, every: float = 0.46) -> "Track":
+        """The notes that begin there tremble up and back, wider as they go, a turn for each so many
+        beats: a lip that shakes a held note at the top of a chorus. The first of a section does it
+        and the others stay still."""
+        for beat in beats:
+            long = [n.length for n in self.notes if abs(n.start - beat) < 0.02]
+            if not long or min(long) < 1:
+                raise ValueError(f"{self.name}: no note of a beat or more begins on {beat:g}")
+            still = beat + min(0.5, min(long) / 4)
+            turns = int((beat + min(long) - 0.05 - still) / every)
+            way = [(still + turn * every, by * min(1, 0.4 + turn / 4)) for turn in range(turns)]
+            tops = [point for at, up in way for point in ((at, 0.0), (at + every / 2, up))]
+            self.bend(*tops, (still + turns * every, 0))
         return self
 
     def fall(self, *beats: float, by: float = -6, over: float = 1) -> "Track":

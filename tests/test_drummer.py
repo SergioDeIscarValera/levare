@@ -16,7 +16,7 @@ FILL = {KICK: "X...............", SNARE: "....X...XXXX....", TOM: "............X
 HARD = {"X": 120, "x": 90, "o": 60, "g": 20}
 
 
-def recorded(folder, name, style, bpm, bars, late=0):
+def recorded(folder, name, style, bpm, bars, late=0, metre="4-4"):
     """A performance: the kick on the grid, and the snare behind it."""
     file = mido.MidiFile(ticks_per_beat=480)
     track = mido.MidiTrack()
@@ -26,14 +26,14 @@ def recorded(folder, name, style, bpm, bars, late=0):
         for note, text in lanes.items():
             for step, mark in enumerate(text):
                 if mark in HARD:
-                    at = 480 * 4 * bar + 120 * step + (late if note == SNARE else 0)
+                    at = 120 * (len(text) * bar + step) + (late if note == SNARE else 0)
                     found += [(at, note, HARD[mark]), (at + 40, note, 0)]
     now = 0
     for at, note, hard in sorted(found):
         track.append(mido.Message("note_on", note=note, velocity=hard, time=at - now))
         now = at
     file.save(folder / f"{name}.mid")
-    return f"{name},{style},{bpm},beat,4-4,{name}.mid"
+    return f"{name},{style},{bpm},beat,{metre},{name}.mid"
 
 
 @pytest.fixture(autouse=True)
@@ -177,3 +177,73 @@ def test_a_drum_goes_under_another_with_the_same_strokes():
         drums.layer("snare", "tin")
     with pytest.raises(AttributeError, match="nobody has played the toms"):
         drums.layer("toms", "rock")
+
+
+def test_brushes_go_round_on_the_snare():
+    song = Song("t", 60)
+    drums = Drums(song, "brushes")
+    drums.stir(4, 8, velocity=60)
+    drums.hit("snare", 5)
+    turns = [n for n in drums.snare.notes if n.pitch == KITS["brushes"][1]["stir"]]
+    assert [(n.start, n.length) for n in turns] == [(4, 2), (6, 2), (8, 2), (10, 2)]
+    assert turns[0].velocity < turns[1].velocity == 60
+    assert len(drums.layer("snare", "vintage").notes) == 1  # there nobody has a brush
+    with pytest.raises(LevareError, match=r'only Drums\(song, "brushes"\) has stir'):
+        Drums(song, "rock").stir(0, 4)
+
+
+def test_who_plays_can_play_with_brushes(drummers):
+    song = Song("t", 118)
+    Drums(song, "brushes").play(0, 4, style="jazz")
+    assert {"kick", "snare", "cymbals"} >= set(song.tracks) > {"cymbals"}
+    said = set(drummer.PIECES)
+    assert all(said <= keys.keys() for _, keys in KITS.values())
+
+
+def test_a_bar_of_six_is_played_by_who_played_in_six(drummers):
+    six = {KICK: "X...........", SNARE: "......X....g", HAT: "x.o.o.x.o.o."}
+    row = recorded(drummers, "dan", "rock", 120, [six] * 4, metre="6-8")
+    with (drummers / "info.csv").open("a") as text:
+        text.write("\n" + row)
+    song = Song("t", 118, beats_per_bar=3)
+    found = Drums(song).play(0, 2, step=0.5, kick="x.....", snare="...X..")
+    assert (found.drummer, found.fit) == ("dan", 1)
+
+
+def test_a_machine_plays_as_any_other_kit(drummers):
+    song = Song("t", 100)
+    machine = Drums(song, "909", {"kick": "808"})
+    machine.steps(0, kick="X...x...X...x...", clap="....X.......X...", shaker="x.x.x.x.x.x.x.x.")
+    assert set(song.tracks) == {"kick", "clap", "percussion"}
+    assert machine.kick.instrument == KITS["808"][0]
+    assert {track.instrument for name, track in song.tracks.items() if name != "kick"} == {
+        KITS["909"][0]
+    }
+    assert {n.pitch for n in machine.clap.notes} == {39}
+    assert len(machine.layer("clap", "808").notes) == 2
+    for name in ("808", "909", "eighties", "dembow"):
+        assert GM.keys() <= KITS[name][1].keys()
+        Drums(Song("t", 118), name).play(0, 4, style="rock")
+
+
+def test_a_kit_without_a_clap_borrows_it():
+    song = Song("t", 100)
+    for name in ("vintage", "rock", "brushes"):
+        drums = Drums(song, name, prefix=f"{name} ")
+        drums.hit("clap", 0)
+        assert song.tracks[f"{name} clap"].instrument == KITS["909"][0]
+    assert Drums(song, "jazz", {"clap": "808"}).kits["clap"] == KITS["808"]
+    with pytest.raises(LevareError, match="no clap of jazz"):
+        drums.layer("clap", "jazz")
+
+
+def test_what_only_one_kit_has():
+    song = Song("t", 100)
+    Drums(song, "dembow").steps(0, snare_tight="...x......x.....", snare="......x.......x.")
+    assert len({n.pitch for n in song.tracks["snare"].notes}) == 2
+    with pytest.raises(LevareError, match=r'only Drums\(song, "dembow"\) has snare_tight'):
+        Drums(song, "808").hit("snare_tight", 0)
+    with pytest.raises(LevareError, match="no kit called 707: there are jazz"):
+        Drums(song, "707")
+    with pytest.raises(LevareError, match="no kit called tin: there are jazz"):
+        Drums(song, "808", {"snare": "tin"})

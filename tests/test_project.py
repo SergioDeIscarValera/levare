@@ -10,12 +10,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from levare import (
     atlas,
     audition,
+    character,
     cli,
+    drummer,
     drums,
     engine,
     fx,
@@ -195,6 +198,16 @@ def test_a_soloist_and_a_key_of_percussion_are_found_by_what_they_are(tmp_path):
         assert (done.returncode, done.stderr, done.stdout.splitlines()) == (0, "", found)
 
 
+def test_a_search_says_how_each_one_sounds_as_the_atlas_does():
+    first, *_, last = atlas.places()
+    said = cli._digits([first.name, "nobody", last.name])
+    assert said[0] == f"{first.name}  {''.join(map(str, first.digits))}"
+    assert said[1] == "nobody"
+    assert said[2] == f"{last.name}  {''.join(map(str, last.digits))}"
+    assert " ".join(atlas.TRAITS) in said[3]
+    assert cli._digits(["nobody"]) == ["nobody"]
+
+
 def test_what_stands_in_for_a_name_is_here():
     names = [place.name.lower() for place in atlas.places()]
     for asked, (words, traits) in cli.MADE_OF.items():
@@ -325,6 +338,23 @@ def test_every_library_is_pinned_by_its_hash_and_says_its_licence():
         assert re.fullmatch("[0-9a-f]{64}", lock[name]), name
 
 
+def test_the_words_of_the_character_are_written_down():
+    with np.load(character.DATA) as kept:
+        words = " ".join(kept["words"].tolist())
+    assert f"`{words}`" in (SKILL / "references" / "clay.md").read_text()
+
+
+def test_every_library_is_counted_and_credited_in_the_documents():
+    manifest = json.loads(sounds.MANIFEST.read_text())
+    who = (ROOT / "THIRD_PARTY.md").read_text()
+    played = {name for name, entry in manifest.items() if entry["set"] != "ears"}
+    assert not [name for name in played if f"`{name}`" not in who]
+    others = {"grooves", "impulses-voxengo", "impulses-echothief"}
+    said = f"{len(played - others)} libraries"
+    assert said in (ROOT / "README.md").read_text()
+    assert said in (ROOT / "docs" / "readme" / "works.svg").read_text()
+
+
 def test_an_unknown_library_is_refused_by_name():
     with pytest.raises(SystemExit, match="no such library or set: \\['piano'\\]"):
         sounds.fetch_all(["piano"])
@@ -440,3 +470,23 @@ def test_a_style_with_a_module_of_its_own_brings_it(monkeypatch):
         said = set(re.findall(r"(?<![.\w])([a-z]+)\(", what))
         assert said, words
         assert said <= there.keys(), words
+
+
+STYLES = sorted((SKILL / "references" / "styles").glob("*.md"))
+
+
+@pytest.mark.parametrize("page", STYLES, ids=lambda page: page.stem)
+def test_the_page_of_a_style_is_told_of_and_its_groove_is_played(page, monkeypatch):
+    assert f"(styles/{page.name})" in (SKILL / "references" / "craft.md").read_text()
+    text = page.read_text()
+    assert len(text.split()) < 700  # it is read whole, in the middle of a job
+    monkeypatch.setattr(drummer, "seek", lambda *_: drummer.Take("ann", "rock", 100, 1, 32, ()))
+    (code,) = re.findall(r"```python\n(.*?)```", text, re.S)
+    said: dict = {}
+    exec(code, said)  # noqa: S102
+    song, known = said["song"], [f"/{place.name}".lower() for place in atlas.places()]
+    for name, track in song.tracks.items():
+        assert track.notes, name
+        assert max(n.start for n in track.notes) < song.end, name
+        asked = track.instrument.name.lower()
+        assert any(asked in there for there in known), asked

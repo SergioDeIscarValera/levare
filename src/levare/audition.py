@@ -5,7 +5,7 @@ from typing import Any
 
 import numpy as np
 
-from levare import cast
+from levare import atlas, cast
 from levare.breath import breathe
 from levare.dsp import Audio
 from levare.engine import RATE, Instrument, Sfz, facts, render, unending
@@ -258,15 +258,22 @@ def report(instrument: Instrument) -> str:
         off = "no clear pitch" if cents is None else f"{cents - 1200 * far:+d} cents"
         if far:
             off += f", heard {abs(far)} octaves {'up' if far > 0 else 'down'}"
+        if struck and cents is not None:  # what it sounds, and not how far that is from its key
+            near, over = divmod(round(100 * key + cents) + 50, 100)
+            off = f"sounds {NAMES[near % 12]}{near // 12 - 1} {over - 50:+d}"
         wrong = cents is not None and abs(cents - 1200 * far) > 25 and not struck
         flag = "  <-- OUT OF TUNE" if wrong else ""
         name = f"{NAMES[key % 12]}{key // 12 - 1} ({key})"
         loud = tuple(round(float(level), 1) for level in np.array(loud) + more)
         lines.append(f"  key {name:10} {off:15} {loud}  {_lasts(lasts, still, round_)}{flag}")
     if struck:
-        lines.append("  Each key tells another pitch, as what is struck does: go by their names.")
+        lines.append(
+            "  Each key has a pitch of its own, as what is struck does: `transpose` moves them all."
+        )
     if cast.ready() and getattr(instrument, "tuned", True):
         chances = taken_for(instrument, found["keys"])
         who = [f"{name} {chance:.0%}" for name, chance in chances.items() if chance > WORTH]
         lines.append(f"  The ear takes it for: {', '.join(who[:3]) or 'nobody that it can name'}")
+    if place := atlas.of(instrument):
+        lines.append(atlas.table([place]))
     return "\n".join(lines)

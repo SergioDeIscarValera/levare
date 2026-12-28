@@ -37,7 +37,7 @@ produce(song, desk, "out", lead="lead", film=film)
 
 - A form comes from the film: a section for each scene, and what changes is who plays. Lengths in bars are odd, and that is right: place sections on `hit[n]` and not by eight bars.
 - **Hit three to six moments, not all.** The first picture, the turn, the title. Something has to stop or begin there, in every part at once. The rest of the cuts pass over a pulse that already goes with them.
-- Before a big one, take away: half a bar of silence, or a riser that ends just there. `levare find riser` has some.
+- Before a big one, take away: half a bar of silence, or a riser that ends just there: `fx.rise`.
 - A slow fade has no beat of its own. Let the music come in with it, held notes and no attack.
 - Where `moves` is high and `light` low, less is more: low and short. Where nothing moves, long notes.
 - How loud each scene is, all of it: `Desk(arc={"snow": -13, "chase": (-8, -5), "title": 0})`, in LU under the loudest. It comes out so in one render, however few play in the snow. Silence is an `arc` too: 15 to 20 under the peak.
@@ -56,6 +56,6 @@ Three acts and a title: nearly nothing, the story, everything at once, the name.
 | Boom, impact | `Surge("patches_3rdparty/Psiome Send Sound/FX/Boom")` with `Sfz("Bass Drum 2", tuned=False)` and the timpani, on the same beat |
 | Taiko | `Sfz("Tom 1.sfz", tuned=False)` and the bass drum, in eighths with the accents of the brass |
 | Pulse, ostinato | `CelloEnsSpic` and `ViolaEnsSpic` in sixteenths, a synth an octave over them |
-| Riser | `Surge("patches_3rdparty/Slowboat/FX/FM Riser")`, a roll of timpani, a crash that swells: they stop where the blow is |
+| Riser | `Surge("Noise Make")` held under an `fx.rise((from, to))`, `Surge("patches_3rdparty/Slowboat/FX/FM Riser")`, a roll of timpani, a crash that swells: they stop where the blow is |
 
 `heard`: the tune 9, boom and big drums 7, pulse 4 to 5, braam 6 where it is alone and 3 under the brass, pads 2, riser 3.

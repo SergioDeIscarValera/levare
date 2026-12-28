@@ -116,24 +116,30 @@ def damped(path: Path, seconds: float, folder: Path) -> Path:
 def sections(text: str) -> Iterator[tuple[str, str, int, int]]:
     """An SFZ in pieces: each header, what comes under it, and for a region the lowest and the
     highest key that play it, wherever that was said."""
+    for header, body, _, low, high in owned(text):
+        yield header, body, low, high
+
+
+def owned(text: str) -> Iterator[tuple[str, str, dict[str, str], int, int]]:
+    """The same pieces, and all that counts for each one, wherever that was said."""
     order = ["global", "master", "group", "region"]
     said: dict[str, dict[str, str]] = {}
     marks = [*HEADER.finditer(text)]
     if before := text[: marks[0].start()] if marks else text:
-        yield "", before, 0, 127
+        yield "", before, {}, 0, 127
     for mark, after in zip(marks, [*(m.start() for m in marks[1:]), len(text)], strict=True):
         header, body = mark[1], text[mark.end() : after]
         if header not in order:
-            yield header, body, 0, 127
+            yield header, body, {}, 0, 127
             continue
         for level in order[order.index(header) :]:
             said[level] = {}
         said[header] = {name: value.strip() for line in body.splitlines()
                         for name, value in OPCODE.findall(line)}  # fmt: skip
         own = {name: value for level in order for name, value in said.get(level, {}).items()}
-        low, high = (_key(own.get(name, own.get("key", or_)))
+        low, high = (key_of(own.get(name, own.get("key", or_)))
                      for name, or_ in (("lokey", "0"), ("hikey", "127")))  # fmt: skip
-        yield header, body, 0 if low is None else low, 127 if high is None else high
+        yield header, body, own, 0 if low is None else low, 127 if high is None else high
 
 
 MANY = 40  # names that somebody can read
@@ -152,7 +158,7 @@ class Facts(TypedDict):
     pieces: dict[int, str]  # what each key plays, where the files say that it is another thing
 
 
-def _key(value: str) -> int | None:
+def key_of(value: str) -> int | None:
     try:
         return int(value)
     except ValueError:
@@ -188,10 +194,10 @@ def inspect(path: Path) -> Facts:
         if own.get("sample") in (None, "*silence") or own.get("trigger", "attack") == "release":
             return
         regions += 1
-        low = _key(own.get("lokey", own.get("key", "0")))
-        high = _key(own.get("hikey", own.get("key", "127")))
-        last = _key(own.get("sw_last", ""))
-        first = _key(own.get("sw_default", "")) if first is None else first
+        low = key_of(own.get("lokey", own.get("key", "0")))
+        high = key_of(own.get("hikey", own.get("key", "127")))
+        last = key_of(own.get("sw_last", ""))
+        first = key_of(own.get("sw_default", "")) if first is None else first
         if low is not None and high is not None and low >= 0:
             keys.update(range(low, high + 1))
             (always if last is None else under.setdefault(last, set())).update(range(low, high + 1))
@@ -259,6 +265,8 @@ def _pieces(files: dict[int, set[str]]) -> dict[int, str]:
     common = set.intersection(*map(set, words.values())) if words else set()
     said = {key: " ".join(w for w in some if w not in common) for key, some in words.items()}
     if all(set(some.split()) <= {"L", "R"} for some in said.values()):  # whose hand, not what
+        return {}
+    if any(len(some.strip("- ")) < 2 for some in said.values()):  # a letter is no name
         return {}
     return said if 1 < len(set(said.values())) <= MANY else {}
 

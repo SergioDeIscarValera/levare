@@ -4,6 +4,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.43.0 (2026-12-28)
+
+The players that were missing, a page for each of fifteen styles, and what a reggaeton, a flamenco, a big band and a synthwave tripped over. **Nothing that already sounded sounds another way.**
+
+- **A drum kit with brushes**: `Drums(song, "brushes")`, which taps, and stirs with `d.stir(beat, beats)`. **Four saxes**, soprano, alto, tenor and baritone, for a section. **A banjo**, **a steel drum**, three electric pianos besides the Rhodes (a CP80, a Wurlitzer and a Pianet), and **claps, snaps and stomps** of real hands and feet. 280 MB: `levare sounds brushes saxophones banjo steel-drum electric-pianos hands-and-feet`, or `levare setup` again.
+- **Four drum machines**: `Drums(song, "808")`, `"909"`, `"eighties"` and `"dembow"`, that play as any other kit: `hit`, `steps`, `play`, `layer` and `swap`. They are made from their circuits, in the public domain, 13 MB: `levare sounds machines`, or `levare setup` again. **`Sfz("808 Bass")`** is the kick of the 808 in tune over the whole keyboard.
+- **A kit has a `clap`**, on a track and a channel of its own, and `timbale_high` and `timbale_low`. The kits of real drums borrow the clap of the 909.
+- **A page for each of fifteen styles** in the skill, with a groove that runs: afrobeat, ambient, big band, chiptune, country, disco, flamenco, gospel, reggaeton, string quartet, samba, synthwave, tango, trance and uplifting.
+- `d.play` in a bar of three quarters also finds the drummers who played in 6/8.
+- **`Sfz(NAME, fingers=3)`**: a note that is struck again no longer plays the same recording to the last sample, as a machine does, where there is only one for each note. The keys beside it take turns, moved to its pitch and as loud, as tuned and as early as the one they stand in for. For the nylon guitar, the orchestra, the solo sax and some 220 instruments. With `player=1`, `player=2` each player of a section begins with another one, and two trombones in unison are no longer one that is louder. The run says with `again` and `twins` which parts need it.
+- **Flamenco, `levare.compas`**: `palmas`, `rasgueo`, `cajon` and `tremolo` write two people who clap, the right hand of the guitar and the box, all of them on the compás of a palo: bulerías, soleá, alegrías, siguiriya, tangos, rumba or sevillanas.
+- **A big band**: `brass` puts the trombones under the trumpets, `harmony(..., slide=[4])` brings a section from a semitone under, `t.shake` trembles the top note of a shout, `catch` has the drummer play the hits of the band and `four` is the guitar in four.
+- **`fx.rise((24, 32))`**, a riser that stops on the beat, and **`fx.space(..., gate=0.25)`**, the room that somebody shuts after each stroke, for the snare of the eighties.
+- `levare find` writes ten digits beside each name, how bright, quick, long, wide it is, and `levare audition` too.
+- A clap no longer passes for a click where it begins, and a `bend` that goes back says from which beat to which.
+- A drum of a synth no longer clashes with the bass for the key that it is written on, and `Surge(..., tuned=False)` says so of any other.
+- The 64 words that `levare hear` has for the character of a piece are written down, to choose from them.
+- The run names the one note that jumps out of its part, 8 dB over the loudest of those around it.
+- The run says when the sends of a channel were given to a bus, before anybody plays, and `levare hear` listens to a single bar without a warning of its own arithmetic.
+- `levare audition` says which note each drum and each thing sounds, to tune a tom or a bell to the key.
+
 ## 0.42.0 (2026-12-28)
 
 The sounds that no instrument makes, and a way to ask Levare what its own functions take. **Nothing that already sounded sounds another way.**
