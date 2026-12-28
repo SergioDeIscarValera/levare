@@ -63,6 +63,15 @@ def test_a_band_that_stops_leaves_one_alone() -> None:
     assert not [at for part in ("kick", "hats") for at in starts(song, part) if 3 <= at < 4]
 
 
+def test_what_leans_over_the_end_of_a_stop_is_of_what_comes() -> None:
+    song = Song("band", 100)
+    song.track("lead", Sfz("lead")).line(0, "E4:2 F4:.5 G4:1 A4:.5~ | A4:2 B4:2")
+    song.track("bass", Sfz("bass")).line(0, "E2:3.5 A2:.5 | A2:4")
+    stop(song, 2, 2)
+    assert starts(song, "lead") == [0, 3.5, 6]
+    assert starts(song, "bass") == [0, 4]
+
+
 def test_a_loop_goes_round_the_same_until_it_is_told() -> None:
     song = Song("loop", 93)
     drums = Drums(song, "vintage")
