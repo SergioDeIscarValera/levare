@@ -78,4 +78,15 @@ def test_what_never_stops_behind_is_missed():
     behind = groove(audio + hiss, np.arange(16 * 8) * EIGHTH)
     assert "yours falls to nothing in" in "\n".join(against(behind, bare))
     assert "yours leaves no hole in" in "\n".join(against(bare, behind))
-    assert "yours" not in "\n".join(against(behind, behind)[-1:])
+    assert "yours falls" not in "\n".join(against(behind, behind))
+
+
+def test_who_is_kept_for_the_end_is_seen_in_the_tenths():
+    grown = beaten(TUMBAO, loud=lambda bar: 0.1 if bar < 8 else 1.0)
+    assert grown.grows.shape == (4, 10)
+    assert (grown.grows[:, :4] < -15).all()
+    assert (grown.grows[:, 6:] > -6).all()
+    said = against(grown, beaten(TUMBAO))
+    low = said[next(i for i, line in enumerate(said) if line.startswith("shape")) + 1 :][:2]
+    assert low[0].split()[1:4] == ["0", "0", "0"]
+    assert low[1].split() == ["9"] * 10

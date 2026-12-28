@@ -54,8 +54,8 @@ Three acts and a title: nearly nothing, the story, everything at once, the name.
 | --- | --- |
 | Braam | trombones, tuba and basses on a low fifth, with `Surge("patches_factory/Brass/Brassy")` through `fx.saturate(8, 0.6)` and `fx.high_cut(4500)` under them |
 | Boom, impact | `Surge("patches_3rdparty/Psiome Send Sound/FX/Boom")` with `Sfz("Bass Drum 2", tuned=False)` and the timpani, on the same beat |
-| Taiko | `Sfz("Tom 1.sfz", tuned=False)` and the bass drum, in eighths with the accents of the brass |
-| Pulse, ostinato | `CelloEnsSpic` and `ViolaEnsSpic` in sixteenths, a synth an octave over them |
+| Taiko | `Sfz("Tom 2.sfz", tuned=False)` on 62 and 64, `Tom 1.sfz`, lighter, on the same two, and `Bass Drum 2.sfz` on 62, in eighths with the accents of the brass. On 60 and 61 is the rim |
+| Pulse, ostinato | `CelloEnsSpic` and `ViolaEnsSpic` in sixteenths, a synth an octave over them. Written out, with its drums: [battle](styles/battle.md) |
 | Riser | `Surge("Noise Make")` held under an `fx.rise((from, to))`, `Surge("patches_3rdparty/Slowboat/FX/FM Riser")`, a roll of timpani, a crash that swells: they stop where the blow is |
 
 `heard`: the tune 9, boom and big drums 7, pulse 4 to 5, braam 6 where it is alone and 3 under the brass, pads 2, riser 3.
