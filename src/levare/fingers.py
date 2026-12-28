@@ -26,6 +26,7 @@ LOUDER = 18.0  # dB that one is evened to the one it stands in for, at most
 SHARPER = 80.0  # cents, over which it is not a string out of tune but a pitch heard wrong
 LATER = 0.06  # seconds
 SOON = 0.6  # seconds: the same recording again so soon is heard as the same
+ONCE = 0.03  # seconds: two that begin so near are heard as one
 OWN = ("seq_length", "seq_position", "lorand", "hirand")
 
 
@@ -91,21 +92,32 @@ def repeated(notes: list[tuple[float, int, int]], path: Path) -> int:
     return again
 
 
-def fingered(path: Path, many: int, folder: Path) -> Path:
+def twins(one: list[tuple[float, int]], other: list[tuple[float, int]]) -> int:
+    """How many notes two players begin at once on the same key: (second, key)."""
+    at, there = 0, sorted(other)
+    seconds = np.array([when for when, _ in there])
+    for when, key in one:
+        near = range(*np.searchsorted(seconds, (when - ONCE, when + ONCE)))
+        at += any(there[i][1] == key for i in near)
+    return at
+
+
+def fingered(path: Path, many: int, folder: Path, first: int = 0) -> Path:
     """The same instrument with `many` recordings for each key, that take turns: its own, and those
-    of the keys nearest to it. One that has takes of its own is left as it is."""
+    of the keys nearest to it, from the `first` one on. One that has takes of its own is left as it
+    is."""
     if many < 2 or not alone(path):
         return path
-    said = json.dumps([VERSION, str(path), path.stat().st_mtime_ns, many])
+    said = json.dumps([VERSION, str(path), path.stat().st_mtime_ns, many, first % many])
     note = folder.resolve() / f"{hashlib.sha256(said.encode()).hexdigest()[:24]}.fingers"
     if note.is_file() and (made := folder.resolve() / note.read_text()).is_file():
         return made
-    made = kept(_written(path, many), folder)
+    made = kept(_written(path, many, first % many), folder)
     note.write_text(made.name)
     return made
 
 
-def _written(path: Path, many: int) -> str:
+def _written(path: Path, many: int, first: int = 0) -> str:
     every = list(owned("\n".join(placed(path)) + "\n"))
     # The regions of each key in the order of the file, which is that of their strengths.
     there: dict[int, list[int]] = {}
@@ -120,7 +132,8 @@ def _written(path: Path, many: int) -> str:
             for own_, at in zip(there[key], take, strict=True):
                 body = f"{every[at][1].rstrip()}\nlokey={key} hikey={key}\n"
                 if len(takes) > 1:
-                    body += f"seq_length={len(takes)} seq_position={turn + 1}\n"
+                    place = (turn - first) % len(takes) + 1
+                    body += f"seq_length={len(takes)} seq_position={place}\n"
                 if turn:
                     body += _like(every[own_][2], every[at][2])
                 written.setdefault(at, []).append(f"<region>{body}")

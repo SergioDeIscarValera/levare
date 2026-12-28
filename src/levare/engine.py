@@ -68,6 +68,7 @@ class Sfz:
     tuned: bool = True  # False for a kit, whose keys are pieces and not notes
     release: float = 0  # seconds that a note rings once it is let go, or as its file says
     fingers: int = 1  # recordings that take turns for a note, where there was only one for each
+    player: int = 0  # which of them comes first: two in unison have to differ
 
     @property
     def path(self) -> Path:
@@ -269,7 +270,7 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
     # Without its transposition, which an audition would take for a wrong octave and undo.
     plain, tuned = replace(instrument, transpose=0), getattr(instrument, "tuned", True)
     if isinstance(plain, Sfz):
-        plain = replace(plain, release=0, fingers=1)
+        plain = replace(plain, release=0, fingers=1, player=0)
     known = json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {}
     key = str(plain.path.relative_to(ROOT))
     # A keyswitch or a parameter makes another sound of the same file.
@@ -445,13 +446,14 @@ def asked(song: Song, raw: bool = False) -> dict[str, Job]:
         if isinstance(kind, Sfz) and kind.fingers > 1 and kind.tuned and not raw:
             from levare.fingers import fingered
 
-            path = fingered(path, kind.fingers, CACHE.parent / "held")
+            path = fingered(path, kind.fingers, CACHE.parent / "held", kind.player)
         changed = path.stat().st_mtime_ns
         whose = type(kind).__name__
         known = asdict(kind)
         if isinstance(kind, Sfz):
             known.pop("release")  # it is in the file
             known.pop("fingers")
+            known.pop("player")
         else:
             known.pop("glide")
             known.pop("tuned")  # it plays the same

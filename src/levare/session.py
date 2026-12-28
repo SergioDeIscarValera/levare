@@ -33,7 +33,7 @@ from levare.engine import (
 )
 from levare.errors import LevareError
 from levare.film import Film, dressed, nearest
-from levare.fingers import SOON, repeated
+from levare.fingers import SOON, alone, repeated, twins
 from levare.hear import followed
 from levare.midi import whole
 from levare.mix import Desk, Duck, mixdown
@@ -46,6 +46,7 @@ from levare.tape import Tape, between, flowing
 
 AGAIN = 24  # times that a part repeats one recording, for it to be told
 AGAIN_OF = 0.15  # and of its notes
+TWINS = 8  # notes
 
 
 def libraries(song: Song) -> set[str]:
@@ -126,22 +127,34 @@ def _unanswered(song: Song) -> list[ear.Finding]:
 
 
 def _again(song: Song) -> list[ear.Finding]:
-    """The parts that are given away as a machine by one recording that comes back and back."""
-    told = []
+    """The parts that are given away as a machine by one recording that comes back and back, or that
+    two players play at once."""
+    told, both, out = [], [], []
+    plays: dict[str, tuple[Sfz, list[tuple[float, int]]]] = {}
     for name, track in song.tracks.items():
         kind = track.instrument
-        if not isinstance(kind, Sfz) or not kind.tuned or kind.known or kind.fingers > 1:
+        if not isinstance(kind, Sfz) or not kind.tuned or kind.known or not alone(kind.path):
             continue
         shift = kind.transpose + facts(kind)["octave"]
-        notes = [(song.seconds(n.start), n.pitch + shift, round(n.velocity)) for n in track.notes]
-        many = repeated(notes, kind.path)
-        if many >= AGAIN and many > len(notes) * AGAIN_OF:
+        played = [(on, key + shift, hard) for on, _, key, hard in song.played(track)]
+        for other, (its, notes) in plays.items():
+            same = its.path == kind.path and its.switch == kind.switch
+            if same and (kind.fingers == 1 or kind.player == its.player):
+                many = twins([(on, key) for on, key, _ in played], notes)
+                both += [f"{other} and {name} {many}"] * (many >= TWINS)
+        plays[name] = kind, [(on, key) for on, key, _ in played]
+        many = repeated(played, kind.path) if kind.fingers == 1 else 0
+        if many >= AGAIN and many > len(played) * AGAIN_OF:
             told.append(f"{name} {many}")
-    if not told:
-        return []
-    said = f"times that the same recording comes back within {SOON:g} s, as in a machine: "
-    said += f"{', '.join(told)}. There is one for each note: with `Sfz(NAME, fingers=3)` those"
-    return [ear.Finding("warn", "again", f"{said} of its neighbours take turns with it")]
+    if told:
+        said = f"times that the same recording comes back within {SOON:g} s, as in a machine: "
+        said += f"{', '.join(told)}. There is one for each note: with `Sfz(NAME, fingers=3)` those"
+        out.append(ear.Finding("warn", "again", f"{said} of its neighbours take turns with it"))
+    if both:
+        said = f"notes where two players are one recording, twice as loud: {', '.join(both)}. Give"
+        said += " each another: `Sfz(NAME, fingers=3, player=1)`, `player=2`"
+        out.append(ear.Finding("warn", "twins", said))
+    return out
 
 
 def _lowest(song: Song) -> float:

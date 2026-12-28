@@ -58,6 +58,22 @@ def test_a_recording_is_as_loud_as_tuned_and_as_early_as_the_one_it_stands_in_fo
     assert int(above["offset"]) == pytest.approx(0.02 * RATE, abs=0.002 * RATE)
 
 
+def test_two_players_in_unison_do_not_begin_with_the_same_recording(guitar, tmp_path):
+    first = [
+        regions(fingers.fingered(guitar, 3, tmp_path / "held", player), 61)[0]["sample"]
+        for player in range(3)
+    ]
+    assert sorted(first) == ["60.wav", "61.wav", "62.wav"]
+    one = [(0.0, 60), (1.0, 62), (2.0, 64)]
+    other = [(0.01, 60), (1.0, 57), (2.2, 64)]
+    assert fingers.twins(one, other) == 1
+
+
+def test_the_same_recording_again_is_counted_while_it_is_remembered(guitar):
+    notes = [(0.0, 60, 90), (0.2, 60, 90), (0.4, 60, 90), (3.0, 60, 90), (3.2, 61, 90)]
+    assert fingers.repeated(notes, guitar) == 2
+
+
 def test_what_has_takes_of_its_own_is_left_alone(guitar, tmp_path):
     guitar.write_text(guitar.read_text().replace("key=60", "key=60 seq_length=2 seq_position=1", 1))
     assert not fingers.alone(guitar)
