@@ -96,3 +96,24 @@ def test_who_is_kept_for_the_end_is_seen_in_the_tenths():
     low = said[next(i for i, line in enumerate(said) if line.startswith("shape")) + 1 :][:2]
     assert low[0].split()[1:4] == ["0", "0", "0"]
     assert low[1].split() == ["9"] * 10
+
+
+def test_who_is_narrow_where_the_other_is_wide_is_told_the_tenth():
+    beats, loop = np.arange(16 * 8) * EIGHTH, played(TUMBAO)
+    room = np.random.default_rng(3).normal(0, 0.01, loop.shape[1]).astype(np.float32)
+    wide = loop + np.stack([room, -room])
+    late = wide.copy()
+    late[:, : loop.shape[1] // 4] = loop[:, : loop.shape[1] // 4]
+    theirs, yours = groove(wide, beats), groove(late, beats)
+    said = "\n".join(against(theirs, yours))
+    assert "yours is narrow in 1, 2 of 10" in said
+    assert "narrow" not in "\n".join(against(theirs, theirs))
+
+
+def test_whoever_sings_is_taken_out_and_the_sides_stay():
+    beats, loop = np.arange(16 * 8) * EIGHTH, played(TUMBAO)
+    room = np.random.default_rng(3).normal(0, 0.01, loop.shape[1]).astype(np.float32)
+    wide = loop + np.stack([room, -room])
+    alone = wide.mean(0, keepdims=True)
+    assert groove(alone, beats, wide).sides == pytest.approx(groove(wide, beats).sides, abs=0.1)
+    assert (groove(alone, beats).sides < -60).all()

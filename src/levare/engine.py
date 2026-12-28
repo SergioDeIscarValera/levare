@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from bisect import bisect_right
 from collections.abc import Collection, Iterator, Mapping, Sequence
@@ -46,6 +47,7 @@ RECENT = 600  # seconds that a take is let be since it was asked for: a piece ma
 WORKERS = int(os.environ.get("LEVARE_WORKERS", min(5, os.cpu_count() or 1)))
 VERSIONS = {"Sfz": "2", "Surge": "3"}  # of how each player is asked
 CATALOGUE = ROOT / "catalogue.json"
+_writes = threading.Lock()  # one at a time in it
 RECORDS = "libraries.json"  # beside a record of one's own: what plays in it
 LEGATO = 0.8  # the play mode of Surge with one voice, that slides only between notes that touch
 BEFORE = 0.05  # seconds: a bend that is so near to the next note belongs to it
@@ -60,6 +62,12 @@ def records() -> Path:
 
 class RenderError(LevareError):
     pass
+
+
+class SilentError(RenderError):
+    """Nothing sounds in what a `track` plays."""
+
+    track = ""
 
 
 @dataclass(frozen=True)
@@ -250,7 +258,7 @@ def _take(
         if take.samplerate != RATE:
             raise RenderError(f"it came out at {take.samplerate} Hz")
         if max(abs(block).max() for block in take.blocks(1 << 16, dtype="float32")) < 1e-4:
-            raise RenderError(f"{kind.name} is silent")
+            raise SilentError(f"{kind.name} is silent")
     # Most of a take is silence, and written as a hole it takes no room on the disk.
     whole = fresh.with_suffix(".whole")
     subprocess.run(["cp", "--sparse=always", fresh, whole], stdin=subprocess.DEVNULL, check=True)
@@ -286,9 +294,10 @@ def _known() -> dict[str, dict[str, Any]]:
 
 def _learnt(key: str, what: dict[str, Any]) -> None:
     """Whole or not at all: another piece may be reading it, or have written in the meantime."""
-    new = CATALOGUE.with_suffix(f".{os.getpid()}")
-    new.write_text(json.dumps(_known() | {key: what}, indent=1, sort_keys=True) + "\n")
-    new.replace(CATALOGUE)
+    with _writes:
+        new = CATALOGUE.with_suffix(f".{os.getpid()}")
+        new.write_text(json.dumps(_known() | {key: what}, indent=1, sort_keys=True) + "\n")
+        new.replace(CATALOGUE)
 
 
 def beside(held: Sfz, struck: Sfz) -> float:
@@ -316,6 +325,16 @@ def learnt() -> dict[str, Any]:
     return known
 
 
+def _named(plain: Instrument) -> str:
+    """Under which name it is kept what is known of one, that is not transposed."""
+    key = str(plain.path.relative_to(ROOT))
+    # A keyswitch or a parameter makes another sound of the same file.
+    settings = {k: v for k, v in asdict(plain).items() if k in ("switch", "controls", "set") and v}
+    if isinstance(plain, Surge) and plain.settings:
+        settings["set"] = [*plain.settings, "heard"]  # what was learnt before had not heard them
+    return f"{key} {json.dumps(settings, sort_keys=True)}" if settings else key
+
+
 def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any]:
     """What an audition found: the octave it is off by, how long it takes to speak, and what it
     lacks for a stronger note to be louder: all of it, or each of the pieces that are `struck`."""
@@ -327,15 +346,8 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
     # Without its transposition, which an audition would take for a wrong octave and undo.
     tuned = instrument.tuned
     plain = instrument.plain if isinstance(instrument, Sfz) else replace(instrument, transpose=0)
-    known = _known()
-    key = str(plain.path.relative_to(ROOT))
-    # A keyswitch or a parameter makes another sound of the same file.
-    settings = {k: v for k, v in asdict(plain).items() if k in ("switch", "controls", "set") and v}
-    if isinstance(plain, Surge) and plain.settings:
-        settings["set"] = [*plain.settings, "heard"]  # what was learnt before had not heard them
-    if settings:
-        key += f" {json.dumps(settings, sort_keys=True)}"
-    old: dict[str, Any] = known.get(key, {})
+    key = _named(plain)
+    old: dict[str, Any] = _known().get(key, {})
     # The instruments of the library come with what is known of them.
     given = learnt().get(key, {})
     if given and given["file"] == signed(plain.path):
@@ -552,9 +564,25 @@ def prompt(events: Events, late: "Sequence[Row]") -> Events:
     return sorted(out, key=lambda one: (one[0], RANK.get(one[1].type, 1)))
 
 
+def _meet(song: Song) -> None:
+    """Learns at once all the synths of a piece that nobody has played before. Each takes three
+    seconds, and one after another they were most of a first render."""
+    known = _known()
+    fresh = {
+        _named(kind): kind
+        for track in song.tracks.values()
+        if track.notes and isinstance(kind := track.instrument, Surge)
+    }
+    if len(new := [kind for name, kind in fresh.items() if name not in known]) > 1:
+        with ThreadPoolExecutor(WORKERS) as pool:
+            list(pool.map(facts, new))
+
+
 def asked(song: Song, raw: bool = False) -> dict[str, Job]:
     """What each player is to be asked for, and where the take is kept."""
     jobs = {}
+    if not raw:
+        _meet(song)
     for name, track in song.tracks.items():
         if not track.notes:
             raise RenderError(f"track {name} has no notes")
@@ -642,7 +670,10 @@ def render(
                     task.result()
                 except RenderError as error:
                     pool.shutdown(cancel_futures=True)
-                    raise RenderError(f"track {tasks[task]}: {error}") from None
+                    told = type(error)(f"track {tasks[task]}: {error}")
+                    if isinstance(told, SilentError):
+                        told.track = tasks[task]
+                    raise told from None
                 say(f"[render] {tasks[task]}")
     paths = {name: job[4] for name, job in jobs.items()}
     for path in paths.values():
