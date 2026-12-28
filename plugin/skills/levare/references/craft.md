@@ -18,7 +18,7 @@
 - Something changes every 8 bars; something small every 4. One or two parts at a time (R): a pad a bar before the chorus, a tambourine four bars into it. An element leaves just before a big entrance.
 - One lead at a time. A second line plays in the holes of the first or moves with it in thirds and sixths.
 - Below 150 Hz only kick and bass. Pads live over 200 Hz.
-- **Leave holes: what strikes is heard by what shuts up around it.** Seven songs that somebody plays over and over move 7 to 25 dB within three seconds, more than 83 of a hundred on average, and what was made here after them moved 2 to 17. A piece with every note, chord and drum of its model in place moved 1.6 against 8.4: a sub held through the snares, a chord held through all. End the bass before the snare and bring it back on the off-beat, cut the chord, and let the snare push the record down as well as the kick: `ducks={"record": (Duck("kick", 3.5, 160), Duck("snare", 7, 350))}`. It is how near you are to a model and not a grade: a drone does not move, and is right.
+- **Leave holes: what strikes is heard by what shuts up around it.** It is what people chose. Side by side with published pieces of the same style, the ones made here were named every time, and what gave them away was that nobody ever stopped: 4.8 dB from the soft moments to the loud ones in a salsa where the other had 11.7, 7.5 against 16.8 in a funk. **The bass is who fills them**: `gate=0.75` or rests written in, a whole beat of the bar without it, and the end of its note before the snare. Then cut the chord, let one bar in eight stop, and only then think of the desk: `ducks={"record": (Duck("kick", 3.5, 160), Duck("snare", 7, 350))}`. `levare run` says in `moves` how many recordings of the genre move less, and who is in the holes: aim at the middle of them or over it in what is danced. A drone, a wall of guitars or a techno do not move, and are right.
 - Energy plan first, as the `arc` of the desk, in LU under the loudest section: a quiet one at -5 to -8, a verse at -1 to -3. It comes out as you write it.
 - Fills lead into sections; a crash marks the first beat of the next.
 - The moment that a listener told us about, minute and all, was a way back in: four bars with no drums, and then the whole band plays the fill together, the snare and the toms down in sixteenths while the keys go up, a crash on the one and the loop at its full weight. Give each piece one of those, made of its own parts. A fill of the drummer alone is not it.
@@ -77,9 +77,9 @@
 | Ambient | -20 to -16 | ambient |
 | Trailer | -14 to -12 | rock |
 | Jazz of a few players, folk, acoustic | -16 to -14 | jazz, folk |
-| Big band, swing with brass, funk of horns | -15 to -11 | bigband |
+| Big band, swing with brass, funk of horns | -15 to -13 | bigband |
 | Pop, rock, metal, blues | -13 to -10 | pop, rock, metal, blues |
-| Funk, reggae, dub, latin | -13 to -10 | funk, reggae, latin |
+| Funk, reggae, dub, latin | -14 to -12 | funk, reggae, latin |
 | House, techno, trap, drum and bass | -10 to -8 | electronic, hiphop, dnb |
 
 Streaming plays everything near -14, so louder only buys density. True peak at or under -1 dBTP (R). Keep peak to loudness over 8 dB, but in hard techno, which is a wall: 7 is what it sounds like.
@@ -93,15 +93,13 @@ What a listener chose, of two that they liked, for "old school, boom bap, heavy"
 - `feel` complains that nothing varies, and that is the idea. An hour later what is left is the riff: spend the time on those two bars.
 
 ## Starting points
-Some have a page, short, with the groove written out, what it is made of and what spoils it. Read the one that you need and no other: [afrobeat](styles/afrobeat.md), [ambient](styles/ambient.md), [big band](styles/bigband.md), [chiptune](styles/chiptune.md), [country](styles/country.md), [cumbia](styles/cumbia.md), [disco](styles/disco.md), [flamenco](styles/flamenco.md), [gospel and slow soul](styles/gospel.md), [klezmer](styles/klezmer.md), [reggaeton](styles/reggaeton.md), [string quartet](styles/quartet.md), [samba, bossa and baião](styles/samba.md), [synthwave and the eighties](styles/synthwave.md), [tango](styles/tango.md), [tavern, medieval](styles/tavern.md), [trance](styles/trance.md), [trap](styles/trap.md), [music for a video that sells or explains](styles/uplifting.md).
+Some have a page, short, with the groove written out, what it is made of and what spoils it. Read the one that you need and no other: [afrobeat](styles/afrobeat.md), [ambient](styles/ambient.md), [big band](styles/bigband.md), [chiptune](styles/chiptune.md), [country](styles/country.md), [cumbia](styles/cumbia.md), [disco](styles/disco.md), [flamenco](styles/flamenco.md), [funk](styles/funk.md), [gospel and slow soul](styles/gospel.md), [klezmer](styles/klezmer.md), [reggae and dub](styles/reggae.md), [reggaeton](styles/reggaeton.md), [string quartet](styles/quartet.md), [samba, bossa and baião](styles/samba.md), [synthwave and the eighties](styles/synthwave.md), [tango](styles/tango.md), [tavern, medieval](styles/tavern.md), [trance](styles/trance.md), [trap](styles/trap.md), [music for a video that sells or explains](styles/uplifting.md).
 
 | Genre | BPM | Bones |
 | --- | --- | --- |
 | Surf, rock and roll | 140 to 175 | twang lead, spring, snare doubled on the two |
 | Rock | 90 to 140 | two distorted guitars wide, `rock` kit, bass with the kick |
 | Metal | 140 to 200, a breakdown at half | the riff is the piece, `levare.heavy` plays it: low string muted and short, chords of a fifth that ring where the riff breathes, a flat second or a tritone. The guitars at 7, lead at 8 where there is one; bass on the same notes at 6, kick with the riff at 7, `china` on the quarters of a breakdown. A quiet bar somewhere, or nothing is heavy |
-| Funk, soul | 95 to 118 | human groove, sixteenth guitar, bass in the holes; a guitar through `wah()`, horns in stabs that answer |
-| Reggae, dub | 66 to 84 | kick and sidestick together on two and four and nothing on one, `grooves("reggae")`; chops of guitar or piano on every "and", a bass that sings low and leaves holes. In a dub the band goes and comes part by part, and one stroke at a time flies off: `throw` and `tape` on a return |
 | Bossa, latin | 100 to 140 | nylon, sidestick, congas and shaker, bass on one and the and of two |
 | Salsa | 160 to 210, felt at half | `levare.clave` writes the hands, the piano and the bass, on one clave of two bars that never turns round; the tune and the horns are yours and agree with it too: on the side of three they lean on 1, the and of 2 and 4, on the side of two on 2 and 3. Shell under the tune, bells under the chorus and the mambo. Horns in four voices, `harmony`, that answer, with a `fall` where a phrase ends. Form: tune, chorus and answers, mambo of brass, solo, percussion alone, tune |
 | Irish, Celtic | jig 110 to 126 in 6/8, reel 200 to 230 in 4/4, air 60 to 86 | one tune in eight bars played twice, another eight twice, dorian or mixolydian; everybody plays that tune, each in their way, and nobody has a solo. `SViolinVib`, flute, `Button Accordion`, `Frame Drum`; a guitar in open fifths. A set changes of tune, goes up in key and does not slow down |

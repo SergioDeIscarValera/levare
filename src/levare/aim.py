@@ -12,7 +12,7 @@ from levare.dsp import Audio, convolved, halves, spectra
 from levare.engine import RATE
 from levare.errors import LevareError
 from levare.files import ListenError, levels, taped
-from levare.genres import CURVES, SLOPES, USUAL, Usual
+from levare.genres import CURVES, MOVES, SLOPES, USUAL, Usual
 from levare.loudness import moves
 from levare.tape import wound
 
@@ -34,6 +34,7 @@ class Aim:
     sides: Audio | None = None  # dB over the middle by band; a genre does not say
     levels: dict[str, float] | None = None  # as `files.levels`, and how much it `moves`
     usual: Usual | None = None  # how near recordings of a genre are to it
+    moves: tuple[float, ...] | None = None  # dB that each tenth of them stays under
 
 
 def bands(audio: Audio | list[Audio]) -> tuple[Audio, Audio]:
@@ -83,7 +84,7 @@ def of_genre(genre: str) -> Aim:
     curve -= 9 * np.clip(np.log2(60 / CENTRES), 0, None)
     if genre in CURVES:
         curve = np.array(CURVES[genre], float)
-    return Aim(genre, curve, slope, usual=USUAL[genre])
+    return Aim(genre, curve, slope, usual=USUAL[genre], moves=MOVES[genre])
 
 
 def spread(audio: Audio) -> tuple[Audio, Audio]:
