@@ -41,5 +41,5 @@ for note in low.notes:
 - **The loop** is a bell, a worn piano, a choir, a flute: five notes, a semitone somewhere, much room, and dark, `high_cut(5000)`. It is there from the first second and it goes out in the last bars, alone.
 - **Chords** are two notes, or none. Bare fifths through a `saturate` sound as a major chord, because distortion makes the third by itself: write the minor one, or keep them out of it.
 - **Arrangement** by taking away: loop alone, loop with 808 and drums, a verse with hats and holes for whoever raps, a hook where a second line doubles the bell an octave up, two bars without a kick before each hook, one beat of nothing.
-- **Mix**: 808 at 8 through `saturate`, which is what a telephone hears of it, clap 8, kick 6, hats 5, loop 6, and what is behind at 3. `Duck("kick", 3, 60)` on the 808. `genre="hiphop"`, -9 LUFS.
+- **Mix**: 808 at 7 through `saturate`, which is what a telephone hears of it, clap 8, kick 6, hats 5, loop 6, and what is behind at 3. `Duck("kick", 3, 60)` on the 808. `genre="hiphop"`, -9 LUFS.
 - **What spoils it**: a bass that walks, a snare on two and four at the written speed, a ride, a chord that changes on every bar, reverb on the 808.

@@ -48,6 +48,7 @@ JUMP, AROUND, FEW = (
     15.0,
     5,
 )  # dB over the loudest of the notes so many seconds around, if so many
+APART, FAR = 0.5, 0.5  # of what a part sounds, in the silences of the rest, and what is silence
 HERE = 0.08  # of its loudness: from here on a part plays in a section
 
 
@@ -130,6 +131,15 @@ def solved(parts: Table, wishes: Table) -> tuple[Table, float]:
     return level - level.mean(), over
 
 
+def apart(parts: Table, gains: Table) -> Table:
+    """Whether each part sounds mostly while the others are silent: a knock on the table where the
+    band stops. Its share is all of it however soft it is, so no share can say how loud it goes."""
+    parts = parts * gains[:, None, None].astype(np.float32)
+    alone = (parts**GROWS).sum(1)
+    rest = (np.maximum(parts.sum(0) - parts, 0) ** GROWS).sum(1)
+    return (alone * (rest < FAR * alone)).sum(1) > APART * alone.sum(1)
+
+
 def looks(song: Song, many: int) -> list[slice]:
     """The looks that fall in each section."""
     spans = [[round(at * RATE * 2 / SIZE) for at in span] for span in song.spans()]
@@ -183,22 +193,25 @@ def balanced(song: Song, parts: Mapping[str, Table], wishes: Mapping[str, Wish])
     there = playing(stirred, where)
     names = [name for name, _ in song.sections] or [""]
     asked = np.array([[_wish(wish, name) for name in names] for wish in wishes.values()])
+    alone = np.array([[TOP - STEP * (9 - wish) for wish in row] for row in asked])
     best, over = np.zeros(there.shape), []
+    lone = np.zeros(there.shape, bool)
     for i, here in enumerate(where):
         on = there[:, i] > 0
         some = 0.0
         if on.any():
             best[on, i], some = solved(stirred[on][:, :, here], asked[on, i])
+            lone[on, i] = apart(stirred[on][:, :, here], 10 ** (alone[on, i] / 10))
         over.append(some)
     # The balance leaves free how loud a section is as a whole. It is as loud as its parts would be
     # if a digit were a level: more of them make more sound, and `scenes` has the last word.
-    alone = np.array([[TOP - STEP * (9 - wish) for wish in row] for row in asked])
     for _ in range(ROUNDS):
         best += ((alone - best) * there).sum(0) / np.maximum(there.sum(0), 1e-9)
         # What hardly sounds would ask for any level, and the others would go down to let it.
         if not (high := best > MOST).any():
             break
         best[high] = MOST
+    best = np.where(lone, np.maximum(best, alone), best)
     # A fader is for where its part is played out: the few soft strokes of a fill, somewhere else,
     # were meant to be soft.
     out = there * strength(stirred, where)
