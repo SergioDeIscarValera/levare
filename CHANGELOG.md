@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.52.0 (2026-12-28)
+
 A song of the eighties, made after a published one from its base up. The whole came back as "nearly: the professional one has occasional effects, and sounds more like stars, space", and with both in it: "now it has the touch". **What sounded sounds the same.**
 
 - **The page of the eighties is written again**, from the piece that was approved: a bass that gallops and weighs as much as all the drums, a riff that says one bar and shuts up in the next, a bright room, one far string, and what happens once in a while.
