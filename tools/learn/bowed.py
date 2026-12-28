@@ -17,6 +17,7 @@ import re
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -87,6 +88,7 @@ def level(wave: Table, seconds: float, rate: int = RATE) -> Table:
     return np.sqrt(np.maximum(power, 0)) + 1e-7
 
 
+@lru_cache(maxsize=6)
 def read(path: Path) -> Table:
     wave, rate = soundfile.read(path, dtype="float64", always_2d=True)
     wave = wave.mean(1)

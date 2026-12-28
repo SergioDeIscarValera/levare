@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+A scale sounds like a scale. **Whatever sampled instruments play sounds another way.**
+
+- **Every key is as loud as the keys around it.** Libraries share a recording between three or four keys, and the next one was made on another day: in 109 of 126 instruments two neighbours were more than 3 dB apart, and in 57 more than 6. A tune had accents that nobody wrote. Each key is heard in each of its layers and in each of the recordings that take turns, and is given what it lacks: 1.5 dB off became 0.6 in the instruments that the skill names. Repeated notes of a pizzicato no longer jump 5 dB either.
+- **Every key speaks on time.** In a third of them some keys were 30 to 200 thousandths of a second later than the rest, and the engine made up for the usual lateness only. Each note begins as much sooner as its own key needs. A flute went from 45 thousandths of a second off to 2, a clarinet from 41 to 3, a tenor sax from 19 to 1.
+- **The library comes measured.** An instrument that plays for the first time does not have to be learnt, which took 2 to 15 seconds for each and a minute for a kit.
+- What draws lots between recordings takes turns: the same one never comes twice in a row.
+- `levare audition` says how uneven the keys were, and `evals/keys_are_even.py` plays the scales.
 - **The right hand of a guitar in a bar of marks**: `t.strums(beat, grips, "b.dua.du")`, with strokes down and up, damped, and the bass of the thumb, a grip for each bar.
 
 ## 0.44.0 (2026-12-28)

@@ -1,4 +1,6 @@
 import io
+import json
+import lzma
 import subprocess
 import zipfile
 from dataclasses import replace
@@ -453,7 +455,14 @@ def test_what_an_audition_learns_does_not_depend_on_who_asked_first(tmp_path, mo
 
     def learn(instrument):
         asked.append(instrument)
-        return {"octave": 12 - instrument.transpose, "attack": 0, "still": [], "hand": []}
+        return {
+            "octave": 12 - instrument.transpose,
+            "attack": 0,
+            "still": [],
+            "hand": [],
+            "even": [],
+            "late": [],
+        }
 
     monkeypatch.setattr(audition, "learn", learn)
     flute = engine.Sfz("flute.sfz")
@@ -463,6 +472,33 @@ def test_what_an_audition_learns_does_not_depend_on_who_asked_first(tmp_path, mo
     assert len(asked) == 1
     engine.facts(replace(flute, switch=24))
     assert len(asked) == 2
+
+
+def test_the_library_comes_with_what_is_known_of_it(monkeypatch, tmp_path):
+    monkeypatch.setattr(engine, "ROOT", tmp_path)
+    monkeypatch.setattr(engine, "SOUNDS", tmp_path)
+    monkeypatch.setattr(engine, "LEARNT", tmp_path / "facts.json.xz")
+    monkeypatch.setattr(engine, "CATALOGUE", tmp_path / "catalogue.json")
+    path = tmp_path / "flute.sfz"
+    path.write_text("<region> sample=*sine key=60")
+    known = {
+        "octave": 12,
+        "still": [],
+        "hand": [],
+        "even": [],
+        "late": [],
+        "attack": 5,
+        "cents": [],
+    }
+    said = {"flute.sfz": {"file": engine.signed(path), **known}}
+    engine.LEARNT.write_bytes(lzma.compress(json.dumps(said).encode()))
+    engine.learnt.cache_clear()
+    monkeypatch.setattr(audition, "learn", lambda _: known | {"attack": 9})
+    assert engine.facts(engine.Sfz("flute.sfz"))["attack"] == 5
+    assert not engine.CATALOGUE.exists()
+    path.write_text("<region> sample=*saw key=60")  # another file of the same name
+    assert engine.facts(engine.Sfz("flute.sfz"))["attack"] == 9
+    engine.learnt.cache_clear()
 
 
 def test_what_is_held_is_told_from_what_dies_away(monkeypatch):
@@ -480,11 +516,13 @@ def test_a_drum_is_not_out_of_tune_and_a_flute_is(monkeypatch):
     known = {"attack": 1, "octave": 0, "keys": [40, 50, 60, 70]}
     known |= {"loud": [(-30, -20, -10)] * 4, "hand": [(40, -9.0), (80, -4.0), (115, 0.0)]}
     known |= {"lasts": [10.0, 5.0, 2.0, 10.0], "still": [False, True, False, False]}
+    known |= {"even": [(0, 101, 0, 49, [0.0, 2.0]), (101, 128, 0, 49, [0.0, -3.0])]}
+    known |= {"late": [(0, 128, 0, 40, [-10, 0, 85])]}
     for cents, said, unsaid in (
         ([-53, 761, -1189, -1840], "a pitch of its own", "OUT OF TUNE"),
         (
             [2, 41, -1, 1200],
-            "+41 cents       (-39.0, -24.0, -10.0)  recorded for 5.0 s  <-- OUT OF TUNE",
+            "+41 cents       (-37.0, -22.0, -13.0)  recorded for 5.0 s  <-- OUT OF TUNE",
             "names",
         ),
     ):
@@ -492,6 +530,8 @@ def test_a_drum_is_not_out_of_tune_and_a_flute_is(monkeypatch):
         told = audition.report(SimpleNamespace(path=Path("any.sfz")))
         assert said in told
         assert "Recorded at uneven strengths" in told
+        assert "Keys recorded up to 3 dB off" in told
+        assert "speak 95 ms later" in told
         assert unsaid not in told
 
 
@@ -503,7 +543,14 @@ def test_an_audition_says_who_the_ear_takes_it_for(monkeypatch):
         return {"solo": np.ones((2, RATE), np.float32)}
 
     known = {"attack": 1, "octave": 0, "keys": [40, 60, 80], "loud": [(-30, -20, -10)] * 3}
-    known |= {"cents": [0, 0, 0], "lasts": [5.0] * 3, "still": [False] * 3, "hand": []}
+    known |= {
+        "cents": [0, 0, 0],
+        "lasts": [5.0] * 3,
+        "still": [False] * 3,
+        "hand": [],
+        "even": [],
+        "late": [],
+    }
     monkeypatch.setattr(audition, "facts", lambda _: known)
     monkeypatch.setattr(audition, "render", render)
     monkeypatch.setattr(audition.cast, "ready", lambda: True)
