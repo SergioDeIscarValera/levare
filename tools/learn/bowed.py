@@ -3,7 +3,7 @@ Studios of the University of Iowa recorded of each, one by one, on each string a
 strengths: https://theremin.music.uiowa.edu/MIS.html, "freely available [...] and may be downloaded
 and used for any projects, without restrictions".
 
-    uv run python tools/learn/bowed.py IOWA OUT
+    OPENBLAS_NUM_THREADS=1 uv run python tools/learn/bowed.py IOWA OUT
 
 IOWA is the folder with their files, `Cello.arco.mf.sulC.C2B2.stereo.aif` and the others.
 
@@ -310,7 +310,8 @@ def lasting(one: Stroke, luck: Any) -> tuple[Table, int, int]:
     """A note that goes on for ever: with two rounds, the sample where the second begins, and how
     many each one has."""
     wave, begins, stops = tuned(one)
-    starts = np.flatnonzero(level(wave, 0.01) > 0.04 * np.median(level(wave, 0.1)[begins:stops]))[0]
+    usual = np.median(level(wave, 0.1)[begins:stops])
+    starts = max(0, int(np.flatnonzero(level(wave, 0.01) > 0.1 * usual)[0]) - round(0.008 * RATE))
     wave, begins, stops = wave[starts:], begins - starts, stops - starts
     turn = RATE / hertz(one.key)
     before, seam = round(BEFORE * RATE), round(SEAM * RATE)
@@ -361,7 +362,7 @@ def shaken(
     here = off[np.clip((when * RATE).astype(int), 0, len(off) - 1)]
     place = grid(np.maximum(hz_, LOWEST))[:, None]
     gain = np.interp(place, points, body) - np.interp(place - SPLIT * here / 1200, points, body)
-    some *= 10 ** (np.clip(gain, -9, 9) / 20)
+    some *= 10 ** (6 * np.tanh(gain / 6) / 20)
     return scipy.signal.istft(some, RATE, nperseg=size, noverlap=size - 512)[1][: len(out)]
 
 
@@ -378,7 +379,7 @@ def made(one: Stroke, body: Table, hz: float) -> tuple[Table, int, int]:
     wave = wave[: first + many]
     heard = scipy.signal.sosfilt(WEIGHTING, wave)[first:]
     wave = wave * 0.08 / np.sqrt((heard**2).mean())
-    rise = np.linspace(0, 1, round(0.004 * RATE))
+    rise = np.linspace(0, 1, round(0.008 * RATE))
     wave[: len(rise)] *= rise
     return wave, first, first + many - 1
 
@@ -390,9 +391,15 @@ def struck(one: Stroke) -> Table:
     loud = level(wave, 0.01)
     first = int(np.flatnonzero(loud > 0.06 * np.median(loud[begins:stops]))[0])
     catch = wave[first : first + round(CATCH * RATE)]
-    quiet = np.flatnonzero(level(wave[stops:], 0.03) < 0.8 * np.median(loud[begins:stops]))
-    ring = wave[stops + (int(quiet[0]) if len(quiet) else 0) :][: round(1.2 * RATE)]
-    ring = ring * np.sqrt((catch[-1500:] ** 2).mean() / (ring[:3000] ** 2).mean())
+    after = level(wave[stops:], 0.03)
+    quiet = np.flatnonzero(after < 0.8 * np.median(loud[begins:stops]))
+    leaves = int(quiet[0]) if len(quiet) else 0
+    ring = wave[stops + leaves :][: round(1.2 * RATE)]
+    # High up nothing rings: there the bow goes on, and is let fall as the others do.
+    if len(ring) < 0.2 * RATE or level(ring, 0.03)[round(0.06 * RATE)] < 0.1 * after[leaves]:
+        ring = wave[begins : begins + round(0.8 * RATE)]
+        ring = ring * np.exp(-np.arange(len(ring)) / RATE / 0.06)
+    ring = ring * np.sqrt((catch[-1500:] ** 2).mean() / (ring[:1500] ** 2).mean())
     lap = min(round(0.03 * RATE), len(ring) // 3)
     end, turn = catch[-lap:], round(2 * RATE / hertz(one.key))
     ring = ring[int(np.argmax([end @ ring[at : at + lap] for at in range(turn)])) :]

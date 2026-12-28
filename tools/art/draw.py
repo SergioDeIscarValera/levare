@@ -275,7 +275,7 @@ animation:flow 1s linear infinite}}
 {box(640, 176, 280, "engine", "CACHED", "a take for each part")}
 {box(960, 176, 272, "desk", "MIT", "sends, buses, master")}
 {box(212, 346, 236, "grooves", "HUMAN", "1,150 performances")}
-{box(484, 346, 252, "sfizz", "SAMPLES", "29 libraries, tuned")}
+{box(484, 346, 252, "sfizz", "SAMPLES", "30 libraries, tuned")}
 {box(772, 346, 252, "Surge XT", "SYNTH", "3,000 patches")}
 {box(1048, 346, 184, "files", "", "WAV MP3 MIDI")}
 {box(484, 500, 748, "ear", "", heard, True)}

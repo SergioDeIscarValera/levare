@@ -108,7 +108,7 @@ All of it agrees with one clave, that is said by the side of its first bar, `sid
 - `scenes` moves the whole band by so many dB from what it was. `arc={"verse": -6, "build": (-8, -2), "chorus": 0}` says how loud each section comes out, in LU under the loudest, whoever plays in it: it names them all and goes alone, without `scenes`
 - `Master(like="ref.mp3")` sounds like a file in place of a genre: its tone and its width, 6 dB at most, and its loudness, unless you give `lufs`
 - `Master`: `match` is how far it goes, 0 to 1, to the spectrum of the genre, 3 dB at most, half of the way unless told, or all of it to `like`; `drive` is dB into the limiter; `fade=(from, to)` in beats; `fx=[...]` goes before all that.
-- Every track needs a channel of its name. A return is as loud as what is sent to it, so a send of -10 is 10 dB under the dry part.
+- Every track needs a channel of its name. A return is as loud as what is sent to it, so a send of -10 is 10 dB under the dry part. A `Bus` has no sends: its channels do.
 
 ## Effects (`levare.fx`)
 Each one goes in the list of a channel, a bus, a return or the master. `levare show fx` says what each one takes, what it is when you say nothing, and what it does. So does `levare show score.Track`, or `mix.Master`, or `fx.echo`, for all that is on this page.

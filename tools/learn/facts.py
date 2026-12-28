@@ -15,7 +15,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
-from levare import engine
+from levare import engine, tonewheel
 from levare.drums import KITS
 from levare.engine import LEARNT, SOUNDS, Sfz, facts, instruments, signed
 from levare.sfz import inspect
@@ -44,14 +44,19 @@ def learnt(name: str, work: Path, old: dict[str, object]) -> tuple[str, dict[str
 def main(work: Path) -> None:
     work.mkdir(parents=True, exist_ok=True)
     kept = work / "facts.jsonl"
-    known = dict(json.loads(line) for line in kept.open()) if kept.exists() else {}
-    names = [str(path.relative_to(ROOT)) for path in instruments(SOUNDS, ".sfz")]
+    every = [path for path in instruments(SOUNDS, ".sfz") if path.stem != tonewheel.NAME]
+    names = [str(path.relative_to(ROOT)) for path in every]
+    there = json.loads(lzma.decompress(LEARNT.read_bytes())) if LEARNT.exists() else {}
+    known = {n: there[n] for n in names if n in there and there[n]["file"] == signed(ROOT / n)}
+    if kept.exists():  # a run that was cut goes on where it was
+        said = (json.loads(line) for line in kept.open())
+        known |= {name: found for name, found in said if "error" not in found}
     LEARNT.unlink(missing_ok=True)  # what was learnt before would be taken for learnt now
     with ProcessPoolExecutor(3) as pool, kept.open("a") as out:
         jobs = [
             pool.submit(learnt, name, work, known.get(name, {}))
             for name in names
-            if "late" not in known.get(name, {}) and "error" not in known.get(name, {})
+            if "late" not in known.get(name, {})
         ]
         for job in as_completed(jobs):
             name, found, took = job.result()
@@ -60,7 +65,7 @@ def main(work: Path) -> None:
             out.flush()
             print(f"{took:5.1f} s  {name}  {found.get('error', '')}", flush=True)
     good = {
-        name: {"file": signed(ROOT / name), **known[name]}
+        name: {**known[name], "file": signed(ROOT / name)}
         for name in sorted(names)
         if "error" not in known[name]
     }

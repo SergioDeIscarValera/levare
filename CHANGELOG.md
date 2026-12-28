@@ -12,6 +12,9 @@ A scale sounds like a scale. **Whatever sampled instruments play sounds another 
 - What draws lots between recordings takes turns: the same one never comes twice in a row.
 - `levare audition` says how uneven the keys were, and `evals/keys_are_even.py` plays the scales.
 - **The right hand of a guitar in a bar of marks**: `t.strums(beat, grips, "b.dua.du")`, with strokes down and up, damped, and the bass of the thumb, a grip for each bar.
+- **A string quartet of four players and not of four sections**: `Sfz("Solo Cello - Vibrato", short="Solo Cello - Spiccato")`, and so a violin and a viola, with vibrato, plain, bounced and plucked. They were made from the recordings of the University of Iowa. 178 MB: `levare sounds solo-strings`, or `levare setup` again.
+- `levare hear ONE.mp3 TWO.mp3` hears several recordings, and takes less than one by one.
+- `levare find` knows what stands in for a mandolin, a balalaika and a bouzouki, and a guitar in the place of a mandolin or a banjo is no longer asked for grips of a guitar.
 
 ## 0.44.0 (2026-12-28)
 
