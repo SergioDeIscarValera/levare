@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.43.0 (2026-12-28)
+
 The players that were missing, a page for each of fifteen styles, and what a reggaeton, a flamenco, a big band and a synthwave tripped over. **Nothing that already sounded sounds another way.**
 
 - **A drum kit with brushes**: `Drums(song, "brushes")`, which taps, and stirs with `d.stir(beat, beats)`. **Four saxes**, soprano, alto, tenor and baritone, for a section. **A banjo**, **a steel drum**, three electric pianos besides the Rhodes (a CP80, a Wurlitzer and a Pianet), and **claps, snaps and stomps** of real hands and feet. 280 MB: `levare sounds brushes saxophones banjo steel-drum electric-pianos hands-and-feet`, or `levare setup` again.
