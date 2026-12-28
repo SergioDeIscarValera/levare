@@ -148,12 +148,14 @@ def words(notes: list[Note], begin: float, end: float, size: float, inside: Key)
             bars(now)
 
     starts = [_near(group[0].start) for group in groups] + [end]
-    for group, (at, then) in zip(groups, pairwise(starts), strict=True):
+    after = [{n.pitch for n in group} for group in groups[1:]] + [set()]
+    for group, (at, then), coming in zip(groups, pairwise(starts), after, strict=True):
         rest(at)
         long = max(note.length for note in group)
         gap = then - at
         how = "!" * any(n.mark > 0 for n in group) + "?" * all(n.mark < 0 for n in group)
-        how += "~" * bool(long > gap and then < end)
+        # Written as tied to a note of the same pitch, the two would be one.
+        how += "~" * bool(long > gap and then < end and coming.isdisjoint(n.pitch for n in group))
         # What fills most of the way to the next note was written to fill it, unless it leaves room
         # to breathe.
         lasts = gap if long > (0.9 if gap - long > 0.45 else 0.72) * gap else _long(long)
