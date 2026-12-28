@@ -50,7 +50,7 @@ def clock(folder: Path) -> Path | None:
         # The compiler that `levare setup` asks for.
         command = ["c++", "-x", "c", "-O2", "-shared", "-fPIC", "-o", str(fresh), str(source)]
         try:
-            subprocess.run(command, check=True, capture_output=True)
+            subprocess.run(command, stdin=subprocess.DEVNULL, check=True, capture_output=True)
         except (OSError, subprocess.CalledProcessError):
             return None
         fresh.replace(made)

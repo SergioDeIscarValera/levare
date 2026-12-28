@@ -103,7 +103,12 @@ def add_maps(folder: Path, maps: dict[str, str]) -> None:
             ["sparse-checkout", "set", "--no-cone", "*.sfz"],
             ["checkout", "-q", maps["commit"]],
         ):
-            subprocess.run(["git", "-C", work, *step], check=True, capture_output=True)
+            subprocess.run(
+                ["git", "-C", work, *step],
+                stdin=subprocess.DEVNULL,
+                check=True,
+                capture_output=True,
+            )
         for path in Path(work).rglob("*.sfz"):
             target = _inside(root, str(path.relative_to(work)))
             target.parent.mkdir(parents=True, exist_ok=True)

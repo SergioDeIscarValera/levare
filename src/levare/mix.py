@@ -90,14 +90,27 @@ class Desk:
 
     @property
     def pushed(self) -> dict[str, list[Duck]]:
-        """Who pushes each one down: one, or several."""
-        return {name: [by] if isinstance(by, Duck) else list(by) for name, by in self.ducks.items()}
+        """Who pushes each one down: one, or several. A bus goes down by way of all that goes to it,
+        but for the one that pushes."""
+        out: dict[str, list[Duck]] = {}
+        for name, by in self.ducks.items():
+            some = [by] if isinstance(by, Duck) else list(by)
+            if name in self.channels or name not in self.buses:
+                out[name] = [*out.get(name, []), *some]
+                continue
+            for inside, channel in self.channels.items():
+                if channel.bus == name and (others := [duck for duck in some if duck.by != inside]):
+                    out[inside] = [*out.get(inside, []), *others]
+        return out
 
     def wrong(self, song: Song) -> str:
         """What does not fit together in it, in a sentence, or nothing: before anybody plays."""
         if self.master.like:
             aim.there(self.master.like)
         names = [name for name, _ in song.sections]
+        for name, channel in self.channels.items():
+            if not isinstance(channel.level, int | float):
+                return f"the digits of {name} go by their name: `Channel(heard={channel.level})`"
         if self.arc and (self.scenes or set(names) - set(self.arc)):
             return f"an `arc` goes alone, with no `scenes`, and names every section: {names}"
         wishes = {name for name, channel in self.channels.items() if channel.heard is not None}
@@ -118,7 +131,7 @@ class Desk:
             ("sections", {*self.scenes, *self.arc}, names),
             ("returns", {where for channel in channels for where in channel.sends}, self.returns),
             ("buses", {channel.bus for channel in channels if channel.bus}, self.buses),
-            ("channels", {*self.ducks, *pushing}, self.channels),
+            ("channels", {*self.pushed, *pushing}, self.channels),
         ]
         for what, asked, there in named:
             if lost := asked - set(there):

@@ -39,6 +39,8 @@ type Points = Sequence[tuple[float, float]]  # of a curve: a beat, or a second, 
 
 VOLUME = 7  # the control that every player obeys, 100 if nobody touches it
 USUAL, MOST = 2, 24  # semitones: where a wheel goes when nobody says, and where none goes past
+ON, STAYS = 0.25, 0.1  # semitones from a note that are that note, and seconds for it to be one
+ORNAMENTS = "tmcrgk"  # the letters of `levare.graces`
 FINE = 4  # steps in each semitone of a bend, at least: fewer are heard as steps
 REACH = 101, 100, 6  # the controls that say it: which setting, in two parts, and its value
 TICKS = 9600  # to the second: MIDI is written at 60 bpm, so a tick is a tenth of a millisecond
@@ -125,7 +127,7 @@ def _rubs(notes: list[int]) -> float:
 
 def lasts(said: str) -> float:
     """The beats that a word of a line lasts, `1.5` or `1/3`, whatever its marks. Nothing is one."""
-    over, _, under = said.rstrip("!?~").partition("/")
+    over, _, under = said.rstrip(f"!?~{ORNAMENTS}").partition("/")
     return float(over or 1) / float(under or 1)
 
 
@@ -163,6 +165,8 @@ class Track:
     bends: list[tuple[float, float]] = field(default_factory=list)
     lines: list[float] = field(default_factory=list)  # the beats where a line drew its bars
     tied: dict[int, tuple[float, Note]] = field(default_factory=dict, repr=False)  # till what beat
+    song: "Song | None" = field(default=None, repr=False, compare=False)  # whose clock it goes by
+    graced: bool = False  # it has ornaments, that go by when a note is heard
 
     def note(
         self,
@@ -186,11 +190,18 @@ class Track:
         velocity: float = 90,
         gate: float | None = None,
         accent: float = 8,
+        up: int = 0,
     ) -> "Track":
         """'E4:1 G4:.5 -:.5 A4:1!' : note:beats, '-' rests, '!' accents, '?' ghosts, '~' ties on: to
         another pitch the two touch, and to the same one it is one note, held, from a line to the
-        next one too. A note sounds for `gate` of its beats: 0.95, and all of them in a record."""
+        next one too. A note sounds for `gate` of its beats: 0.95, and all of them in a record. All
+        of it goes `up` so many semitones, or down.
+
+        A letter after the beats is an ornament, `D5:1t`: `t` a trill, `m` a mordent, `c` a cut, a
+        flick of the note above where it begins, `r` a roll, `g` reached from below, `k` a sob, that
+        breaks it off upwards. The note beside it is one that the line has, or a tone away."""
         at = start
+        graced: list[tuple[Note, str]] = []
         if gate is None:
             gate = 1.0 if getattr(self.instrument, "pressed", False) else 0.95
         for word in text.replace("|", " | ").split():
@@ -202,7 +213,7 @@ class Track:
             if name != "-":
                 level = velocity + accent * rest.count("!") - 35 * rest.count("?")
                 long = beats * (1.02 if "~" in rest else gate)
-                for key in map(pitch, name.split("+")):
+                for key in (pitch(one) + up for one in name.split("+")):
                     until, held = self.tied.get(key, (-1.0, None))
                     if (
                         held
@@ -213,10 +224,26 @@ class Track:
                     else:
                         held = self.note(at, key, long, level).notes[-1]
                         held.mark = ("!" in rest) - ("?" in rest)
+                        if any(letter in rest for letter in ORNAMENTS):
+                            graced.append((held, rest))
                     if "~" in rest:
                         self.tied[key] = at + beats, held
             at = _whole(at + beats)
+        if graced and self.instrument is not None:
+            from levare.graces import grace
+
+            names = [word.partition(":")[0] for word in text.replace("|", " ").split()]
+            scale = {
+                (pitch(key) + up) % 12 for name in names if name != "-" for key in name.split("+")
+            }
+            for note, marks in graced:
+                grace(self, note, marks, scale)
+            self.graced = True
         return self
+
+    def pace(self, beat: float) -> float:
+        """The tempo at a beat, or 120 if no song is around it."""
+        return self.song.pace(beat) if self.song else 120.0
 
     def strum(
         self,
@@ -265,6 +292,41 @@ class Track:
     def wide(self) -> int:
         """How far its wheel has to go, in semitones: what is usual, or what its bends ask for."""
         return max([USUAL, *(math.ceil(abs(semitones)) for _, semitones in self.bends)])
+
+    @property
+    def sounding(self) -> list[Note]:
+        """Its notes as they are heard: one that a bend leaves on another for a while is that one
+        from there on. A shake, a slide and a quarter of a tone leave it where it was."""
+        if not self.bends:
+            return self.notes
+        curve, out = sorted(self.bends, key=lambda one: one[0]), list[Note]()
+        beats = [beat for beat, _ in curve]
+        for note in self.notes:
+            first = bisect.bisect_right(beats, note.start + 1e-6) - 1
+            last = bisect.bisect_left(beats, note.start + note.length)
+            inside = [(max(at, note.start), by) for at, by in curve[max(0, first) : last]]
+            if not inside or inside[0][0] > note.start:
+                inside.insert(0, (note.start, 0.0))
+            runs: list[tuple[float, float, int]] = []  # where it stays, until when, and how far
+            ends = [at for at, _ in inside[1:]] + [note.start + note.length]
+            for (at, by), end in zip(inside, ends, strict=True):
+                near = round(by)
+                if abs(by - near) > ON:
+                    continue
+                if runs and runs[-1][2] == near and at - runs[-1][1] < 1e-6:
+                    runs[-1] = (runs[-1][0], end, near)
+                else:
+                    runs.append((at, end, near))
+            stays = [one for one in runs if (one[1] - one[0]) * 60 / self.pace(one[0]) >= STAYS]
+            if len({by for _, _, by in stays}) < 2 and (not stays or not stays[0][2]):
+                out.append(note)
+                continue
+            begins = [note.start, *(at for at, _, _ in stays[1:])]
+            for at, end, (_, _, by) in zip(
+                begins, [*begins[1:], note.start + note.length], stays, strict=True
+            ):
+                out.append(replace(note, start=at, length=end - at, pitch=note.pitch + by))
+        return out
 
     @property
     def reach(self) -> list[mido.Message]:
@@ -373,7 +435,7 @@ class Song:
         swing: float = 1.0,
         grid: float = 1.0,
     ) -> Track:
-        self.tracks[name] = Track(name, instrument, late, swing, grid)
+        self.tracks[name] = Track(name, instrument, late, swing, grid, song=self)
         return self.tracks[name]
 
     def bar(self, number: float) -> float:
@@ -406,6 +468,13 @@ class Song:
         end a piece. After `end` the tempo is the one before."""
         # Friberg and Sundberg, 1999: the speed falls with the cube root of the way that is left.
         self._bent(start, end, lambda x: (1 + (to**3 - 1) * x) ** (1 / 3))
+
+    def hurry(self, start: float, end: float, to: float = 1.3) -> None:
+        """Runs away: from the tempo at `start` to `to` times that, a little more in every beat, and
+        it stays there, as a dance that nobody can stop."""
+        fast = self.pace(start) * to
+        self._bent(start, end, lambda x: 1 + (to - 1) * x)
+        self.tempo = [one for one in self.tempo if abs(one[0] - end) > 1e-6] + [(end, fast)]
 
     def hold(self, beat: float, beats: float = 1, times: float = 2) -> None:
         """A fermata: those beats last so many times as long."""

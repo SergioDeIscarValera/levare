@@ -308,7 +308,13 @@ def dressed(film: Film, music: Audio, out: Path, lufs: float = -14, ceiling: flo
         for place in (out.with_suffix(".mp4"), out.with_suffix(".mkv")):
             for _ in range(5):
                 soundfile.write(plain, whole.T, RATE, subtype="PCM_24")
-                run = subprocess.run([*command, place], check=False, capture_output=True, text=True)
+                run = subprocess.run(
+                    [*command, place],
+                    stdin=subprocess.DEVNULL,
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
                 if run.returncode or files.levels(place)["peak"] <= ceiling:
                     break
                 # The codec throws up a peak here and there: only those moments are turned down.
@@ -379,5 +385,8 @@ def _still(path: Path, at: float, wide: int, high: int) -> Table | None:
     fit += f",pad={wide}:{high}:(ow-iw)/2:(oh-ih)/2:white,format=rgb24"
     command: list[str | Path] = ["ffmpeg", "-v", "error", "-ss", f"{at:.3f}", "-i", path]
     command += ["-map", "0:V:0", "-frames:v", "1", "-vf", fit, "-f", "rawvideo", "-"]
-    seen = np.frombuffer(subprocess.run(command, check=False, capture_output=True).stdout, np.uint8)
+    seen = np.frombuffer(
+        subprocess.run(command, stdin=subprocess.DEVNULL, check=False, capture_output=True).stdout,
+        np.uint8,
+    )
     return seen.reshape(high, wide, 3) if len(seen) == wide * high * 3 else None

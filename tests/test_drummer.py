@@ -247,3 +247,12 @@ def test_what_only_one_kit_has():
         Drums(song, "707")
     with pytest.raises(LevareError, match="no kit called tin: there are jazz"):
         Drums(song, "808", {"snare": "tin"})
+
+
+def test_a_roll_grows_in_the_room_that_it_has():
+    song = Song("t", 140)
+    Drums(song, "808").roll("hat", 3, 1, 6, (52, 96))
+    hats = song.tracks["hats"].notes
+    assert [note.start for note in hats] == pytest.approx([3 + one / 6 for one in range(6)])
+    assert (hats[0].velocity, hats[-1].velocity) == (52, 96)
+    assert hats[0].length <= 1 / 6

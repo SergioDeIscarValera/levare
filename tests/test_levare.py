@@ -263,6 +263,28 @@ def test_two_may_push_the_same_part_down():
     assert 20 * np.log10(last / free) == pytest.approx(-8, abs=2)
 
 
+def test_a_bus_goes_down_with_all_that_goes_to_it_but_who_pushes():
+    channels = {
+        "kick": mix.Channel(bus="loop"),
+        "keys": mix.Channel(bus="loop"),
+        "lead": mix.Channel(),
+    }
+    kick = mix.Duck("kick")
+    desk = desk_of(
+        channels, buses={"loop": mix.Bus()}, ducks={"loop": kick, "keys": mix.Duck("lead")}
+    )
+    assert desk.pushed == {"keys": [kick, mix.Duck("lead")]}
+    assert not desk.wrong(Song("t", 90))
+    assert "no such channels: hall" in desk_of({"kick": mix.Channel()}, ducks={"hall": kick}).wrong(
+        Song("t", 90)
+    )
+
+
+def test_digits_in_the_place_of_the_level_are_told():
+    desk = desk_of({"keys": mix.Channel({"": 7})})
+    assert "Channel(heard={'': 7})" in desk.wrong(Song("t", 90))
+
+
 def test_a_pan_keeps_what_was_on_the_far_side():
     audio = np.stack([np.ones(10), np.zeros(10)])
     assert mix._panned(audio, 1.0)[1].min() > 0.5
@@ -682,3 +704,13 @@ def test_a_bar_that_is_nearly_lost_is_said() -> None:
 def test_three_thirds_of_a_beat_are_one():
     track = Song("t", 120).track("a", engine.Sfz("salamander")).line(40, "C4:1/3 " * 9 + "D4:1")
     assert track.notes[-1].start == 43
+
+
+def test_a_door_that_is_knocked_three_times_says_so():
+    t = np.arange(round(2 * RATE)) / RATE
+    knock = np.random.default_rng(0).normal(size=len(t)) * np.exp(-t * 40)
+    three = sum(np.roll(knock, round(at * RATE)) * (t >= at) for at in (0.05, 0.4, 0.75))
+    assert audition.strokes(np.stack([three, three])) == pytest.approx([50, 400, 750], abs=10)
+    swell = np.sin(2 * np.pi * 90 * t) * np.interp(t, (0, 0.1, 0.6), (0.05, 1, 0))
+    (one,) = audition.strokes(np.stack([swell, swell]))
+    assert one == pytest.approx(100, abs=10)

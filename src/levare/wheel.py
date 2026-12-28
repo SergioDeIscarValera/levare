@@ -4,9 +4,11 @@ guitar, none in some. A bend is written in semitones, so here each one is told h
 for them to be what is heard."""
 
 import re
+from dataclasses import replace
+from operator import attrgetter
 from pathlib import Path
 
-from levare.score import MOST, USUAL
+from levare.score import MOST, USUAL, Note, Track
 from levare.sfz import everywhere, kept, placed
 
 _PATCH = re.compile(rb'<([ab])_pbrange_(up|dn)\b[^>]*?\bvalue="([^"]+)"([^>]*)')
@@ -51,3 +53,24 @@ def bent(path: Path, wide: int, folder: Path) -> Path:
 
     ours = f"bend_up={reach['up']} bend_down={reach['down']}"
     return kept(everywhere(_SFZ.sub(far, text), ours), folder)
+
+
+def slid(track: Track, ms: float) -> Track:
+    """The same part for a sampler that plays with one voice: notes that touch are one recording,
+    whose wheel goes to each of them in so many milliseconds. What is written stays as it is."""
+    out = replace(track, notes=[], bends=[*track.bends], graced=True)
+    now: Note | None = None
+    for note in sorted(track.notes, key=attrgetter("start", "pitch")):
+        touches = now and now.start < note.start <= now.start + now.length + 1e-3
+        away = note.pitch - out.notes[-1].pitch if out.notes else 0
+        if now and touches and note.pitch != now.pitch and abs(away) <= MOST:
+            first = out.notes[-1]
+            over = min(ms / 60_000 * track.pace(note.start), 0.9 * note.length)
+            out.bend((note.start, now.pitch - first.pitch), (note.start + over, away))
+            first.length = note.start + note.length - first.start
+        else:
+            if out.bends and out.bends[-1][1]:  # it is back before the next one is struck
+                out.bend((note.start - 0.005, 0))
+            out.notes.append(replace(note))
+        now = note
+    return out

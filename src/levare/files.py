@@ -54,7 +54,9 @@ def taped(path: Path, most: int = 2) -> Any:
             plain = Path(folder) / "plain.wav"
             command: list[str | Path] = ["ffmpeg", "-v", "error", "-i", path, "-map", "0:a:0"]
             command += ["-ar", str(RATE), "-c:a", "pcm_f32le", plain]
-            with subprocess.Popen(command, stderr=subprocess.PIPE, text=True) as run:
+            with subprocess.Popen(
+                command, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True
+            ) as run:
                 # Whoever reads a recording filters it next, and to load what does it takes as long.
                 import_module("scipy.signal")
                 told = run.communicate()[1]
@@ -84,7 +86,7 @@ def stretch(path: Path, begin: float, seconds: float) -> Audio:
     else:
         command = ["ffmpeg", "-v", "error", "-ss", str(begin), "-t", str(seconds), "-i", str(path)]
         command += ["-map", "0:a:0", "-ar", str(RATE), "-ac", "2", "-f", "f32le", "-"]
-        run = subprocess.run(command, capture_output=True)
+        run = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True)
         if run.returncode:
             said = (run.stderr.decode(errors="replace").strip().splitlines() or ["it failed"])[-1]
             raise ListenError(f"cannot listen to {path}: {said}")
@@ -98,7 +100,9 @@ def lasts(path: Path) -> float:
     if _ours(path):
         return float(soundfile.info(path).duration)
     command = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"]
-    run = subprocess.run([*command, str(path)], capture_output=True, text=True)
+    run = subprocess.run(
+        [*command, str(path)], stdin=subprocess.DEVNULL, capture_output=True, text=True
+    )
     if run.returncode or not run.stdout.strip():
         said = (run.stderr.strip().splitlines() or ["it says no length"])[-1]
         raise ListenError(f"cannot listen to {path}: {said}")
@@ -120,7 +124,11 @@ def meter(path: Path | str) -> list[str | Path]:
 
 def levels(path: Path) -> dict[str, float]:
     """Loudness, its range and the true peak of a file, as EBU R 128 measures them."""
-    return measured(subprocess.run(meter(path), capture_output=True, text=True, check=True).stderr)
+    return measured(
+        subprocess.run(
+            meter(path), stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True
+        ).stderr
+    )
 
 
 def measured(said: str) -> dict[str, float]:

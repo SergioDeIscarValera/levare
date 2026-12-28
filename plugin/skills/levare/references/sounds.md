@@ -11,14 +11,14 @@
 | Electric organ | `organ("888000000", "third")` from `levare.tonewheel` | a Hammond, with drawbars, percussion and a speaker that turns: [below](#the-electric-organ). C1 to C6 |
 | Church organ | `Sfz("OrganLoud.sfz")`, `Sfz("OrganQuiet.sfz")` | pipes, with `Pedal` files for the feet; into `fx.space("St Nicolaes Church")` |
 | Choir | `Sfz("Choir - Aah")`, `Oh`, `Ooh`; `Choir Women - Aah`, `Choir Men - Aah` | people, and no words. As four parts, women F3 to C6 and men D2 to A4, each a line that moves little, or as a pad behind a chorus. Softly it is another recording, not the same with less. Half a second of `fx.space("St Nicolaes Church")` on a send and it is a church |
-| Accordion | `Sfz("Button Accordion")` | recorded from B3 to G6; under it, as a bass of chords, it is a stretch. Bandoneon, concertina: this one |
+| Accordion | `Sfz("Button Accordion")` | recorded from B3 to G6; under it, as a bass of chords, it is a stretch, and over G5 it is thin. It has two reeds, 18 cents apart: no `double` on it. Bandoneon, concertina: this one |
 | Bagpipe | `Sfz("Bagpipe 2026")` | the chanter from F4 to G5; G2 and G3 are the drones, held all through. In G |
 | Banjo | `Sfz("Banjo.sfz")` | a guitar banjo, D2 to F5, short and bright. Rolls of eighths over three strings, thumb on the beat, and no strums |
 | Ukulele, hang | `Sfz("Ukulele")`, `Sfz("Hang-D")` | the hang has only its nine notes, in D minor: A3 D4 E4 F4 G4 A4 Bb4 C5 D5 |
 | Steel drum | `Sfz("jSteelDrum.sfz")` | of Trinidad, F#3 to F6 |
 | Drums | `Drums(song, "vintage" / "jazz" / "jazz-full" / "rock" / "brushes")` | mix kits: `{"kick": "rock"}`. The rock kick has the real low end. All of them play bongos, congas, claves, shaker, guiro, tambourine, clap |
 | Electric bass | `Sfz("05-darkblack_pluck")` from B1, `Sfz("03-babyblue_all")` from E1 | `01-darkblack_keysw` has staccato, ghost |
-| Upright bass | `Sfz("d_smolken_rubner_bass_pizz")`, `..._arco` | up to C4 |
+| Upright bass | `Sfz("d_smolken_rubner_bass_pizz")`, `..._arco` | up to C4. The bowed one dies away in 3 s: for a drone, `CelloEnsSusVib` or `ContrabassSusVB` |
 | Twang guitar | `Sfz("EGuitarFSBS-clean bridge 20260807")` | into `amp()` |
 | Clean and low guitar | `Sfz("emily_clean")` | goes down to A1, so it does the baritone lines |
 | Archtop | `Sfz("Shinyguitar/Programs/main.sfz")` | jazz; CC 101 is the tone, CC 110 mutes |
@@ -105,6 +105,7 @@ bright quick held tail noise bell rough moves wide touch
 - `--like NAME`: what sounds nearest to an instrument, for a double, or for a second choice when one is out of range. `--like note.wav`: nearest to one note that somebody recorded.
 - `levare audition NAME` ends with who the ear takes it for: `sax 45%, trumpet 24%`. If the piece needs somebody to say "that is a sax", an instrument that is taken for another will not do, however it is called.
 - A digit is a place among all: 9 is the tenth that has most of it. `touch` is how much a stronger hand changes it: a lead wants it, a pad does not.
+- `levare audition "Door Knock"` says which pieces of a kit or a thing strike late, or several times in one recording: its `Wood` is five knocks, and a stomp of `body.sfz` comes 0.1 s after the heel.
 - `levare feel SONG.py` ends with these digits for the parts of the piece. Pick parts that differ in `bright` and in `quick`: two that are alike in both, in the same octave, hide each other.
 
 Real spaces for `fx.space()`: Voxengo ("Musikvereinsaal", "Masonic Lodge", "Nice Drum Room", "Scala Milan Opera Hall", "French 18th Century Salon", "St Nicolaes Church") and EchoThief, plus `"spring"`. Cabinets: "Direct Cabinet N1" to "N4"; N3 is the all-rounder, N4 is bright and full.

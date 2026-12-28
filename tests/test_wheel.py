@@ -167,3 +167,34 @@ def test_a_synth_hears_every_turn_of_the_wheel_in_a_short_block(tmp_path) -> Non
         surge.play(plugin, job | {"out": tmp_path / "a.wav"}, 48000)
         blocks[name] = asked[-1]
     assert blocks == {"still": surge.BLOCK, "falls": surge.FINE}
+
+
+def test_a_sampler_with_a_glide_goes_on_to_the_notes_that_touch():
+    song = Song("t", 60)
+    bass = song.track("bass", None).line(0, "F1:1~ F2:1~ Ab1:.5 -:.5 C2:1 F1:1", 100)
+    written = [note.pitch for note in bass.notes]
+    slides = wheel.slid(bass, 100)
+    assert [(n.pitch, n.start) for n in slides.notes] == [(29, 0), (36, 3), (29, 4)]
+    assert slides.notes[0].length == pytest.approx(2.475)
+
+    def at(beat):
+        return max([(0.0, 0.0), *(one for one in slides.bends if one[0] <= beat + 1e-6)])[1]
+
+    assert [at(beat) for beat in (0.9, 1.11, 1.9, 2.11, 2.9, 3, 4)] == [0, 12, 12, 3, 3, 0, 0]
+    assert [note.pitch for note in bass.notes] == written  # the score says what is heard
+    assert not bass.bends
+
+
+def heard(*points: tuple[float, float]) -> list[tuple[int, float, float]]:
+    track = Song("t", 60).track("low", None).note(1, 40, 4).bend(*points)
+    return [(note.pitch, round(note.start, 1), round(note.length, 1)) for note in track.sounding]
+
+
+def test_a_note_is_the_one_that_a_bend_leaves_it_on():
+    assert heard((0, 0)) == [(40, 1, 4)]
+    assert heard((2, 0), (2.5, -12), (5, -12)) == [(40, 1, 1.5), (28, 2.5, 2.5)]
+    assert heard((0.5, 0), (0.6, 2)) == [(42, 1, 4)]  # it was there before the note
+    assert heard((2, 0), (2.1, 1), (2.15, 1), (2.2, 0)) == [(40, 1, 4)]  # a flick
+    shake = [(1 + turn / 10, 0.6 * (turn % 2)) for turn in range(20)]
+    assert heard(*shake) == [(40, 1, 4)]
+    assert heard((0.9, 0.5), (6, 0.5)) == [(40, 1, 4)]  # between two: what was written

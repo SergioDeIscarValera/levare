@@ -162,6 +162,10 @@ def test_a_name_that_nothing_has_brings_the_nearest(tmp_path):
     for asked, *found in (
         ("felt", "nothing is called felt. What does it here, by levare find upright piano:",
          "Upright Piano.sfz"),
+        ("felt celesta", "nothing is called felt. What does it here, by levare find upright piano:",
+         "Upright Piano.sfz",
+         "nothing is called celesta. What does it here, by levare find music box:",
+         "Music Box.sfz"),
         ("horn stab", "nothing is called all of that: horn stab. The nearest:",
          "Stab.sfz", "Horn Long.sfz", "Horn Short.sfz"),  # fewer are called stab
         ("lead --many 1", "Lead 1.sfz", "and 1 more"),
@@ -252,6 +256,35 @@ def test_a_song_that_nobody_produces_is_told(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["levare", "see", str(song)])
     assert cli.main() == 1
     assert "never calls produce" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("what", ["see", "feel"])
+def test_a_song_that_is_not_finished_can_be_looked_at(what, tmp_path, monkeypatch, capsys):
+    song = tmp_path / "song.py"
+    song.write_text(
+        "from levare.score import Song\n"
+        "song = Song('Half', 100)\n"
+        "song.track('tune', None).line(0, 'D5:1 E5:1 F5:2')\n"
+    )
+    monkeypatch.setattr(session, "produce", session.produce)
+    monkeypatch.setattr(sys, "argv", ["levare", what, str(song)])
+    assert cli.main() == 0
+    assert {"see": "tune", "feel": "tension"}[what] in capsys.readouterr().out
+
+
+def test_no_program_reads_what_was_typed_for_another():
+    """A player that inherits the keyboard eats the rest of a script that a shell reads."""
+    left = []
+    for path in sorted((ROOT / "src" / "levare").glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Call) and ast.unparse(node.func) in (
+                *("subprocess.run", "subprocess.Popen"),
+                *("subprocess.check_output", "subprocess.check_call"),
+            ):
+                said = {word.arg for word in node.keywords}
+                if not said & {"stdin", "input"}:
+                    left.append(f"{path.name}:{node.lineno}")
+    assert not left
 
 
 def test_an_audition_goes_on_after_a_wrong_name(monkeypatch, capsys):

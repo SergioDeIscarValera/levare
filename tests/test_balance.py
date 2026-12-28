@@ -204,3 +204,17 @@ def test_a_note_that_jumps_out_of_its_part_is_named(song: Song) -> None:
     assert said == "lead, bar 5: a note jumps out, 10 dB over the rest of the part around it"
     parts["lead"] = np.minimum(parts["lead"], 1)
     assert balance.jumps(song, parts) == []
+
+
+def test_who_plays_in_the_silence_of_the_rest_is_as_loud_as_its_digit(song: Song) -> None:
+    """A knock on the table where the band stops is all that is heard, however soft: its digit is
+    a level there, and not a share."""
+    band, knock = hiss(300, 2000, seed=2), hiss(500, 1500, seed=1)
+    stops = np.arange(band.shape[1]) % (4 * RATE) > 3 * RATE
+    parts = {"band": band * ~stops, "low": hiss(50, 150, seed=4) * ~stops, "knock": knock * stops}
+    stirs = {name: balance.excites(audio) for name, audio in parts.items()}
+    found = balance.balanced(song, stirs, {"band": 8, "low": 6, "knock": 7})
+    assert found.levels["knock"] == pytest.approx(-8, abs=0.5)
+    assert abs(found.levels["knock"] - found.levels["band"]) < 6
+    alone = balance.balanced(song, stirs, {"band": 8, "low": 6, "knock": 9})
+    assert alone.levels["knock"] - found.levels["knock"] == pytest.approx(4, abs=0.5)
