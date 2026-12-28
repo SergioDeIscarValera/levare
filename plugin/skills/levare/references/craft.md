@@ -59,6 +59,7 @@
 | Pads, strings behind | 2 to 3 | 6 | 3 | 4 |
 
 - `levare run` ends with a table, `heard`: the digit of each part in each section, as it came out, and its fader. Read it as you would listen: who is in front, who is lost, who never lets the lead through.
+- A sub alone in its octave needs little: 3 or 4 is a wall. Look at `bands` in the run, that says by how many decibels it is over a record of its genre.
 - Few things in front. When five parts ask for an 8 nobody gets it, and the run says by how much. Take a part out of that section before you turn it down.
 - `clear` counts what covers the lead, and no more, as a tune that is written down again from the mix: it says nothing of a lead of one note, of a chord or of a record: listeners have not found what it finds. Low where the lead has its 9, look at the register or the rhythm, and not at the level. Two hands of one piano share their octave by nature: leave it.
 - A part has one fader in a section: a loud riff and the soft strokes under it, on one track, keep their distance. Give each its own. What an echo or a hall brings back is in no row of the table.
@@ -94,9 +95,12 @@ What a listener chose, of two that they liked, for "old school, boom bap, heavy"
 | --- | --- | --- |
 | Surf, rock and roll | 140 to 175 | twang lead, spring, snare doubled on the two |
 | Rock | 90 to 140 | two distorted guitars wide, `rock` kit, bass with the kick |
+| Metal | 140 to 200, a breakdown at half | the riff is the piece: low string muted and short, chords of a fifth that ring where the riff breathes, a flat second or a tritone. It is played twice, not copied, hard to each side, at 6 or 7 with the lead at 8; bass on the same notes at 6, kick with the riff at 8. Low cut the guitars at 80. A quiet bar somewhere, or nothing is heavy |
 | Funk, soul | 95 to 118 | human groove, sixteenth guitar, bass in the holes; a guitar through `wah()`, horns in stabs that answer |
 | Reggae, dub | 66 to 84 | kick and sidestick together on two and four and nothing on one, `grooves("reggae")`; chops of guitar or piano on every "and", a bass that sings low and leaves holes. In a dub the band goes and comes part by part, and one stroke at a time flies off: `throw` and `tape` on a return |
 | Bossa, latin | 100 to 140 | nylon, sidestick, congas and shaker, bass on one and the and of two |
+| Salsa | 160 to 210, felt at half | one clave of two bars that never turns round: 1, the and of 2 and 4, then 2 and 3, or the other way, and everybody agrees with it. The bass is not on the one: the and of 2, and a 4 that is already the next chord and is held. Piano in octaves, off the beat, two bars that repeat (montuno). Conga: slap on 2, two open tones on 4. Shell of the timbales (`sidestick`) under the tune, bell under the chorus and the mambo. Form: tune, chorus and answers, mambo of brass, solo, percussion alone, tune |
+| Irish, Celtic | jig 110 to 126 in 6/8, reel 200 to 230 in 4/4, air 60 to 86 | one tune in eight bars played twice, another eight twice, dorian or mixolydian; everybody plays that tune, each in their way, and nobody has a solo. `SViolinVib`, flute, `Button Accordion`, `Frame Drum`; a guitar in open fifths. A set changes of tune, goes up in key and does not slow down |
 | Jazz, blues | 120 to 220 | `walk`, `comp` and `drums.play(style="jazz")` under a head, some solos and the head again; the lead rests every four bars |
 | Jazz ballad | 60 to 90 | piano or Rhodes, upright, soft drums (ghost notes, `sidestick`, `hat_pedal`), sax |
 | Lo-fi, hip hop | 70 to 92 | Rhodes, laid-back snare, swing in sixteenths, `saturate` on the bus |
@@ -108,4 +112,5 @@ What a listener chose, of two that they liked, for "old school, boom bap, heavy"
 | Techno | 128 to 142 | few notes, long `sweep`s, `echo` |
 | Drum and bass | 168 to 176 | a human break cut in pieces, snare on two and four, kick on one and the and of three; a sub in long notes under it, and all the rest at half that speed |
 | Hard techno | 150 to 170 | the kick is the piece: a synth kick through `saturate` on a bus with its rumble, that lets go before the next one; a hat off the beat, one shout of three or four notes, a flat second |
+| Horror, dark ambient | free, 50 to 66 | one small tune that anybody could sing, in an instrument out of its place, with something wrong in it always at the same point: a note that lacks, a shadow a beat late. Drones and clusters behind, low; bowed metal (`levare find bowed`), `Choir - Ooh` far away. The silence is what scares: a note that comes 20 dB over it is a cheap trick |
 | Film | free, `spot` | strings and brass, timpani, big hall, a wide `arc`: [film.md](film.md) |

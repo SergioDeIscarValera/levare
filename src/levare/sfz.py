@@ -142,6 +142,9 @@ MANY = 40  # names that somebody can read
 class Facts(TypedDict):
     keys: set[int]
     switches: dict[int, str]  # the label of each keyswitch
+    switched: int | None  # the one that is down until another is struck
+    under: dict[int, set[int]]  # the keys that sound only with one of them
+    always: set[int]  # and those that do with any
     controls: dict[int, str]  # the label of each CC
     starts: dict[int, int]  # where a CC is when nobody moves it, 0 unless it is here
     answers: set[int]  # the CCs that change something
@@ -165,6 +168,9 @@ def inspect(path: Path) -> Facts:
     order = ["global", "master", "group", "region"]
     keys: set[int] = set()
     switches: dict[int, str] = {}
+    under: dict[int, set[int]] = {}
+    always: set[int] = set()
+    first: int | None = None
     controls: dict[int, str] = {}
     starts: dict[int, int] = {}
     answers = set(ALWAYS)
@@ -173,7 +179,7 @@ def inspect(path: Path) -> Facts:
     here = "global"
 
     def close() -> None:
-        nonlocal regions
+        nonlocal regions, first
         if here != "region":
             return
         own: dict[str, str] = {}
@@ -184,11 +190,14 @@ def inspect(path: Path) -> Facts:
         regions += 1
         low = _key(own.get("lokey", own.get("key", "0")))
         high = _key(own.get("hikey", own.get("key", "127")))
+        last = _key(own.get("sw_last", ""))
+        first = _key(own.get("sw_default", "")) if first is None else first
         if low is not None and high is not None and low >= 0:
             keys.update(range(low, high + 1))
+            (always if last is None else under.setdefault(last, set())).update(range(low, high + 1))
             if low == high and not own["sample"].startswith("*"):
                 named.setdefault(low, set()).add(re.split(r"[/\\]", own["sample"])[-1])
-        if (last := _key(own.get("sw_last", ""))) is not None:
+        if last is not None:
             switches.setdefault(last, own.get("sw_label", ""))
 
     for line in _lines(path, path.parent, {}):
@@ -213,12 +222,22 @@ def inspect(path: Path) -> Facts:
     return Facts(
         keys=keys,
         switches=switches,
+        switched=first,
+        under=under,
+        always=always,
         controls=controls,
         starts=starts,
         answers=answers,
         regions=regions,
         pieces=_pieces(named) if len(named) == len(keys) and not switches else {},
     )
+
+
+def sounding(path: Path, switch: int | None = None) -> set[int]:
+    """The keys that sound with a keyswitch down, or with the one that the file begins with."""
+    said = inspect(path)
+    held = said["switched"] if switch is None else switch
+    return said["always"] | (said["under"].get(held, set()) if held is not None else set())
 
 
 # What a file name says of the strength, of the turn, of the note or of the microphone.

@@ -99,6 +99,13 @@ def test_loudness_is_that_of_the_norm(levels, lufs):
     assert loudness(audio) == pytest.approx(lufs, abs=0.1)
 
 
+def test_a_bar_of_a_fast_piece_has_a_loudness():
+    tone = np.sin(2 * np.pi * 1000 * np.arange(RATE) / RATE).astype(np.float32) * 10 ** (-23 / 20)
+    for seconds, lufs in ((0.96, -23), (0.4, -23), (0.3, -np.inf)):
+        audio = np.tile(tone[: round(seconds * RATE)], (2, 1))
+        assert loudness(audio) == pytest.approx(lufs, abs=0.3)
+
+
 def test_how_long_a_piece_takes_to_leave():
     t = np.arange(40 * RATE) / RATE
     tone = np.repeat((0.2 * np.sin(2 * np.pi * 440 * t))[None], 2, axis=0)

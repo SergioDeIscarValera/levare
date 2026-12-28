@@ -302,7 +302,7 @@ def again(effect: Effect, audio: Audio, song: Song) -> Audio:
 
     for names in known.get("asked", ()):
         path = place({name: _track(song, name) for name in names})
-        if path.exists():
+        if engine.claimed(path):
             book.touch()
             return read(path)
     there = copy.copy(song)

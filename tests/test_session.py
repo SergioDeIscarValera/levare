@@ -1,6 +1,7 @@
 """A piece from its score to its files, with a player that needs no sounds."""
 
 import json
+import os
 import subprocess
 from functools import partial
 
@@ -210,6 +211,8 @@ def test_a_full_cache_lets_go_of_the_old_takes_and_not_of_this_piece(studio, mon
     song, _ = piece()
     engine.render(song, say=lambda _: None)
     monkeypatch.setattr(engine, "CACHE_BYTES", 1)
+    for take in engine.CACHE.glob("*.wav"):
+        os.utime(take, (0, 0))
     song.tracks["low"].note(12, "G2", 1)
     # One that another piece took away between the look and the reading.
     (engine.CACHE / "gone.wav").symlink_to("nowhere")
@@ -217,6 +220,31 @@ def test_a_full_cache_lets_go_of_the_old_takes_and_not_of_this_piece(studio, mon
     left = set(engine.CACHE.glob("*.wav")) - {engine.CACHE / "gone.wav"}
     assert left == set(takes.paths.values())
     assert all(np.abs(takes[name]).max() > 0.1 for name in takes)
+
+
+def test_a_take_that_another_piece_has_just_asked_for_stays(studio, monkeypatch):
+    song, _ = piece()
+    theirs = set(engine.render(song, say=lambda _: None).paths.values())
+    monkeypatch.setattr(engine, "CACHE_BYTES", 1)
+    for track in song.tracks.values():
+        track.note(12, "G2", 1)
+    ours = set(engine.render(song, say=lambda _: None).paths.values())
+    assert not theirs & ours
+    assert all(take.exists() for take in theirs)
+
+
+def test_a_note_that_needs_another_keyswitch_says_which(studio):
+    (engine.SOUNDS / "salamander" / "sine.sfz").write_text(
+        "<global> sw_lokey=24 sw_hikey=25 sw_default=24\n"
+        "<group> sw_last=24 sw_label=Short <region> sample=a.wav lokey=60 hikey=64\n"
+        "<group> sw_last=25 sw_label=Long <region> sample=a.wav lokey=60 hikey=72\n"
+    )
+    song = Song("t", 120)
+    song.track("tune", engine.Sfz("sine")).note(0, "C5", 1)
+    with pytest.raises(RenderError, match=r"only C4-E4 \(60-64\); with switch=25 it plays Long"):
+        engine.render(song, say=lambda _: None, raw=True)
+    song.track("tune", engine.Sfz("sine", switch=25)).note(0, "C5", 1)
+    assert engine.render(song, say=lambda _: None, raw=True)["tune"].any()
 
 
 def test_a_silent_take_is_refused_and_never_kept(studio):

@@ -64,9 +64,8 @@ def gated(steps: Audio) -> float:
 
 
 def loudness(audio: Audio) -> float:
-    """LUFS of what sounds: the gate leaves the silences out."""
-    if audio.shape[1] < RATE:
-        return -np.inf
+    """LUFS of what sounds: the gate leaves the silences out. Under four tenths of a second there is
+    no saying."""
     # A last step that is mostly missing does not count, as the norm rounds it.
     return gated(energies(audio)[: round(audio.shape[1] / STEP)])
 

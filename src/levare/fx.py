@@ -3,6 +3,7 @@ is given an array and may do with it as it likes. The ones that are here work by
 too, and give back what they were given."""
 
 import itertools
+import math
 import os
 from collections.abc import Callable, Iterator, Sequence
 from functools import cached_property, lru_cache
@@ -561,6 +562,102 @@ def chorus(hz: float = 0.5, ms: float = 1.5, mix: float = 0.5) -> Effect:
         audio = wound(audio)
         wet = paired(_late(audio[0], late(1)), _late(audio[1], late(-1)))
         return together(lambda _, some, other: (1 - mix) * some + mix * other, audio, wet)
+
+    return effect
+
+
+# The speaker of an electric organ: turns a second, slow and fast, of the horn and of the drum, and
+# the seconds that each takes to get two thirds of the way up, and down.
+HORN, DRUM = (0.5, 6.6, 0.16, 0.32), (0.45, 6.0, 4.1, 1.4)
+ARM, AWAY = 0.19, 0.6  # metres from the axle to the mouth of the horn, and to each microphone
+SOUND = 343.0  # metres a second
+CROSS, BEAM = 800.0, 3000.0  # Hz where the horn takes over, and from where it is a beam
+DRIVER = 6000.0  # Hz that it goes up to
+DULL, BRIGHT, NARROW = -8.0, -18.0, 0.7  # dB that its back lacks, under the beam and in it
+SCANNED = 6.87  # turns a second of what reads the line of an organ, up and down
+LINE = 1.05  # ms that it has
+
+
+def _turned(lever: Points, size: int, rotor: tuple[float, ...]) -> Callable[[Audio], Audio]:
+    """How many turns a rotor has given at each second. It has a weight, and takes its time."""
+    *speeds, up, down = rotor
+    step = HOP / RATE
+    goals = dict(sorted((round(max(0.0, at) / step), speeds[int(fast)]) for at, fast in lever))
+    now = goal = goals[min(goals)]
+    turns = [0.0]
+    for index in range(size // HOP + 2):
+        goal = goals.get(index, goal)
+        now += (goal - now) * (1 - math.exp(-step / (up if goal > now else down)))
+        turns.append(turns[-1] + now * step)
+    times = np.arange(len(turns)) * step
+    return lambda t: np.interp(t, times, turns)
+
+
+def leslie(*lever: tuple[float, str]) -> Effect:
+    """The speaker of an electric organ: a horn that turns for the highs, a drum for the lows, and
+    a microphone at each side. The `lever` is moved at some beats, `(0, "slow"), (32, "fast")`: the
+    horn gets there in half a second and the drum in several. A guitar goes through it too."""
+    if odd := {what for _, what in lever} - {"slow", "fast"}:
+        raise LevareError(f"a leslie goes slow or fast, not {sorted(odd)[0]}")
+    low, high = (scipy.signal.butter(2, CROSS / (RATE / 2), kept, output="sos")
+                 for kept in ("low", "high"))  # fmt: skip
+    beam = scipy.signal.butter(1, BEAM / (RATE / 2), output="sos")
+    driver = scipy.signal.butter(2, DRIVER / (RATE / 2), output="sos")
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        moved = song.timed([(at, float(what == "fast")) for at, what in lever or [(0, "slow")]])
+        wave, size = wound(middle(audio)), audio.shape[1]
+        horn, drum = (_turned(moved, size, rotor) for rotor in (HORN, DRUM))
+        highs = wound(filtered(np.concatenate([high, high, driver]), wave))
+        lows = filtered(np.concatenate([low, low]), wave)
+
+        def side(where: float) -> Audio:
+            def away(turns: Audio) -> Audio:
+                """From 0, when it looks at the microphone, to 1, when it gives it the back."""
+                return 0.5 - 0.5 * np.cos(2 * np.pi * (turns - where))
+
+            def far(t: Audio) -> Audio:
+                """Metres from the mouth of the horn to the microphone."""
+                return np.sqrt((AWAY - ARM) ** 2 + 4 * ARM * AWAY * away(horn(t)))
+
+            def heard(here: slice, some: Audio, dull: Audio) -> Audio:
+                t = np.arange(here.start, here.stop) / RATE
+                behind = away(horn(t))
+                out = dull * db(DULL * behind) + (some - dull) * db(BRIGHT * behind**NARROW)
+                return out.astype(np.float32)
+
+            thrown = _late(highs, lambda t: far(t) / SOUND)
+            return together(heard, thrown, filtered(beam, thrown))
+
+        def turned(here: slice, some: Audio) -> Audio:
+            """The drum throws the lows down and all around: both sides hear it at once."""
+            t = np.arange(here.start, here.stop) / RATE
+            return (some * db(-1.5 + 1.5 * np.cos(2 * np.pi * drum(t)))).astype(np.float32)
+
+        deep = wound(together(turned, lows))
+        sides = (together(lambda _, a, b: a + b, side(where), deep) for where in (-1 / 6, 1 / 6))
+        return paired(*sides)
+
+    return effect
+
+
+def scanner(setting: str = "C3") -> Effect:
+    """The vibrato that an electric organ has inside, from "V1" to "V3" as it is deeper, and with
+    the sound of before beside it, a chorus, from "C1" to "C3", which is the one of jazz and of
+    gospel. It goes before the amplifier and the `leslie`."""
+    if len(setting) != 2 or setting[0] not in "VC" or setting[1] not in "123":
+        raise LevareError(f"{setting} is no vibrato of an organ: V1 to V3, or C1 to C3")
+    deep = LINE * int(setting[1]) / 3 / 1000
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        def late(t: Audio) -> Audio:
+            return deep * np.abs(2 * (SCANNED * t % 1) - 1)
+
+        audio = wound(audio)
+        wet = paired(_late(audio[0], late), _late(audio[1], late))
+        if setting[0] == "V":
+            return wet
+        return together(lambda _, some, other: (some + other) / 2, audio, wet)
 
     return effect
 

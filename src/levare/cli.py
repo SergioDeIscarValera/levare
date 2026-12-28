@@ -229,11 +229,13 @@ def _spot(said: argparse.Namespace) -> None:
 
 def _of_a_part(said: argparse.Namespace, file: Path) -> None:
     """A stem is one who plays alone, and the score of its piece says its tempo."""
-    from levare import midi
+    from levare import midi, own
 
     if file.resolve().parent.name != "stems" and not file.resolve().parent.name.endswith("-parts"):
         return
     said.whole = True
+    if own.score(file):  # and all of its beats
+        return
     score = midi.beside(file)
     if score and said.bpm is None and said.one is None:
         said.bpm, said.one = score.bpm, 0.0
@@ -245,12 +247,20 @@ def _going(done: str) -> None:
 
 
 def _hear(said: argparse.Namespace) -> None:
+    from levare import own
     from levare.hear import hear
     from levare.tape import keep_the_room
 
     keep_the_room()
     _of_a_part(said, said.file)
-    print(hear(said.file, one=said.one, bpm=said.bpm, whole=said.whole, say=_going).told())
+    score = own.score(said.file) if said.one is None and said.bpm is None else None
+    if score:
+        print(
+            "[score] its own is beside it, and says the beats and the bars. A copy of the file"
+            " somewhere else is heard as anybody would",
+            file=sys.stderr,
+        )
+    print(hear(said.file, None, said.one, said.bpm, said.whole, _going, score).told())
 
 
 def _apart(said: argparse.Namespace) -> None:
@@ -275,26 +285,28 @@ def _hum(said: argparse.Namespace) -> None:
 # What people ask for under a name that no instrument has, and what does that here: its words, and
 # how it sounds.
 MADE_OF = {
-    "accordion": ("harmonica", ""),
     "balalaika": ("pluck", "bright quick expressive"),
-    "bandoneon": ("harmonica", ""),
+    "bandoneon": ("accordion", ""),
     "bouzouki": ("pluck", "bright quick expressive"),
+    "bodhran": ("frame drum", ""),
     "braam": ("brass", "aggressive held dark"),
+    "campana": ("cowbell", ""),
     "castanets": ("claves", ""),
     "celesta": ("music box", ""),
     "celeste": ("music box", ""),
     "clavinet": ("clavisynth", ""),
-    "concertina": ("harmonica", ""),
+    "concertina": ("accordion", ""),
     "crotales": ("glockenspiel", ""),
     "dobro": ("pluck", "bright expressive"),
     "drop": ("bass", "dark long"),
     "euphonium": ("tuba", ""),
     "felt": ("upright piano", ""),
+    "fiddle": ("violin", ""),
     "flugel": ("trumpet", "dark soft"),
     "flugelhorn": ("trumpet", "dark soft"),
     "gamelan": ("gong", ""),
     "handclap": ("claps", ""),
-    "handpan": ("steel drum", ""),
+    "handpan": ("hang", ""),
     "kora": ("folk harp", ""),
     "lute": ("spanish guitar", ""),
     "lyre": ("folk harp", ""),
@@ -302,7 +314,7 @@ MADE_OF = {
     "maraca": ("shaker", ""),
     "maracas": ("shaker", ""),
     "mellotron": ("string machine", ""),
-    "melodica": ("harmonica", ""),
+    "melodica": ("accordion", ""),
     "santur": ("dulcimer", ""),
     "screech": ("lead", "aggressive rough bright"),
     "shamisen": ("koto", ""),
@@ -310,9 +322,9 @@ MADE_OF = {
     "steelpan": ("steel drum", ""),
     "stinger": ("fx", "percussive ringing"),
     "tabla": ("bongos", ""),
+    "timbal": ("conga", ""),
     "timbale": ("conga", ""),
     "timbales": ("conga", ""),
-    "ukulele": ("spanish guitar", ""),
     "whoosh": ("fx", "noisy moving"),
     "wurlitzer": ("rhodes", ""),
 }
@@ -343,6 +355,23 @@ def _who_plays(style: str) -> list[str]:
     return out
 
 
+def _keyed(words: list[re.Pattern[str]], but: set[str]) -> list[str]:
+    """The instruments of percussion with keys that are called so, by what their files say: a cymbal
+    that is bowed has no other name than the rest of the cymbal."""
+    from levare.engine import SOUNDS, instruments
+    from levare.sfz import inspect
+
+    out = []
+    for path, name in instruments(SOUNDS, ".sfz").items():
+        text = path.read_text(errors="replace").lower()
+        if name in but or not all(word.search(text) for word in words):
+            continue
+        some = {piece.lower() for piece in inspect(path)["pieces"].values()}
+        if any(all(word.search(piece) for word in words) for piece in some):
+            out.append(name)
+    return out
+
+
 def _find(said: argparse.Namespace) -> None:
     from levare.drums import GM
     from levare.engine import PATCHES, SOUNDS, instruments
@@ -365,21 +394,23 @@ def _find(said: argparse.Namespace) -> None:
     ]
     # At the start of a word if there is any there: a rim is no marimba, and a hat no what.
     begins = [re.compile(rf"(?<![a-z]){re.escape(word)}") for word in words]
-    apart = {name: re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name).lower() for name in names}
+    between = r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])"
+    apart = {name: re.sub(between, " ", name).lower() for name in names}
     found = [name for name in names if all(word.search(apart[name]) for word in begins)]
     found = found or [name for name in names if all(word in name.lower() for word in words)]
+    keyed = _keyed(begins, set(found)) if words else []
     people = [line for word in words if len(word) > 3 for line in _who_plays(word)]
     if people:
         print("\n".join([f"{' '.join(words)} is a style.", *people]))
         if not found:
             return None
         print("\nAnd by that name:")
-    if words and names and not found:
-        if pieces := {*words, "_".join(words)} & GM.keys():
-            raise LevareError(
-                f"no instrument is called {' '.join(words)}: it is a piece of a kit. "
-                f'Drums(song, "vintage").hit("{pieces.pop()}", BEAT, VELOCITY)'
-            )
+    if words and names and not found and (pieces := {*words, "_".join(words)} & GM.keys()):
+        raise LevareError(
+            f"no instrument is called {' '.join(words)}: it is a piece of a kit. "
+            f'Drums(song, "vintage").hit("{pieces.pop()}", BEAT, VELOCITY)'
+        )
+    if words and names and not found and not keyed:
         asked = " ".join(words)
         if near := next((MADE_OF[word] for word in words if word in MADE_OF), None):
             called, sounds = near
@@ -400,12 +431,14 @@ def _find(said: argparse.Namespace) -> None:
         print(name)
     if said.many and len(found) > said.many:
         print(f"and {len(found) - said.many} more")
+    if keyed:
+        print("\n".join(["Some keys of these are that, and `levare show` says which:", *keyed]))
     return None
 
 
 def _show(said: argparse.Namespace) -> None:
     from levare import atlas, engine
-    from levare.sfz import ALWAYS, inspect, ranges
+    from levare.sfz import ALWAYS, inspect, ranges, sounding
     from levare.wheel import voices
 
     synth = said.name.startswith("surge:")
@@ -439,6 +472,11 @@ def _show(said: argparse.Namespace) -> None:
             told = (f"{ranges({k - moved for k in some})} {what or '-'}" for some, what in runs)
             print("pieces:", ", ".join(told))
         print("keyswitches:", facts["switches"] or "none")
+        there = {switch: sounding(path, switch) for switch in facts["switches"]}
+        if any(keys != facts["keys"] for keys in there.values()):
+            for switch, keys in there.items():
+                now = ", until another is asked for" * (switch == facts["switched"])
+                print(f"  {switch} plays {ranges({key - moved for key in keys})}{now}")
         told = (
             f"{cc} {name} ({facts['starts'].get(cc, 0)})" for cc, name in facts["controls"].items()
         )
