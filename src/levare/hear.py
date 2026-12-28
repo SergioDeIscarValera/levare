@@ -70,6 +70,9 @@ DEEP = 52 - LOW  # the pitches where a bass is looked for, E3 the last
 TOLD = 1.5  # beats of tune in a bar: with less, nobody can say if it is followed
 SHORTEST = 6  # seconds that there have to be
 FAST = 125  # beats in a minute, from where a loop may be felt at half the tempo
+JUMP = 0.06  # octaves of tempo from a second to the next: more is another tempo and no drift
+BACK = 3  # jumps, from where it goes and comes back and does not only change once
+LOST = (0.5, 2.0)  # of its odds in each second, that one tempo may leave where there are jumps
 CLICK = 0.04  # seconds that a beat may be from where a machine has it
 MACHINE = 0.75  # of the beats that have to be there, for it to be one
 UNEVEN = 0.03  # of a beat: with more from one to the next, somebody slows down
@@ -534,11 +537,27 @@ def pulse(begins: Table, bpm: float | None = None) -> Table:
         fits = fits - 1e3 * (np.abs(off - np.round(off)) > NEAR)
     apart = np.abs((cells[:, None] - cells[None] + STEPS / 2) % STEPS - STEPS / 2) / STEPS
     pairs: list[Table | None] = [None, *([40 * apart] * (len(fits) - 1))]
-    turns = np.unwrap(np.array(Lattice(list(-fits), pairs).best()[0]) / STEPS, period=1)
+    path = _steady(fits, np.array(Lattice(list(-fits), pairs).best()[0]))
+    turns = np.unwrap(path / STEPS, period=1)
     speed = 95 * 2 ** (turns - np.floor(np.median(turns)))
     at = np.arange(len(speed)) * int(FRAMES)
     every = np.interp(np.arange(begins.shape[1]), at, speed)
     return clicked(_on_the_beat(begins[0], 60 * FRAMES / every))
+
+
+def _steady(fits: Table, path: Table) -> Table:
+    """One tempo for all of it, where it explains nearly as much as a path that jumps. A tune in
+    pairs over a drum in threes takes the beat to three quarters of itself and back, again and
+    again, and nobody who dances to it does."""
+    jumps = np.abs((np.diff(path) + STEPS / 2) % STEPS - STEPS / 2) / STEPS > JUMP
+    if not jumps.any():
+        return path
+    near = np.max([np.roll(fits, off, 1) for off in (-1, 0, 1)], 0).sum(0)
+    lost = (fits[np.arange(len(fits)), path].sum() - near.max()) / len(fits)
+    if lost >= LOST[int(jumps.sum() >= BACK)]:
+        return path
+    among = (near.argmax() + np.arange(-1, 2)) % STEPS
+    return np.full_like(path, among[fits.sum(0)[among].argmax()])
 
 
 def clicked(beats: Table) -> Table:
