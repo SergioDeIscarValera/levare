@@ -304,11 +304,19 @@ def produce(
         raise LevareError("`cues` makes a piece of each section: it goes with no loop and no film")
     folder, told = Path(folder), _Told(sys.stdout)
     folder.mkdir(parents=True, exist_ok=True)
+    _closed(song)
     try:
         with redirect_stdout(told):
             return _produced(song, desk, folder, lead, stems, film, loop, cues)
     finally:
         (folder / "report.txt").write_text(told.kept.getvalue())
+
+
+def _closed(song: Song) -> None:
+    """A song with no form ends with its last note. With no end at all nothing sounds in any
+    section, and a balance of what does not sound is silence."""
+    notes = [note for track in song.tracks.values() for note in track.notes]
+    song.end = song.end or max((note.start + note.length for note in notes), default=0.0)
 
 
 class _Told(io.TextIOBase):
