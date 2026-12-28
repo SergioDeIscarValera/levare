@@ -8,15 +8,15 @@ and used for any projects, without restrictions".
 IOWA is the folder with their files, `Cello.arco.mf.sulC.C2B2.stereo.aif` and the others.
 
 They were played without vibrato, a few cents off and in a room that gives nothing back. Here each
-note is tuned and made to last. Then the finger moves, and each harmonic grows or fades as it goes
-over the resonances of the wood, that are measured first in all the notes of the instrument: without
-that a vibrato is a record that turns unevenly.
+note is tuned and made to last: that is how they sound plain. The bow that bounces is the start of
+those notes and the string that rings when they end. Who plays them with vibrato is in
+`tools/learn/soloists.py`.
 """
 
 import re
 import sys
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -42,22 +42,17 @@ STRINGS = {
     "Viola": {"C": 48, "G": 56, "D": 63, "A": 70},
     "Violin": {"G": 55, "D": 63, "A": 70, "E": 77},
 }
-SHAKES = {"Cello": (5.3, 20.0), "Viola": (5.6, 21.0), "Violin": (5.9, 23.0)}  # Hz, and cents
-WIDER = {"pp": 0.65, "mf": 0.9, "ff": 1.15}
 SURE = 0.6  # how alike two turns of a string are
 BEFORE, ROUND, SEAM = 1.1, 3.0, 0.25  # seconds: where the round begins, how long, what it laps
 CATCH, FADES = 0.09, 0.16  # seconds that a bow which bounces is on the string, and what is left
 LAP = 0.12  # that one piece of the bow shares with the next
-SPLIT = 24  # points in each octave of what the wood does
-SMOOTH = 2.0  # how much each one goes with those beside it: best on the keys that it did not see
-LOWEST, HIGHEST = 55.0, 9000.0  # Hz of it
 NOTICE = """Violin, viola and cello of the Musical Instrument Samples, by the Electronic Music
 Studios of the University of Iowa: https://theremin.music.uiowa.edu/MIS.html
 
 "Since 1997, these recordings have been freely available on this website and may be downloaded and
 used for any projects, without restrictions."
 
-Tuned, evened, looped and given a vibrato for Levare, by tools/learn/bowed.py.
+Tuned, evened, cut and looped for Levare, by tools/learn/bowed.py.
 """
 
 
@@ -71,7 +66,6 @@ class Stroke:
     key: int
     strength: str
     string: str
-    pressed: float = 0.0  # cents, for the vibrato that somebody gives it
 
 
 def number(name: str) -> int:
@@ -235,64 +229,6 @@ def tuned(one: Stroke) -> tuple[Table, int, int]:
     return wave * (usual / slowly) ** 0.85, begins, stops
 
 
-def harmonics(one: Stroke) -> Table:
-    """The Hz and the dB of each harmonic of a note."""
-    wave, begins, stops = tuned(one)
-    wave = wave[begins:stops]
-    power = np.abs(np.fft.rfft(wave * np.hanning(len(wave)))) ** 2
-    first = hertz(one.key)
-    out = []
-    for many in range(1, int(HIGHEST / first) + 1):
-        middle = many * first * len(wave) / RATE
-        side = max(3, round(0.012 * middle))
-        some = power[round(middle) - side : round(middle) + side + 1]
-        out.append((many * first, 10 * np.log10(some.sum() + 1e-12)))
-    return np.array(out)
-
-
-def grid(hz: Table) -> Table:
-    return SPLIT * np.log2(np.maximum(hz, 1) / LOWEST)
-
-
-def wood(notes: list[Stroke], pool: ProcessPoolExecutor) -> Table:
-    """What the wood of an instrument gives to each frequency, in dB. A note is how hard it was
-    played, how the string moves, that falls smoothly from harmonic to harmonic, and that."""
-    size = int(grid(HIGHEST)) + 2
-    rows, answers = [], []
-    ways = sorted({(one.string, one.strength) for one in notes})
-    wide = len(notes) + 4 * len(ways) + size
-    for index, some in enumerate(pool.map(harmonics, notes, chunksize=8)):
-        way = len(notes) + 4 * ways.index((notes[index].string, notes[index].strength))
-        some = some[some[:, 1] > some[:, 1].max() - 60]
-        row = np.zeros((len(some), wide))
-        row[:, index] = 1
-        many = np.log2(some[:, 0] / some[0, 0])
-        for power in range(1, 5):
-            row[:, way + power - 1] = many**power
-        where = grid(some[:, 0])
-        low = where.astype(int)
-        lines = np.arange(len(some))
-        row[lines, len(notes) + 4 * len(ways) + low] = 1 - (where - low)
-        row[lines, len(notes) + 4 * len(ways) + low + 1] = where - low
-        rows.append(row)
-        answers.append(some[:, 1])
-    asked, heard = np.concatenate(rows), np.concatenate(answers)
-    smooth = np.zeros((size - 2, wide))
-    for i in range(size - 2):
-        smooth[i, wide - size + i : wide - size + i + 3] = (1, -2, 1)
-    weak = np.diag(np.r_[np.full(wide - size, 0.05), np.full(size, 0.3)])
-    whole = np.concatenate([asked, SMOOTH * smooth, weak])
-    found = np.linalg.lstsq(whole, np.r_[heard, np.zeros(size - 2 + wide)], rcond=None)[0]
-    bare = np.linalg.lstsq(asked[:, : wide - size], heard, rcond=None)[0]
-    left = heard - asked @ found
-    without = heard - asked[:, : wide - size] @ bare
-    print(
-        f"  the wood: {without.std():.1f} dB that the string does not tell,"
-        f" {left.std():.1f} once it is known, {np.ptp(found[-size:]):.0f} dB from peak to dip"
-    )
-    return found[-size:]
-
-
 def joined(pieces: list[Table], turn: float) -> Table:
     """Some of them, one after another, each where its wave goes on with that of the one before."""
     out = pieces[0]
@@ -336,44 +272,12 @@ def lasting(one: Stroke, luck: Any) -> tuple[Table, int, int]:
     return twice, before + many, many
 
 
-def shaken(
-    wave: Table, round_: int, many: int, cents: float, body: Table, luck: Any, hz: float
-) -> Table:
-    """The finger moves: the pitch goes round its place, and the wood answers to each harmonic."""
-    turns = round(many / RATE * hz)
-    at = (np.arange(len(wave)) - round_) / many  # 1 is a whole round
-    drift = sum(
-        luck.uniform(0.1, 0.3) * np.sin(2 * np.pi * (k * at + luck.random())) for k in (1, 2, 3)
-    )
-    swell = 1 + 0.14 * np.sin(2 * np.pi * (2 * at + luck.random()))
-    seconds = np.arange(len(wave)) / RATE
-    waits, grows = luck.uniform(0.12, 0.24), luck.uniform(0.35, 0.5)
-    rise = np.clip((seconds - waits) / grows, 0, 1)
-    rise = rise * rise * (3 - 2 * rise)
-    off = cents * rise * swell * np.sin(2 * np.pi * turns * at + drift)
-    pace = 2 ** (off / 1200)
-    # In a round the finger comes back to where it was, or the wave would not.
-    pace[round_ - many :] -= pace[round_ : round_ + many].mean() - 1
-    places = np.cumsum(pace) - pace[0]
-    out = moved(wave, np.clip(places, 0, len(wave) - 1))
-    size = 2048
-    hz_, when, some = scipy.signal.stft(out, RATE, nperseg=size, noverlap=size - 512)
-    points = np.arange(len(body))
-    here = off[np.clip((when * RATE).astype(int), 0, len(off) - 1)]
-    place = grid(np.maximum(hz_, LOWEST))[:, None]
-    gain = np.interp(place, points, body) - np.interp(place - SPLIT * here / 1200, points, body)
-    some *= 10 ** (6 * np.tanh(gain / 6) / 20)
-    return scipy.signal.istft(some, RATE, nperseg=size, noverlap=size - 512)[1][: len(out)]
-
-
-def made(one: Stroke, body: Table, hz: float) -> tuple[Table, int, int]:
+def made(one: Stroke) -> tuple[Table, int, int]:
     """A sample: the wave, and the first and the last of its round."""
     luck: Any = np.random.default_rng(
         [one.key, len(one.strength), ord(one.string), ord(one.strength[0])]
     )
     wave, round_, many = lasting(one, luck)
-    if one.pressed:
-        wave = shaken(wave, round_, many, one.pressed, body, luck, hz * luck.uniform(0.94, 1.06))
     # A little after its start all that is around is round too, and there it can turn.
     first = round_ - many + round(0.3 * RATE)
     wave = wave[: first + many]
@@ -463,9 +367,9 @@ def mapped(some: dict[str, dict[int, tuple[str, int, int]]], more: str) -> str:
     return "".join(out)
 
 
-def bow(ask: tuple[Stroke, Table, float, Path]) -> tuple[int, int]:
-    one, body, hz, path = ask
-    wave, first, last = made(one, body, hz)
+def bow(ask: tuple[Stroke, Path]) -> tuple[int, int]:
+    one, path = ask
+    wave, first, last = made(one)
     soundfile.write(path, wave, RATE, "PCM_16")
     return first, last
 
@@ -479,7 +383,7 @@ def main(folder: Path, out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     (out / "LICENCE.txt").write_text(NOTICE)
     with ProcessPoolExecutor(5) as pool:
-        for who, (hz, cents) in SHAKES.items():
+        for who in STRINGS:
             files = sorted(p for p in folder.rglob(f"{who}.*.aif") if p.name[0] != ".")
             some = [one for all_ in pool.map(strokes, files) for one in all_]
             arco = [one for one in some if ".arco." in one.path.name]
@@ -487,24 +391,15 @@ def main(folder: Path, out: Path) -> None:
             print(f"{who}: {len(arco)} notes with the bow, {len(pizz)} without")
             if not arco:
                 continue
-            body = wood(arco, pool)
-            for way, wide in (("Vibrato", cents), ("Plain", 0.0)):
-                asks, there = [], {}
-                for one in chosen(arco, who):
-                    # A long string trembles less, and a soft bow goes with a quiet hand.
-                    low = min(1.0, 0.55 + (one.key - min(STRINGS[who].values())) / 36)
-                    pressed = wide * WIDER[one.strength] * low
-                    name = f"{who} {way} {one.strength} {one.key}.flac"
-                    asks.append((replace(one, pressed=pressed), body, hz, out / name))
-                    there[one.strength, one.key] = name
-                rounds = pool.map(bow, asks, chunksize=4)
-                said: dict[str, dict[int, tuple[str, int, int]]] = {way: {} for way in LAYERS}
-                for (which, name), (first, last) in zip(there.items(), rounds, strict=True):
-                    said[which[0]][which[1]] = (name, first, last)
-                text = "loop_mode=loop_continuous ampeg_attack=0.003 ampeg_release=0.22"
-                (out / f"Solo {who} - {way}.sfz").write_text(
-                    mapped(said, f"{text} amp_veltrack=100")
-                )
+            asks = [
+                (one, out / f"{who} Plain {one.strength} {one.key}.flac")
+                for one in chosen(arco, who)
+            ]
+            said: dict[str, dict[int, tuple[str, int, int]]] = {way: {} for way in LAYERS}
+            for (one, path), round_ in zip(asks, pool.map(bow, asks, chunksize=4), strict=True):
+                said[one.strength][one.key] = (path.name, *round_)
+            text = "loop_mode=loop_continuous ampeg_attack=0.003 ampeg_release=0.22"
+            (out / f"Solo {who} - Plain.sfz").write_text(mapped(said, f"{text} amp_veltrack=100"))
             # A soft bow catches the string too late for a short note, and a soft finger is under
             # the hiss: there it is the next one.
             short, pizz = ([one for one in some if one.strength != "pp"] for some in (arco, pizz))
