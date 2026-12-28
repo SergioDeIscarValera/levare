@@ -47,6 +47,7 @@ from levare.tape import Tape, between, flowing
 AGAIN = 24  # times that a part repeats one recording, for it to be told
 AGAIN_OF = 0.15  # and of its notes
 TWINS = 8  # notes
+MACHINES = "machines"  # the library of what never had hands
 
 
 def libraries(song: Song) -> set[str]:
@@ -134,6 +135,8 @@ def _again(song: Song) -> list[ear.Finding]:
     for name, track in song.tracks.items():
         kind = track.instrument
         if not isinstance(kind, Sfz) or not kind.tuned or kind.known or not alone(kind.path):
+            continue
+        if MACHINES in kind.path.parts:  # who repeats itself for a living
             continue
         shift = kind.transpose + facts(kind)["octave"]
         played = [(on, key + shift, hard) for on, _, key, hard in song.played(track)]
