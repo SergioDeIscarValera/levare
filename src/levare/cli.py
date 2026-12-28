@@ -6,6 +6,7 @@ import re
 import signal
 import sys
 from contextlib import suppress
+from difflib import get_close_matches
 from importlib import import_module
 from io import TextIOWrapper
 from pathlib import Path
@@ -102,7 +103,10 @@ def _main() -> int:
     look.add_argument("--sounds", nargs="+", metavar="WORD", help="dark slow wide: best first")
     look.add_argument("--like", metavar="NAME", help="nearest to this one, or to a note in a file")
     look.add_argument("--many", type=int, help="how many: 20 by their sound, or all by their name")
-    show = act.add_parser("show", help="keys, switches, controls and sound of an instrument")
+    show = act.add_parser(
+        "show",
+        help="keys, switches, controls and sound of an instrument, or what `fx.echo` takes",
+    )
     show.add_argument("name")
     alone = act.add_parser("audition", help="play an instrument alone and measure it")
     alone.add_argument("names", nargs="+", help="as `find` says them; a Surge patch is surge:NAME")
@@ -285,18 +289,22 @@ def _hum(said: argparse.Namespace) -> None:
 # What people ask for under a name that no instrument has, and what does that here: its words, and
 # how it sounds.
 MADE_OF = {
+    "audience": ("applause", ""),
     "balalaika": ("pluck", "bright quick expressive"),
     "bandoneon": ("accordion", ""),
-    "bouzouki": ("pluck", "bright quick expressive"),
     "bodhran": ("frame drum", ""),
+    "bouzouki": ("pluck", "bright quick expressive"),
     "braam": ("brass", "aggressive held dark"),
+    "cafe": ("people", ""),
     "campana": ("cowbell", ""),
     "castanets": ("claves", ""),
     "celesta": ("music box", ""),
     "celeste": ("music box", ""),
+    "cicadas": ("crickets", ""),
     "clavinet": ("clavisynth", ""),
     "concertina": ("accordion", ""),
     "crotales": ("glockenspiel", ""),
+    "crowd": ("people", ""),
     "dobro": ("pluck", "bright expressive"),
     "drop": ("bass", "dark long"),
     "euphonium": ("tuba", ""),
@@ -304,6 +312,8 @@ MADE_OF = {
     "fiddle": ("violin", ""),
     "flugel": ("trumpet", "dark soft"),
     "flugelhorn": ("trumpet", "dark soft"),
+    "footstep": ("steps", ""),
+    "footsteps": ("steps", ""),
     "gamelan": ("gong", ""),
     "handclap": ("claps", ""),
     "handpan": ("hang", ""),
@@ -315,6 +325,7 @@ MADE_OF = {
     "maracas": ("shaker", ""),
     "mellotron": ("string machine", ""),
     "melodica": ("accordion", ""),
+    "murmur": ("people", ""),
     "santur": ("dulcimer", ""),
     "screech": ("lead", "aggressive rough bright"),
     "shamisen": ("koto", ""),
@@ -325,7 +336,7 @@ MADE_OF = {
     "timbal": ("conga", ""),
     "timbale": ("conga", ""),
     "timbales": ("conga", ""),
-    "whoosh": ("fx", "noisy moving"),
+    "traffic": ("city", ""),
     "wurlitzer": ("rhodes", ""),
 }
 
@@ -459,11 +470,66 @@ def _find(said: argparse.Namespace) -> None:
     return None
 
 
+def _code(name: str) -> str:
+    """What `fx.echo` or `score.Track.fall` takes and does, all that `score.Track` has, or all the
+    functions of `fx`. Nothing, if no module of Levare is called so."""
+    module, *way = name.split(".")
+    if not module.isidentifier() or not (Path(__file__).parent / f"{module}.py").exists():
+        return ""
+    here: Any = import_module(f"levare.{module}")
+    said = module
+    for step in way:
+        if step not in (there := _public(here)):
+            near = get_close_matches(step, there, 3) or sorted(there)
+            raise LevareError(f"levare.{said} has no `{step}`: it has {', '.join(near)}")
+        here, said = there[step], f"{said}.{step}"
+    whole = [_told(said, here, not isinstance(here, type))] if way else []
+    inside = _public(here) if not way or isinstance(here, type) else {}
+    return "\n".join(whole + [_told(f"{said}.{one}", what, False) for one, what in inside.items()])
+
+
+def _public(here: Any) -> dict[str, Any]:
+    """What is called in a module or in a class, and was written there."""
+    home = here.__module__ if isinstance(here, type) else here.__name__
+    return {
+        name: what
+        for name, what in vars(here).items()
+        if callable(what)
+        and what.__module__ == home
+        and not name.startswith("_")
+        and not (isinstance(what, type) and issubclass(what, Exception))
+    }
+
+
+def _told(name: str, what: Any, whole: bool) -> str:
+    """A line with what it takes, and the first paragraph of what it does, or all of them."""
+    from inspect import getdoc, signature
+
+    takes: list[str] = []
+    with suppress(ValueError):  # a list with a name of its own does not say
+        takes = [_taken(one) for one in signature(what).parameters.values() if one.name != "self"]
+    said = (getdoc(what) or "").split("\n\n")
+    does = " ".join(" ".join(said if whole else said[:1]).split())
+    if does.startswith(f"{what.__name__}("):  # what a dataclass says when nobody wrote it
+        does = ""
+    return f"{name}({', '.join(takes)})" + f": {does}" * bool(does)
+
+
+def _taken(one: Any) -> str:
+    """A parameter as whoever calls writes it, and what it is when nobody does."""
+    stars = {one.VAR_POSITIONAL: "*", one.VAR_KEYWORD: "**"}.get(one.kind, "")
+    what = "" if one.default is one.empty else f"={one.default!r}"
+    return f"{stars}{one.name}{'=...' if '<' in what or len(what) > 60 else what}"
+
+
 def _show(said: argparse.Namespace) -> None:
     from levare import atlas, engine
     from levare.sfz import ALWAYS, inspect, ranges, sounding
     from levare.wheel import voices
 
+    if code := _code(said.name):
+        print(code)
+        return
     synth = said.name.startswith("surge:")
     if not synth:
         try:

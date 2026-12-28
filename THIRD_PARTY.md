@@ -84,10 +84,11 @@ The numbers of `src/levare/breath.py`, how players lean on a line, come from the
 | `accordion` | Button accordion | CC0-1.0 |  |
 | `bagpipe` | Bagpipe in G, with its drones | CC0-1.0 |  |
 | `heavy-guitars` | Metal guitars: chords of a fifth muted by the palm and open, twice each, and single notes | CC0-1.0 |  |
+| `things` | Things that sound: rain, thunder, wind, sea, fire, birds, people, doors, steps, clocks, a heartbeat | CC0-1.0 |  |
 | `ukulele` | Ukulele | CC0-1.0 |  |
 | `hang` | Hang, or handpan, tuned in D minor | CC0-1.0 |  |
 
-The choir was put together here, by [`tools/learn/choir.py`](tools/learn/choir.py), out of twenty people of [VocalSet](https://zenodo.org/records/1442513) who sang alone, and is in a [release of Levare](https://github.com/SergioDeIscarValera/levare/releases/tag/choir-1) under their licence. The metal guitars were put together the same way, by [`tools/learn/heavy.py`](tools/learn/heavy.py), out of two instruments that Carbonthief [gave to the public domain](https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Power_Chords_Std_DI/).
+The choir was put together here, by [`tools/learn/choir.py`](tools/learn/choir.py), out of twenty people of [VocalSet](https://zenodo.org/records/1442513) who sang alone, and is in a [release of Levare](https://github.com/SergioDeIscarValera/levare/releases/tag/choir-1) under their licence. The metal guitars were put together the same way, by [`tools/learn/heavy.py`](tools/learn/heavy.py), out of two instruments that Carbonthief [gave to the public domain](https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Power_Chords_Std_DI/). The things that sound were chosen, by [`tools/learn/things.py`](tools/learn/things.py), among the recordings that their authors gave to the public domain in Freesound and that people listened to one by one for [FSD50K](https://zenodo.org/records/4060432), by Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font and Xavier Serra. Their `LICENCE.txt` names who recorded each one.
 
 CC0 asks for nothing. CC-BY asks for a credit in what you publish: `credits.txt`, beside each piece, writes the ones it needs. Voxengo and EchoThief let you use their spaces in your music, and do not let you pass the files on.
 

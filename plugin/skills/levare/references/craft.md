@@ -103,7 +103,7 @@ What a listener chose, of two that they liked, for "old school, boom bap, heavy"
 | Irish, Celtic | jig 110 to 126 in 6/8, reel 200 to 230 in 4/4, air 60 to 86 | one tune in eight bars played twice, another eight twice, dorian or mixolydian; everybody plays that tune, each in their way, and nobody has a solo. `SViolinVib`, flute, `Button Accordion`, `Frame Drum`; a guitar in open fifths. A set changes of tune, goes up in key and does not slow down |
 | Jazz, blues | 120 to 220 | `walk`, `comp` and `drums.play(style="jazz")` under a head, some solos and the head again; the lead rests every four bars |
 | Jazz ballad | 60 to 90 | piano or Rhodes, upright, soft drums (ghost notes, `sidestick`, `hat_pedal`), sax |
-| Lo-fi, hip hop | 70 to 92 | Rhodes, laid-back snare, swing in sixteenths, `saturate` on the bus |
+| Lo-fi, hip hop | 70 to 92 | Rhodes, laid-back snare, swing in sixteenths, `saturate` on the bus, rain on a window far behind |
 | Boom bap | 86 to 96 | the drums are the piece: one break, played once and looped, a kick and a snare that crack at 9, `sampler` on their bus. Two dark bars that hardly change, under `vinyl`, and a fat bass at 7 |
 | Hard rap of the west coast, 1990 to 1993 | 93 to 103 | the same, heavier: a bass riff that falls on the flat five or the flat second, horns that shout on that note, a `scratch` in the hooks. See below |
 | G-funk | 88 to 98 | a sine that whistles high with `glide`, a round synth bass, ninth chords on a Rhodes, clap over the snare |
@@ -112,5 +112,5 @@ What a listener chose, of two that they liked, for "old school, boom bap, heavy"
 | Techno | 128 to 142 | few notes, long `sweep`s, `echo` |
 | Drum and bass | 168 to 176 | a human break cut in pieces, snare on two and four, kick on one and the and of three; a sub in long notes under it, and all the rest at half that speed |
 | Hard techno | 150 to 170 | the kick is the piece: a synth kick through `saturate` on a bus with its rumble, that lets go before the next one; a hat off the beat, one shout of three or four notes, a flat second |
-| Horror, dark ambient | free, 50 to 66 | one small tune that anybody could sing, in an instrument out of its place, with something wrong in it always at the same point: a note that lacks, a shadow a beat late. Drones and clusters behind, low; bowed metal (`levare find bowed`), `Choir - Ooh` far away. The silence is what scares: a note that comes 20 dB over it is a cheap trick |
+| Horror, dark ambient | free, 50 to 66 | one small tune that anybody could sing, in an instrument out of its place, with something wrong in it always at the same point: a note that lacks, a shadow a beat late. Drones and clusters behind, low; bowed metal (`levare find bowed`), `Choir - Ooh` far away, a clock, a door. The silence is what scares: a note that comes 20 dB over it is a cheap trick |
 | Film | free, `spot` | strings and brass, timpani, big hall, a wide `arc`: [film.md](film.md) |

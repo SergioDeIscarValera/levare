@@ -286,6 +286,24 @@ def test_percussion_is_shown_by_its_pieces_and_where_it_is_written(tmp_path, mon
         assert [line for line in said if line.startswith("pieces")] == rest
 
 
+def test_levare_shows_what_its_own_functions_take_and_do(monkeypatch, capsys):
+    def shown(name):
+        monkeypatch.setattr(sys, "argv", ["levare", "show", name])
+        code = cli.main()
+        out, err = capsys.readouterr()
+        return code, out or err
+
+    code, said = shown("fx.echo")
+    assert (code, said.count("\n")) == (0, 1)
+    assert said.startswith("fx.echo(beats=0.75, feedback=0.35, cut=3500.0, ping=True): Repeats in ")
+    assert "\nfx.saturate(drive=6.0, mix=1.0, bias=0.08): " in shown("fx")[1]
+    assert "\nscore.Track.fall(*beats, by=-6, over=1): " in shown("score.Track")[1]
+    assert shown("fx.eco") == (1, "levare: levare.fx has no `eco`: it has echo\n")
+    for path in (ROOT / "src" / "levare").glob("[!_]*.py"):
+        if cli._public(importlib.import_module(f"levare.{path.stem}")):
+            assert shown(path.stem)[0] == 0, path
+
+
 def test_any_script_runs_with_what_levare_has(tmp_path):
     script = "import sys, numpy, scipy, soundfile; print(__name__, sys.argv)"
     (tmp_path / "own.py").write_text(script)
