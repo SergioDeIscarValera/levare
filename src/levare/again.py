@@ -248,7 +248,7 @@ def _clock(song: Song) -> str:
     has = {f.name: getattr(song, f.name) for f in dataclasses.fields(song) if f.repr}
     has.pop("tracks")
     has.pop("written", None)  # the song that an `Apart` was made from, whose tracks are these
-    return repr((type(song).__qualname__, has))
+    return told((type(song), has)).hex()  # and not its words: a set has them in any order
 
 
 def _book(effect: Effect) -> Path:

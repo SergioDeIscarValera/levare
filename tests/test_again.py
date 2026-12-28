@@ -1,6 +1,9 @@
 import functools
 import math
+import os
 import random
+import subprocess
+import sys
 import time
 from collections import OrderedDict
 from functools import partial
@@ -184,6 +187,25 @@ def test_what_comes_back_is_what_was_made():
     first, then = (again.again(partial_of(3), audio, one) for _ in range(2))
     assert np.array_equal(first, then)
     assert then.flags.c_contiguous
+
+
+def test_the_clock_of_a_song_is_the_same_in_another_process():
+    made = """
+from levare.again import _clock
+from levare.score import Song
+print(_clock(Song("t", 120, sources={"one", "two", "three", "four", "five"})))
+"""
+    said = {
+        subprocess.run(
+            [sys.executable, "-c", made],
+            env={**os.environ, "PYTHONHASHSEED": str(seed)},
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        for seed in range(3)
+    }
+    assert len(said) == 1
 
 
 def asks_for_the_bass(audio, song):
