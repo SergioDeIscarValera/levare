@@ -11,14 +11,14 @@
 | Electric organ | `organ("888000000", "third")` from `levare.tonewheel` | a Hammond, with drawbars, percussion and a speaker that turns: [below](#the-electric-organ). C1 to C6 |
 | Church organ | `Sfz("OrganLoud.sfz")`, `Sfz("OrganQuiet.sfz")` | pipes, with `Pedal` files for the feet; into `fx.space("St Nicolaes Church")` |
 | Choir | `Sfz("Choir - Aah")`, `Oh`, `Ooh`; `Choir Women - Aah`, `Choir Men - Aah` | people, and no words. As four parts, women F3 to C6 and men D2 to A4, each a line that moves little, or as a pad behind a chorus. Softly it is another recording, not the same with less. Half a second of `fx.space("St Nicolaes Church")` on a send and it is a church |
-| Accordion | `Sfz("Button Accordion")` | recorded from B3 to G6; under it, as a bass of chords, it is a stretch. Bandoneon, concertina: this one |
+| Accordion | `Sfz("Button Accordion")` | recorded from B3 to G6; under it, as a bass of chords, it is a stretch, and over G5 it is thin. It has two reeds, 18 cents apart: no `double` on it. Bandoneon, concertina: this one |
 | Bagpipe | `Sfz("Bagpipe 2026")` | the chanter from F4 to G5; G2 and G3 are the drones, held all through. In G |
 | Banjo | `Sfz("Banjo.sfz")` | a guitar banjo, D2 to F5, short and bright. Rolls of eighths over three strings, thumb on the beat, and no strums |
 | Ukulele, hang | `Sfz("Ukulele")`, `Sfz("Hang-D")` | the hang has only its nine notes, in D minor: A3 D4 E4 F4 G4 A4 Bb4 C5 D5 |
 | Steel drum | `Sfz("jSteelDrum.sfz")` | of Trinidad, F#3 to F6 |
 | Drums | `Drums(song, "vintage" / "jazz" / "jazz-full" / "rock" / "brushes")` | mix kits: `{"kick": "rock"}`. The rock kick has the real low end. All of them play bongos, congas, claves, shaker, guiro, tambourine, clap |
 | Electric bass | `Sfz("05-darkblack_pluck")` from B1, `Sfz("03-babyblue_all")` from E1 | `01-darkblack_keysw` has staccato, ghost |
-| Upright bass | `Sfz("d_smolken_rubner_bass_pizz")`, `..._arco` | up to C4 |
+| Upright bass | `Sfz("d_smolken_rubner_bass_pizz")`, `..._arco` | up to C4. The bowed one dies away in 3 s: for a drone, `CelloEnsSusVib` or `ContrabassSusVB` |
 | Twang guitar | `Sfz("EGuitarFSBS-clean bridge 20260807")` | into `amp()` |
 | Clean and low guitar | `Sfz("emily_clean")` | goes down to A1, so it does the baritone lines |
 | Archtop | `Sfz("Shinyguitar/Programs/main.sfz")` | jazz; CC 101 is the tone, CC 110 mutes |
