@@ -115,6 +115,23 @@ def test_who_knows_the_tempo_can_say_it(piece: np.ndarray) -> None:
     assert hear.hear(Path("piece.wav"), piece, bpm=98).bpm == pytest.approx(100, rel=0.01)
 
 
+def test_a_tempo_that_goes_and_comes_back_for_little_is_one() -> None:
+    there, off = 29, 9  # 144, and the 108 of a tune in pairs over a drum in threes
+    path = np.repeat([there, off, there, off, there], 20)
+    fits = np.full((100, hear.STEPS), -20.0)
+    fits[:, there] = -3.0
+    fits[np.arange(100), path] = 0.0
+    assert (hear._steady(fits, path) == there).all()
+    fits[:, there] = np.where(
+        path == there, 0.0, -9.0
+    )  # but it is another one where it is so clear
+    assert (hear._steady(fits, path) == path).all()
+    once = np.repeat([there, off], 50)
+    fits[:] = -20.0
+    fits[np.arange(100), once] = 0.0
+    assert (hear._steady(fits, once) == once).all()
+
+
 def test_who_plays_to_a_click_does_not_slip_half_a_beat() -> None:
     """An introduction that is all syncopation was followed between its beats."""
     long = 60 / 116

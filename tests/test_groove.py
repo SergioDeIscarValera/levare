@@ -50,6 +50,12 @@ def test_it_finds_the_beats_by_itself():
     assert alike(found.loop, beaten(TUMBAO).loop)[0] > 0.8
 
 
+def test_the_tempo_of_what_swings_is_that_of_its_beats():
+    beats = np.arange(16 * 4) * 2 * EIGHTH
+    uneven = np.stack([beats, beats + 2 * EIGHTH * 2 / 3], 1).ravel()
+    assert groove(played(TUMBAO), uneven).bpm == pytest.approx(150)
+
+
 def test_what_never_comes_back_has_no_groove():
     assert groove(played(TUMBAO, bars=4)) is None
 
