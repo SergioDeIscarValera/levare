@@ -14,7 +14,7 @@ from typing import Any, TextIO
 
 import numpy as np
 
-from levare import atlas, balance, ear, feel, files, own, square
+from levare import atlas, balance, ear, feel, files, own, square, tongue
 from levare.aside import HANDS, aside
 from levare.cues import TOLD, Apart, Cue, Moved, apart, cut, listed, packed, table, written
 from levare.dsp import Audio, each, let_go, settled, spectra
@@ -26,6 +26,7 @@ from levare.engine import (
     asked,
     facts,
     outlasting,
+    parts,
     render,
     unanswered,
     unending,
@@ -40,7 +41,7 @@ from levare.mix import Desk, Duck, mixdown
 from levare.mp3 import export_mp3
 from levare.picture import picture
 from levare.rounds import ALIKE, Round, Seam, rounded, seam
-from levare.score import NAMES, Song
+from levare.score import NAMES, Song, Track
 from levare.sounds import HOME, MANIFEST
 from levare.tape import Tape, between, flowing
 
@@ -58,7 +59,8 @@ def libraries(song: Song) -> set[str]:
         if isinstance(kind, Sfz) and kind.pressed:
             used |= set(json.loads((kind.path.parent / RECORDS).read_text()))
         elif isinstance(kind, Sfz):
-            used.add(str(kind.path.relative_to(HOME)).split("/")[0])
+            both = [kind.path, *([kind.brother.path] if kind.brother else [])]
+            used |= {str(path.relative_to(HOME)).split("/")[0] for path in both}
     return used
 
 
@@ -113,6 +115,9 @@ def _too_long(song: Song) -> list[ear.Finding]:
             pitch, (asked, lasts) = max(long.items(), key=lambda said: said[1])
             said = f"{name} holds {NAMES[pitch % 12]}{pitch // 12 - 1} for {asked:.1f} s, and its"
             said += f" recording is good for {lasts:.1f}. Play it again before that"
+            if more := sorted({*long} - {pitch}):
+                some = ", ".join(f"{NAMES[key % 12]}{key // 12 - 1}" for key in more)
+                said += f", and {some} too"
             out.append(ear.Finding("warn", "long", said))
     return out
 
@@ -127,12 +132,34 @@ def _unanswered(song: Song) -> list[ear.Finding]:
     return out
 
 
+def _every(song: Song) -> list[tuple[str, Track]]:
+    """Each part, and those whose short notes have a player of their own in two."""
+    return [(name, part) for name, track in song.tracks.items() for part in parts(song, track)]
+
+
+def _late(song: Song) -> list[ear.Finding]:
+    """The parts whose short notes are played by recordings of long ones, that speak late."""
+    out = []
+    for name, track in song.tracks.items():
+        kind = track.instrument
+        if not isinstance(kind, Sfz) or not kind.tuned or kind.known or kind.short:
+            continue
+        if not (other := tongue.brother(kind.path)) or facts(kind)["attack"] < tongue.LATE:
+            continue
+        if (many := len(tongue.brief(song, track)[1].notes)) >= tongue.MANY:
+            said = f"{name} has {many} short notes in recordings of long ones, that speak"
+            said += f" {facts(kind)['attack']:.0f} ms late and swell: with"
+            said += f' `Sfz("{kind.name}", short="{other.stem}")` it tongues them'
+            out.append(ear.Finding("warn", "tongue", said))
+    return out
+
+
 def _again(song: Song) -> list[ear.Finding]:
     """The parts that are given away as a machine by one recording that comes back and back, or that
     two players play at once."""
     told, both, out = [], [], []
-    plays: dict[str, tuple[Sfz, list[tuple[float, int]]]] = {}
-    for name, track in song.tracks.items():
+    plays: list[tuple[str, Sfz, list[tuple[float, int]]]] = []
+    for name, track in _every(song):
         kind = track.instrument
         if not isinstance(kind, Sfz) or not kind.tuned or kind.known or not alone(kind.path):
             continue
@@ -140,12 +167,12 @@ def _again(song: Song) -> list[ear.Finding]:
             continue
         shift = kind.transpose + facts(kind)["octave"]
         played = [(on, key + shift, hard) for on, _, key, hard in song.played(track)]
-        for other, (its, notes) in plays.items():
+        for other, its, notes in plays:
             same = its.path == kind.path and its.switch == kind.switch
             if same and (kind.fingers == 1 or kind.player == its.player):
                 many = twins([(on, key) for on, key, _ in played], notes)
                 both += [f"{other} and {name} {many}"] * (many >= TWINS)
-        plays[name] = kind, [(on, key) for on, key, _ in played]
+        plays.append((name, kind, [(on, key) for on, key, _ in played]))
         many = repeated(played, kind.path) if kind.fingers == 1 else 0
         if many >= AGAIN and many > len(played) * AGAIN_OF:
             told.append(f"{name} {many}")
@@ -222,8 +249,8 @@ def read(
     song, empty = _playing(song)
     desk = fitted(song, desk)
     found = [*empty, *ear.score_findings(song), *_watched(film, song)]
-    found += [*_too_long(song), *_unanswered(song), *_again(song)]
-    for name, track in song.tracks.items():
+    found += [*_too_long(song), *_unanswered(song), *_again(song), *_late(song)]
+    for name, track in _every(song):
         if isinstance(track.instrument, Sfz):
             shift = track.instrument.transpose + facts(track.instrument)["octave"]
             if missing := unplayable(track, shift):
@@ -306,7 +333,8 @@ def _begun(song: Song, clock: Song) -> tuple[dict[str, Job], list[ear.Finding], 
     def work(what: str) -> Any:
         if what == "filters":
             return import_module("scipy.signal")
-        return asked(clock), [*_too_long(song), *_unanswered(song), *_again(song)], to_credit(song)
+        told = [*_too_long(song), *_unanswered(song), *_again(song), *_late(song)]
+        return asked(clock), told, to_credit(song)
 
     jobs, lacks, named = dict(aside(work, ["filters", "score"], here=["filters"]))["score"]
     return jobs, lacks, named

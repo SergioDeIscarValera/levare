@@ -4,12 +4,14 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
+import scipy
 
 from levare import atlas, cast
 from levare.breath import breathe
 from levare.dsp import Audio
 from levare.engine import RATE, Instrument, Sfz, facts, render, unending
-from levare.loudness import loudness
+from levare.errors import LevareError
+from levare.loudness import WEIGHTING, loudness
 from levare.score import NAMES, Song
 from levare.sfz import sounding
 from levare.touch import Hand, given, lacks, strengths
@@ -190,6 +192,31 @@ def _struck(instrument: Sfz, asked: dict[int, list[int]], times: int = 1) -> lis
         loud = [loudness(audio[:, at : at + round(0.7 * size)]) for at in starts]
         out.append(np.reshape(loud, (len(strong), times)).mean(1))
     return out
+
+
+def lacking(held: Sfz, struck: Sfz) -> float:
+    """How much louder the short notes have to be, in dB, for the loudest eighth of a second of one
+    to be that of a long note of the same strength."""
+    there = [{key - facts(kind)["octave"] for key in compass(kind)} for kind in (held, struck)]
+    if not (keys := sorted(there[0] & there[1])):
+        raise LevareError(f"{struck.name} has no note of {held.name}, to play the short ones")
+    song, times = Song("beside", 60), []
+    for track, long in ((song.track("held", held), 1.0), (song.track("struck", struck), 0.2)):
+        times = [
+            track.note(2.0 * at, key, long, strength).notes[-1].start
+            for at, (key, strength) in enumerate(
+                (key, strength)
+                for key in np.quantile(keys, (0.2, 0.4, 0.6, 0.8), method="nearest").tolist()
+                for strength in (75, 100)
+            )
+        ]
+    takes = render(song, say=lambda _: None)
+    many, level = RATE // 8, []
+    for name in ("held", "struck"):
+        energy = (scipy.signal.sosfilt(WEIGHTING, takes[name]) ** 2).sum(0).cumsum()
+        loud = energy[many::480] - energy[:-many:480]
+        level.append([loud[int(at * 100) : int(at * 100) + 120].max() for at in times])
+    return round(float(np.median(10 * np.log10(np.array(level[0]) / level[1]))), 1)
 
 
 def octave_off(cents: list[float | None]) -> int:

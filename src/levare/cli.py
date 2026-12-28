@@ -584,6 +584,7 @@ def _taken(one: Any) -> str:
 def _show(said: argparse.Namespace) -> None:
     from levare import atlas, engine
     from levare.sfz import ALWAYS, inspect, ranges, sounding
+    from levare.tongue import brother
     from levare.wheel import voices
 
     if code := _code(said.name):
@@ -619,6 +620,8 @@ def _show(said: argparse.Namespace) -> None:
                     runs.append(([key], piece))
             told = (f"{ranges({k - moved for k in some})} {what or '-'}" for some, what in runs)
             print("pieces:", ", ".join(told))
+        if struck := brother(path):
+            print(f'short notes: Sfz("{path.stem}", short="{struck.stem}")')
         print("keyswitches:", facts["switches"] or "none")
         there = {switch: sounding(path, switch) for switch in facts["switches"]}
         if any(keys != facts["keys"] for keys in there.values()):
