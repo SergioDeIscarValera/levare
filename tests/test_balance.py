@@ -152,6 +152,7 @@ def test_says_what_is_wrong(song: Song, stirs: dict[str, Table]) -> None:
     asked = balance.balanced(song, stirs, dict.fromkeys(stirs, 9))
     said = " ".join(balance.complaints(song, stirs, asked))
     assert "in chorus all are" in said
+    assert f"{len(stirs)} ask for 7 or more, {', '.join(stirs)}, and there is room for two" in said
     quiet = stirs | {"pad": stirs["pad"] * 1e-4}
     assert balance.complaints(song, quiet) == ["nobody hears pad: 0 at most"]
 
