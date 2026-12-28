@@ -286,7 +286,9 @@ def filled(weighs: Mapping[str, Table], lead: Collection[str], much: float) -> s
     """Why a piece moves no more than so `much`, from what each part carries at each look: who
     sounds through the holes that the rest leave, but for the `lead`, that is there to sing over
     them, and what the buses and the master press."""
-    whole, many = np.sum(list(weighs.values()), axis=0), round(6 * RATE / SIZE)
+    # Two looks together are about the tenth of a second that a meter goes by.
+    weighs = {name: own[: len(own) // 2 * 2].reshape(-1, 2).mean(1) for name, own in weighs.items()}
+    whole, many = np.sum(list(weighs.values()), axis=0), round(3 * RATE / SIZE)
     moves, out = stirred(whole, many), ""
     more = {name: stirred(np.maximum(whole - own, 0), many) - moves
             for name, own in weighs.items() if name not in lead}  # fmt: skip
