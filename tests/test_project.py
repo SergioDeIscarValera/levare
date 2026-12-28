@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from levare import atlas, cli, drums, engine, fx, install, laws, sounds, surge
+from levare import atlas, audition, cli, drums, engine, fx, install, laws, sounds, surge, wheel
 
 ROOT = Path(__file__).parents[1]
 SKILL = ROOT / "plugin" / "skills" / "levare"
@@ -166,6 +166,67 @@ def test_what_stands_in_for_a_name_is_here():
         atlas.search(words.split(), traits)
 
 
+def test_a_style_brings_who_plays_it(tmp_path):
+    (tmp_path / "sounds").mkdir()
+    (tmp_path / "sounds" / "Funk Horn.sfz").write_text("<region> sample=*sine\n")
+    for asked, *told in (
+        ("reggae", "reggae is a style.", 'master: Master(genre="reggae")'),
+        ("funk", "funk is a style.", 'guitar: pick(TRACK, BEAT, CHORDS, "funk")',
+         'master: Master(genre="funk")', "", "And by that name:", "Funk Horn.sfz"),
+    ):  # fmt: skip
+        done = subprocess.run(
+            [sys.executable, "-m", "levare.cli", "find", asked],
+            env={**os.environ, "LEVARE_HOME": str(tmp_path)},
+            capture_output=True,
+            text=True,
+        )
+        assert (done.returncode, done.stderr, done.stdout.splitlines()) == (0, "", told)
+
+
+def test_the_drummers_of_a_style_are_counted(monkeypatch):
+    rows = [
+        {"style": "latin/samba-reggae", "bpm": "96", "duration": "10", "midi_filename": "a.mid"},
+        {"style": "latin/sambareggae", "bpm": "90", "duration": "900", "midi_filename": "b.mid"},
+        {"style": "reggae/groove1", "bpm": "120", "duration": "40", "midi_filename": "c.mid"},
+    ]
+    monkeypatch.setattr(drums, "grooves", lambda _: rows)
+    said = cli._who_plays("reggae")[0]
+    assert "2 human performances, 96 to 120 bpm. The longest, 20 bars at 120:" in said
+    assert 'd.groove("c.mid", BEAT, BEATS)' in said
+
+
+def test_a_song_that_nobody_produces_is_told(tmp_path, monkeypatch, capsys):
+    song = tmp_path / "song.py"
+    song.write_text("made = True")
+    monkeypatch.setattr(sys, "argv", ["levare", "see", str(song)])
+    assert cli.main() == 1
+    assert "never calls produce" in capsys.readouterr().err
+
+
+def test_an_audition_goes_on_after_a_wrong_name(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["levare", "audition", "no such", "surge:horn"])
+
+    def report(kind):
+        if kind.name == "no such":
+            raise engine.RenderError("nothing is called that")
+        return f"{kind.name} plays"
+
+    monkeypatch.setattr(audition, "report", report)
+    assert cli.main() == 1
+    out, err = capsys.readouterr()
+    assert (out, err) == ("horn plays\n", "levare: no such: nothing is called that\n")
+
+
+def test_a_synth_is_shown_by_its_name_alone(tmp_path, monkeypatch, capsys):
+    (tmp_path / "Hell Choir.fxp").touch()
+    monkeypatch.setattr(engine, "SOUNDS", tmp_path)
+    monkeypatch.setattr(engine, "PATCHES", tmp_path)
+    monkeypatch.setattr(wheel, "voices", lambda _: "many voices")
+    monkeypatch.setattr(sys, "argv", ["levare", "show", "hell choir"])
+    assert cli.main() == 0
+    assert capsys.readouterr().out.startswith("surge:Hell Choir.fxp\nkeys: all of them")
+
+
 def test_any_script_runs_with_what_levare_has(tmp_path):
     script = "import sys, numpy, scipy, soundfile; print(__name__, sys.argv)"
     (tmp_path / "own.py").write_text(script)
@@ -236,6 +297,7 @@ def test_the_reference_names_every_piece_of_the_kits():
 @pytest.mark.parametrize("act", ["show", "run", "check"])
 def test_a_wrong_name_is_one_line_and_not_a_trace(act, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(engine, "SOUNDS", tmp_path)
+    monkeypatch.setattr(engine, "PATCHES", tmp_path)
     monkeypatch.setattr(sys, "argv", ["levare", act, "theremin"])
     assert cli.main() == 1
     said = capsys.readouterr().err

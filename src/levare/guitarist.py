@@ -42,8 +42,9 @@ LOST = 12  # the column of `looks` that says that the bass is another note
 ALONE = 3.0  # when nobody else has the bass, against another note than the one of the chord there
 
 
-def fingers(some: Table, wide: int = WIDE) -> Table:
-    """How many fingers each grip needs, a row of six frets, or 9 when no hand can."""
+def fingers(some: Table, wide: int = WIDE, flat: bool = False) -> Table:
+    """How many fingers each grip needs, a row of six frets, or 9 when no hand can. With `flat`,
+    another finger than the first can lie on strings that are side by side: x57677."""
     pressed = np.where(some > 0, some, 99)
     first, last = pressed.min(1), some.max(1)
     low = pressed == first[:, None]
@@ -51,6 +52,13 @@ def fingers(some: Table, wide: int = WIDE) -> Table:
     under = np.maximum.accumulate(low, 1) & np.maximum.accumulate(low[:, ::-1], 1)[:, ::-1]
     across = ~(under & (some == 0)).any(1)
     many = np.where(across, 1, low.sum(1)) + ((some > 0) & ~low).sum(1)
+    if flat:
+        run = most = np.zeros(len(some), int)
+        for string in range(1, some.shape[1]):
+            same = (some[:, string] == some[:, string - 1]) & (some[:, string] > 0)
+            run = np.where(same & ~low[:, string], run + 1, 0)
+            most = np.maximum(most, run)
+        many = many - most
     return np.where(first == 99, 0, np.where(last - first > wide, 9, many))
 
 
@@ -80,7 +88,7 @@ def holds(keys: frozenset[int]) -> bool:
     on = (frets >= 0).all(1) & (frets <= FRETS).all(1)
     some = np.full((int(on.sum()), len(OPEN)), QUIET)
     np.put_along_axis(some, strings[on], frets[on], 1)
-    return bool((fingers(some, WIDE + 1) <= FINGERS).any())
+    return bool((fingers(some, WIDE + 1, flat=True) <= FINGERS).any())
 
 
 def unheld(song: Song) -> list[str]:

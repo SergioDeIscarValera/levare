@@ -54,12 +54,19 @@ def place(song: Song, said: Sequence[str], most: int = MOST) -> tuple[int, int]:
 
 def page(song: Song, first: int, last: int, parts: Sequence[str] = ()) -> str:
     """Those bars, counted from 1, both in: the chords that sound and each part as `Track.line`
-    or `Drums.steps` take it, with a digit for how hard each note is played."""
-    if odd := [part for part in parts if part not in song.tracks]:
-        raise LevareError(f"no part called {', '.join(odd)}: there are {', '.join(song.tracks)}")
+    or `Drums.steps` take it, with a digit for how hard each note is played. A piece of a kit is
+    a part of it."""
+    kits = {part: kit(track) for part, track in song.tracks.items()}
+    pieces = {names[note.pitch]: part for part, names in kits.items()
+              for note in song.tracks[part].notes if note.pitch in names}  # fmt: skip
+    if odd := [part for part in parts if part not in song.tracks and part not in pieces]:
+        there = ", ".join(dict.fromkeys([*song.tracks, *pieces]))
+        raise LevareError(f"no part called {', '.join(odd)}: there are {there}")
+    whole = {part for part in parts if part in song.tracks}
+    asked = whole | {pieces[part] for part in parts if part in pieces}
     size = song.beats_per_bar
     begin, end = (first - 1) * size, last * size
-    tracks = {n: t for n, t in song.tracks.items() if not parts or n in parts}
+    tracks = {n: t for n, t in song.tracks.items() if not parts or n in asked}
     tonal = [track.notes for track in song.tracks.values()
              if getattr(track.instrument, "tuned", True)]  # fmt: skip
     inside = home(song.key, [note for notes in tonal for note in notes])
@@ -73,7 +80,6 @@ def page(song: Song, first: int, last: int, parts: Sequence[str] = ()) -> str:
         )
         for part, track in tracks.items()
     }
-    kits = {part: kit(track) for part, track in tracks.items()}
     struck = [n for part, some in here.items() if kits[part] for n in some]
     rows = [("sounds", " | ".join(_sounding(song, tonal, inside)[first - 1 : last]))]
     for part, track in tracks.items():
@@ -86,6 +92,7 @@ def page(song: Song, first: int, last: int, parts: Sequence[str] = ()) -> str:
                     for piece, row in steps(
                         some, begin, end, size, kits[part], _parts(struck, begin)
                     )
+                    if not parts or part in whole or piece in parts
                 ]
                 continue
             line, hard = words(some, begin, end, size, inside)

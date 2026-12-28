@@ -5,6 +5,7 @@ import os
 import re
 import signal
 import sys
+from contextlib import suppress
 from importlib import import_module
 from io import TextIOWrapper
 from pathlib import Path
@@ -164,13 +165,18 @@ def _feel(said: argparse.Namespace) -> None:
 def _see(said: argparse.Namespace) -> None:
     from levare import midi, page, session
 
+    shown = []
+
     def show(song: Any, *_: Any, **__: Any) -> bool:
         print(page.page(song, *page.place(song, said.where), said.parts))
+        shown.append(song)
         return True
 
     if said.song.suffix.lower() == ".py":
         session.produce = show
         _run(said)
+        if not shown:
+            raise LevareError(f"{said.song} never calls produce, that says which song is its own")
         return
     if said.song.suffix.lower() in (".mid", ".midi"):
         song = midi.read(said.song)
@@ -270,21 +276,71 @@ def _hum(said: argparse.Namespace) -> None:
 # how it sounds.
 MADE_OF = {
     "accordion": ("harmonica", ""),
+    "balalaika": ("pluck", "bright quick expressive"),
+    "bandoneon": ("harmonica", ""),
+    "bouzouki": ("pluck", "bright quick expressive"),
     "braam": ("brass", "aggressive held dark"),
+    "castanets": ("claves", ""),
     "celesta": ("music box", ""),
+    "celeste": ("music box", ""),
+    "clavinet": ("clavisynth", ""),
+    "concertina": ("harmonica", ""),
+    "crotales": ("glockenspiel", ""),
+    "dobro": ("pluck", "bright expressive"),
     "drop": ("bass", "dark long"),
+    "euphonium": ("tuba", ""),
     "felt": ("upright piano", ""),
     "flugel": ("trumpet", "dark soft"),
     "flugelhorn": ("trumpet", "dark soft"),
+    "gamelan": ("gong", ""),
+    "handclap": ("claps", ""),
+    "handpan": ("steel drum", ""),
+    "kora": ("folk harp", ""),
     "lute": ("spanish guitar", ""),
+    "lyre": ("folk harp", ""),
     "mandolin": ("pluck", "bright quick expressive"),
+    "maraca": ("shaker", ""),
+    "maracas": ("shaker", ""),
     "mellotron": ("string machine", ""),
+    "melodica": ("harmonica", ""),
+    "santur": ("dulcimer", ""),
     "screech": ("lead", "aggressive rough bright"),
+    "shamisen": ("koto", ""),
     "solina": ("string machine", ""),
+    "steelpan": ("steel drum", ""),
     "stinger": ("fx", "percussive ringing"),
+    "tabla": ("bongos", ""),
+    "timbale": ("conga", ""),
+    "timbales": ("conga", ""),
     "ukulele": ("spanish guitar", ""),
     "whoosh": ("fx", "noisy moving"),
+    "wurlitzer": ("rhodes", ""),
 }
+
+
+def _who_plays(style: str) -> list[str]:
+    """The people here that play a style, and the master that knows it: a name for no instrument."""
+    from levare.drums import grooves
+    from levare.guitarist import STYLES
+
+    out, some = [], []
+    with suppress(LevareError, OSError):  # the drummers are not here
+        some = grooves(style)
+        some = [one for one in some if style in re.split("[/-]", one["style"])] or some
+    if some:
+        long = max(some, key=lambda one: float(one["duration"]))
+        bars = round(float(long["duration"]) * float(long["bpm"]) / 240)
+        slow, fast = (end(int(one["bpm"]) for one in some) for end in (min, max))
+        out.append(
+            f'drums: grooves("{style}"), {len(some)} human performances, {slow} to {fast} bpm. '
+            f"The longest, {bars} bars at {long['bpm']}: "
+            f'd.groove("{long["midi_filename"]}", BEAT, BEATS)'
+        )
+    if style in STYLES:
+        out.append(f'guitar: pick(TRACK, BEAT, CHORDS, "{style}")')
+    if style in SLOPES:
+        out.append(f'master: Master(genre="{style}")')
+    return out
 
 
 def _find(said: argparse.Namespace) -> None:
@@ -312,6 +368,12 @@ def _find(said: argparse.Namespace) -> None:
     apart = {name: re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name).lower() for name in names}
     found = [name for name in names if all(word.search(apart[name]) for word in begins)]
     found = found or [name for name in names if all(word in name.lower() for word in words)]
+    people = [line for word in words if len(word) > 3 for line in _who_plays(word)]
+    if people:
+        print("\n".join([f"{' '.join(words)} is a style.", *people]))
+        if not found:
+            return None
+        print("\nAnd by that name:")
     if words and names and not found:
         if pieces := {*words, "_".join(words)} & GM.keys():
             raise LevareError(
@@ -346,12 +408,21 @@ def _show(said: argparse.Namespace) -> None:
     from levare.sfz import ALWAYS, inspect, ranges
     from levare.wheel import voices
 
-    if said.name.startswith("surge:"):
+    synth = said.name.startswith("surge:")
+    if not synth:
+        try:
+            path = engine.find(said.name, engine.SOUNDS, ".sfz")
+        except LevareError:  # a synth, if one of them has that name
+            with suppress(LevareError):
+                engine.find(said.name, engine.PATCHES, ".fxp")
+                synth = True
+            if not synth:
+                raise
+    if synth:
         path = engine.find(said.name.removeprefix("surge:"), engine.PATCHES, ".fxp")
         name = f"surge:{path.relative_to(engine.PATCHES)}"
         print(f"{name}\nkeys: all of them, and it has no switches\nplays: {voices(path)}")
     else:
-        path = engine.find(said.name, engine.SOUNDS, ".sfz")
         name = engine.instruments(engine.SOUNDS, ".sfz")[path]
         facts = inspect(path)
         print(path.relative_to(engine.SOUNDS), f"{facts['regions']} regions")
@@ -379,11 +450,17 @@ def _audition(said: argparse.Namespace) -> None:
             switch = int(said.switch) if said.switch.isdecimal() else pitch(said.switch)
     except ValueError:
         raise LevareError("--cc takes 100=115, and --switch a key: C1 or 24") from None
+    failed = []
     for name in said.names:
         surge = name.removeprefix("surge:")
         if surge != name and (controls or switch is not None):
             raise LevareError(f"{name} is a synth: --cc and --switch are for samplers")
-        print(report(Surge(surge) if surge != name else Sfz(name, switch, controls)))
+        try:
+            print(report(Surge(surge) if surge != name else Sfz(name, switch, controls)))
+        except LevareError as error:
+            failed.append(f"{name}: {error}")
+    if failed:
+        raise LevareError("\n".join(failed))
 
 
 def _check(said: argparse.Namespace) -> bool:
