@@ -54,11 +54,29 @@ def test_each_one_plays_it(song, studio):
     assert (key, found[0].key, found[0].name) == (57, 57, "salamander/sine.sfz")
 
 
+def test_whoever_is_silent_does_not_stop_the_rest(song, studio, monkeypatch):
+    mute = engine.SOUNDS / "salamander" / "mute.sfz"
+    mute.write_text("<region> sample=a.wav lokey=36 hikey=84 volume=-99\n")
+    play = engine._sfizz
+
+    def deaf(path, midi, wav):
+        play(path, midi, wav)
+        if path.name == "mute.sfz":
+            soundfile.write(wav, np.zeros((RATE, 2)), RATE)
+
+    monkeypatch.setattr(engine, "_sfizz", deaf)
+    names = ["salamander/mute.sfz", "salamander/sine.sfz"]
+    assert [one.name for one in near.near((song, 1, 1.25), names)[1]] == names[1:]
+    assert near.near((song, 1, 1.25), names[:1])[1] == []
+
+
 def test_it_says_what_it_cannot_listen_to(song):
     with pytest.raises(LevareError, match="nothing sounds"):
         near.near((song, 0, 0.2), ["x"])
     with pytest.raises(LevareError, match="lasts from"):
         near.near((song, 1, 1), ["x"])
+    with pytest.raises(LevareError, match="end before it"):
+        near.near((song, 0.5, 1.01), ["x"])
     with pytest.raises(LevareError, match="more words"):
         near.near((song, 1, 1.2), ["x"] * 501)
 

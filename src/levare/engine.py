@@ -64,6 +64,12 @@ class RenderError(LevareError):
     pass
 
 
+class SilentError(RenderError):
+    """Nothing sounds in what a `track` plays."""
+
+    track = ""
+
+
 @dataclass(frozen=True)
 class Sfz:
     """An SFZ of the sound library, by its path or by any part of it that names only one. With
@@ -252,7 +258,7 @@ def _take(
         if take.samplerate != RATE:
             raise RenderError(f"it came out at {take.samplerate} Hz")
         if max(abs(block).max() for block in take.blocks(1 << 16, dtype="float32")) < 1e-4:
-            raise RenderError(f"{kind.name} is silent")
+            raise SilentError(f"{kind.name} is silent")
     # Most of a take is silence, and written as a hole it takes no room on the disk.
     whole = fresh.with_suffix(".whole")
     subprocess.run(["cp", "--sparse=always", fresh, whole], stdin=subprocess.DEVNULL, check=True)
@@ -664,7 +670,10 @@ def render(
                     task.result()
                 except RenderError as error:
                     pool.shutdown(cancel_futures=True)
-                    raise RenderError(f"track {tasks[task]}: {error}") from None
+                    told = type(error)(f"track {tasks[task]}: {error}")
+                    if isinstance(told, SilentError):
+                        told.track = tasks[task]
+                    raise told from None
                 say(f"[render] {tasks[task]}")
     paths = {name: job[4] for name, job in jobs.items()}
     for path in paths.values():

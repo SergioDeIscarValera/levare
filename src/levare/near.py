@@ -16,7 +16,7 @@ from typing import Any, NamedTuple
 import numpy as np
 
 from levare.dsp import Audio
-from levare.engine import RATE, Sfz, Surge, render
+from levare.engine import RATE, Sfz, SilentError, Surge, render
 from levare.errors import LevareError
 from levare.score import NAMES, Song
 
@@ -27,6 +27,7 @@ EDGES = (30, 60, 90, 120, 180, 250, 350, 500, 700, 1000, 1400, 2000, 2800, 4000,
 PARTS = (0.0, 0.04, 0.12, 0.25)  # seconds: its stroke, its body and its tail
 DEEP = 45.0  # dB under its loudest: what is softer is not heard in a stroke
 HIGHEST = 100  # E7: over it, what comes back is no note but a cymbal
+SHORTEST = 0.03  # seconds
 LONG = 0.25  # seconds that are listened to, if nobody says until when
 MOST = 500  # of them, that take a minute and a half
 TOGETHER = 40  # tracks in a render
@@ -57,14 +58,16 @@ def near(what: tuple[Path, float, float], names: Sequence[str]) -> tuple[int | N
     from levare.files import taped
 
     path, begin, end = what
-    if not 0.03 <= end - begin <= 4:
-        raise LevareError("a stroke lasts from 0.03 to 4 seconds")
+    if not SHORTEST <= end - begin <= 4:
+        raise LevareError(f"a stroke lasts from {SHORTEST} to 4 seconds")
     if len(names) > MOST:
         raise LevareError(f"{len(names)} have to play it, {MOST} at most: more words, as in `bass`")
     audio = taped(path)[:, round(begin * RATE) : round(end * RATE)]
     if not audio.size or np.abs(audio).max() < 1e-4:
         raise LevareError(f"nothing sounds in {path} at {begin:g} s")
     stroke = _from_its_stroke(np.asarray(audio).mean(0))
+    if len(stroke) < SHORTEST * RATE:
+        raise LevareError(f"the loudest of {path} there begins at {end:g} s: end before it")
     hz = fundamental(stroke[RATE // 50 :])
     key = None if hz is None else round(69 + 12 * np.log2(hz / 440))
     key = None if key is None or key > HIGHEST else key
@@ -111,14 +114,26 @@ def _played(names: Sequence[str], key: int | None, long: float) -> Iterator[tupl
             track = song.track(str(at), kind)
             for turn, one in enumerate(keys):
                 track.note(turn * APART, one, min(long * 2, APART - 0.2), 104)
-        takes = render(song, say=lambda _: None, raw=True)
+        takes = _sounding(song)
         for at, (name, _, keys) in enumerate(some):
+            if str(at) not in song.tracks:
+                continue
             wave = takes[str(at)].mean(0)
             for turn, one in enumerate(keys):
                 begin = round(turn * APART / 2 * RATE)
                 own = wave[begin : begin + RATE * APART // 2]
                 if len(own) and np.abs(own).max() > 1e-4:
                     yield name, one, _from_its_stroke(own)
+
+
+def _sounding(song: Song) -> Any:
+    """What is played in it, without whoever says nothing in so short a note."""
+    while song.tracks:
+        try:
+            return render(song, say=lambda _: None, raw=True)
+        except SilentError as silent:
+            del song.tracks[silent.track]
+    return {}
 
 
 def _from_its_stroke(wave: Audio) -> Table:
