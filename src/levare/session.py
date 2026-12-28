@@ -33,6 +33,7 @@ from levare.engine import (
 )
 from levare.errors import LevareError
 from levare.film import Film, dressed, nearest
+from levare.fingers import SOON, alone, repeated, twins
 from levare.hear import followed
 from levare.midi import whole
 from levare.mix import Desk, Duck, mixdown
@@ -42,6 +43,11 @@ from levare.rounds import ALIKE, Round, Seam, rounded, seam
 from levare.score import NAMES, Song
 from levare.sounds import HOME, MANIFEST
 from levare.tape import Tape, between, flowing
+
+AGAIN = 24  # times that a part repeats one recording, for it to be told
+AGAIN_OF = 0.15  # and of its notes
+TWINS = 8  # notes
+MACHINES = "machines"  # the library of what never had hands
 
 
 def libraries(song: Song) -> set[str]:
@@ -121,6 +127,39 @@ def _unanswered(song: Song) -> list[ear.Finding]:
     return out
 
 
+def _again(song: Song) -> list[ear.Finding]:
+    """The parts that are given away as a machine by one recording that comes back and back, or that
+    two players play at once."""
+    told, both, out = [], [], []
+    plays: dict[str, tuple[Sfz, list[tuple[float, int]]]] = {}
+    for name, track in song.tracks.items():
+        kind = track.instrument
+        if not isinstance(kind, Sfz) or not kind.tuned or kind.known or not alone(kind.path):
+            continue
+        if MACHINES in kind.path.parts:  # who repeats itself for a living
+            continue
+        shift = kind.transpose + facts(kind)["octave"]
+        played = [(on, key + shift, hard) for on, _, key, hard in song.played(track)]
+        for other, (its, notes) in plays.items():
+            same = its.path == kind.path and its.switch == kind.switch
+            if same and (kind.fingers == 1 or kind.player == its.player):
+                many = twins([(on, key) for on, key, _ in played], notes)
+                both += [f"{other} and {name} {many}"] * (many >= TWINS)
+        plays[name] = kind, [(on, key) for on, key, _ in played]
+        many = repeated(played, kind.path) if kind.fingers == 1 else 0
+        if many >= AGAIN and many > len(played) * AGAIN_OF:
+            told.append(f"{name} {many}")
+    if told:
+        said = f"times that the same recording comes back within {SOON:g} s, as in a machine: "
+        said += f"{', '.join(told)}. There is one for each note: with `Sfz(NAME, fingers=3)` those"
+        out.append(ear.Finding("warn", "again", f"{said} of its neighbours take turns with it"))
+    if both:
+        said = f"notes where two players are one recording, twice as loud: {', '.join(both)}. Give"
+        said += " each another: `Sfz(NAME, fingers=3, player=1)`, `player=2`"
+        out.append(ear.Finding("warn", "twins", said))
+    return out
+
+
 def _lowest(song: Song) -> float:
     """The frequency where the lowest part lives, but for its few deepest notes: under it there is
     nothing to miss."""
@@ -183,7 +222,7 @@ def read(
     song, empty = _playing(song)
     desk = fitted(song, desk)
     found = [*empty, *ear.score_findings(song), *_watched(film, song)]
-    found += [*_too_long(song), *_unanswered(song)]
+    found += [*_too_long(song), *_unanswered(song), *_again(song)]
     for name, track in song.tracks.items():
         if isinstance(track.instrument, Sfz):
             shift = track.instrument.transpose + facts(track.instrument)["octave"]
@@ -267,7 +306,7 @@ def _begun(song: Song, clock: Song) -> tuple[dict[str, Job], list[ear.Finding], 
     def work(what: str) -> Any:
         if what == "filters":
             return import_module("scipy.signal")
-        return asked(clock), [*_too_long(song), *_unanswered(song)], to_credit(song)
+        return asked(clock), [*_too_long(song), *_unanswered(song), *_again(song)], to_credit(song)
 
     jobs, lacks, named = dict(aside(work, ["filters", "score"], here=["filters"]))["score"]
     return jobs, lacks, named
@@ -390,7 +429,7 @@ def _produced(
     found += done["measure"]
     if not joined and not short:
         found += ear.goodbye(master, song)
-    wrong = balance.complaints(clock, stirs, mixed.balance)
+    wrong = balance.complaints(clock, stirs, mixed.balance) + balance.jumps(clock, stirs)
     found += [ear.Finding("warn", "balance", said) for said in wrong]
     if joined:
         found = [f for f in found if f.check != "ending"] + [_sewn(joined)]

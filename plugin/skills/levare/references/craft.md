@@ -6,7 +6,7 @@
 - Phrases of 4 bars, sections of 8 to 16. One or two motifs in a piece; vary one thing at a time: rhythm, pitch, register, harmony or instrument.
 - Generated music fails first on long-range repetition (R). Use `copy()` and shared strings, so that a return is exact and then ornamented.
 - A melody moves mostly by step, turns back after a leap, and has one peak in each section. One note in four is the one before it again (R). In half of the pop tunes the longest run without a breath, over eight bars, is 12 notes or fewer (R): in doubt, take notes out.
-- People lean over the bar line: one bar in ten begins half a beat early and holds over it (R). `push` for the band, a note of `1.5` on the last half beat for a tune.
+- People lean over the bar line: one bar in ten begins half a beat early and holds over it (R). `push` for the band, a note of `1.5` on the last half beat for a tune, with no `|` in that place of the `line`: there a bar has to end.
 - A bar has the rhythm of the one before it one time in four, not every time (R). What comes back is the phrase, after one that was not it.
 - One or two chords a bar. Change the rate of harmony to change energy: slower is wider, faster pushes.
 - Inner voices move as little as they can: `voiced()`, and `wide=True` for ninths, elevenths and thirteenths.
@@ -59,8 +59,10 @@
 | Pads, strings behind | 2 to 3 | 6 | 3 | 4 |
 
 - `levare run` ends with a table, `heard`: the digit of each part in each section, as it came out, and its fader. Read it as you would listen: who is in front, who is lost, who never lets the lead through.
+- A sub alone in its octave needs little: 3 or 4 is a wall. Look at `bands` in the run, that says by how many decibels it is over a record of its genre.
 - Few things in front. When five parts ask for an 8 nobody gets it, and the run says by how much. Take a part out of that section before you turn it down.
 - `clear` counts what covers the lead, and no more, as a tune that is written down again from the mix: it says nothing of a lead of one note, of a chord or of a record: listeners have not found what it finds. Low where the lead has its 9, look at the register or the rhythm, and not at the level. Two hands of one piano share their octave by nature: leave it.
+- A part has one fader in a section: a loud riff and the soft strokes under it, on one track, keep their distance. Give each its own. What an echo or a hall brings back is in no row of the table.
 - With `level` in place of `heard`, by hand: lead -4, bass -7, kick and snare -10, chords -13, pads -14, hats -19.
 - Low cut everything but kick and bass. Cut before you boost; boosts under 4 dB.
 - Two or three spaces for the whole piece, not one for each part. Pre-delay 5 to 10 ms small, 25 to 60 large. Low cut the reverb at 200.
@@ -74,8 +76,9 @@
 | Trailer | -14 to -12 | rock |
 | Jazz of a few players, folk, acoustic | -16 to -14 | jazz, folk |
 | Big band, swing with brass, funk of horns | -15 to -11 | bigband |
-| Pop, rock, latin | -13 to -10 | pop, rock |
-| House, techno, trap | -10 to -8 | electronic, hiphop |
+| Pop, rock, metal, blues | -13 to -10 | pop, rock, metal, blues |
+| Funk, reggae, dub, latin | -13 to -10 | funk, reggae, latin |
+| House, techno, trap, drum and bass | -10 to -8 | electronic, hiphop, dnb |
 
 Streaming plays everything near -14, so louder only buys density. True peak at or under -1 dBTP (R). Keep peak to loudness over 8 dB, but in hard techno, which is a wall: 7 is what it sounds like.
 
@@ -88,20 +91,28 @@ What a listener chose, of two that they liked, for "old school, boom bap, heavy"
 - `feel` complains that nothing varies, and that is the idea. An hour later what is left is the riff: spend the time on those two bars.
 
 ## Starting points
+Some have a page, short, with the groove written out, what it is made of and what spoils it. Read the one that you need and no other: [afrobeat](styles/afrobeat.md), [ambient](styles/ambient.md), [big band](styles/bigband.md), [chiptune](styles/chiptune.md), [country](styles/country.md), [disco](styles/disco.md), [flamenco](styles/flamenco.md), [gospel and slow soul](styles/gospel.md), [reggaeton](styles/reggaeton.md), [string quartet](styles/quartet.md), [samba, bossa and baião](styles/samba.md), [synthwave and the eighties](styles/synthwave.md), [tango](styles/tango.md), [trance](styles/trance.md), [music for a video that sells or explains](styles/uplifting.md).
+
 | Genre | BPM | Bones |
 | --- | --- | --- |
 | Surf, rock and roll | 140 to 175 | twang lead, spring, snare doubled on the two |
 | Rock | 90 to 140 | two distorted guitars wide, `rock` kit, bass with the kick |
-| Funk, soul | 95 to 118 | human groove, sixteenth guitar, bass in the holes |
+| Metal | 140 to 200, a breakdown at half | the riff is the piece, `levare.heavy` plays it: low string muted and short, chords of a fifth that ring where the riff breathes, a flat second or a tritone. The guitars at 7, lead at 8 where there is one; bass on the same notes at 6, kick with the riff at 7, `china` on the quarters of a breakdown. A quiet bar somewhere, or nothing is heavy |
+| Funk, soul | 95 to 118 | human groove, sixteenth guitar, bass in the holes; a guitar through `wah()`, horns in stabs that answer |
+| Reggae, dub | 66 to 84 | kick and sidestick together on two and four and nothing on one, `grooves("reggae")`; chops of guitar or piano on every "and", a bass that sings low and leaves holes. In a dub the band goes and comes part by part, and one stroke at a time flies off: `throw` and `tape` on a return |
 | Bossa, latin | 100 to 140 | nylon, sidestick, congas and shaker, bass on one and the and of two |
+| Salsa | 160 to 210, felt at half | `levare.clave` writes the hands, the piano and the bass, on one clave of two bars that never turns round; the tune and the horns are yours and agree with it too: on the side of three they lean on 1, the and of 2 and 4, on the side of two on 2 and 3. Shell under the tune, bells under the chorus and the mambo. Horns in four voices, `harmony`, that answer, with a `fall` where a phrase ends. Form: tune, chorus and answers, mambo of brass, solo, percussion alone, tune |
+| Irish, Celtic | jig 110 to 126 in 6/8, reel 200 to 230 in 4/4, air 60 to 86 | one tune in eight bars played twice, another eight twice, dorian or mixolydian; everybody plays that tune, each in their way, and nobody has a solo. `SViolinVib`, flute, `Button Accordion`, `Frame Drum`; a guitar in open fifths. A set changes of tune, goes up in key and does not slow down |
 | Jazz, blues | 120 to 220 | `walk`, `comp` and `drums.play(style="jazz")` under a head, some solos and the head again; the lead rests every four bars |
 | Jazz ballad | 60 to 90 | piano or Rhodes, upright, soft drums (ghost notes, `sidestick`, `hat_pedal`), sax |
-| Lo-fi, hip hop | 70 to 92 | Rhodes, laid-back snare, swing in sixteenths, `saturate` on the bus |
+| Lo-fi, hip hop | 70 to 92 | Rhodes, laid-back snare, swing in sixteenths, `saturate` on the bus, rain on a window far behind |
 | Boom bap | 86 to 96 | the drums are the piece: one break, played once and looped, a kick and a snare that crack at 9, `sampler` on their bus. Two dark bars that hardly change, under `vinyl`, and a fat bass at 7 |
 | Hard rap of the west coast, 1990 to 1993 | 93 to 103 | the same, heavier: a bass riff that falls on the flat five or the flat second, horns that shout on that note, a `scratch` in the hooks. See below |
 | G-funk | 88 to 98 | a sine that whistles high with `glide`, a round synth bass, ninth chords on a Rhodes, clap over the snare |
-| Trap, slow | 60 to 75, or twice that | a loop of two bars, one with hardly anything low and one where all of it drops; a sub on the root for beats, a kick that falls on it from 150 Hz to 40 (`bend`), hats in sixteenths of all strengths, a dark chord that does not move, with no third |
-| House | 118 to 128 | four on the floor, off-beat hat, strong duck, `sweep` into the drop |
-| Techno | 128 to 142 | few notes, long `sweep`s, `echo` |
+| Trap, slow | 60 to 75, or twice that | `Drums(song, "808")` and `Sfz("808 Bass")`; a loop of two bars, one with hardly anything low and one where all of it drops; a sub on the root for beats, a kick that falls on it from 150 Hz to 40 (`bend`), hats in sixteenths of all strengths, a dark chord that does not move, with no third |
+| House | 118 to 128 | `Drums(song, "909")`, four on the floor, off-beat hat, strong duck, `sweep` into the drop |
+| Techno | 128 to 142 | the `909`, few notes, long `sweep`s, `echo` |
+| Drum and bass | 168 to 176 | a human break cut in pieces, snare on two and four, kick on one and the and of three; a sub in long notes under it, and all the rest at half that speed |
 | Hard techno | 150 to 170 | the kick is the piece: a synth kick through `saturate` on a bus with its rumble, that lets go before the next one; a hat off the beat, one shout of three or four notes, a flat second |
+| Horror, dark ambient | free, 50 to 66 | one small tune that anybody could sing, in an instrument out of its place, with something wrong in it always at the same point: a note that lacks, a shadow a beat late. Drones and clusters behind, low; bowed metal (`levare find bowed`), `Choir - Ooh` far away, a clock, a door. The silence is what scares: a note that comes 20 dB over it is a cheap trick |
 | Film | free, `spot` | strings and brass, timpani, big hall, a wide `arc`: [film.md](film.md) |

@@ -111,6 +111,22 @@ def test_one_that_waits_lets_the_others_go_first() -> None:
     assert len(list(aside(work, ["kick", "bass"], waits=lambda _: True))) == 2
 
 
+def test_of_the_heavy_ones_a_pair_goes_at_once(tmp_path: Path) -> None:
+    def work(name: str) -> int:
+        (tmp_path / name).touch()
+        time.sleep(0.05)
+        most = len(list(tmp_path.glob("h*")))
+        (tmp_path / name).unlink()
+        return most
+
+    names = ["h1", "h2", "a", "h3", "h4", "b"]
+    heavy = {name for name in names if name[0] == "h"}
+    for pair in (1, 2):
+        made = dict(aside(work, names, 6, heavy=heavy, pair=pair))
+        assert list(made) == names
+        assert max(made[name] for name in heavy) <= pair
+
+
 def test_one_that_is_alone_may_start_others() -> None:
     def work(name: str) -> int | set[int]:
         if name == "here":

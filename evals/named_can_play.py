@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from levare import cast
-from levare.audition import taken_for
+from levare.audition import chordal, taken_for
 from levare.drums import KITS
 from levare.engine import Instrument, RenderError, Sfz, Surge, facts
 
@@ -40,6 +40,7 @@ def main() -> int:
             clear = [c for c in known["cents"] if c is not None]
             good = sum(abs((c + 600) % 1200 - 600) <= 30 for c in clear)
             tuned = getattr(instrument, "tuned", True) and isinstance(instrument, Sfz)
+            tuned = tuned and not chordal(instrument)
             bad = tuned and good < max(1, len(clear) - 1)
             said = f"{good}/{len(clear)} keys in tune" if tuned else "sounds"
             who = next((who for who, names in WHO.items() if instrument.name in names), "")

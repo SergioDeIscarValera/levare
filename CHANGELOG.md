@@ -12,6 +12,97 @@ A scale sounds like a scale. **Whatever sampled instruments play sounds another 
 - What draws lots between recordings takes turns: the same one never comes twice in a row.
 - `levare audition` says how uneven the keys were, and `evals/keys_are_even.py` plays the scales.
 
+## 0.43.0 (2026-12-28)
+
+The players that were missing, a page for each of fifteen styles, and what a reggaeton, a flamenco, a big band and a synthwave tripped over. **Nothing that already sounded sounds another way.**
+
+- **A drum kit with brushes**: `Drums(song, "brushes")`, which taps, and stirs with `d.stir(beat, beats)`. **Four saxes**, soprano, alto, tenor and baritone, for a section. **A banjo**, **a steel drum**, three electric pianos besides the Rhodes (a CP80, a Wurlitzer and a Pianet), and **claps, snaps and stomps** of real hands and feet. 280 MB: `levare sounds brushes saxophones banjo steel-drum electric-pianos hands-and-feet`, or `levare setup` again.
+- **Four drum machines**: `Drums(song, "808")`, `"909"`, `"eighties"` and `"dembow"`, that play as any other kit: `hit`, `steps`, `play`, `layer` and `swap`. They are made from their circuits, in the public domain, 13 MB: `levare sounds machines`, or `levare setup` again. **`Sfz("808 Bass")`** is the kick of the 808 in tune over the whole keyboard.
+- **A kit has a `clap`**, on a track and a channel of its own, and `timbale_high` and `timbale_low`. The kits of real drums borrow the clap of the 909.
+- **A page for each of fifteen styles** in the skill, with a groove that runs: afrobeat, ambient, big band, chiptune, country, disco, flamenco, gospel, reggaeton, string quartet, samba, synthwave, tango, trance and uplifting.
+- `d.play` in a bar of three quarters also finds the drummers who played in 6/8.
+- **`Sfz(NAME, fingers=3)`**: a note that is struck again no longer plays the same recording to the last sample, as a machine does, where there is only one for each note. The keys beside it take turns, moved to its pitch and as loud, as tuned and as early as the one they stand in for. For the nylon guitar, the orchestra, the solo sax and some 220 instruments. With `player=1`, `player=2` each player of a section begins with another one, and two trombones in unison are no longer one that is louder. The run says with `again` and `twins` which parts need it.
+- **Flamenco, `levare.compas`**: `palmas`, `rasgueo`, `cajon` and `tremolo` write two people who clap, the right hand of the guitar and the box, all of them on the compás of a palo: bulerías, soleá, alegrías, siguiriya, tangos, rumba or sevillanas.
+- **A big band**: `brass` puts the trombones under the trumpets, `harmony(..., slide=[4])` brings a section from a semitone under, `t.shake` trembles the top note of a shout, `catch` has the drummer play the hits of the band and `four` is the guitar in four.
+- **`fx.rise((24, 32))`**, a riser that stops on the beat, and **`fx.space(..., gate=0.25)`**, the room that somebody shuts after each stroke, for the snare of the eighties.
+- `levare find` writes ten digits beside each name, how bright, quick, long, wide it is, and `levare audition` too.
+- A clap no longer passes for a click where it begins, and a `bend` that goes back says from which beat to which.
+- A drum of a synth no longer clashes with the bass for the key that it is written on, and `Surge(..., tuned=False)` says so of any other.
+- The 64 words that `levare hear` has for the character of a piece are written down, to choose from them.
+- The run names the one note that jumps out of its part, 8 dB over the loudest of those around it.
+- The run says when the sends of a channel were given to a bus, before anybody plays, and `levare hear` listens to a single bar without a warning of its own arithmetic.
+- `levare audition` says which note each drum and each thing sounds, to tune a tom or a bell to the key.
+
+## 0.42.0 (2026-12-28)
+
+The sounds that no instrument makes, and a way to ask Levare what its own functions take. **Nothing that already sounded sounds another way.**
+
+- **Things that sound**: `Sfz("Rain", tuned=False)`, thunder, wind, the sea, a fire, crickets, people in a room, a train; doors, steps, clocks, a heartbeat, glass, a telephone. 35 instruments with 137 recordings, in the public domain, 32 MB: `levare sounds things`, or `levare setup` again. What is a place goes round without a seam, for as long as its note, and in stereo.
+- **`levare show fx`** says what each effect takes, what it is when nobody says it, and what it does. So does `levare show score.Track`, `mix.Master` or `fx.echo`: any function of Levare, out of its own code.
+
+## 0.41.0 (2026-12-28)
+
+A salsa band, a section of horns and the guitars of a metal band: what the salsa and the metal of the last four pieces had to write by hand. **Nothing that already sounded sounds another way.**
+
+- **A salsa band, `levare.clave`**: `percussion`, `montuno` and `tumbao` write the hands, the piano and the bass, each on its side of a clave that never turns round.
+- **`levare.band.harmony`**: a tune for a section, in as many voices as it has. `Track.fall` lets go of a long note as horns do, down and softer, and `Track.scoop` reaches one from below.
+- **Metal guitars, `levare.heavy`**: `guitars(song, low="D2").riff(BEAT, "x6 Eb/2 x4 F/4")` plays a riff twice, once to each side, over real chords of a fifth, muted by the palm and open, from B1 to G3. They are in the public domain, 37 MB: `levare sounds heavy-guitars`, or `levare setup` again. `Sfz("Heavy Single L")` is the same guitar for a lead, up to E6.
+- **`fx.high_gain`**, the amplifier for them, with its pedal and its speaker, set against a real one.
+- The rock kit has its `china`.
+- `levare find salsa`, `metal` and `jazz` say which module writes them.
+- The run says once, and not in each section, that too many parts ask to be in front, and which ones ask most.
+- A bar that is lost under a loud one is told with what to do: a section of its own.
+
+## 0.40.0 (2026-12-28)
+
+A choir, an electric organ with the speaker that turns, and what four more pieces tripped over: a horror, a salsa, a jig and a metal. **Nothing that already sounded sounds another way.**
+
+- **A choir**: `Sfz("Choir - Aah")`, `Oh` and `Ooh`, of men, of women or of both, soft and strong, made of twenty people who sang alone (VocalSet, CC BY 4.0). It sings vowels and no words. `levare sounds choir` brings it, 84 MB.
+- **An electric organ**: `organ("888000000", "third")` from `levare.tonewheel`, a Hammond with its nine drawbars, that `draw` moves while it plays, its click, and its percussion, that sounds in the first note of a phrase and not in the tied ones. Levare plays it by itself, wheel by wheel: there is nothing to download.
+- **An accordion, a bagpipe, a ukulele and a hang**, in the public domain, 40 MB: `levare sounds accordion bagpipe ukulele hang`, or `levare setup` again.
+- **`fx.leslie`**, the speaker that turns, with a lever from slow to fast; its horn, its drum and what they weigh are those of a real one, measured. **`fx.scanner`**, the vibrato of the organ.
+- **`levare hear` counts a piece made here by its own score**, that is beside it: its bars, its sections and its tune fall where they were written, also when the tempo breathes. A bossa that leads into each bar was heard with the one three beats and a half late, and 90 % sure of it. A copy of the file in another folder is heard as anybody would.
+- Two pieces that are rendered at the same time no longer take a kept take from each other, which stopped one of them with a `FileNotFoundError`.
+- The digits of how loud each bar is were 0 in every bar shorter than a second, in `levare run`, `feel` and `hear`: the loudest part of a jig said nothing.
+- `levare hear` of a stem goes by all the beats of its piece, and not by one tempo.
+- Three notes of a third of a beat end on the beat, and not a hair before it.
+- The skill has starting points for salsa, Irish music, metal and horror.
+- `levare find` knows the soloists of the orchestra by their name, `violin`, and the percussion that has a key of what is asked for, `bowed`.
+- A note that only sounds with another keyswitch down is refused, and the error says with which: it was silence in the mix. `levare show` says what each keyswitch plays, and no longer stops at a guiro.
+
+## 0.39.0 (2026-12-28)
+
+The rest of what those four composers tripped over. **Some pieces sound another way when they are rendered again**: those with a guitar over rich chords, those that tie a note to the same pitch, and those with a note that leans over the end of a `stop`.
+
+- **A tie is a tie.** `D5:.5~ | D5:1.5` is one note held over the bar line, as it is written and as `levare hear` writes it. It was struck twice. It holds from the end of a `line` into the beginning of the next one too, and in a chord for the notes that both have. To another pitch it joins them, as before.
+- **A guitar keeps the notes that give a chord its name**: its third, its seventh or sixth, and its last extension. In `pick` and `shapes`, one in five of the rich chords of a bossa lacked one of them, and one in five on four strings; now 3 % and none.
+- `stop` leaves the note that begins in its last beat and is held past it: it belongs to what comes after.
+- An echo that goes on after the last note is no longer cut where the note ended, in a piece with `song.end`.
+- **`levare show` says what each key of a percussion instrument plays**, `D2 (38) Rim Shot`, for 59 instruments whose files say it, and says the keys as they are written in a score: some were an octave away.
+- `levare audition` listens to an instrument of two or three keys, where it stopped with an error.
+- The run says who asks to be in front when too many do, and what a doubled line can ask for.
+
+## 0.38.0 (2026-12-28)
+
+What whoever composes writes by hand is not made twice, and four of the things that they wrote are here. **Nothing sounds another way.**
+
+- **An effect of one's own is kept as a take is.** A wah, a tape echo and a choir written in the song were two thirds of the mix in three of four commissioned pieces, again at each render, also at the one that only moved a fader. What they make is kept under all that could change it: their code and what it reaches, the sound, the clock and the tracks that they ask for. The three pieces go from 46, 79 and 72 s to 17, 20 and 26, and the one that took 825 MB takes 315. An effect that opens a file, prints, or takes from the noise that all share is run each time, as before.
+- **Those effects are mixed two at once**, in processes of their own, when it is known that they leave nothing behind and there is memory for it. The limit of memory of the group that Levare runs in counts for that.
+- **`fx.wah`**: a pedal rocked in time, moved by a foot, or that opens as hard as each note is struck.
+- **`fx.tape` and `fx.throw`**: the echo of a dub, each repeat narrower and dirtier, with a hand on its feedback that can make it feed itself; and a hand on the send that lets one stroke in. **`fx.brake`**: a finger on the record.
+- The skill has starting points for reggae and dub, and for drum and bass.
+
+## 0.37.0 (2026-12-28)
+
+Four agents composed a bossa, a funk, an orchestral battle and a reggae with nothing but the skill, and this is what they tripped over. **Nothing sounds another way.**
+
+- **Six genres more, `funk`, `reggae`, `latin`, `blues`, `metal` and `dnb`**, for `Master(genre=)` and `levare check --genre`: each the middle of 77 to 238 recordings.
+- **`levare find funk` says who plays funk**: the performances of the drummer, with their tempos and the longest of them, the hands of the guitarist and the master. It said that no instrument is called so. Twenty-four instruments more that no library has say what does it here: a clavinet, a melodica, a wurlitzer, timbales, a kora.
+- `levare audition` of many names goes on after a wrong one, and says at the end which they were. `levare show` finds a synth without `surge:` before it, and `levare see --parts ride` one piece of a kit.
+- `levare see` of a script that never calls `produce` says so, where it drew nothing and said nothing.
+- `guitarist.fingers` takes a shape with the same fret on strings that do not lie together, `x57677`, when it is asked whether a hand can hold it.
+- The skill says how an effect of one's own is written, and what `song.played` and `song.seconds` give it.
+
 ## 0.36.1 (2026-12-28)
 
 - `levare zoom` over all the stems of a piece takes a third of the time and a quarter of the memory: 1.5 s and 0.18 GB for eleven of them, where it took 4.3 s and 0.77 GB. A blow counts as much in its octaves at the edge of a stretch as in the middle of it, where it counted for less.

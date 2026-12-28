@@ -38,6 +38,7 @@ GHOST = 0.35  # of the strongest: softer than this, a hit that nobody wrote does
 # What each thing costs, in hits for each bar: twice the tempo, a fill that is not there, and how
 # many milliseconds away from the grid.
 FAST, FILL, LOOSE = 6.0, 8.0, 10.0
+METRES = {3: ("3-4", "6-8")}  # bars of so many quarters: the pattern says which
 WILD = 40.0  # milliseconds: nothing lands further than this from where it is written
 
 
@@ -127,7 +128,7 @@ def gridded(step: float, beats: int) -> list[Played]:
     edges = np.searchsorted(hits[:, 0], np.arange(len(rows) + 1))
     out = []
     for row, first, last in zip(rows, edges[:-1], edges[1:], strict=True):
-        if row["time_signature"] != f"{beats}-4" or last - first < steps:
+        if row["time_signature"] not in METRES.get(beats, (f"{beats}-4",)) or last - first < steps:
             continue
         _, beat, piece, velocity = hits[first:last].T
         at = np.round(beat / step).astype(int)

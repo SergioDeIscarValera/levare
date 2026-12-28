@@ -121,6 +121,20 @@ def _lowest(track: Track, bars: int) -> list[tuple[int, str]]:
     ]
 
 
+def test_a_grip_keeps_the_notes_that_give_a_chord_its_name() -> None:
+    chords = "Dmaj9 | F#m9 | G13 | Bbmaj7 | A7sus4 | Em6 | C#m7b5 | A13"
+    named = {"Dmaj9": "F# C# E", "F#m9": "A E G#", "G13": "B F E", "Bbmaj7": "D A", "Em6": "G C#"}
+    named |= {"A7sus4": "D G", "C#m7b5": "E B", "A13": "C# G F#"}
+    want = [{NAMES.index(note) for note in named[name].split()} for name in chords.split(" | ")]
+    for strings in 6, 4:
+        for notes, (tab, keys) in zip(want, shapes(chords, strings), strict=True):
+            assert notes <= {key % 12 for key in keys}, tab
+    track = played(chords, "bossa")
+    for bar, notes in enumerate(want[:-1]):
+        there = {n.pitch % 12 for n in track.notes if -0.6 <= n.start - 4 * bar < 3.4}
+        assert notes <= there, chords.split(" | ")[bar]
+
+
 def test_somebody_brings_their_own_grips():
     track = Song("t", 90).track("guitar", None)
     done = pick(track, 0, "G | Cadd9 | G", "folk", own={"G": "320033", "Cadd9": "x32033"})
@@ -143,6 +157,7 @@ def test_what_is_not_a_style_or_a_wish():
 
 def test_a_chord_that_no_hand_holds_is_told():
     assert holds(frozenset([40, 47, 52, 56, 59, 64]))
+    assert holds(frozenset([50, 57, 61, 66, 71]))  # x57677, the last finger over two strings
     assert not holds(frozenset([60, 61, 62]))
     assert not holds(frozenset(range(40, 80, 5)))
     song = Song("t", 90)

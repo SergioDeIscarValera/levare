@@ -497,7 +497,7 @@ def test_a_drum_is_not_out_of_tune_and_a_flute_is(monkeypatch):
     known |= {"even": [(0, 101, 0, 49, [0.0, 2.0]), (101, 128, 0, 49, [0.0, -3.0])]}
     known |= {"late": [(0, 128, 0, 40, [-10, 0, 85])]}
     for cents, said, unsaid in (
-        ([-53, 761, -1189, -1840], "go by their names", "OUT OF TUNE"),
+        ([-53, 761, -1189, -1840], "a pitch of its own", "OUT OF TUNE"),
         (
             [2, 41, -1, 1200],
             "+41 cents       (-37.0, -22.0, -13.0)  recorded for 5.0 s  <-- OUT OF TUNE",
@@ -543,6 +543,34 @@ def test_an_audition_says_who_the_ear_takes_it_for(monkeypatch):
     assert "ear" not in audition.report(SimpleNamespace(path=Path("kit.sfz"), tuned=False))
 
 
+def test_a_shaker_with_two_keys_is_heard_on_them(monkeypatch):
+    asked = []
+
+    def render(song, **_):
+        asked.extend(note.pitch for note in song.tracks["solo"].notes)
+        return {"solo": np.ones((2, RATE), np.float32)}
+
+    monkeypatch.setattr(audition, "sounding", lambda *_: {20, 60, 61})
+    monkeypatch.setattr(audition, "render", render)
+    monkeypatch.setattr(audition.cast, "heard", lambda audio: audio)
+    monkeypatch.setattr(audition.cast, "players", lambda _: {"shaker": 1.0})
+    shaker = engine.Sfz("any")
+    monkeypatch.setattr(engine.Sfz, "path", Path("any.sfz"))
+    assert audition.taken_for(shaker, [60, 61]) == {"shaker": 1.0}
+    assert set(asked) == {60, 61}
+
+
+def test_there_is_room_for_an_echo_until_the_form_ends(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "CACHE", tmp_path)
+    song, take = Song("t", 60), tmp_path / "take.wav"
+    song.track("a", engine.Sfz("any")).note(0, 60, 1)
+    soundfile.write(take, np.zeros((3 * RATE, 2)), RATE)
+    jobs = {"a": (engine.Sfz("any"), tmp_path, b"", 7.0, take)}
+    assert engine.render(song, say=lambda _: None, jobs=jobs).size == 7 * RATE
+    song.end = 20
+    assert engine.render(song, say=lambda _: None, jobs=jobs).size == 26 * RATE
+
+
 def test_a_piece_without_a_pitch_clashes_with_nobody():
     song = Song("t", 60)
     song.track("horns", engine.Sfz("h")).note(0, "A4", 4)
@@ -552,6 +580,24 @@ def test_a_piece_without_a_pitch_clashes_with_nobody():
         song.end = 4
         (found,) = [f for f in ear.score_findings(song) if f.check == "clashes"]
         assert found.level == level
+
+
+def test_a_drum_of_a_synth_has_no_pitch_unless_it_plays_a_tune(tmp_path, monkeypatch):
+    for name in ("Drums/Kick", "Basses/Sub"):
+        (tmp_path / name).parent.mkdir()
+        (tmp_path / f"{name}.fxp").touch()
+    monkeypatch.setattr(engine, "PATCHES", tmp_path)
+
+    def asks(kind, line):
+        track = Song("t", 60).track("low", kind)
+        track.line(0, line)
+        return engine.pitched(track)
+
+    assert not asks(engine.Surge("Kick"), "C2:1 C2:1")
+    assert asks(engine.Surge("Kick"), "C2:1 Eb2:1")  # somebody tuned it
+    assert not asks(engine.Surge("Kick", tuned=False), "C2:1 Eb2:1")
+    assert asks(engine.Surge("Sub"), "C2:1 C2:1")
+    assert asks(engine.Surge("one that is not here"), "C2:1 C2:1")
 
 
 def test_a_bar_that_was_counted_wrong_is_told():
@@ -677,4 +723,9 @@ def test_a_bar_that_is_nearly_lost_is_said() -> None:
     wave[:, 12 * RATE : 14 * RATE] *= 0.001  # and the one of the rest
     (said,) = ear.faint(wave, song)
     assert said.level == "warn"
-    assert said.said == "one, bars 3: 20 LU under the rest of it"
+    assert said.said.startswith("one, bars 3: 20 LU under the rest of it.")
+
+
+def test_three_thirds_of_a_beat_are_one():
+    track = Song("t", 120).track("a", engine.Sfz("salamander")).line(40, "C4:1/3 " * 9 + "D4:1")
+    assert track.notes[-1].start == 43

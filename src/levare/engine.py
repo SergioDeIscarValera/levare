@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from bisect import bisect_right
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -20,9 +21,10 @@ from typing import TYPE_CHECKING, Any
 
 import mido
 
+from levare import tonewheel
 from levare.errors import LevareError
 from levare.score import NAMES, Events, Song, Track
-from levare.sfz import damped, inspect, plays, ranges
+from levare.sfz import damped, inspect, plays, ranges, sounding
 from levare.sounds import HOME, ROOT, Say
 from levare.still import stopped
 from levare.wheel import bent, turned
@@ -40,6 +42,7 @@ PATCHES = ROOT / "surge" / "share" / "surge-xt"
 LEARNT = Path(__file__).parent / "data" / "facts.json.xz"  # of the library, by whoever made this
 CACHE = Path.home() / ".cache" / "levare" / "takes"
 CACHE_BYTES = 3 << 30
+RECENT = 600  # seconds that a take is let be since it was asked for: a piece may be reading it
 WORKERS = int(os.environ.get("LEVARE_WORKERS", min(5, os.cpu_count() or 1)))
 VERSIONS = {"Sfz": "2", "Surge": "3"}  # of how each player is asked
 CATALOGUE = ROOT / "catalogue.json"
@@ -69,6 +72,8 @@ class Sfz:
     transpose: int = 0
     tuned: bool = True  # False for a kit, whose keys are pieces and not notes
     release: float = 0  # seconds that a note rings once it is let go, or as its file says
+    fingers: int = 1  # recordings that take turns for a note, where there was only one for each
+    player: int = 0  # which of them comes first: two in unison have to differ
 
     @property
     def path(self) -> Path:
@@ -76,8 +81,14 @@ class Sfz:
 
     @property
     def pressed(self) -> bool:
-        """Whether it is a record that Levare made: it is on time, and as loud as it was made."""
+        """Whether it is a record that Levare made."""
         return self.name.startswith(str(records()))
+
+    @property
+    def known(self) -> bool:
+        """Whether Levare made it, a record or the organ: it is on time, in tune, and as loud as it
+        was made, so nobody has to listen to it."""
+        return self.pressed or self.name == tonewheel.NAME
 
 
 @dataclass(frozen=True)
@@ -89,6 +100,7 @@ class Surge:
     set: tuple[tuple[str, float], ...] = ()
     transpose: int = 0
     glide: float = 0
+    tuned: bool = True  # False for a drum, whose keys are not notes
 
     @property
     def settings(self) -> tuple[tuple[str, float], ...]:
@@ -113,6 +125,8 @@ type Job = tuple[Instrument, Path, bytes, float, Path]
 @lru_cache(maxsize=4)
 def instruments(root: Path, suffix: str) -> dict[Path, str]:
     """What can be played, by path. An SFZ that another includes is a part, not an instrument."""
+    if suffix == ".sfz":
+        tonewheel.put(root)
     paths = {
         Path(folder, name): os.path.relpath(os.path.join(folder, name), root)  # noqa: PTH118
         for folder, _, names in os.walk(root)
@@ -172,6 +186,11 @@ def _played(
 
 
 def _sfizz(path: Path, midi: bytes, out: Path) -> None:
+    if path.stem == tonewheel.NAME:
+        import soundfile
+
+        soundfile.write(out, tonewheel.play(midi, RATE), RATE, "FLOAT")
+        return
     score = out.with_suffix(".mid")
     score.write_bytes(midi)
     run = _played(
@@ -222,16 +241,26 @@ def _take(
     whole.rename(kept)
 
 
+def claimed(take: Path) -> bool:
+    """Whether a take is there, and from now on it is asked for: nobody lets go of it."""
+    try:
+        os.utime(take)
+    except FileNotFoundError:
+        return False
+    return True
+
+
 def _prune(needed: set[Path]) -> None:
-    """Lets go of the oldest takes over the limit, and of none that is about to be read."""
-    found = []
-    for take in CACHE.glob("*.wav"):
+    """Lets go of the oldest takes over the limit, and of none that is about to be read, here or by
+    another piece that is rendered at the same time."""
+    found, now = [], time.time()
+    for take in (*CACHE.glob("*.wav"), *CACHE.glob("*.json")):
         with suppress(FileNotFoundError):  # another piece, that plays now, let go of it first
             found.append((take.stat(), take))
     total = 0
     for said, take in sorted(found, key=lambda one: one[0].st_mtime, reverse=True):
         total += said.st_blocks * 512
-        if total > CACHE_BYTES and take not in needed:
+        if total > CACHE_BYTES and take not in needed and now - said.st_mtime > RECENT:
             take.unlink(missing_ok=True)
 
 
@@ -254,13 +283,13 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
     lacks for a stronger note to be louder: all of it, or each of the pieces that are `struck`."""
     from levare.audition import hand, holds, keys, learn, pieces
 
-    if isinstance(instrument, Sfz) and instrument.pressed:
+    if isinstance(instrument, Sfz) and instrument.known:
         return {"octave": 0, "attack": 0, "hand": [], "even": [], "late": []}
 
     # Without its transposition, which an audition would take for a wrong octave and undo.
     plain, tuned = replace(instrument, transpose=0), getattr(instrument, "tuned", True)
     if isinstance(plain, Sfz):
-        plain = replace(plain, release=0)
+        plain = replace(plain, release=0, fingers=1, player=0)
     known = json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {}
     key = str(plain.path.relative_to(ROOT))
     # A keyswitch or a parameter makes another sound of the same file.
@@ -298,16 +327,33 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
     return old if tuned else old | {"octave": 0, "hand": [], "even": [], "late": []}
 
 
+def pitched(track: Track) -> bool:
+    """Whether its keys are notes. The key of a kit is a piece, and that of a synthetic drum struck
+    always on the same one says nothing either."""
+    kind = track.instrument
+    if not getattr(kind, "tuned", True):
+        return False
+    if not isinstance(kind, Surge) or len({note.pitch for note in track.notes}) != 1:
+        return True
+    try:
+        return kind.path.parent.name not in ("Drums", "Percussion")
+    except LevareError:  # it is not here
+        return True
+
+
 def unplayable(track: Track, shift: int) -> str:
     """The notes that the instrument has no sample for, if any: they would be silence in the mix."""
-    if not isinstance(track.instrument, Sfz):
+    kind = track.instrument
+    if not isinstance(kind, Sfz):
         return ""
-    keys = inspect(track.instrument.path)["keys"]
-    missing = sorted({n.pitch for n in track.notes if n.pitch + shift not in keys})
-    if not missing:
+    keys, asked = sounding(kind.path, kind.switch), {n.pitch + shift for n in track.notes}
+    if not (missing := sorted(asked - keys)):
         return ""
-    said = ", ".join(f"{NAMES[n % 12]}{n // 12 - 1} ({n})" for n in missing)
-    return f"{track.instrument.name} cannot play {said}, only {ranges({k - shift for k in keys})}"
+    said = ", ".join(f"{NAMES[n % 12]}{n // 12 - 1} ({n})" for n in (k - shift for k in missing))
+    every = inspect(kind.path)
+    has = [switch for switch in every["under"] if asked <= sounding(kind.path, switch)]
+    other = f"; with switch={has[0]} it plays {every['switches'][has[0]] or 'them'}" if has else ""
+    return f"{kind.name} cannot play {said}, only {ranges({k - shift for k in keys})}{other}"
 
 
 def unanswered(track: Track) -> str:
@@ -348,7 +394,7 @@ def played_from(song: Song, track: Track, kind: Instrument) -> Path:
     from levare.touch import evened
 
     path = (unending(kind) if outlasting(song, track) else None) or kind.path
-    if not isinstance(kind, Sfz) or kind.pressed:
+    if not isinstance(kind, Sfz) or kind.known:
         return path
     known = facts(kind)
     hands: dict[int | None, Hand] = {None: known["hand"]}
@@ -454,19 +500,30 @@ def asked(song: Song, raw: bool = False) -> dict[str, Job]:
         midi = song.midi(track, first, events)
         last = max(at for at, _ in events)
         path = kind.path if raw else played_from(song, track, kind)
+        if track.bends and kind.name == tonewheel.NAME:
+            raise RenderError(
+                f"track {name}: the wheels of an organ all turn on one motor: no bend"
+            )
         if track.bends and isinstance(kind, Surge):
             kind = replace(kind, set=(*kind.set, *turned(path, track.wide)))
         elif track.bends:
             path = bent(path, track.wide, CACHE.parent / "held")
         if isinstance(kind, Sfz) and kind.release and not raw:
             path = damped(path, kind.release, CACHE.parent / "held")
+        if isinstance(kind, Sfz) and kind.fingers > 1 and kind.tuned and not raw:
+            from levare.fingers import fingered
+
+            path = fingered(path, kind.fingers, CACHE.parent / "held", kind.player)
         changed = path.stat().st_mtime_ns
         whose = type(kind).__name__
         known = asdict(kind)
         if isinstance(kind, Sfz):
             known.pop("release")  # it is in the file
+            known.pop("fingers")
+            known.pop("player")
         else:
             known.pop("glide")
+            known.pop("tuned")  # it plays the same
             if kind.settings:  # until the fourth version nobody heard them
                 known |= {"set": kind.settings, "heard": 4}
             if track.bends or track.controls:  # they went in steps of a sixth of a second
@@ -486,7 +543,7 @@ def render(
 
     CACHE.mkdir(parents=True, exist_ok=True)
     jobs = asked(song, raw) if jobs is None else jobs
-    fresh = {name: job for name, job in jobs.items() if not job[4].exists()}
+    fresh = {name: job for name, job in jobs.items() if not claimed(job[4])}
     say(f"[render] {len(jobs) - len(fresh)} takes kept, {len(fresh)} to play")
     if fresh:
         with ThreadPoolExecutor(WORKERS) as pool, tempfile.TemporaryDirectory(dir=CACHE) as folder:
@@ -507,10 +564,12 @@ def render(
                 say(f"[render] {tasks[task]}")
     paths = {name: job[4] for name, job in jobs.items()}
     for path in paths.values():
-        os.utime(path)
+        claimed(path)
     size = max(soundfile.info(path).frames for path in paths.values()) - round(LEAD_IN * RATE)
     # A sampler ends with its last note, and the hall where it played rings on.
     size = max(size, round(max(length for _, _, _, length, _ in jobs.values()) * RATE))
-    size = min(size, round((song.seconds(song.stops) + 8) * RATE)) if song.end else size
+    if song.end:  # an echo may go on to the end of the form, long after the last note
+        end = song.seconds(song.stops)
+        size = min(max(size, round((end + 6) * RATE)), round((end + 8) * RATE))
     _prune(set(paths.values()))
     return Takes(paths, size)

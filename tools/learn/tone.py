@@ -37,6 +37,12 @@ NAMES = {
     "classical": "Classical Contemporary-Classical 20th-Century-Classical Composed-Music"
     " Chamber-Music Symphony Choral-Music Opera",
     "ambient": "Ambient",
+    "funk": "Funk Disco Afrobeat",
+    "reggae": "Reggae---Dub Reggae---Dancehall",
+    "latin": "Latin-America Brazilian Latin Tango Cumbia Salsa",
+    "blues": "Blues",
+    "metal": "Metal Black-Metal Death-Metal Thrash Sludge Loud-Rock",
+    "dnb": "Drum-&-Bass Jungle Breakcore---Hard",
 }
 # What goes by another name too, and has the tone of that one.
 APART = {

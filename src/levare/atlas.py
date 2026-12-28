@@ -201,20 +201,24 @@ def like(what: str, paths: list[str]) -> list[Place]:
     ]
 
 
+def of(instrument: Sfz | Surge) -> Place | None:
+    """Where an instrument is, if it was measured."""
+    if isinstance(instrument, Sfz):
+        name = instruments(SOUNDS, ".sfz").get(instrument.path, "")
+    else:
+        name = f"surge:{instruments(PATCHES, '.fxp').get(instrument.path, '')}"
+    return next((place for place in places() if place.name == name), None)
+
+
 def cast(song: Song) -> list[Place]:
     """The instruments of a piece under the names of their tracks. Not the drums: each of their keys
     is another sound."""
-    names = instruments(SOUNDS, ".sfz") | {
-        path: f"surge:{name}" for path, name in instruments(PATCHES, ".fxp").items()
-    }
-    known = {place.name: place for place in places()}
-    out = []
-    for name, track in song.tracks.items():
-        if isinstance(track.instrument, Sfz | Surge) and getattr(track.instrument, "tuned", True):
-            place = known.get(names.get(track.instrument.path, ""))
-            if place:
-                out.append(replace(place, name=name))
-    return out
+    return [
+        replace(place, name=name)
+        for name, track in song.tracks.items()
+        if isinstance(track.instrument, Sfz | Surge) and track.instrument.tuned
+        if (place := of(track.instrument))
+    ]
 
 
 def _of_a_file(path: Path) -> tuple[Table, Table, Table]:

@@ -6,13 +6,13 @@ from typing import Any
 import numpy as np
 import scipy
 
-from levare import cast, engine
+from levare import atlas, cast, engine
 from levare.breath import breathe
 from levare.dsp import Audio
 from levare.engine import RATE, Instrument, Sfz, facts, render, unending
 from levare.loudness import STEP, energies, loudness
 from levare.score import NAMES, Song
-from levare.sfz import Section, in_turns, inspect, kept, placed, sections
+from levare.sfz import Section, in_turns, kept, placed, sections, sounding
 from levare.touch import SOFT, Hand, Row, added, given, lacks, layers, strengths, uneven
 
 type Table = Any
@@ -85,14 +85,15 @@ def _an_octave(cents: float) -> bool:
 
 def compass(instrument: Sfz) -> list[int]:
     """The longest run of keys is the instrument; what lies apart is noises and extras."""
-    every = sorted(inspect(instrument.path)["keys"])
+    every = sorted(sounding(instrument.path, instrument.switch))
     runs = np.split(every, np.flatnonzero(np.diff(every) > 1) + 1) if every else []
     return [int(k) for k in max(runs, key=len)] if runs else []
 
 
 def audition(instrument: Instrument, keys: list[int] | None = None) -> list[Heard]:
     if keys is None:
-        range_ = (isinstance(instrument, Sfz) and compass(instrument)) or [36, 52, 68, 84]
+        range_ = compass(instrument) if isinstance(instrument, Sfz) else []
+        range_ = range_ or [36, 52, 68, 84]
         middle = [k for k in range_ if 28 <= k <= 96] or range_
         keys = sorted(
             {int(np.quantile(middle, q, method="nearest")) for q in (0.05, 0.35, 0.65, 0.95)}
@@ -120,11 +121,14 @@ def taken_for(instrument: Instrument, keys: list[int]) -> dict[str, float]:
     """Who the ear says that plays, the likeliest first, when the instrument plays a phrase low, in
     the middle and high, softly and with strength."""
     song, places = Song("who", 80), np.quantile(keys, (0.35, 0.5, 0.65)).round().astype(int)
+    there = compass(instrument) if isinstance(instrument, Sfz) else []
     track = song.track("solo", instrument)
     for turn, strength in enumerate((60, 95)):
         for index, home in enumerate(places.tolist()):
             for start, length, step in PHRASE:
-                track.note((turn * 3 + index) * 8 + start, home + step, length, strength)
+                key = home + step  # or the last one there is, if the phrase goes past it
+                key = min(max(key, there[0]), there[-1]) if there else key
+                track.note((turn * 3 + index) * 8 + start, key, length, strength)
     breathe(song, "solo")
     audio = render(song, say=lambda _: None, raw=True)["solo"][:, : round(48 * 0.75 * RATE)]
     chances = cast.players(cast.heard(audio / (2 * np.abs(audio).max() + 1e-9)))
@@ -267,9 +271,17 @@ def octave_off(cents: list[float | None]) -> int:
     return -12 * most if octaves.count(most) >= max(3, len(cents) - 1) else 0
 
 
+def chordal(instrument: Instrument) -> bool:
+    """Whether each key is a chord, as its SFZ says in its first lines: it has no pitch to hear."""
+    said = "// Each key is a chord"
+    return isinstance(instrument, Sfz) and said in instrument.path.read_text(errors="replace")[:400]
+
+
 def learn(instrument: Instrument) -> dict[str, Any]:
     """What a render needs to know of an instrument. The octave counts when every key agrees."""
     heard = audition(instrument)
+    if chordal(instrument):
+        heard = [replace(one, cents=None) for one in heard]  # its loudest note may not be the root
     octave = octave_off([h.cents for h in heard])
     return {
         "octave": octave,
@@ -294,6 +306,8 @@ def _lasts(seconds: float, still: bool, round_: bool) -> str:
 
 def report(instrument: Instrument) -> str:
     found = facts(instrument)
+    if "cents" not in found:  # of what Levare made a render asks nothing
+        found = learn(instrument) | found
     said = f"{instrument.path.name}: attack {found['attack']} ms, octave moved by {found['octave']}"
     lines = [said + f" (both made up for); LUFS at {STRENGTHS}"]
     more = given(found["hand"], np.array(STRENGTHS))
@@ -318,6 +332,9 @@ def report(instrument: Instrument) -> str:
         off = "no clear pitch" if cents is None else f"{cents - 1200 * far:+d} cents"
         if far:
             off += f", heard {abs(far)} octaves {'up' if far > 0 else 'down'}"
+        if struck and cents is not None:  # what it sounds, and not how far that is from its key
+            near, over = divmod(round(100 * key + cents) + 50, 100)
+            off = f"sounds {NAMES[near % 12]}{near // 12 - 1} {over - 50:+d}"
         wrong = cents is not None and abs(cents - 1200 * far) > 25 and not struck
         flag = "  <-- OUT OF TUNE" if wrong else ""
         name = f"{NAMES[key % 12]}{key // 12 - 1} ({key})"
@@ -325,9 +342,13 @@ def report(instrument: Instrument) -> str:
         loud = tuple(round(float(level), 1) for level in np.array(loud) + more + own)
         lines.append(f"  key {name:10} {off:15} {loud}  {_lasts(lasts, still, round_)}{flag}")
     if struck:
-        lines.append("  Each key tells another pitch, as what is struck does: go by their names.")
+        lines.append(
+            "  Each key has a pitch of its own, as what is struck does: `transpose` moves them all."
+        )
     if cast.ready() and getattr(instrument, "tuned", True):
         chances = taken_for(instrument, found["keys"])
         who = [f"{name} {chance:.0%}" for name, chance in chances.items() if chance > WORTH]
         lines.append(f"  The ear takes it for: {', '.join(who[:3]) or 'nobody that it can name'}")
+    if place := atlas.of(instrument):
+        lines.append(atlas.table([place]))
     return "\n".join(lines)

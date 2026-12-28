@@ -1,5 +1,5 @@
-"""The rhythm section of a jazz trio, for chords that are written: a bass that walks through them,
-and the left hand of a pianist that comments on them.
+"""The rhythm section of a jazz band, for chords that are written: a bass that walks through them,
+the left hand of a pianist that comments on them, and a guitar in four.
 
 How a bass walks was learnt from double bass players and lives in `taste`, as one more style that
 `mould` knows. When a left hand plays, for how long and how hard is taken from pianists, out of the
@@ -31,6 +31,7 @@ TRAITS = {
     "held": "how long it stays down",
 }
 MIDDLE = 58  # B flat 3: around here a left hand plays without its bass
+FELT = 49, 63  # where the three strings are that a swing guitar plays
 SHORT = 0.3  # beats: a hand does not play less, whatever the microphone heard
 STAY = 1.2  # what it costs to strike the same keys for one more bar, in semitones moved
 
@@ -115,6 +116,20 @@ def everybody() -> tuple[list[Hand], Table]:
         [int(np.searchsorted(e, v)) for e, v in zip(edges.T, traits(h), strict=True)] for h in some
     ]
     return some, np.array(digits)
+
+
+def four(guitar: Track, beat: float, chords: str, velocity: float = 66) -> None:
+    """The guitar of a swing band, four to the bar: three strings of each chord, let go at once, the
+    second and the fourth beats a little harder. It is felt under the bass and hardly heard."""
+    from levare.guitarist import shapes
+
+    grips = list(zip(changes(chords), shapes(chords), strict=True))
+    bars = max(1, sum(bool(bar.strip()) for bar in chords.split("|")))
+    for count in range(4 * bars):
+        keys = next(keys for (at, _), (_, keys) in reversed(grips) if at <= count)
+        middle = [key for key in keys if FELT[0] <= key <= FELT[1]][:3] or keys[1:4]
+        back = count % 2
+        guitar.strum(beat + count, middle, 0.45 if back else 0.6, velocity + 10 * back, ms=8)
 
 
 def comp(

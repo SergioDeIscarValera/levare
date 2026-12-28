@@ -5,10 +5,13 @@ import os
 import re
 import signal
 import sys
+from contextlib import suppress
+from difflib import get_close_matches
 from importlib import import_module
 from io import TextIOWrapper
 from pathlib import Path
 from typing import Any
+from zipfile import ZipFile
 
 from levare.errors import LevareError
 from levare.genres import SLOPES
@@ -101,7 +104,10 @@ def _main() -> int:
     look.add_argument("--sounds", nargs="+", metavar="WORD", help="dark slow wide: best first")
     look.add_argument("--like", metavar="NAME", help="nearest to this one, or to a note in a file")
     look.add_argument("--many", type=int, help="how many: 20 by their sound, or all by their name")
-    show = act.add_parser("show", help="keys, switches, controls and sound of an instrument")
+    show = act.add_parser(
+        "show",
+        help="keys, switches, controls and sound of an instrument, or what `fx.echo` takes",
+    )
     show.add_argument("name")
     alone = act.add_parser("audition", help="play an instrument alone and measure it")
     alone.add_argument("names", nargs="+", help="as `find` says them; a Surge patch is surge:NAME")
@@ -164,13 +170,18 @@ def _feel(said: argparse.Namespace) -> None:
 def _see(said: argparse.Namespace) -> None:
     from levare import midi, page, session
 
+    shown = []
+
     def show(song: Any, *_: Any, **__: Any) -> bool:
         print(page.page(song, *page.place(song, said.where), said.parts))
+        shown.append(song)
         return True
 
     if said.song.suffix.lower() == ".py":
         session.produce = show
         _run(said)
+        if not shown:
+            raise LevareError(f"{said.song} never calls produce, that says which song is its own")
         return
     if said.song.suffix.lower() in (".mid", ".midi"):
         song = midi.read(said.song)
@@ -223,11 +234,13 @@ def _spot(said: argparse.Namespace) -> None:
 
 def _of_a_part(said: argparse.Namespace, file: Path) -> None:
     """A stem is one who plays alone, and the score of its piece says its tempo."""
-    from levare import midi
+    from levare import midi, own
 
     if file.resolve().parent.name != "stems" and not file.resolve().parent.name.endswith("-parts"):
         return
     said.whole = True
+    if own.score(file):  # and all of its beats
+        return
     score = midi.beside(file)
     if score and said.bpm is None and said.one is None:
         said.bpm, said.one = score.bpm, 0.0
@@ -239,12 +252,20 @@ def _going(done: str) -> None:
 
 
 def _hear(said: argparse.Namespace) -> None:
+    from levare import own
     from levare.hear import hear
     from levare.tape import keep_the_room
 
     keep_the_room()
     _of_a_part(said, said.file)
-    print(hear(said.file, one=said.one, bpm=said.bpm, whole=said.whole, say=_going).told())
+    score = own.score(said.file) if said.one is None and said.bpm is None else None
+    if score:
+        print(
+            "[score] its own is beside it, and says the beats and the bars. A copy of the file"
+            " somewhere else is heard as anybody would",
+            file=sys.stderr,
+        )
+    print(hear(said.file, None, said.one, said.bpm, said.whole, _going, score).told())
 
 
 def _apart(said: argparse.Namespace) -> None:
@@ -266,25 +287,156 @@ def _hum(said: argparse.Namespace) -> None:
         print(f"\n{said.song} plays it: levare run {said.song}")
 
 
+HEARD = "bright quick held tail noise bell rough moves wide touch"  # the digits of the atlas
 # What people ask for under a name that no instrument has, and what does that here: its words, and
 # how it sounds.
 MADE_OF = {
-    "accordion": ("harmonica", ""),
+    "audience": ("applause", ""),
+    "balalaika": ("pluck", "bright quick expressive"),
+    "bandoneon": ("accordion", ""),
+    "bodhran": ("frame drum", ""),
+    "bouzouki": ("pluck", "bright quick expressive"),
     "braam": ("brass", "aggressive held dark"),
+    "cafe": ("people", ""),
+    "campana": ("cowbell", ""),
+    "castanets": ("claves", ""),
     "celesta": ("music box", ""),
+    "celeste": ("music box", ""),
+    "cicadas": ("crickets", ""),
+    "clavinet": ("clavisynth", ""),
+    "concertina": ("accordion", ""),
+    "crotales": ("glockenspiel", ""),
+    "crowd": ("people", ""),
+    "dobro": ("pluck", "bright expressive"),
     "drop": ("bass", "dark long"),
+    "euphonium": ("tuba", ""),
     "felt": ("upright piano", ""),
+    "fiddle": ("violin", ""),
     "flugel": ("trumpet", "dark soft"),
     "flugelhorn": ("trumpet", "dark soft"),
+    "footstep": ("steps", ""),
+    "footsteps": ("steps", ""),
+    "gamelan": ("gong", ""),
+    "handclap": ("claps", ""),
+    "handpan": ("hang", ""),
+    "kora": ("folk harp", ""),
     "lute": ("spanish guitar", ""),
+    "lyre": ("folk harp", ""),
     "mandolin": ("pluck", "bright quick expressive"),
+    "maraca": ("shaker", ""),
+    "maracas": ("shaker", ""),
     "mellotron": ("string machine", ""),
+    "palmas": ("body", ""),
+    "castañuelas": ("claves", ""),
+    "melodica": ("accordion", ""),
+    "murmur": ("people", ""),
+    "santur": ("dulcimer", ""),
     "screech": ("lead", "aggressive rough bright"),
+    "shamisen": ("koto", ""),
     "solina": ("string machine", ""),
+    "steelpan": ("steel drum", ""),
     "stinger": ("fx", "percussive ringing"),
-    "ukulele": ("spanish guitar", ""),
-    "whoosh": ("fx", "noisy moving"),
+    "tabla": ("bongos", ""),
+    "timbal": ("conga", ""),
+    "timbale": ("conga", ""),
+    "timbales": ("conga", ""),
+    "traffic": ("city", ""),
+    "wurlitzer": ("rhodes", ""),
 }
+
+
+BANDS = (  # the styles that have a module of their own
+    (
+        {"salsa", "mambo", "montuno", "guaracha", "tumbao"},
+        "clave",
+        "the hands, the piano and the bass, percussion(DRUMS, BEAT, BARS, PART), "
+        'montuno(TRACK, BEAT, CHORDS), tumbao(TRACK, BEAT, CHORDS), Master(genre="latin")',
+    ),
+    (
+        {"metal", "thrash", "djent", "metalcore"},
+        "heavy",
+        'two guitars that mute with the palm, guitars(song, low="D2"), its '
+        '.riff(BEAT, "x6 Eb/2 x4 F/4") and its .channels(), through fx.high_gain()',
+    ),
+    (
+        {"flamenco", "bulerias", "solea", "tangos", "alegrias", "siguiriya", "sevillanas"},
+        "compas",
+        "palmas(song, BEAT, TIMES, PALO), rasgueo(TRACK, BEAT, CHORDS, PALO), cajon, tremolo",
+    ),
+    (
+        {"bigband", "swing"},
+        "band",
+        "harmony([ALTO, TENOR, ...], BEAT, LINE, CHORDS), brass(TRUMPETS, TROMBONES, ...), catch",
+    ),
+    (
+        {"jazz", "swing", "bebop"},
+        "trio",
+        "a bass and a left hand, TRACK.line(BEAT, walk(CHORDS, KEY)), "
+        "comp(TRACK, BEAT, CHORDS, KEY), four(GUITAR, BEAT, CHORDS)",
+    ),
+)
+
+
+def _who_plays(style: str) -> list[str]:
+    """The people here that play a style, and the master that knows it: a name for no instrument."""
+    from levare.drums import grooves
+    from levare.guitarist import STYLES
+
+    out, some = [], []
+    with suppress(LevareError, OSError):  # the drummers are not here
+        some = grooves(style)
+        some = [one for one in some if style in re.split("[/-]", one["style"])] or some
+    if some:
+        long = max(some, key=lambda one: float(one["duration"]))
+        bars = round(float(long["duration"]) * float(long["bpm"]) / 240)
+        slow, fast = (end(int(one["bpm"]) for one in some) for end in (min, max))
+        out.append(
+            f'drums: grooves("{style}"), {len(some)} human performances, {slow} to {fast} bpm. '
+            f"The longest, {bars} bars at {long['bpm']}: "
+            f'd.groove("{long["midi_filename"]}", BEAT, BEATS)'
+        )
+    if style in STYLES:
+        out.append(f'guitar: pick(TRACK, BEAT, CHORDS, "{style}")')
+    out += [f"by `levare.{module}`: {what}" for words, module, what in BANDS if style in words]
+    if style in SLOPES:
+        out.append(f'master: Master(genre="{style}")')
+    return out
+
+
+def _keyed(words: list[re.Pattern[str]], but: set[str]) -> list[str]:
+    """The instruments of percussion with keys that are called so, by what their files say: a cymbal
+    that is bowed has no other name than the rest of the cymbal."""
+    from levare.engine import SOUNDS, instruments
+    from levare.sfz import inspect
+
+    out = []
+    for path, name in instruments(SOUNDS, ".sfz").items():
+        text = path.read_text(errors="replace").lower()
+        if name in but or not all(word.search(text) for word in words):
+            continue
+        some = {piece.lower() for piece in inspect(path)["pieces"].values()}
+        if any(all(word.search(piece) for word in words) for piece in some):
+            out.append(name)
+    return out
+
+
+def _digits(names: list[str]) -> list[str]:
+    """The names, each with how it sounds beside it if that was measured. It reads the atlas by
+    itself: numpy takes longer to load than all the rest of a search."""
+    with ZipFile(Path(__file__).parent / "data" / "atlas.npz") as kept:
+
+        def table(name: str) -> bytes:
+            said = kept.read(f"{name}.npy")
+            return said[10 + int.from_bytes(said[8:10], "little") :]  # after its header
+
+        every = table("names").decode("utf-32-le").split("\n")
+        digits = table("digits")
+    # Column by column, as they are kept: a digit of each instrument, and then the next digit.
+    known = {name: "".join(map(str, digits[at :: len(every)])) for at, name in enumerate(every)}
+    out = [f"{name}  {known[name]}" if name in known else name for name in names]
+    if any(name in known for name in names):
+        out.append(f"The digits, 0 to 9: {HEARD}. `--sounds dark slow` sorts them")
+    return out
 
 
 def _find(said: argparse.Namespace) -> None:
@@ -309,15 +461,23 @@ def _find(said: argparse.Namespace) -> None:
     ]
     # At the start of a word if there is any there: a rim is no marimba, and a hat no what.
     begins = [re.compile(rf"(?<![a-z]){re.escape(word)}") for word in words]
-    apart = {name: re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name).lower() for name in names}
+    between = r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])"
+    apart = {name: re.sub(between, " ", name).lower() for name in names}
     found = [name for name in names if all(word.search(apart[name]) for word in begins)]
     found = found or [name for name in names if all(word in name.lower() for word in words)]
-    if words and names and not found:
-        if pieces := {*words, "_".join(words)} & GM.keys():
-            raise LevareError(
-                f"no instrument is called {' '.join(words)}: it is a piece of a kit. "
-                f'Drums(song, "vintage").hit("{pieces.pop()}", BEAT, VELOCITY)'
-            )
+    keyed = _keyed(begins, set(found)) if words else []
+    people = [line for word in words if len(word) > 3 for line in _who_plays(word)]
+    if people:
+        print("\n".join([f"{' '.join(words)} is a style.", *people]))
+        if not found:
+            return None
+        print("\nAnd by that name:")
+    if words and names and not found and (pieces := {*words, "_".join(words)} & GM.keys()):
+        raise LevareError(
+            f"no instrument is called {' '.join(words)}: it is a piece of a kit. "
+            f'Drums(song, "vintage").hit("{pieces.pop()}", BEAT, VELOCITY)'
+        )
+    if words and names and not found and not keyed:
         asked = " ".join(words)
         if near := next((MADE_OF[word] for word in words if word in MADE_OF), None):
             called, sounds = near
@@ -334,29 +494,111 @@ def _find(said: argparse.Namespace) -> None:
                 f"nothing is called {asked}. Ask by sound: levare find WORD --sounds dark slow"
             )
         print(f"nothing is called all of that: {asked}. The nearest:")
-    for name in found[: said.many]:
-        print(name)
+    for line in _digits(found[: said.many]):
+        print(line)
     if said.many and len(found) > said.many:
         print(f"and {len(found) - said.many} more")
+    if keyed:
+        print("\n".join(["Some keys of these are that, and `levare show` says which:", *keyed]))
     return None
+
+
+def _code(name: str) -> str:
+    """What `fx.echo` or `score.Track.fall` takes and does, all that `score.Track` has, or all the
+    functions of `fx`. Nothing, if no module of Levare is called so."""
+    module, *way = name.split(".")
+    if not module.isidentifier() or not (Path(__file__).parent / f"{module}.py").exists():
+        return ""
+    here: Any = import_module(f"levare.{module}")
+    said = module
+    for step in way:
+        if step not in (there := _public(here)):
+            near = get_close_matches(step, there, 3) or sorted(there)
+            raise LevareError(f"levare.{said} has no `{step}`: it has {', '.join(near)}")
+        here, said = there[step], f"{said}.{step}"
+    whole = [_told(said, here, not isinstance(here, type))] if way else []
+    inside = _public(here) if not way or isinstance(here, type) else {}
+    return "\n".join(whole + [_told(f"{said}.{one}", what, False) for one, what in inside.items()])
+
+
+def _public(here: Any) -> dict[str, Any]:
+    """What is called in a module or in a class, and was written there."""
+    home = here.__module__ if isinstance(here, type) else here.__name__
+    return {
+        name: what
+        for name, what in vars(here).items()
+        if callable(what)
+        and what.__module__ == home
+        and not name.startswith("_")
+        and not (isinstance(what, type) and issubclass(what, Exception))
+    }
+
+
+def _told(name: str, what: Any, whole: bool) -> str:
+    """A line with what it takes, and the first paragraph of what it does, or all of them."""
+    from inspect import getdoc, signature
+
+    takes: list[str] = []
+    with suppress(ValueError):  # a list with a name of its own does not say
+        takes = [_taken(one) for one in signature(what).parameters.values() if one.name != "self"]
+    said = (getdoc(what) or "").split("\n\n")
+    does = " ".join(" ".join(said if whole else said[:1]).split())
+    if does.startswith(f"{what.__name__}("):  # what a dataclass says when nobody wrote it
+        does = ""
+    return f"{name}({', '.join(takes)})" + f": {does}" * bool(does)
+
+
+def _taken(one: Any) -> str:
+    """A parameter as whoever calls writes it, and what it is when nobody does."""
+    stars = {one.VAR_POSITIONAL: "*", one.VAR_KEYWORD: "**"}.get(one.kind, "")
+    what = "" if one.default is one.empty else f"={one.default!r}"
+    return f"{stars}{one.name}{'=...' if '<' in what or len(what) > 60 else what}"
 
 
 def _show(said: argparse.Namespace) -> None:
     from levare import atlas, engine
-    from levare.sfz import ALWAYS, inspect, ranges
+    from levare.sfz import ALWAYS, inspect, ranges, sounding
     from levare.wheel import voices
 
-    if said.name.startswith("surge:"):
+    if code := _code(said.name):
+        print(code)
+        return
+    synth = said.name.startswith("surge:")
+    if not synth:
+        try:
+            path = engine.find(said.name, engine.SOUNDS, ".sfz")
+        except LevareError:  # a synth, if one of them has that name
+            with suppress(LevareError):
+                engine.find(said.name, engine.PATCHES, ".fxp")
+                synth = True
+            if not synth:
+                raise
+    if synth:
         path = engine.find(said.name.removeprefix("surge:"), engine.PATCHES, ".fxp")
         name = f"surge:{path.relative_to(engine.PATCHES)}"
         print(f"{name}\nkeys: all of them, and it has no switches\nplays: {voices(path)}")
     else:
-        path = engine.find(said.name, engine.SOUNDS, ".sfz")
         name = engine.instruments(engine.SOUNDS, ".sfz")[path]
         facts = inspect(path)
         print(path.relative_to(engine.SOUNDS), f"{facts['regions']} regions")
-        print("keys:", ranges(facts["keys"]))
+        # As they are written: it may be an octave away from what its file says, and that is undone.
+        moved = engine.facts(engine.Sfz(name))["octave"] if facts["keys"] else 0
+        print("keys:", ranges({key - moved for key in facts["keys"]}))
+        if facts["pieces"]:
+            runs: list[tuple[list[int], str]] = []
+            for key, piece in sorted(facts["pieces"].items()):
+                if runs and runs[-1][1] == piece and runs[-1][0][-1] == key - 1:
+                    runs[-1][0].append(key)
+                else:
+                    runs.append(([key], piece))
+            told = (f"{ranges({k - moved for k in some})} {what or '-'}" for some, what in runs)
+            print("pieces:", ", ".join(told))
         print("keyswitches:", facts["switches"] or "none")
+        there = {switch: sounding(path, switch) for switch in facts["switches"]}
+        if any(keys != facts["keys"] for keys in there.values()):
+            for switch, keys in there.items():
+                now = ", until another is asked for" * (switch == facts["switched"])
+                print(f"  {switch} plays {ranges({key - moved for key in keys})}{now}")
         told = (
             f"{cc} {name} ({facts['starts'].get(cc, 0)})" for cc, name in facts["controls"].items()
         )
@@ -379,11 +621,17 @@ def _audition(said: argparse.Namespace) -> None:
             switch = int(said.switch) if said.switch.isdecimal() else pitch(said.switch)
     except ValueError:
         raise LevareError("--cc takes 100=115, and --switch a key: C1 or 24") from None
+    failed = []
     for name in said.names:
         surge = name.removeprefix("surge:")
         if surge != name and (controls or switch is not None):
             raise LevareError(f"{name} is a synth: --cc and --switch are for samplers")
-        print(report(Surge(surge) if surge != name else Sfz(name, switch, controls)))
+        try:
+            print(report(Surge(surge) if surge != name else Sfz(name, switch, controls)))
+        except LevareError as error:
+            failed.append(f"{name}: {error}")
+    if failed:
+        raise LevareError("\n".join(failed))
 
 
 def _check(said: argparse.Namespace) -> bool:

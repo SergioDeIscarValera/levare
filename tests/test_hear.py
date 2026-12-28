@@ -92,6 +92,16 @@ def test_who_knows_where_a_bar_begins_can_say_it(piece: np.ndarray) -> None:
     assert told.bpm == pytest.approx(100, rel=0.01)
 
 
+def test_the_score_of_a_piece_has_its_beats_however_its_tempo_goes(piece: np.ndarray) -> None:
+    score = Song("piece", 100)
+    score.ritard(60, 80, to=0.8)
+    told = hear.hear(Path("piece.wav"), piece, score=score)
+    assert (told.meter, told.first, told.sure, told.others) == (4, 0, 1, ())
+    assert told.beats == pytest.approx([score.seconds(beat) for beat in range(len(told.beats))])
+    assert told.beats[-1] < piece.shape[1] / RATE <= score.seconds(len(told.beats))
+    assert told.harmony(1, 4) == "Em | C | G | D"
+
+
 def test_says_how_sure_it_is_and_what_else_it_could_be(piece: np.ndarray) -> None:
     told = hear.hear(Path("piece.wav"), piece)
     assert 0 < told.sure <= 1
@@ -218,6 +228,11 @@ def test_silence_has_nothing_to_tell(tmp_path: Path, monkeypatch, capsys) -> Non
 def test_a_moment_is_too_little(tmp_path: Path) -> None:
     with pytest.raises(LevareError, match="less than 6 seconds"):
         hear.hear(tmp_path / "x.wav", np.ones((2, RATE), np.float32) * 0.1)
+
+
+@pytest.mark.filterwarnings("error")
+def test_what_has_a_bar_and_little_more_is_heard(piece: np.ndarray) -> None:
+    assert hear.hear(Path("x.wav"), piece[:, : int(6.2 * RATE)]).bars < 3
 
 
 def test_a_note_is_in_the_quarters_where_it_sounds_and_not_before_the_first() -> None:

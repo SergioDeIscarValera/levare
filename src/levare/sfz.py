@@ -3,9 +3,10 @@
 import hashlib
 import os
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from functools import lru_cache
 from pathlib import Path
+from types import MappingProxyType
 from typing import NamedTuple, TypedDict
 
 from levare.score import NAMES, pitch
@@ -127,6 +128,7 @@ class Section(NamedTuple):
     strong: int = 127
     turn: int = 0
     turns: int = 0
+    said: Mapping[str, str] = MappingProxyType({})  # all that counts for it
 
 
 def sections(text: str) -> Iterator[Section]:
@@ -150,7 +152,7 @@ def sections(text: str) -> Iterator[Section]:
         strong = min(
             _middle(own, "hivel", or_=127), _middle(own, "xfout_lovel", "xfout_hivel", or_=127)
         )
-        turn, turns = (_key(own.get(f"seq_{name}", "1")) or 1 for name in ("position", "length"))
+        turn, turns = (key_of(own.get(f"seq_{name}", "1")) or 1 for name in ("position", "length"))
         first, last = (
             float(own.get(name, "")) if SHARE.fullmatch(own.get(name, "")) else or_
             for name, or_ in (("lorand", 0.0), ("hirand", 1.0))
@@ -159,7 +161,7 @@ def sections(text: str) -> Iterator[Section]:
             turns = round(1 / (last - first))
             turn = round(first * turns) + 1
         when = (turn, turns) if turns > 1 else ()
-        yield Section(header, body, low, high, soft, strong, *when)
+        yield Section(header, body, low, high, soft, strong, *(when or (0, 0)), own)
 
 
 def _own(said: dict[str, dict[str, str]], order: list[str]) -> dict[str, str]:
@@ -174,7 +176,7 @@ def _own(said: dict[str, dict[str, str]], order: list[str]) -> dict[str, str]:
 
 def _middle(own: dict[str, str], *names: str, or_: int) -> int:
     """What a file says under these names: the middle, where a recording melts into the next."""
-    known = [value for name in names if (value := _key(own.get(name, ""))) is not None]
+    known = [value for name in names if (value := key_of(own.get(name, ""))) is not None]
     return sum(known) // len(known) if known else or_
 
 
@@ -189,16 +191,23 @@ def in_turns(text: str) -> str:
     return "".join(out)
 
 
+MANY = 40  # names that somebody can read
+
+
 class Facts(TypedDict):
     keys: set[int]
     switches: dict[int, str]  # the label of each keyswitch
+    switched: int | None  # the one that is down until another is struck
+    under: dict[int, set[int]]  # the keys that sound only with one of them
+    always: set[int]  # and those that do with any
     controls: dict[int, str]  # the label of each CC
     starts: dict[int, int]  # where a CC is when nobody moves it, 0 unless it is here
     answers: set[int]  # the CCs that change something
     regions: int
+    pieces: dict[int, str]  # what each key plays, where the files say that it is another thing
 
 
-def _key(value: str) -> int | None:
+def key_of(value: str) -> int | None:
     try:
         return int(value)
     except ValueError:
@@ -214,25 +223,34 @@ def inspect(path: Path) -> Facts:
     order = ["global", "master", "group", "region"]
     keys: set[int] = set()
     switches: dict[int, str] = {}
+    under: dict[int, set[int]] = {}
+    always: set[int] = set()
+    first: int | None = None
     controls: dict[int, str] = {}
     starts: dict[int, int] = {}
     answers = set(ALWAYS)
     regions = 0
+    named: dict[int, set[str]] = {}  # the files of the keys that have some of their own
     here = "global"
 
     def close() -> None:
-        nonlocal regions
+        nonlocal regions, first
         if here != "region":
             return
         own = _own(levels, order)
         if own.get("sample") in (None, "*silence") or own.get("trigger", "attack") == "release":
             return
         regions += 1
-        low = _key(own.get("lokey", "0"))
-        high = _key(own.get("hikey", "127"))
+        low = key_of(own.get("lokey", own.get("key", "0")))
+        high = key_of(own.get("hikey", own.get("key", "127")))
+        last = key_of(own.get("sw_last", ""))
+        first = key_of(own.get("sw_default", "")) if first is None else first
         if low is not None and high is not None and low >= 0:
             keys.update(range(low, high + 1))
-        if (last := _key(own.get("sw_last", ""))) is not None:
+            (always if last is None else under.setdefault(last, set())).update(range(low, high + 1))
+            if low == high and not own["sample"].startswith("*"):
+                named.setdefault(low, set()).add(re.split(r"[/\\]", own["sample"])[-1])
+        if last is not None:
             switches.setdefault(last, own.get("sw_label", ""))
 
     for line in _lines(path, path.parent, {}):
@@ -257,11 +275,47 @@ def inspect(path: Path) -> Facts:
     return Facts(
         keys=keys,
         switches=switches,
+        switched=first,
+        under=under,
+        always=always,
         controls=controls,
         starts=starts,
         answers=answers,
         regions=regions,
+        pieces=_pieces(named) if len(named) == len(keys) and not switches else {},
     )
+
+
+def sounding(path: Path, switch: int | None = None) -> set[int]:
+    """The keys that sound with a keyswitch down, or with the one that the file begins with."""
+    said = inspect(path)
+    held = said["switched"] if switch is None else switch
+    return said["always"] | (said["under"].get(held, set()) if held is not None else set())
+
+
+# What a file name says of the strength, of the turn, of the note or of the microphone.
+TAKE = re.compile(
+    r"\d+|(rr|v|vl|vel|r|m|k)\d+|(p{1,4}|m[pf]|f{1,4})\d*|[a-g][#sb]?-?\d|mid|main|close|far|room|"
+    r"left|right|soft|hard|loud|quiet|wav|flac|ogg",
+    re.IGNORECASE,
+)
+
+
+def _pieces(files: dict[int, set[str]]) -> dict[int, str]:
+    """What tells the files of a key from those of the others, if they are not one instrument at
+    many pitches: a tom has its rim in one key and its rolls in another."""
+    words = {
+        key: [w for w in dict.fromkeys(re.split(r"[\s_.\-]+", " ".join(sorted(some))))
+              if w and not TAKE.fullmatch(w)]
+        for key, some in files.items()
+    }  # fmt: skip
+    common = set.intersection(*map(set, words.values())) if words else set()
+    said = {key: " ".join(w for w in some if w not in common) for key, some in words.items()}
+    if all(set(some.split()) <= {"L", "R"} for some in said.values()):  # whose hand, not what
+        return {}
+    if any(len(some.strip("- ")) < 2 for some in said.values()):  # a letter is no name
+        return {}
+    return said if 1 < len(set(said.values())) <= MANY else {}
 
 
 def ranges(keys: set[int]) -> str:
@@ -273,6 +327,9 @@ def ranges(keys: set[int]) -> str:
             runs[-1][1] = key
         else:
             runs.append([key, key])
-    return ", ".join(
-        f"{NAMES[a % 12]}{a // 12 - 1}-{NAMES[b % 12]}{b // 12 - 1} ({a}-{b})" for a, b in runs
-    )
+
+    def said(a: int, b: int) -> str:
+        first, last = (f"{NAMES[key % 12]}{key // 12 - 1}" for key in (a, b))
+        return f"{first} ({a})" if a == b else f"{first}-{last} ({a}-{b})"
+
+    return ", ".join(said(*run) for run in runs)

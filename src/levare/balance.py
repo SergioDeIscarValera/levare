@@ -11,6 +11,7 @@ every part for what it lacks is an average, no fader can run away, and there is 
 where every wish is met or missed by the same amount.
 """
 
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
@@ -20,9 +21,9 @@ import numpy as np
 import scipy
 
 from levare.dsp import Audio, spectra
-from levare.engine import RATE
+from levare.engine import RATE, pitched
 from levare.loudness import WEIGHTING
-from levare.score import Song
+from levare.score import Song, ranged
 
 type Table = Any
 type Wish = float | dict[str, float]  # a digit, or one for each section and "" for the rest
@@ -39,8 +40,14 @@ RIDES = 3.0  # dB that a fader moves by itself from one section to another
 OWN = 12.0  # and when it was asked to
 LOST = 1  # the digit of what might as well not be there
 CROWDED = 1.8  # digits short, all together
+AHEAD = 7  # the digit from which a part is in front
 LOUDEST = 2.0  # LU: from here on it is not the fader that is wrong
 MOST = 6.0  # LU: no fader goes over this, whatever a part would need to get to its digit
+JUMP, AROUND, FEW = (
+    8.0,
+    15.0,
+    5,
+)  # dB over the loudest of the notes so many seconds around, if so many
 HERE = 0.08  # of its loudness: from here on a part plays in a section
 
 
@@ -162,6 +169,7 @@ class Balance:
     levels: dict[str, float]  # LU, as in a channel
     rides: dict[str, list[float]]  # dB more or less in each section
     over: list[float]  # digits that everybody gets over the wishes in each section, or under
+    front: list[list[str]]  # who asks there to be in front
 
 
 def balanced(song: Song, parts: Mapping[str, Table], wishes: Mapping[str, Wish]) -> Balance:
@@ -202,7 +210,12 @@ def balanced(song: Song, parts: Mapping[str, Table], wishes: Mapping[str, Wish])
         dict(zip(wishes, faders.tolist(), strict=True)),
         dict(zip(wishes, rides.tolist(), strict=True)),
         over,
-    )
+        [
+            [who for who, on, wish in zip(wishes, there[:, i], asked[:, i], strict=True)
+             if on > 0 and wish >= AHEAD]
+            for i in range(len(where))
+        ],
+    )  # fmt: skip
 
 
 def _wish(wish: Wish, section: str) -> float:
@@ -217,11 +230,7 @@ def complaints(song: Song, parts: Mapping[str, Table], how: Balance | None = Non
            for name, row in heard(song, parts).items() if max(row) <= LOST]  # fmt: skip
     if how:
         names = [name for name, _ in song.sections] or ["the piece"]
-        out += [
-            f"in {name} all are {-over:.0f} digits under their wish: too much is in front"
-            for name, over in zip(names, how.over, strict=True)
-            if over < -CROWDED
-        ]
+        out += _crowds(names, how)
         out += [
             f"{name} {'does not get' if level > MOST - 0.5 else 'gets'} to its digit with a fader"
             f" at {level:+.0f} LU: it is thin, short or it dies away. More notes, more body, or a"
@@ -230,6 +239,52 @@ def complaints(song: Song, parts: Mapping[str, Table], how: Balance | None = Non
             if level > LOUDEST
         ]
     return out
+
+
+def jumps(song: Song, parts: Mapping[str, Table]) -> list[str]:
+    """The one note that jumps out of its part: a recording louder than the ones beside it, or a
+    stroke that nobody meant so hard. The fader of the whole section goes down for it."""
+    out, tenth = [], round(0.1 * RATE * 2 / SIZE)
+    for name, track in song.tracks.items():
+        if name not in parts or not pitched(track):
+            continue
+        loud = scipy.ndimage.uniform_filter1d(parts[name].sum(0).astype(float), 4 * tenth)
+        when = np.array(sorted({round(song.seconds(note.start), 1) for note in track.notes}))
+        looks = np.rint(when * RATE * 2 / SIZE).astype(int)
+        tops = np.array([loud[look : look + 6 * tenth].max(initial=1e-20) for look in looks])
+        tops = 10 * np.log10(np.maximum(tops, 1e-20))
+        found = dict[int, float]()
+        for at, top in zip(when, tops, strict=True):
+            near = tops[(abs(when - at) < AROUND) & (abs(when - at) > 0.6)]
+            over = float(top - np.quantile(near, 0.9)) if len(near) >= FEW else 0.0
+            if over > JUMP:
+                bar = int(song.beat(at + 0.05) // song.beats_per_bar) + 1
+                found[bar] = max(over, found.get(bar, 0))
+        if found:
+            many = "a note jumps" if len(found) == 1 else "notes jump"
+            most = f"{max(found.values()):.0f} dB over the rest of the part around it"
+            out.append(f"{name}, bar {ranged(list(found))}: {many} out, {most}")
+    return out
+
+
+def _crowds(names: list[str], how: Balance) -> list[str]:
+    """The sections where too many ask to be in front, all in one line, and who asks for it most."""
+    full = [i for i, over in enumerate(how.over) if over < -CROWDED]
+    if not full:
+        return []
+    least, most = (round(-far(how.over[i] for i in full)) for far in (max, min))
+    asks = Counter(who for i in full for who in how.front[i])
+    out = (
+        f"in {', '.join(names[i] for i in full)} all are {least}{f' to {most}' * (most > least)}"
+        " digits under their wish: too much is in front"
+    )
+    if any(len(how.front[i]) > 2 for i in full):
+        out += (
+            f". There is room for two, and {AHEAD} or more is asked for by "
+            + ", ".join(f"{who}{f' in {n}' * (len(full) > 1)}" for who, n in asks.most_common())
+            + ": who doubles a line can ask for 4"
+        )
+    return [out]
 
 
 def living(parts: Mapping[str, Table], low: float, high: float) -> str:

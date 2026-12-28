@@ -1,6 +1,7 @@
 """Plays every instrument alone and keeps how it sounds in `src/levare/data/atlas.npz`.
 
 uv run python tools/learn/atlas.py [HOW MANY]
+uv run python tools/learn/atlas.py new      # only the samplers that it does not know, in seconds
 """
 
 import io
@@ -20,7 +21,7 @@ from levare.atlas import DATA, HELD, TRAITS, WHOLE, traits
 from levare.audition import hand
 from levare.drums import KITS
 from levare.engine import PATCHES, RATE, SOUNDS, SURGE, Sfz, _sfizz, instruments
-from levare.sfz import inspect
+from levare.sfz import sounding
 from levare.sounds import ROOT
 from levare.touch import evened
 
@@ -63,7 +64,7 @@ def heard(path: Path, keys: list[int]) -> Any:
 
 def sampled(name: str, folder: Path) -> Any:
     path = SOUNDS / name
-    every = sorted(inspect(path)["keys"])
+    every = sorted(sounding(path))
     if not every:
         return None
     near = np.array(every)
@@ -98,6 +99,33 @@ def synths(names: list[str], folder: Path) -> list[Any]:
         path = Path(str(job["out"]))
         out.append((heard(path, keys), (0, 127)) if path.exists() else None)
     return out
+
+
+def grow() -> None:
+    """Adds what has come since. The tenths stay where they were: a few more would not move them."""
+    with np.load(DATA) as had:
+        kept = dict(had)
+    names = str(kept["names"]).split("\n")
+    there = list(instruments(SOUNDS, ".sfz").values())
+    with tempfile.TemporaryDirectory() as folder:
+        rows = {name: sampled(name, Path(folder)) for name in there if name not in names}
+    rows = {name: row for name, row in rows.items() if row and row[0] is not None}
+    table = np.array([row[0] for row in rows.values()])
+    traits_, many = table[:, : len(TRAITS)], len(rows)
+    digits = [
+        np.searchsorted(edge, col, "right")
+        for edge, col in zip(kept["edges"], traits_.T, strict=True)
+    ]
+    more = {
+        "names": np.array("\n".join([*names, *rows])),
+        "digits": np.array(digits, np.uint8).T,
+        "keys": np.array([row[1] for row in rows.values()], np.uint8),
+        "shape": np.round(table[:, len(TRAITS) :]).clip(-60, 0).astype(np.int8),
+    }
+    kept["names"] = more.pop("names")
+    kept |= {name: np.concatenate([kept[name], rows_]) for name, rows_ in more.items()}
+    np.savez_compressed(DATA, **kept)
+    print(many, "more:", *rows, sep="\n")
 
 
 def main(many: int) -> None:
@@ -142,4 +170,7 @@ def main(many: int) -> None:
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]) if len(sys.argv) > 1 else 1 << 20)
+    if sys.argv[1:] == ["new"]:
+        grow()
+    else:
+        main(int(sys.argv[1]) if len(sys.argv) > 1 else 1 << 20)

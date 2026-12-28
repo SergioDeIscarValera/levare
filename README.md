@@ -41,7 +41,7 @@ https://github.com/user-attachments/assets/70e4a8f9-fd05-4ad9-86a4-8e1299870b3c
 - **It can listen.** `levare hear song.mp3` takes a recording apart, drums, bass, voice and the rest, and writes down what it is like, raw or tender or hypnotic, who plays, the tempo, the key, the chords, the tune and the form, in the same words that a score is written with, so what is heard can be moulded again. On the processor, with numpy: a song of two and a half minutes in 36 s, and in 3 the next time. A piece made here, in 7.
 - **A recording is a score.** `levare see song.mp3 9 12` writes down the notes that are played in those bars, chords and all: the bass, the voice and the rest. Play something on your piano, and it is a page that an agent can read, change, and hand to an orchestra. Of an instrument alone it gets nine notes of ten; in the middle of a whole mix, seven of the bass and six of the others.
 - **Hum it.** `levare hum idea.m4a --song idea.py` takes a tune that you sang into your telephone, out of tune and out of time, and writes the one you meant, with its bars, its key and its chords, and a band to play it. Against two people who wrote down the same 40 voices, it agrees with each of them as much as they agree with each other.
-- **Real players.** 15 libraries of recorded instruments: a grand piano with 16 strengths, a Rhodes, drum kits, basses, guitars, a sax, an orchestra, percussion of the world. And 3,000 patches of the Surge XT synth.
+- **Real players.** 29 libraries of recorded instruments: a grand piano with 16 strengths, a Rhodes, drum kits with sticks and with brushes, basses, guitars, saxes, a choir, an orchestra, percussion of the world. And 3,000 patches of the Surge XT synth, and four drum machines made from their circuits.
 - **Chosen by ear.** Each of the 3,300 sounds was played and measured: how bright, how quick, how wide, how it moves. An agent asks for `"dark slow wide"`, or for what is nearest to a note you recorded, and gets the best first.
 - **Tuned before it plays.** Free libraries disagree about octaves, and slow attacks come in late. Levare auditions each instrument once, measures both and corrects them. In the reference piece every note that can be heard alone, 733 of them in six parts, is at its written pitch.
 - **Hard is loud, soft is soft.** Many free libraries bring every layer up to the same height, and there a crescendo is a flat line, or a cliff. Levare measures each instrument at some twenty strengths and gives each note what it lacks, so that a phrase written for a piano says the same in a bass, a guitar or a sax, and the ghost notes of a drummer are ghosts in any kit.
@@ -67,7 +67,7 @@ You need Linux on x86_64, [uv](https://docs.astral.sh/uv/), git, a C++ compiler 
 
 ```bash
 uv tool install "levare[synths] @ git+https://github.com/SergioDeIscarValera/levare"
-levare setup        # builds the sampler and downloads the sounds: 7 GB, no sudo
+levare setup        # builds the sampler and downloads the sounds: 8 GB, no sudo
 ```
 
 > [!TIP]
@@ -133,7 +133,7 @@ Three complete pieces are in [the examples of the skill](plugin/skills/levare/ex
 | `levare sounds [NAME...]` | lists the libraries with their licences, or downloads some |
 | `levare find WORDS` | instruments and synth patches by name |
 | `levare find --sounds "dark slow wide"` | by how they sound, or `--like` another one or a recorded note |
-| `levare show NAME` | keys, keyswitches and controls of an instrument |
+| `levare show NAME` | keys, keyswitches and controls of an instrument, or what `fx.echo` takes and does |
 | `levare audition NAME` | plays it alone: tuning, attack, strength |
 | `levare feel SONG.py` | reads the score bar by bar, without playing it |
 | `levare see SONG.py [BARS or SECTION]` | writes down what each part plays, also of a MIDI file or of a recording |

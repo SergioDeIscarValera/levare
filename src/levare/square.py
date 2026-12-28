@@ -21,6 +21,7 @@ from typing import Any
 import numpy as np
 
 from levare.drums import kit
+from levare.engine import pitched
 from levare.score import Song
 
 type Table = Any
@@ -135,8 +136,7 @@ def _parts(song: Song, end: int) -> tuple[list[Part], list[Part]]:
             (round(n.start * STEPS), max(1, round(n.length * STEPS)), n.pitch) for n in track.notes
         )
         if rows := [row for row in rows if 0 <= row[0] < end]:
-            pitched = getattr(track.instrument, "tuned", True)
-            (tuned if pitched else struck).append((name, np.array(rows)))
+            (tuned if pitched(track) else struck).append((name, np.array(rows)))
     return tuned, struck
 
 

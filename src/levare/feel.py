@@ -22,6 +22,7 @@ import numpy as np
 
 from levare import balance, taste
 from levare.dsp import Audio
+from levare.engine import pitched
 from levare.mix import Channel, Desk
 from levare.score import Note, Song, spelled
 from levare.taste import Key
@@ -49,10 +50,7 @@ def strips(
     where two of them play it is the higher one."""
     size, bars = song.beats_per_bar, max(1, round(song.end / song.beats_per_bar))
     tonal = [
-        n
-        for name, t in song.tracks.items()
-        if not _drum(name) and getattr(t.instrument, "tuned", True)
-        for n in t.notes
+        n for name, t in song.tracks.items() if not _drum(name) and pitched(t) for n in t.notes
     ]
     every = [n for t in song.tracks.values() for n in t.notes]
     inside = home(song.key, tonal)

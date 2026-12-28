@@ -1,6 +1,7 @@
 """What holds the project together: its licence, its commands and its documents."""
 
 import ast
+import importlib
 import inspect
 import json
 import os
@@ -9,9 +10,25 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from levare import atlas, cli, drums, engine, fx, install, laws, sounds, surge
+from levare import (
+    atlas,
+    audition,
+    character,
+    cli,
+    drummer,
+    drums,
+    engine,
+    fx,
+    install,
+    laws,
+    session,
+    sounds,
+    surge,
+    wheel,
+)  # fmt: skip
 
 ROOT = Path(__file__).parents[1]
 SKILL = ROOT / "plugin" / "skills" / "levare"
@@ -158,12 +175,146 @@ def test_a_name_that_nothing_has_brings_the_nearest(tmp_path):
         assert (done.returncode, done.stderr, done.stdout.splitlines()) == (0, "", found)
 
 
+def test_a_soloist_and_a_key_of_percussion_are_found_by_what_they_are(tmp_path):
+    (tmp_path / "sounds").mkdir()
+    for name in ("SViolinVib", "ViolinEnsTrem"):
+        (tmp_path / "sounds" / f"{name}.sfz").write_text("<region> sample=*sine\n")
+    (tmp_path / "sounds" / "Cymbal.sfz").write_text(
+        "<region> sample=c_bowed1.wav key=60\n<region> sample=c_crash.wav key=61\n"
+    )
+    for wave in ("c_bowed1.wav", "c_crash.wav"):
+        (tmp_path / "sounds" / wave).touch()
+    keyed = "Some keys of these are that, and `levare show` says which:"
+    for asked, *found in (
+        ("violin", "SViolinVib.sfz", "ViolinEnsTrem.sfz"),
+        ("bowed", keyed, "Cymbal.sfz"),
+    ):
+        done = subprocess.run(
+            [sys.executable, "-m", "levare.cli", "find", asked],
+            env={**os.environ, "LEVARE_HOME": str(tmp_path)},
+            capture_output=True,
+            text=True,
+        )
+        assert (done.returncode, done.stderr, done.stdout.splitlines()) == (0, "", found)
+
+
+def test_a_search_says_how_each_one_sounds_as_the_atlas_does():
+    first, *_, last = atlas.places()
+    said = cli._digits([first.name, "nobody", last.name])
+    assert said[0] == f"{first.name}  {''.join(map(str, first.digits))}"
+    assert said[1] == "nobody"
+    assert said[2] == f"{last.name}  {''.join(map(str, last.digits))}"
+    assert " ".join(atlas.TRAITS) in said[3]
+    assert cli._digits(["nobody"]) == ["nobody"]
+
+
 def test_what_stands_in_for_a_name_is_here():
     names = [place.name.lower() for place in atlas.places()]
     for asked, (words, traits) in cli.MADE_OF.items():
         assert not set(words.split()) & cli.MADE_OF.keys(), asked
         assert any(all(word in name for word in words.split()) for name in names), asked
         atlas.search(words.split(), traits)
+
+
+def test_a_style_brings_who_plays_it(tmp_path):
+    (tmp_path / "sounds").mkdir()
+    (tmp_path / "sounds" / "Funk Horn.sfz").write_text("<region> sample=*sine\n")
+    for asked, *told in (
+        ("reggae", "reggae is a style.", 'master: Master(genre="reggae")'),
+        ("funk", "funk is a style.", 'guitar: pick(TRACK, BEAT, CHORDS, "funk")',
+         'master: Master(genre="funk")', "", "And by that name:", "Funk Horn.sfz"),
+    ):  # fmt: skip
+        done = subprocess.run(
+            [sys.executable, "-m", "levare.cli", "find", asked],
+            env={**os.environ, "LEVARE_HOME": str(tmp_path)},
+            capture_output=True,
+            text=True,
+        )
+        assert (done.returncode, done.stderr, done.stdout.splitlines()) == (0, "", told)
+
+
+def test_the_drummers_of_a_style_are_counted(monkeypatch):
+    rows = [
+        {"style": "latin/samba-reggae", "bpm": "96", "duration": "10", "midi_filename": "a.mid"},
+        {"style": "latin/sambareggae", "bpm": "90", "duration": "900", "midi_filename": "b.mid"},
+        {"style": "reggae/groove1", "bpm": "120", "duration": "40", "midi_filename": "c.mid"},
+    ]
+    monkeypatch.setattr(drums, "grooves", lambda _: rows)
+    said = cli._who_plays("reggae")[0]
+    assert "2 human performances, 96 to 120 bpm. The longest, 20 bars at 120:" in said
+    assert 'd.groove("c.mid", BEAT, BEATS)' in said
+
+
+def test_a_song_that_nobody_produces_is_told(tmp_path, monkeypatch, capsys):
+    song = tmp_path / "song.py"
+    song.write_text("made = True")
+    monkeypatch.setattr(session, "produce", session.produce)  # what `see` puts there, it leaves
+    monkeypatch.setattr(sys, "argv", ["levare", "see", str(song)])
+    assert cli.main() == 1
+    assert "never calls produce" in capsys.readouterr().err
+
+
+def test_an_audition_goes_on_after_a_wrong_name(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["levare", "audition", "no such", "surge:horn"])
+
+    def report(kind):
+        if kind.name == "no such":
+            raise engine.RenderError("nothing is called that")
+        return f"{kind.name} plays"
+
+    monkeypatch.setattr(audition, "report", report)
+    assert cli.main() == 1
+    out, err = capsys.readouterr()
+    assert (out, err) == ("horn plays\n", "levare: no such: nothing is called that\n")
+
+
+def test_a_synth_is_shown_by_its_name_alone(tmp_path, monkeypatch, capsys):
+    (tmp_path / "Hell Choir.fxp").touch()
+    monkeypatch.setattr(engine, "SOUNDS", tmp_path)
+    monkeypatch.setattr(engine, "PATCHES", tmp_path)
+    monkeypatch.setattr(wheel, "voices", lambda _: "many voices")
+    monkeypatch.setattr(sys, "argv", ["levare", "show", "hell choir"])
+    assert cli.main() == 0
+    assert capsys.readouterr().out.startswith("surge:Hell Choir.fxp\nkeys: all of them")
+
+
+def test_percussion_is_shown_by_its_pieces_and_where_it_is_written(tmp_path, monkeypatch, capsys):
+    region = "<region> key={} sample=Shaker_{}_rr{}_f.wav\n"
+    hits = [(48, "Rattle"), (49, "Rattle"), (50, "Rim_Shot")]
+    text = "".join(region.format(key, name, turn) for key, name in hits for turn in (1, 2))
+    (tmp_path / "Shaker.sfz").write_text(text)
+    (tmp_path / "Bell.sfz").write_text("<region> key=60 sample=Bell_C4.wav\n")
+    for sample in "Bell_C4", *(f"Shaker_{name}_rr{turn}_f" for _, name in hits for turn in (1, 2)):
+        (tmp_path / f"{sample}.wav").touch()
+    monkeypatch.setattr(engine, "SOUNDS", tmp_path)
+    monkeypatch.setattr(engine, "facts", lambda _: {"octave": 12})
+    for name, first, *rest in (
+        ("shaker", "keys: C2-D2 (36-38)", "pieces: C2-C#2 (36-37) Rattle, D2 (38) Rim Shot"),
+        ("bell", "keys: C3 (48)"),
+    ):
+        monkeypatch.setattr(sys, "argv", ["levare", "show", name])
+        assert cli.main() == 0
+        said = capsys.readouterr().out.splitlines()
+        assert said[1] == first
+        assert [line for line in said if line.startswith("pieces")] == rest
+
+
+def test_levare_shows_what_its_own_functions_take_and_do(monkeypatch, capsys):
+    def shown(name):
+        monkeypatch.setattr(sys, "argv", ["levare", "show", name])
+        code = cli.main()
+        out, err = capsys.readouterr()
+        return code, out or err
+
+    code, said = shown("fx.echo")
+    assert (code, said.count("\n")) == (0, 1)
+    assert said.startswith("fx.echo(beats=0.75, feedback=0.35, cut=3500.0, ping=True): Repeats in ")
+    assert "\nfx.saturate(drive=6.0, mix=1.0, bias=0.08): " in shown("fx")[1]
+    assert "\nscore.Track.fall(*beats, by=-6, over=1): " in shown("score.Track")[1]
+    assert shown("fx.eco") == (1, "levare: levare.fx has no `eco`: it has echo\n")
+    for path in (ROOT / "src" / "levare").glob("[!_]*.py"):
+        if cli._public(importlib.import_module(f"levare.{path.stem}")):
+            assert shown(path.stem)[0] == 0, path
 
 
 def test_any_script_runs_with_what_levare_has(tmp_path):
@@ -185,6 +336,23 @@ def test_every_library_is_pinned_by_its_hash_and_says_its_licence():
         assert entry["licence"], name
         assert "credit" in entry or not entry["licence"].startswith("CC-BY"), name
         assert re.fullmatch("[0-9a-f]{64}", lock[name]), name
+
+
+def test_the_words_of_the_character_are_written_down():
+    with np.load(character.DATA) as kept:
+        words = " ".join(kept["words"].tolist())
+    assert f"`{words}`" in (SKILL / "references" / "clay.md").read_text()
+
+
+def test_every_library_is_counted_and_credited_in_the_documents():
+    manifest = json.loads(sounds.MANIFEST.read_text())
+    who = (ROOT / "THIRD_PARTY.md").read_text()
+    played = {name for name, entry in manifest.items() if entry["set"] != "ears"}
+    assert not [name for name in played if f"`{name}`" not in who]
+    others = {"grooves", "impulses-voxengo", "impulses-echothief"}
+    said = f"{len(played - others)} libraries"
+    assert said in (ROOT / "README.md").read_text()
+    assert said in (ROOT / "docs" / "readme" / "works.svg").read_text()
 
 
 def test_an_unknown_library_is_refused_by_name():
@@ -236,6 +404,7 @@ def test_the_reference_names_every_piece_of_the_kits():
 @pytest.mark.parametrize("act", ["show", "run", "check"])
 def test_a_wrong_name_is_one_line_and_not_a_trace(act, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(engine, "SOUNDS", tmp_path)
+    monkeypatch.setattr(engine, "PATCHES", tmp_path)
     monkeypatch.setattr(sys, "argv", ["levare", act, "theremin"])
     assert cli.main() == 1
     said = capsys.readouterr().err
@@ -291,3 +460,33 @@ def test_what_the_page_on_clay_says_in_passing_works_too():
         ):
             call = call.replace(shown, meant)
         assert eval(call, said)  # noqa: S307
+
+
+def test_a_style_with_a_module_of_its_own_brings_it(monkeypatch):
+    monkeypatch.setattr(drums, "grooves", lambda _: [])
+    assert "montuno(TRACK, BEAT, CHORDS)" in cli._who_plays("salsa")[0]
+    for words, module, what in cli.BANDS:
+        there = vars(importlib.import_module(f"levare.{module}"))
+        said = set(re.findall(r"(?<![.\w])([a-z]+)\(", what))
+        assert said, words
+        assert said <= there.keys(), words
+
+
+STYLES = sorted((SKILL / "references" / "styles").glob("*.md"))
+
+
+@pytest.mark.parametrize("page", STYLES, ids=lambda page: page.stem)
+def test_the_page_of_a_style_is_told_of_and_its_groove_is_played(page, monkeypatch):
+    assert f"(styles/{page.name})" in (SKILL / "references" / "craft.md").read_text()
+    text = page.read_text()
+    assert len(text.split()) < 700  # it is read whole, in the middle of a job
+    monkeypatch.setattr(drummer, "seek", lambda *_: drummer.Take("ann", "rock", 100, 1, 32, ()))
+    (code,) = re.findall(r"```python\n(.*?)```", text, re.S)
+    said: dict = {}
+    exec(code, said)  # noqa: S102
+    song, known = said["song"], [f"/{place.name}".lower() for place in atlas.places()]
+    for name, track in song.tracks.items():
+        assert track.notes, name
+        assert max(n.start for n in track.notes) < song.end, name
+        asked = track.instrument.name.lower()
+        assert any(asked in there for there in known), asked
