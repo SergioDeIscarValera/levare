@@ -173,12 +173,16 @@ def aside[Made](
     hands: int | None = None,
     here: Container[str] = (),
     waits: Callable[[str], bool] = lambda _: False,
+    heavy: Container[str] = (),
+    pair: int = 2,
 ) -> Iterator[tuple[str, Made]]:
     """What the work makes of each name, in order, by some processes at once. What it returns has to
     be plain: tapes, arrays, numbers. The names that are to be done `here` stay in this process, for
     what has to remember something from one to the next. One that `waits` for what comes of some
-    before it lets the others go first. Whoever runs threads gets all of it done here, one after
-    another: a process that is born among threads may wait for one that it does not have."""
+    before it lets the others go first. Of the `heavy` ones, that hold whole parts in memory and
+    would stand in each other's way, a `pair` goes at once and no more. Whoever runs threads gets
+    all of it done here, one after another: a process that is born among threads may wait for one
+    that it does not have."""
     names, hands = list(names), hands or HANDS
     if hands < 2 or len(names) < 2 or one_by_one():
         yield from ((name, work(name)) for name in names)
@@ -190,7 +194,8 @@ def aside[Made](
         with selectors.DefaultSelector() as ears:
 
             def held(other: str) -> bool:
-                return other != name and waits(other)
+                crowd = sum(one.name in heavy for one in going.values())
+                return (other in heavy and crowd >= pair) or (other != name and waits(other))
 
             def start() -> None:
                 while len(going) < hands and (some := next(filterfalse(held, left), None)):

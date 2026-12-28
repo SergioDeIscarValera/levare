@@ -239,24 +239,23 @@ def test_one_that_leaves_something_is_done_each_time(effect):
         again.again(effect, audio, one)
     assert (len(LEFT) or one.tracks["bass"].notes[0].pitch - 40) == 3
     assert not list(engine.CACHE.glob("*"))
-    assert not again.travel([effect])
+    assert not again.at_once([effect])
 
 
-def test_they_travel_once_all_are_known_to_leave_nothing(monkeypatch):
-    monkeypatch.setattr(again, "fit", lambda each, most: most if each < 1 << 40 else 1)
+def test_they_go_together_once_all_are_known_to_leave_nothing(monkeypatch):
     audio, one = sound(), song()
-    assert again.travel([])
-    assert not again.travel([louder(2)])
+    assert again.at_once([]) == 2
+    assert not again.at_once([louder(2)])
     again.again(louder(2), audio, one)
-    assert again.travel([louder(2)])
-    assert not again.travel([louder(2), louder(3)])
-    assert not again.travel([louder(2), goes_on])
+    assert again.at_once([louder(2)]) == 2
+    assert not again.at_once([louder(2), louder(3)])
+    assert not again.at_once([louder(2), asks_the_clock])
     monkeypatch.setattr(again, "fit", lambda each, most: 1)
-    assert not again.travel([louder(2)])
+    assert again.at_once([louder(2)]) == 1
 
 
 def test_what_is_made_at_once_is_not_kept(monkeypatch):
     monkeypatch.setattr(again, "WORTH", 60)
     again.again(louder(2), sound(), song())
     assert not list(engine.CACHE.glob("*.wav"))
-    assert again.travel([louder(2)])
+    assert again.at_once([louder(2)])

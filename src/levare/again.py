@@ -26,7 +26,7 @@ from typing import Any
 import numpy as np
 
 from levare import engine
-from levare.aside import HANDS, fit
+from levare.aside import fit
 from levare.dsp import Audio
 from levare.kept import levare, read, write
 from levare.score import Song, Track
@@ -269,19 +269,20 @@ def _memory(what: str) -> int:
     return int(found[1]) << 10 if found else 0
 
 
-def travel(effects: Iterable[Effect]) -> bool:
-    """Whether these can go to processes of their own: all of them were seen to leave everything as
-    it was, so that none waits for what another leaves, and there is memory for several at once."""
-    room = 0
+def at_once(effects: Iterable[Effect]) -> int:
+    """How many of these can be done at once, in processes of their own: two if there is memory, as
+    more only stand in each other's way. None if one of them was not yet seen to leave everything
+    as it was: another may wait for what it leaves."""
+    room = 1
     try:
         for effect in effects:
             known = _known(_book(effect))
             if not known:
-                return False
+                return 0
             room = max(room, known["room"])
     except UntoldError:
-        return False
-    return fit(max(room, 1), HANDS) == HANDS
+        return 0
+    return fit(room, 2)
 
 
 def again(effect: Effect, audio: Audio, song: Song) -> Audio:
