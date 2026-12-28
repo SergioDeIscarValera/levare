@@ -6,6 +6,7 @@ another rhythm. So the piece is cut in eighths by its beats, each eighth is look
 bands, and two bars of that are laid on two bars of the other.
 """
 
+import math
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -18,7 +19,8 @@ type Table = Any
 
 EDGES = (35, 60, 110, 200, 320, 800, 2000, 5000, 14000)  # hertz, of the bands
 ROWS = {"low": slice(0, 2), "skins": slice(2, 4), "middle": slice(4, 6), "top": slice(6, 8)}
-LOOP = 16  # eighths, two bars of four beats
+LOOPS = (16, 12)  # eighths, two bars of four beats or of three, or one of six
+SURE = 0.9  # of what changes in bars of four, under which they are of three
 SIZE, HOP, TOGETHER = 2048, RATE // 100, 2000  # of a look, between two of them, looks at once
 FLOOR = 24.0  # dB under the hardest stroke of a loop: what is softer does not make a groove
 FADED = 30.0  # and a band that is so far under its loudest loop is not playing
@@ -26,6 +28,10 @@ DIGIT = 1.5  # dB
 LEAST = 4  # loops, under which nothing is said to come back
 # The three versions that a person turned down are under it, and the two that they approved over it.
 OTHER = 0.6
+# What is left between two strokes, in dB under the hardest of its loop. A person missed a strum or
+# a shaker in the versions whose holes were so much deeper than those of the other piece, and found
+# heavy or crowded those where they were so much shallower.
+DEEPER, SHALLOWER = 5.0, 8.0
 # How alike two published pieces are, each tenth of the 8515 pairs that there are in 131 of them.
 ALIKE = (0.03, 0.15, 0.19, 0.22, 0.26, 0.30, 0.33, 0.38, 0.43, 0.51, 0.88)
 
@@ -34,6 +40,7 @@ class Groove(NamedTuple):
     bpm: float
     loop: Table  # (bands, eighths): dB under the hardest of its band
     again: float  # dB from what an eighth has to what it has two bars later
+    holes: Table  # dB from the hardest stroke of a loop to what is left between two, for each row
 
 
 def groove(audio: Audio, eighths: Table | None = None) -> Groove | None:
@@ -41,7 +48,7 @@ def groove(audio: Audio, eighths: Table | None = None) -> Groove | None:
     them. None if it is too short to come back."""
     at = _eighths(audio) if eighths is None else np.asarray(eighths, float)
     at = at[at < audio.shape[1] / RATE - 0.1]
-    if len(at) < LEAST * LOOP:
+    if len(at) < LEAST * LOOPS[0]:
         return None
     looks = _looks(audio)
     begin = np.clip((at * RATE / HOP).round().astype(int), 0, looks.shape[1] - 1)
@@ -49,17 +56,39 @@ def groove(audio: Audio, eighths: Table | None = None) -> Groove | None:
     seen = np.lib.stride_tricks.sliding_window_view(
         np.pad(looks, ((0, 0), (0, lasts))), lasts, axis=1
     )
-    many = len(at) // LOOP
-    cells = seen[:, begin[: many * LOOP]].max(2).reshape(len(looks), many, LOOP)
-    cells = 10 * np.log10(cells + 1e-12)
+    cells = 10 * np.log10(seen[:, begin].max(2) + 1e-12)
+    four, three = (_folded(cells, long) for long in LOOPS)
+    loop, again = three if three[1] < SURE * four[1] else four
+    return Groove(30 / float(np.median(np.diff(at))), loop, again, _holes(looks, begin))
+
+
+def _holes(looks: Table, begin: Table) -> Table:
+    """How far it falls between strokes. A strum, a shaker or an organ behind the others is heard
+    there and nowhere else: the strokes are as hard with it as without."""
+    lasts, long = max(4, int(np.median(np.diff(begin)))), LOOPS[0]
+    begin = begin[: len(begin) // long * long]
+    out = []
+    for rows in ROWS.values():
+        level = 10 * np.log10(looks[rows].sum(0) + 1e-12)
+        seen = np.lib.stride_tricks.sliding_window_view(np.pad(level, (0, lasts), "edge"), lasts)
+        each = seen[begin]
+        hard = each.max(1).reshape(-1, long).max(1)
+        left = np.median(np.quantile(each, 0.2, axis=1).reshape(-1, long), 1)
+        out.append(float(np.median(hard - left)))
+    return np.array(out)
+
+
+def _folded(cells: Table, long: int) -> tuple[Table, float]:
+    """(bands, eighths) of a loop so long, and how far each eighth is from itself in the next."""
+    many = cells.shape[1] // long
+    cells = cells[:, : many * long].reshape(len(cells), many, long)
     # Each loop under its own hardest stroke: what a section weighs is not its groove.
     top = cells.max(2, keepdims=True)
     under = np.maximum(cells - top, -FLOOR)
     plays = top[..., 0] > cells.max((1, 2))[:, None] - FADED
     loop = np.array([own[on].mean(0) for own, on in zip(under, plays, strict=True)])
     both = plays[:, 1:] & plays[:, :-1]
-    again = float(np.abs(np.diff(under, axis=1))[both].mean()) if both.any() else 0.0
-    return Groove(30 / float(np.median(np.diff(at))), loop, again)
+    return loop, float(np.abs(np.diff(under, axis=1))[both].mean()) if both.any() else 0.0
 
 
 def _eighths(audio: Audio) -> Table:
@@ -92,10 +121,13 @@ def alike(theirs: Table, yours: Table) -> tuple[float, int]:
     """From -1 to 1, how much the strokes of one fall where those of the other do and weigh the
     same, and by how many eighths theirs has to be turned: nobody knows where a recording says
     that its bar begins."""
+    if theirs.shape != yours.shape:  # bars of three beside bars of four: until both begin at once
+        whole_ = math.lcm(theirs.shape[1], yours.shape[1])
+        theirs, yours = (np.tile(each, whole_ // each.shape[1]) for each in (theirs, yours))
     own = yours - yours.mean(1, keepdims=True)
     its = theirs - theirs.mean(1, keepdims=True)
     whole = np.sqrt((own**2).sum() * (its**2).sum()) + 1e-9
-    fits = [float((np.roll(its, turn, 1) * own).sum() / whole) for turn in range(LOOP)]
+    fits = [float((np.roll(its, turn, 1) * own).sum() / whole) for turn in range(own.shape[1])]
     turn = int(np.argmax(fits))
     return fits[turn], turn
 
@@ -105,16 +137,39 @@ def against(theirs: Groove, yours: Groove) -> list[str]:
     band and one less for each `DIGIT` dB."""
     near, turn = alike(theirs.loop, yours.loop)
     more = float(np.interp(near, ALIKE, np.linspace(0, 100, len(ALIKE))))
+    beats = [len(each.loop[0]) // 4 for each in (theirs, yours)]
     out = ["groove, two bars in eighths, theirs over yours: 9 the hardest, 1 less each 1.5 dB"]
-    out.append("                  1 & 2 & 3 & 4 &   1 & 2 & 3 & 4 &")
+    count = "".join(f"{beat} & " for beat in range(1, max(beats) + 1))
+    out.append(f"{'':18}{count}  {count}".rstrip())
     for name, rows in ROWS.items():
         for whose, loop in ((name, np.roll(theirs.loop, turn, 1)), ("", yours.loop)):
             line = loop[rows].mean(0)
             digits = [f"{d:.0f}" for d in np.clip(9 + (line - line.max()) / DIGIT, 0, 9)]
-            out.append(f"  {whose:<16}{' '.join(digits[:8])}   {' '.join(digits[8:])}")
+            half = len(digits) // 2
+            out.append(f"  {whose:<16}{' '.join(digits[:half])}   {' '.join(digits[half:])}")
     said = f"  alike           {near:.2f}, more than {more:.0f} of a hundred pairs of songs"
     if near < OTHER:
         said += f": another rhythm, for a person hears it so under {OTHER}"
+    if beats[0] != beats[1]:
+        said += f". Theirs goes in {'threes' if beats[0] == 3 else 'fours'} and yours does not"
     paces = f"{theirs.bpm:.0f} bpm ({yours.bpm:.0f})"
     back = f"an eighth is {theirs.again:.1f} dB ({yours.again:.1f}) from itself two bars later"
-    return [*out, said, f"  comes back      {back}, at {paces}"]
+    return [*out, said, f"  comes back      {back}, at {paces}", *_between(theirs, yours)]
+
+
+def _between(theirs: Groove, yours: Groove) -> list[str]:
+    """What is behind the strokes of each one, in words where the two are far."""
+    pairs = list(zip(ROWS, theirs.holes, yours.holes, strict=True))
+    told = "  ".join(f"{name} {its:.0f} ({own:.0f})" for name, its, own in pairs)
+    out = [f"  between strokes {told} dB under the hardest"]
+    if empty := [name for name, its, own in pairs if own - its > DEEPER and name != "low"]:
+        out.append(
+            f"                  yours falls to nothing in {' and '.join(empty)}: behind theirs"
+            " somebody never stops, as a strum, a shaker, a piano or an organ does"
+        )
+    if full := [name for name, its, own in pairs if its - own > SHALLOWER and name != "low"]:
+        out.append(
+            f"                  yours leaves no hole in {' and '.join(full)}: too many hold on, or"
+            " they ring for too long"
+        )
+    return out
