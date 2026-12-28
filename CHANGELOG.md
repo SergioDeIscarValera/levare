@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.41.0 (2026-12-28)
+
+A salsa band, a section of horns and the guitars of a metal band: what the salsa and the metal of the last four pieces had to write by hand. **Nothing that already sounded sounds another way.**
+
 - **A salsa band, `levare.clave`**: `percussion`, `montuno` and `tumbao` write the hands, the piano and the bass, each on its side of a clave that never turns round.
 - **`levare.band.harmony`**: a tune for a section, in as many voices as it has. `Track.fall` lets go of a long note as horns do, down and softer, and `Track.scoop` reaches one from below.
 - **Metal guitars, `levare.heavy`**: `guitars(song, low="D2").riff(BEAT, "x6 Eb/2 x4 F/4")` plays a riff twice, once to each side, over real chords of a fifth, muted by the palm and open, from B1 to G3. They are in the public domain, 37 MB: `levare sounds heavy-guitars`, or `levare setup` again. `Sfz("Heavy Single L")` is the same guitar for a lead, up to E6.
