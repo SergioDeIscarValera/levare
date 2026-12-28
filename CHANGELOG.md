@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.40.0 (2026-12-28)
+
+A choir, an electric organ with the speaker that turns, and what four more pieces tripped over: a horror, a salsa, a jig and a metal. **Nothing that already sounded sounds another way.**
+
 - **A choir**: `Sfz("Choir - Aah")`, `Oh` and `Ooh`, of men, of women or of both, soft and strong, made of twenty people who sang alone (VocalSet, CC BY 4.0). It sings vowels and no words. `levare sounds choir` brings it, 84 MB.
 - **An electric organ**: `organ("888000000", "third")` from `levare.tonewheel`, a Hammond with its nine drawbars, that `draw` moves while it plays, its click, and its percussion, that sounds in the first note of a phrase and not in the tied ones. Levare plays it by itself, wheel by wheel: there is nothing to download.
 - **An accordion, a bagpipe, a ukulele and a hang**, in the public domain, 40 MB: `levare sounds accordion bagpipe ukulele hang`, or `levare setup` again.
