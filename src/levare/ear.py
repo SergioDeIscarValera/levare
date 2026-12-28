@@ -222,7 +222,7 @@ def _clicks(audio: Audio) -> list[float]:
         around = so_far[np.minimum(high + 481, len(jump))] - so_far[np.maximum(high - 480, 0)]
         for at in begin + high[jump[high] > 15 * (np.sqrt(around / 961) + 1e-4)]:
             before, after = (np.sqrt((side**2).mean()) if side.size else 0.0
-                             for side in (audio[:, max(0, at - 148) : max(0, at - 4)],
+                             for side in (audio[:, max(0, at - 148) : max(0, at - 48)],
                                           audio[:, at + 6 : at + 150]))  # fmt: skip
             struck = after > STRUCK * before
             if not struck and (not found or at / RATE > found[-1] + 0.005):
@@ -241,7 +241,7 @@ def _jumping(at: float, parts: Mapping[str, Any]) -> dict[str, bool]:
         if not len(jump) or jump[top] < ALONE * (np.sqrt((jump**2).mean()) + 1e-4):
             continue
         before, after = (np.sqrt((side**2).mean()) if side.size else 0.0
-                         for side in (wave[max(0, top - 148) : max(0, top - 4)],
+                         for side in (wave[max(0, top - 148) : max(0, top - 48)],
                                       wave[top + 6 : top + 150]))  # fmt: skip
         out[name] = bool(after > STRUCK * before)
     return out
