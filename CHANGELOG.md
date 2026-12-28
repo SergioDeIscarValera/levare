@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **The right hand of a guitar in a bar of marks**: `t.strums(beat, grips, "b.dua.du")`, with strokes down and up, damped, and the bass of the thumb, a grip for each bar.
+
 ## 0.44.0 (2026-12-28)
 
 What a klezmer, a cumbia, a trap and a round in a tavern tripped over. **What already sounded sounds the same, but for a part that plays alone in the silences of the rest.**

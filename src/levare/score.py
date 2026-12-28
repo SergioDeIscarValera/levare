@@ -41,6 +41,8 @@ VOLUME = 7  # the control that every player obeys, 100 if nobody touches it
 USUAL, MOST = 2, 24  # semitones: where a wheel goes when nobody says, and where none goes past
 ON, STAYS = 0.25, 0.1  # semitones from a note that are that note, and seconds for it to be one
 ORNAMENTS = "tmcrgk"  # the letters of `levare.graces`
+STROKES = "D d U u x b a . -"  # of the right hand, in `Track.strums`
+HARD = {"D": 0, "d": 14, "U": 8, "u": 20, "x": 16, "b": 6, "a": 10}  # how much softer each one is
 FINE = 4  # steps in each semitone of a bend, at least: fewer are heard as steps
 REACH = 101, 100, 6  # the controls that say it: which setting, in two parts, and its value
 TICKS = 9600  # to the second: MIDI is written at 60 bpm, so a tick is a tenth of a millisecond
@@ -257,6 +259,44 @@ class Track:
         """Strings one after another; the later ones a little softer."""
         for index, each in enumerate(sorted(map(pitch, notes), reverse=up)):
             self.note(start, each, length, velocity - 2 * index, shift=index * ms / len(notes) * 2)
+        return self
+
+    def strums(
+        self,
+        start: float,
+        chords: Sequence[Sequence[int | str]],
+        text: str,
+        step: float = 0.5,
+        velocity: float = 90,
+        ms: float = 16.0,
+    ) -> "Track":
+        """The right hand of a guitar, a mark for each `step`: `D` a stroke down over all the
+        strings, `d` a plain one over the four thin ones, `U` and `u` up, `x` damped, `b` the lowest
+        string alone and `a` the next one, `.` lets it ring and `-` stops it. A chord for each bar,
+        and the bars of the text, that `|` parts, go round over them: `strums(0, [G, C],
+        "b.dua.du")` is a country guitar."""
+        bars = ["".join(bar.split()) for bar in text.strip(" |").split("|")]
+        if (wrong := {*"".join(bars)} - {*STROKES}) or not all(bars):
+            said = f"no stroke is {' '.join(sorted(wrong))}" if wrong else "a bar has no strokes"
+            raise ValueError(f"{self.name}: {said}: they are {STROKES}")
+        beat = start
+        for index, chord in enumerate(chords):
+            bar, keys = bars[index % len(bars)], sorted(map(pitch, chord))
+            for at, mark in enumerate(bar):
+                if mark in ".-":
+                    continue
+                now = beat + at * step
+                rest = bar[at + 1 :]
+                long = step * (1 + len(rest) - len(rest.lstrip("."))) * 0.98
+                # Never twice as hard: a hand is not a machine, and in time it is one.
+                hard = velocity - HARD[mark] + zlib.crc32(f"{self.name}{now}".encode()) % 7 - 3
+                if mark in "ba":
+                    self.note(now, keys[min("ba".index(mark), len(keys) - 1)], long, hard)
+                else:  # on its way back, and when it is light, the hand takes the thin strings
+                    many = {"D": 0, "u": -3}.get(mark, -4)
+                    long = 0.06 if mark == "x" else long
+                    self.strum(now, keys[many:], long, hard, ms, up=mark in "Uu")
+            beat += len(bar) * step
         return self
 
     def swung(self, beat: float) -> float:

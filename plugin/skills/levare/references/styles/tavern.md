@@ -4,7 +4,7 @@ A dance in 6/8 at 100 to 126 to the dotted beat, a round in 4/4 at 96 to 120, or
 
 ```python
 from levare.engine import Sfz
-from levare.score import Song, pitch
+from levare.score import Song
 
 # In 6/8 a bar is three beats and an eighth is half of one: 168 is 112 to the dotted beat.
 song = Song("A round", 168, "D major", beats_per_bar=3)
@@ -27,10 +27,8 @@ for turn, start in enumerate((at["tune"], at["again"])):
             for when, how in ((0, 104), (1, 88), (1.5, 118)):
                 mugs.note(beat + when, "F4", 0.4, how)
             continue
-        low, *high = map(pitch, GRIPS[name])
+        lute.strums(beat, [GRIPS[name]], "b.db.u")
         for half in (0, 1.5):
-            lute.note(beat + half, low, 0.9, 84)
-            lute.strum(beat + half + 1, high, 0.45, 72, ms=14, up=half > 0)
             tabor.note(beat + half, "C4", 0.4, 100 if half == 0 else 80)
             tabor.note(beat + half + 1, "C4", 0.3, 62)
             for eighth in range(3):

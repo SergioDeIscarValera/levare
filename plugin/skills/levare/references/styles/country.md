@@ -6,7 +6,7 @@ Two ways: a train at 100 to 125 BPM with drums, or bluegrass at 130 to 160 with 
 from levare.drums import Drums
 from levare.engine import Sfz
 from levare.guitarist import shapes
-from levare.score import Song, chord, pitch
+from levare.score import Song, chord
 
 song = Song("Country", 116, "G major")
 at = song.form(
@@ -20,16 +20,13 @@ bass = song.track("bass", Sfz("d_smolken_rubner_bass_pizz"))
 twang = song.track("twang", Sfz("EGuitarFSBS-clean bridge 20260807"))
 grips = [keys for _, keys in shapes(" | ".join(CHORDS))]
 drums.steps(at["verse"], snare="gogxgogxgogxgogX" * 8, kick="x...x...x...x..." * 8)
+guitar.strums(at["verse"], grips, "b.dua.du")  # boom, and then the chord
 for bar, name in enumerate(CHORDS):
     beat, notes = song.bar(bar + 1), chord(name, 2)
     low = notes[0] if notes[0] < 45 else notes[0] - 12
     fifth = low - 5 if low >= 41 else low + 7
     bass.note(beat, low, 0.9, 100)
     bass.note(beat + 2, fifth, 0.9, 92)
-    for half in (0, 2):  # boom, and then the chord
-        guitar.note(beat + half, grips[bar][0], 0.8, 92)
-        guitar.strum(beat + half + 1, grips[bar][-4:], 0.5, 76)
-        guitar.strum(beat + half + 1.5, grips[bar][-3:], 0.4, 58, up=True)
     third, five, top = (notes[i] + 12 for i in (1, 2, 0))
     top += 12 if top < third else 0
     roll = [third, five, 67, third, 67, five, third, 67]  # the thumb, and a G that never leaves
