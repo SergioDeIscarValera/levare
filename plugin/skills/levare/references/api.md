@@ -87,7 +87,7 @@ All of it goes by the palo: `bulerias solea alegrias siguiriya tangos rumba sevi
 - `tremolo(guitar, at["slow"], "E5:3 F5:1", "A2 E3 C4 E3", many=4)`: the thumb walks and the other fingers never stop saying the tune. `many=3` for a classical piece. No compás needed
 
 ## A salsa band (`levare.clave`)
-All of it agrees with one clave, that is said by the side of its first bar, `side=3` or `side=2`. Count each section in pairs of bars and never change it:
+For the salsa that is danced fast; that of the street, with the hands in front, has [a page](styles/salsa.md). All of it agrees with one clave, that is said by the side of its first bar, `side=3` or `side=2`. Count each section in pairs of bars and never change it:
 - `percussion(Drums(song, "jazz-full"), at["theme"], 16, "tune", side=3)`: congas, shaker and kick, and over them the clave, the shell of the timbales and the bongo under a `"tune"`; the two bells and the guiro in a `"chorus"` or a mambo; little under a `"solo"`. A section at a time, and leave the fills to `d.steps`
 - `montuno(piano, at["theme"], CHORDS, side=3)`: both hands, two bars that go round with the chords. `full=True` at the top of the song, `near="F#4"` is where it is, `then="Cm"` the chord that comes after the last of these
 - `tumbao(bass, at["theme"], CHORDS, then="Cm")`: the "and" of two and a four that is already the next chord. `busy=True` in the mambo
