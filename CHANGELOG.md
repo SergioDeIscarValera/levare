@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+What whoever composes writes by hand is not made twice, and four of the things that they wrote are here. **Nothing sounds another way.**
+
+- **An effect of one's own is kept as a take is.** A wah, a tape echo and a choir written in the song were two thirds of the mix in three of four commissioned pieces, again at each render, also at the one that only moved a fader. What they make is kept under all that could change it: their code and what it reaches, the sound, the clock and the tracks that they ask for. The three pieces go from 46, 79 and 72 s to 17, 20 and 26, and the one that took 825 MB takes 315. An effect that opens a file, prints, or takes from the noise that all share is run each time, as before.
+- **Those effects are mixed at once**, each in a process of its own, when it is known that they leave nothing behind and there is memory for four of them. The limit of memory of the group that Levare runs in counts for that.
+- **`fx.wah`**: a pedal rocked in time, moved by a foot, or that opens as hard as each note is struck.
+- **`fx.tape` and `fx.throw`**: the echo of a dub, each repeat narrower and dirtier, with a hand on its feedback that can make it feed itself; and a hand on the send that lets one stroke in. **`fx.brake`**: a finger on the record.
+- The skill has starting points for reggae and dub, and for drum and bass.
+
 ## 0.37.0 (2026-12-28)
 
 Four agents composed a bossa, a funk, an orchestral battle and a reggae with nothing but the skill, and this is what they tripped over. **Nothing sounds another way.**
