@@ -15,7 +15,20 @@ from levare.dsp import ENDED, Audio, filtered, sounding
 from levare.engine import RATE, Sfz, pitched
 from levare.files import levels, taped
 from levare.guitarist import unheld
-from levare.loudness import energies, gated, leaves, left, loudness, moved, moves
+from levare.loudness import (
+    HELD,
+    LOOK,
+    energies,
+    gated,
+    leaves,
+    left,
+    lines,
+    loudness,
+    moved,
+    moves,
+    whistle,
+    whistles,
+)  # fmt: skip
 from levare.score import NAMES, Song, Track, ranged
 from levare.tape import flowing
 
@@ -38,6 +51,7 @@ STAY = 0.8  # of those that play at most: with so many in the last bars nobody h
 SHORT = 20.0  # seconds: under this it is a jingle or a cue, and may stop as it likes
 LEANS = 2.0  # dB of one side over the other: of seven records, the one that leans most has 1.2
 ANSWERS = 5  # of the digit `touch`, from 0 to 9: half of the instruments change more than this
+SHRILL = 0.4  # of what is heard, in one high line: eight of a hundred published pieces have more
 THIN = -20.0  # dB under the centre: sides that nobody misses
 WIDTHS = {
     "body": (CENTRES >= 150) & (CENTRES < 1000),
@@ -78,6 +92,10 @@ def _sides(audio: Audio) -> tuple[float, float, float, float]:
     lost = _over(np.trace(both) / 2, both.sum() / 4)
     side = _over(np.trace(deep) / 4 - deep[0, 1] / 2, deep.sum() / 4)
     return float(match), lost, side, _over(both[0, 0], both[1, 1])
+
+
+def _clock(at: float) -> str:
+    return f"{int(at // 60)}:{at % 60:06.3f}"
 
 
 def _over(one: float, other: float) -> float:
@@ -171,6 +189,15 @@ def measure(
         told = ", ".join(f"{name} {a:.0f} against {b:.0f}" for name, (a, b) in pairs.items())
         far = max(abs(max(a, THIN) - max(b, THIN)) for a, b in pairs.values())
         say(far < WIDER, "width", f"sides over the centre in dB, {to.name} second: {told}", "warn")
+    share, at, hz = whistle(audio)
+    said = f"in its worst third of a second one line has {share:.0%} of what is heard"
+    if share > SHRILL:
+        whose = _whistling(at, stems or {})
+        said += f", at {_clock(at)} and {hz:.0f} Hz{whose}, more than in {whistles(share):.0f} of a"
+        said += (
+            " hundred published pieces: it whistles. Another octave, another player, or fewer highs"
+        )
+    say(share <= SHRILL, "shrill", said, "warn")
     match, lost, side, lean = _sides(audio)
     say(match > 0.1, "phase", f"stereo correlation {match:.2f}", "warn")
     say(lost < 3, "mono", f"a phone speaker loses {lost:.1f} dB", "warn")
@@ -189,7 +216,7 @@ def measure(
         cut = ": cut short. If nobody asked for that, let the last chord ring, or fade"
         say(long >= CUT, "ending", f"{said} hundred songs{cut if long < CUT else ''}", "warn")
     clicks = _blamed(_clicks(audio), takes or {}, stems or {})
-    places = ", ".join(f"{int(at // 60)}:{at % 60:06.3f}{whose}" for at, whose in clicks[:5])
+    places = ", ".join(f"{_clock(at)}{whose}" for at, whose in clicks[:5])
     also = f", at {places}{' and later' if len(clicks) > 5 else ''}" if clicks else ""
     if clicks and not takes:
         also += ". Something struck in a loud band begins so too: `levare run` tells them apart"
@@ -211,6 +238,15 @@ def _runs(centres: Audio, gap: Audio, most: float) -> list[tuple[float, float, f
             out.append((hertz, hertz, much))
         last = i
     return out
+
+
+def _whistling(at: float, stems: Mapping[str, Any]) -> str:
+    """The part that has most in one high line at a second, if they are at hand."""
+    begin, most = round(at * RATE), dict[str, float]()
+    for name, stem in stems.items():
+        _, each = lines(np.asarray(stem[:, begin : begin + HELD * LOOK]))
+        most[name] = float(each.mean(0).max()) if len(each) else 0.0
+    return f" ({max(most, key=lambda name: most[name])})" if any(most.values()) else ""
 
 
 def _clicks(audio: Audio) -> list[float]:

@@ -1,6 +1,7 @@
 import io
 import json
 import lzma
+import re
 import subprocess
 import zipfile
 from dataclasses import replace
@@ -368,6 +369,17 @@ def test_the_ear_catches_what_is_wrong(heard):
     gap = tone(200, level=0.5)
     gap[:, 2 * RATE + 60 : 2 * RATE + 90] = 0
     assert heard(gap)["clicks"] == "fail"
+
+
+def test_the_ear_says_who_whistles(tmp_path):
+    t = np.arange(8 * RATE) / RATE
+    low, high = (np.tile(0.2 * np.sin(2 * np.pi * hz * t), (2, 1)) for hz in (300, 3900))
+    high = high * ((t > 5) & (t < 6))
+    soundfile.write(tmp_path / "x.wav", (low + high).T, RATE, subtype="FLOAT")
+    told = ear.measure(tmp_path / "x.wav", stems={"bass": low, "harmonica": high})
+    found = next(f for f in told if f.check == "shrill")
+    assert found.level == "warn"
+    assert re.search(r"at 0:05\.\d+ and 39\d\d Hz \(harmonica\)", found.said)
 
 
 def test_the_ear_says_when_each_click_happens(tmp_path):

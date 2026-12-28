@@ -4,12 +4,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
-What a string quartet had to write by hand. **What sounded sounds the same, but for a long note that `breathe` finds twice in a row.**
+What a string quartet had to write by hand, and what made a reggae hurt. **What sounded sounds the same, but for a long note that `breathe` finds twice in a row, and a drummer who was asked for no ride.**
 
 - **`bow(song, "violin", "cello")`**, after `breathe`: the last note before a rest dies away in place of being let go like a switch, and the first of a phrase comes in from under and grows. `blown=True` for winds, that come in at once. As it was counted in 2148 notes that people hold in recordings. The page of the quartet has it.
 - `breathe(..., shakes=0.4)` is a vibrato of less than half: `True` is that of a singer, and too much for a quartet.
 - A long note that is struck again is let go an eighth of a second before, and not an eighth of its length: two of four beats had a hole of half a second between them.
 - `levare hear` says where each of the 64 words of the character is, and not only the first ten and the last six: whoever wants a piece more tender can see it move.
+- **`shrill` finds the moment that hurts**: a listener said that a reggae had a strident noise, and every check was green. For a third of a second one line of its harmonica, at 3.9 kHz, was half of all that was heard. `levare run` and `levare check` look for the worst of those moments between 2500 and 6500 Hz, warn if only eight of a hundred published pieces have one like it, and say when, how high and who.
+- `drums.play(..., ride="-")` keeps the time on the hats. It took them away too, since one hand does both, and nothing said so.
+- The table `heard` marks with a dot a part that is written in a section and that its digit does not reach, because it is far softer there than elsewhere, and says what to do.
 
 ## 0.46.0 (2026-12-28)
 
