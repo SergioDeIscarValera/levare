@@ -580,14 +580,13 @@ def apart(
         digest.update(b"-" if some is None else np.ascontiguousarray(some).tobytes())
     engine.CACHE.mkdir(parents=True, exist_ok=True)
     kept = engine.CACHE / f"{digest.hexdigest()[:32]}.wav"
-    if not kept.exists():
+    if not engine.claimed(kept):
         with tempfile.TemporaryDirectory(dir=engine.CACHE) as folder:
             fresh = Path(folder) / kept.name
             with soundfile.SoundFile(fresh, "w", RATE, len(PARTS), "PCM_16") as file:
                 for some in _joined(audio, say):
                     file.write(some.T)
             fresh.replace(kept)
-    kept.touch()
     return taped(kept, len(PARTS))
 
 

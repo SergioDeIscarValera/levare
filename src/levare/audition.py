@@ -11,7 +11,7 @@ from levare.dsp import Audio
 from levare.engine import RATE, Instrument, Sfz, facts, render, unending
 from levare.loudness import loudness
 from levare.score import NAMES, Song
-from levare.sfz import inspect
+from levare.sfz import sounding
 from levare.touch import Hand, given, lacks, strengths
 
 type Table = Any
@@ -82,7 +82,7 @@ def _an_octave(cents: float) -> bool:
 
 def compass(instrument: Sfz) -> list[int]:
     """The longest run of keys is the instrument; what lies apart is noises and extras."""
-    every = sorted(inspect(instrument.path)["keys"])
+    every = sorted(sounding(instrument.path, instrument.switch))
     runs = np.split(every, np.flatnonzero(np.diff(every) > 1) + 1) if every else []
     return [int(k) for k in max(runs, key=len)] if runs else []
 

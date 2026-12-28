@@ -413,7 +413,7 @@ def _find(said: argparse.Namespace) -> None:
 
 def _show(said: argparse.Namespace) -> None:
     from levare import atlas, engine
-    from levare.sfz import ALWAYS, inspect, ranges
+    from levare.sfz import ALWAYS, inspect, ranges, sounding
     from levare.wheel import voices
 
     synth = said.name.startswith("surge:")
@@ -447,6 +447,11 @@ def _show(said: argparse.Namespace) -> None:
             told = (f"{ranges({k - moved for k in some})} {what or '-'}" for some, what in runs)
             print("pieces:", ", ".join(told))
         print("keyswitches:", facts["switches"] or "none")
+        there = {switch: sounding(path, switch) for switch in facts["switches"]}
+        if any(keys != facts["keys"] for keys in there.values()):
+            for switch, keys in there.items():
+                now = ", until another is asked for" * (switch == facts["switched"])
+                print(f"  {switch} plays {ranges({key - moved for key in keys})}{now}")
         told = (
             f"{cc} {name} ({facts['starts'].get(cc, 0)})" for cc, name in facts["controls"].items()
         )

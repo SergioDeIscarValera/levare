@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Collection, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import suppress
@@ -21,7 +22,7 @@ import mido
 from levare import tonewheel
 from levare.errors import LevareError
 from levare.score import NAMES, Song, Track
-from levare.sfz import damped, inspect, plays, ranges
+from levare.sfz import damped, inspect, plays, ranges, sounding
 from levare.sounds import HOME, ROOT, Say
 from levare.still import stopped
 from levare.wheel import bent, turned
@@ -38,6 +39,7 @@ SURGE = ROOT / "surge" / "lib" / "vst3" / "Surge XT.vst3"
 PATCHES = ROOT / "surge" / "share" / "surge-xt"
 CACHE = Path.home() / ".cache" / "levare" / "takes"
 CACHE_BYTES = 3 << 30
+RECENT = 600  # seconds that a take is let be since it was asked for: a piece may be reading it
 WORKERS = int(os.environ.get("LEVARE_WORKERS", min(5, os.cpu_count() or 1)))
 VERSIONS = {"Sfz": "2", "Surge": "3"}  # of how each player is asked
 CATALOGUE = ROOT / "catalogue.json"
@@ -226,16 +228,26 @@ def _take(
     whole.rename(kept)
 
 
+def claimed(take: Path) -> bool:
+    """Whether a take is there, and from now on it is asked for: nobody lets go of it."""
+    try:
+        os.utime(take)
+    except FileNotFoundError:
+        return False
+    return True
+
+
 def _prune(needed: set[Path]) -> None:
-    """Lets go of the oldest takes over the limit, and of none that is about to be read."""
-    found = []
+    """Lets go of the oldest takes over the limit, and of none that is about to be read, here or by
+    another piece that is rendered at the same time."""
+    found, now = [], time.time()
     for take in (*CACHE.glob("*.wav"), *CACHE.glob("*.json")):
         with suppress(FileNotFoundError):  # another piece, that plays now, let go of it first
             found.append((take.stat(), take))
     total = 0
     for said, take in sorted(found, key=lambda one: one[0].st_mtime, reverse=True):
         total += said.st_blocks * 512
-        if total > CACHE_BYTES and take not in needed:
+        if total > CACHE_BYTES and take not in needed and now - said.st_mtime > RECENT:
             take.unlink(missing_ok=True)
 
 
@@ -282,14 +294,17 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
 
 def unplayable(track: Track, shift: int) -> str:
     """The notes that the instrument has no sample for, if any: they would be silence in the mix."""
-    if not isinstance(track.instrument, Sfz):
+    kind = track.instrument
+    if not isinstance(kind, Sfz):
         return ""
-    keys = inspect(track.instrument.path)["keys"]
-    missing = sorted({n.pitch for n in track.notes if n.pitch + shift not in keys})
-    if not missing:
+    keys, asked = sounding(kind.path, kind.switch), {n.pitch + shift for n in track.notes}
+    if not (missing := sorted(asked - keys)):
         return ""
-    said = ", ".join(f"{NAMES[n % 12]}{n // 12 - 1} ({n})" for n in missing)
-    return f"{track.instrument.name} cannot play {said}, only {ranges({k - shift for k in keys})}"
+    said = ", ".join(f"{NAMES[n % 12]}{n // 12 - 1} ({n})" for n in (k - shift for k in missing))
+    every = inspect(kind.path)
+    has = [switch for switch in every["under"] if asked <= sounding(kind.path, switch)]
+    other = f"; with switch={has[0]} it plays {every['switches'][has[0]] or 'them'}" if has else ""
+    return f"{kind.name} cannot play {said}, only {ranges({k - shift for k in keys})}{other}"
 
 
 def unanswered(track: Track) -> str:
@@ -430,7 +445,7 @@ def render(
 
     CACHE.mkdir(parents=True, exist_ok=True)
     jobs = asked(song, raw) if jobs is None else jobs
-    fresh = {name: job for name, job in jobs.items() if not job[4].exists()}
+    fresh = {name: job for name, job in jobs.items() if not claimed(job[4])}
     say(f"[render] {len(jobs) - len(fresh)} takes kept, {len(fresh)} to play")
     if fresh:
         with ThreadPoolExecutor(WORKERS) as pool, tempfile.TemporaryDirectory(dir=CACHE) as folder:
@@ -451,7 +466,7 @@ def render(
                 say(f"[render] {tasks[task]}")
     paths = {name: job[4] for name, job in jobs.items()}
     for path in paths.values():
-        os.utime(path)
+        claimed(path)
     size = max(soundfile.info(path).frames for path in paths.values()) - round(LEAD_IN * RATE)
     # A sampler ends with its last note, and the hall where it played rings on.
     size = max(size, round(max(length for _, _, _, length, _ in jobs.values()) * RATE))

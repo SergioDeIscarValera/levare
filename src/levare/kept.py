@@ -48,7 +48,6 @@ def _named(audio: Audio, what: str, weights: Path | None) -> Path:
 
 
 def read(path: Path) -> Table:
-    path.touch()  # the ones that nobody reads go first
     return np.ascontiguousarray(soundfile.read(path, dtype="float32")[0].T)
 
 
@@ -66,7 +65,7 @@ def kept(
     """The same task, that has nothing to do if it was done before. What it makes are numbers in
     single precision, in one row or in several."""
     path = _named(audio, what, weights)
-    if path.exists():
+    if engine.claimed(path):
         made = read(path)
         return Task([], lambda _: made)
     parts, joined = task()

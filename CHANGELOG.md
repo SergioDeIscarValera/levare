@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 - **An electric organ**: `organ("888000000", "third")`, a Hammond with its nine drawbars, that `draw` moves while it plays, its click and its percussion, that sounds in the first note of a phrase and not in the tied ones. It is written by Levare, wheel by wheel: 90 KB and nothing to download.
 - **`fx.leslie`**, the speaker that turns, with a lever from slow to fast; its horn, its drum and what they weigh are those of a real one, measured. **`fx.scanner`**, the vibrato of the organ.
 - **`levare hear` counts a piece made here by its own score**, that is beside it: its bars, its sections and its tune fall where they were written, also when the tempo breathes. A bossa that leads into each bar was heard with the one three beats and a half late, and 90 % sure of it. A copy of the file in another folder is heard as anybody would.
+- Two pieces that are rendered at the same time no longer take a kept take from each other, which stopped one of them with a `FileNotFoundError`.
+- A note that only sounds with another keyswitch down is refused, and the error says with which: it was silence in the mix. `levare show` says what each keyswitch plays, and no longer stops at a guiro.
 
 ## 0.39.0 (2026-12-28)
 
