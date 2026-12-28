@@ -18,7 +18,7 @@ from typing import Any
 
 import numpy as np
 
-from levare.aim import BODY, Aim, of_genre, off, slope, spread
+from levare.aim import BODY, CENTRES, Aim, of_genre, off, slope, spread
 from levare.aside import aside
 from levare.files import load
 from levare.genres import CURVES, SLOPES
@@ -46,6 +46,10 @@ NAMES = {
     "metal": "Metal Black-Metal Death-Metal Thrash Sludge Loud-Rock",
     "dnb": "Drum-&-Bass Jungle Breakcore---Hard",
 }
+# Whose lows are not the middle but the upper quarter: half of these recordings are somebody's room,
+# with no bass, where 131 published pieces have 4 to 15 dB more under 125 Hz. Those of the other
+# genres have their bass already.
+DEEP = {"funk", "latin", "blues", "metal"}
 # What goes by another name too, and has the tone of that one.
 APART = {
     "Experimental", "Noise", "Avant-Garde", "Improv", "Drone", "Field-Recordings", "Sound-Collage",
@@ -72,6 +76,13 @@ def tone(path: str) -> tuple[Table, float] | None:
     return power - power[BODY].mean(), moves(audio)
 
 
+def middle(made: Table, genre: str) -> Table:
+    """The curve that a genre goes by."""
+    low = np.interp(np.log2(CENTRES), np.log2([125, 315]), [0.75, 0.5])
+    deep = low if genre in DEEP else np.full(len(CENTRES), 0.5)
+    return np.array([np.quantile(band, much) for band, much in zip(made.T, deep, strict=True)])
+
+
 def main(folder: Path, only: list[str]) -> None:
     with (folder / "openmic-2018-metadata.csv").open() as file:
         rows = [(row["sample_key"], named(row)) for row in csv.DictReader(file)]
@@ -86,9 +97,9 @@ def main(folder: Path, only: list[str]) -> None:
         made = np.array([one for one, _ in asked])
         to = of_genre(genre) if genre in SLOPES else None
         if genre in CURVES or not to:
-            middle = np.median(made, 0).round()
-            print(f'    "{genre}": ({", ".join(f"{x + 0:.0f}" for x in middle)}),', flush=True)
-            to = Aim(genre, middle, 0)
+            curve = middle(made, genre).round()
+            print(f'    "{genre}": ({", ".join(f"{x + 0:.0f}" for x in curve)}),', flush=True)
+            to = Aim(genre, curve, 0)
         tilt = np.array([slope(one) for one in made])
         far = np.array([off(one, to)[1] for one in made])
         tenths = ", ".join(f"{x:.1f}" for x in np.quantile(far, np.linspace(0, 1, 11)))
