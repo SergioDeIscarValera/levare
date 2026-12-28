@@ -31,8 +31,8 @@ grips = [keys for _, keys in shapes(" | ".join(CHORDS))]
 for bar, name in enumerate(CHORDS):
     beat, root = song.bar(bar + 1), chord(name, 2)[0]
     for half in (0, 2):
-        surdo.note(beat + half, "C2", 0.3, 62)  # the drum that is stopped
-        surdo.note(beat + half + 1, "C2", 1, 116)  # and the one that rings, on two
+        surdo.note(beat + half, "C4", 0.3, 62)  # the drum that is stopped
+        surdo.note(beat + half + 1, "C4", 1, 116)  # and the one that rings, on two
         guitar.note(beat + half, root if half == 0 else root + 7 - 12 * (root > 45), 0.9, 90)
     for step, mark in enumerate("x.xx.x.x.x.xx.x."):
         if mark == "x":

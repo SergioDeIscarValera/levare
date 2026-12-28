@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.46.0 (2026-12-28)
+
+What three duels said. A person heard pieces made here beside published ones of the same style, with no names, and knew all three: a bossa hardly, a funk that was "simpler", a reggae that hurt. **What sounded sounds the same: this is about what is written.**
+
+- **`moves` knows its genre and says who fills the holes.** From the soft moments to the loud ones a salsa of ours had 4.8 dB, and the one beside it 11.7. 3800 recordings say now what is usual in each genre, `levare run` warns under the fifteenth of a hundred of them, and names the part that holds on where the others stop: nearly always the bass, and without it a funk would move 4.4 dB more.
+- **Two pages more, with a groove that runs: funk, and reggae and dub.** Theirs move 17 and 20 dB.
+- The loudness that the skill gives for funk, reggae, latin and big band is 1 to 2 LU lower, which is where the records are.
+- **The groove of the samba page plays**: its surdo was written on a key that the drum does not have. `evals/pages_can_play.py` asks it now of every page, in 5 s.
+- The second violin of the quartet page stays over 63: under it, the recordings swell up to 15 dB inside a note.
+- `D4?` in a line says that a mark goes after a length, as `D4:1?`.
+
 ## 0.45.0 (2026-12-28)
 
 A scale sounds like a scale. **Whatever sampled instruments play sounds another way.**

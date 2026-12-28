@@ -29,6 +29,7 @@ WIDER = 5.0  # dB: and two that are as wide, by less than this
 ALIKE = 3.5  # dB by band, on the whole: of a hundred pairs of songs, four are nearer than this
 FAR = 80  # recordings of a hundred: what is off its genre more than so many of them is far
 STILL = 1.8  # dB: five of a hundred songs move less than this from one beat to the next
+CARPET = 15  # of a hundred recordings of its genre: who moves less than that has no holes
 NEARLY = 0.6  # of what a recording moves: from there on, one has holes where the other has none
 CUT = 1.5  # seconds: a piece that leaves in less sounds cut, as three songs of ten do
 SOON = 5.0  # seconds that a whole band needs, at least, when nobody left before the others
@@ -108,11 +109,12 @@ def measure(
     who: Callable[[float, float], str] | None = None,
     takes: Mapping[str, Any] | None = None,
     stems: Mapping[str, Any] | None = None,
+    fills: Callable[[float], str] | None = None,
 ) -> list[Finding]:
     """Against a genre, pop when nobody says, or against another file. `audio` is what the file
     holds, for who has it at hand. Nothing is missed under the `lowest` note, in hertz, `who` says
-    which parts live between two frequencies, in `takes` is each of them as it was played, and in
-    `stems` as its effects left it."""
+    which parts live between two frequencies, `fills` why it moves no more than so much, in `takes`
+    is each of them as it was played, and in `stems` as its effects left it."""
     audio = taped(path) if audio is None else audio
     to = to or of_genre("pop")
     out = []
@@ -138,10 +140,13 @@ def measure(
     say(punch >= 8, "punch", said, "warn")
     say(right, "dynamics", f"loudness range {lra} LU{roams}", "warn")
     much, its = moves(audio), to.levels["moves"] if to.levels else 0.0
-    also = f"; {to.name} has {its:.1f}, and more under a voice" if its else ""
-    say(much > max(STILL, NEARLY * its), "moves",
-        f"{much:.1f} dB from its quiet moments to its loud ones, more than {moved(much):.0f} of a"
-        f" hundred songs{also}", "warn")  # fmt: skip
+    over = moved(much, to.moves) if to.moves else moved(much)
+    also = f"recordings of {to.name}" if to.moves else "songs"
+    also += f"; {to.name} has {its:.1f}, and more under a voice" if its else ""
+    also += fills(much) if fills and over < 50 else ""
+    say(much > max(STILL, NEARLY * its) and (not to.moves or over >= CARPET), "moves",
+        f"{much:.1f} dB from its quiet moments to its loud ones, more than {over:.0f} of a"
+        f" hundred {also}", "warn")  # fmt: skip
     power, sides = spread(audio)
     tilt, (gap, far) = slope(power), off(power, to, lowest)
     right, told = abs(tilt - to.slope) <= 1.5, f"{to.name} is {to.slope:.1f}"

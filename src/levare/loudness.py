@@ -73,18 +73,23 @@ def loudness(audio: Audio) -> float:
 def moves(audio: Audio) -> float:
     """How far the loudest tenth of three seconds stands over the quietest one, in dB, whatever the
     song does from one minute to the next: what is left between the strokes for them to be heard."""
-    steps = 10 * np.log10(energies(audio) + 1e-12)
-    if len(steps) < BREATH:
+    return stirred(energies(audio), BREATH)
+
+
+def stirred(energy: Audio, many: int) -> float:
+    """The same, of what a piece carries in each of so many steps for three seconds."""
+    steps = 10 * np.log10(energy + 1e-12)
+    if len(steps) < many:
         return 0.0
-    looks = np.lib.stride_tricks.sliding_window_view(steps, BREATH)[::5]
+    looks = np.lib.stride_tricks.sliding_window_view(steps, many)[:: many // 6]
     looks = looks[looks.max(1) > steps.max() - 20]
     low, high = np.quantile(looks, (0.1, 0.9), axis=1)
     return float(np.median(high - low))
 
 
-def moved(much: float) -> float:
+def moved(much: float, tenths: tuple[float, ...] = MOVES) -> float:
     """Out of a hundred songs, how many move less than so many dB."""
-    return float(np.interp(much, MOVES, np.linspace(0, 100, len(MOVES))))
+    return float(np.interp(much, tenths, np.linspace(0, 100, len(tenths))))
 
 
 def leaves(audio: Audio) -> float:

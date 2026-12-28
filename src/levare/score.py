@@ -55,7 +55,9 @@ def pitch(name: int | str) -> int:
         return name
     found = re.fullmatch(r"([A-Ga-g])([#b]*)(-?\d)", name)
     if not found:
-        raise ValueError(f"not a note: {name}")
+        marked = re.fullmatch(r"([A-Ga-g][#b]*-?\d)(\D+)", name)
+        said = f", as {marked[1]}:1{marked[2]}" if marked else ""
+        raise ValueError(f"not a note: {name}" + (said and f". A mark goes after a length{said}"))
     step, marks, octave = found.groups()
     return STEPS[step.lower()] + marks.count("#") - marks.count("b") + 12 * (int(octave) + 1)
 

@@ -12,7 +12,7 @@ where every wish is met or missed by the same amount.
 """
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
@@ -22,13 +22,15 @@ import scipy
 
 from levare.dsp import Audio, spectra
 from levare.engine import RATE, pitched
-from levare.loudness import WEIGHTING
+from levare.loudness import WEIGHTING, stirred
 from levare.score import Song, ranged
 
 type Table = Any
 type Wish = float | dict[str, float]  # a digit, or one for each section and "" for the rest
 
 SIZE = 4096  # samples of each look, half of them new
+FILLS = 1.0  # dB that a piece moves less for one part: it holds on where the others shut up
+PRESSED = 2.0  # and for what is done to all of it at once
 GROWS = 0.3  # loudness against energy: ten decibels more are twice as loud
 FRONT = 0.28  # the share of what gets a 9
 UP, DOWN = 10.0, 25.0  # decibels that a sound loses, from one band to the next, as it covers them
@@ -277,6 +279,27 @@ def jumps(song: Song, parts: Mapping[str, Table]) -> list[str]:
             many = "a note jumps" if len(found) == 1 else "notes jump"
             most = f"{max(found.values()):.0f} dB over the rest of the part around it"
             out.append(f"{name}, bar {ranged(list(found))}: {many} out, {most}")
+    return out
+
+
+def filled(weighs: Mapping[str, Table], lead: Collection[str], much: float) -> str:
+    """Why a piece moves no more than so `much`, from what each part carries at each look: who
+    sounds through the holes that the rest leave, but for the `lead`, that is there to sing over
+    them, and what the buses and the master press."""
+    # Two looks together are about the tenth of a second that a meter goes by.
+    weighs = {name: own[: len(own) // 2 * 2].reshape(-1, 2).mean(1) for name, own in weighs.items()}
+    whole, many = np.sum(list(weighs.values()), axis=0), round(3 * RATE / SIZE)
+    moves, out = stirred(whole, many), ""
+    more = {name: stirred(np.maximum(whole - own, 0), many) - moves
+            for name, own in weighs.items() if name not in lead}  # fmt: skip
+    most = max(more, key=lambda name: more[name], default="")
+    if more.get(most, 0) > FILLS:
+        out += (
+            f". The holes are full of {most}: without it the piece would move {more[most]:.1f} dB"
+            " more. End its notes sooner, leave it out of some beat of the bar, or a digit less"
+        )
+    if moves - much > PRESSED:
+        out += f". The buses and the master take {moves - much:.1f} dB of it: compress less there"
     return out
 
 
