@@ -326,6 +326,17 @@ def test_every_library_is_pinned_by_its_hash_and_says_its_licence():
         assert re.fullmatch("[0-9a-f]{64}", lock[name]), name
 
 
+def test_every_library_is_counted_and_credited_in_the_documents():
+    manifest = json.loads(sounds.MANIFEST.read_text())
+    who = (ROOT / "THIRD_PARTY.md").read_text()
+    played = {name for name, entry in manifest.items() if entry["set"] != "ears"}
+    assert not [name for name in played if f"`{name}`" not in who]
+    others = {"grooves", "impulses-voxengo", "impulses-echothief"}
+    said = f"{len(played - others)} libraries"
+    assert said in (ROOT / "README.md").read_text()
+    assert said in (ROOT / "docs" / "readme" / "works.svg").read_text()
+
+
 def test_an_unknown_library_is_refused_by_name():
     with pytest.raises(SystemExit, match="no such library or set: \\['piano'\\]"):
         sounds.fetch_all(["piano"])

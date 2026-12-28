@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **A drum kit with brushes**: `Drums(song, "brushes")`, which taps, and stirs with `d.stir(beat, beats)`. **Four saxes**, soprano, alto, tenor and baritone, for a section. **A banjo**, **a steel drum**, three electric pianos besides the Rhodes (a CP80, a Wurlitzer and a Pianet), and **claps, snaps and stomps** of real hands and feet. 280 MB: `levare sounds brushes saxophones banjo steel-drum electric-pianos hands-and-feet`, or `levare setup` again.
+- **A page for each of eleven styles** in the skill, with a groove that runs: afrobeat, ambient, chiptune, country, disco, gospel, string quartet, samba, tango, trance and uplifting.
+- `d.play` in a bar of three quarters also finds the drummers who played in 6/8.
+- The run names the one note that jumps out of its part, 8 dB over the loudest of those around it.
+- `levare audition` says which note each drum and each thing sounds, to tune a tom or a bell to the key.
+
 ## 0.42.0 (2026-12-28)
 
 The sounds that no instrument makes, and a way to ask Levare what its own functions take. **Nothing that already sounded sounds another way.**
