@@ -126,3 +126,24 @@ def test_a_wah_that_is_touched_opens_with_the_strength():
     audio[:, 2 * RATE :] *= 0.05
     out = fx.wah(touch=True)(audio, song())
     assert centre(out, 1, 0.5) > 1.6 * centre(out, 3.4, 0.5)
+
+
+def test_a_cloth_on_a_drum_leaves_its_front_and_shortens_the_rest():
+    t = np.arange(4 * RATE) / RATE
+    boom = np.sin(2 * np.pi * 90 * t) * np.exp(-(t % 1) * 20)
+    audio = np.tile(0.5 * boom, (2, 1)).astype("f4")
+    out = fx.damp(2.5)(audio, song())
+    fronts = [level(out, at, 0.004) - level(audio, at, 0.004) for at in (1, 2, 3)]
+    assert np.allclose(fronts, 0, atol=0.5)
+    falls = level(audio, 1.05, 0.02) - level(audio, 1.0, 0.02)
+    assert np.allclose(level(out, 1.05, 0.02) - level(out, 1.0, 0.02), 2 * falls, atol=3)
+    assert np.allclose(level(audio, 1.4, 0.05) - level(out, 1.4, 0.05), 16, atol=1)
+
+
+def test_a_room_breathes_between_the_strokes_and_goes_with_the_last_one():
+    audio = struck(2, 6, 10)
+    out = fx.air(-40)(audio, song())
+    loud = 10 * np.log10((audio**2).mean() * 8 / 5)
+    assert np.allclose(level(out, 3.5, 0.5), loud - 40, atol=3)
+    assert level(out, 0, 0.5).max() < -100
+    assert level(out, 7.5, 0.5).max() < -100
