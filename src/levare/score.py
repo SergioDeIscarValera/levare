@@ -180,7 +180,10 @@ class Track:
         shift: float = 0.0,
     ) -> "Track":
         if start < -0.1:
-            raise ValueError(f"{self.name}: beat {start:g} is before the piece begins")
+            raise ValueError(
+                f"{self.name}: beat {start:g} is before the piece begins: what leads into its first"
+                ' beat asks for a bar of its own before it, `song.form(("upbeat", 1), ...)`'
+            )
         for each in [what] if isinstance(what, int | str) else what:
             level = max(1, min(127, round(velocity)))
             self.notes.append(Note(start, length, pitch(each), level, shift))

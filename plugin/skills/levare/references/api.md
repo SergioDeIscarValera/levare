@@ -75,6 +75,10 @@ Two guitarists that play the same, one on each side, over a real palm mute:
 - `hits = g.riff(at["riff"], "x6 Eb/2 x4 F/2 Eb/2 | x6 Eb/2 Bb/3 x1 A/4", bass=bass)`: bars of sixteen sixteenths. `x6` is six muted ones on the open string and `e2` two muted eighths, `x2@G` two on G, `F/3` a chord that rings for three, `F^/3` an octave up, `-/2` a rest, `%` the bar before again. The bass does the same an octave under. It returns the beats where the hand comes down: `for b in hits: drums.hit("kick", b)`
 - `Desk({**g.channels(heard=7), "lead": ...}, {"room": ...})`: hard to each side, each through an `fx.high_gain` of its own. `gain=45`
 
+## Tango (`levare.tango`)
+- `walk(song, beat, "Em y | F#m7b5 s | B7 m | Em C7 3 | B7 -", gain=0, also=[bandoneon])`: the band that is the beat, on the tracks "piano", "bass" and "bow". The chords of each bar and how it walks: `m` marcato, `s` sincopa, `y` yumba, `3` three, three and two, `2` in two under who sings, `-` nobody. It returns the beat where it ends
+- `drag(track, beat, "E2", long=1, velocity=104, by=5, before=0.5)`: a bow that leaves early and climbs into the beat. `fraseo(song, "bandoneon", start=0, end=None, much=1)`: the tune late and in a hurry over a band that is a clock, after `breathe`
+
 ## Flamenco (`levare.compas`)
 All of it goes by the palo: `bulerias solea alegrias siguiriya tangos rumba sevillanas`. The bars of the song have its beats, 12, 6 or 4, and bulerías begin on the "12":
 - `palmas(song, at["copla"], 4, "bulerias", "full")`: two people clap for four times round, on the tracks `palmas` and `palmas 2`. `"holes"` leaves the accents to the guitar, `"low"` is with hollow palms, on tracks of its own, `palmas low`, under a tune, and `"hits"` only the accents, for a stop
