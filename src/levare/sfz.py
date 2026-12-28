@@ -260,6 +260,8 @@ def _pieces(files: dict[int, set[str]]) -> dict[int, str]:
     said = {key: " ".join(w for w in some if w not in common) for key, some in words.items()}
     if all(set(some.split()) <= {"L", "R"} for some in said.values()):  # whose hand, not what
         return {}
+    if any(len(some.strip("- ")) < 2 for some in said.values()):  # a letter is no name
+        return {}
     return said if 1 < len(set(said.values())) <= MANY else {}
 
 

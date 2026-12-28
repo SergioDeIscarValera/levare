@@ -459,7 +459,7 @@ def test_a_drum_is_not_out_of_tune_and_a_flute_is(monkeypatch):
     known |= {"loud": [(-30, -20, -10)] * 4, "hand": [(40, -9.0), (80, -4.0), (115, 0.0)]}
     known |= {"lasts": [10.0, 5.0, 2.0, 10.0], "still": [False, True, False, False]}
     for cents, said, unsaid in (
-        ([-53, 761, -1189, -1840], "go by their names", "OUT OF TUNE"),
+        ([-53, 761, -1189, -1840], "a pitch of its own", "OUT OF TUNE"),
         (
             [2, 41, -1, 1200],
             "+41 cents       (-39.0, -24.0, -10.0)  recorded for 5.0 s  <-- OUT OF TUNE",
