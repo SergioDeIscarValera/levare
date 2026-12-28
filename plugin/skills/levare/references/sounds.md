@@ -8,7 +8,7 @@
 | Upright piano | `Sfz("Upright Piano, Knight")` | two strengths, darker and nearer than the grand. For a felt piano: soft hands, the `pedal`, and `fx.toned` if there is a recording to follow. `Sfz("Upright Piano, Yamaha")` is bright |
 | Rhodes | `Sfz("jRhodes3d-st.sfz")` | add `tremolo` and light `saturate` |
 | Electric organ | `organ("888000000", "third")` from `levare.tonewheel` | a Hammond, with drawbars, percussion and a speaker that turns: [below](#the-electric-organ). C1 to C6 |
-| Church organ | `Sfz("OrganLoud.sfz")`, `Sfz("Pipe Organ - Quiet.sfz")` | pipes, with `Pedal` files for the feet; into `fx.space("St Nicolaes Church")` |
+| Church organ | `Sfz("OrganLoud.sfz")`, `Sfz("OrganQuiet.sfz")` | pipes, with `Pedal` files for the feet; into `fx.space("St Nicolaes Church")` |
 | Choir | `Sfz("Choir - Aah")`, `Oh`, `Ooh`; `Choir Women - Aah`, `Choir Men - Aah` | people, and no words. As four parts, women F3 to C6 and men D2 to A4, each a line that moves little, or as a pad behind a chorus. Softly it is another recording, not the same with less. Half a second of `fx.space("St Nicolaes Church")` on a send and it is a church |
 | Accordion | `Sfz("Button Accordion")` | recorded from B3 to G6; under it, as a bass of chords, it is a stretch. Bandoneon, concertina: this one |
 | Bagpipe | `Sfz("Bagpipe 2026")` | the chanter from F4 to G5; G2 and G3 are the drones, held all through. In G |

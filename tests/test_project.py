@@ -171,6 +171,29 @@ def test_a_name_that_nothing_has_brings_the_nearest(tmp_path):
         assert (done.returncode, done.stderr, done.stdout.splitlines()) == (0, "", found)
 
 
+def test_a_soloist_and_a_key_of_percussion_are_found_by_what_they_are(tmp_path):
+    (tmp_path / "sounds").mkdir()
+    for name in ("SViolinVib", "ViolinEnsTrem"):
+        (tmp_path / "sounds" / f"{name}.sfz").write_text("<region> sample=*sine\n")
+    (tmp_path / "sounds" / "Cymbal.sfz").write_text(
+        "<region> sample=c_bowed1.wav key=60\n<region> sample=c_crash.wav key=61\n"
+    )
+    for wave in ("c_bowed1.wav", "c_crash.wav"):
+        (tmp_path / "sounds" / wave).touch()
+    keyed = "Some keys of these are that, and `levare show` says which:"
+    for asked, *found in (
+        ("violin", "SViolinVib.sfz", "ViolinEnsTrem.sfz"),
+        ("bowed", keyed, "Cymbal.sfz"),
+    ):
+        done = subprocess.run(
+            [sys.executable, "-m", "levare.cli", "find", asked],
+            env={**os.environ, "LEVARE_HOME": str(tmp_path)},
+            capture_output=True,
+            text=True,
+        )
+        assert (done.returncode, done.stderr, done.stdout.splitlines()) == (0, "", found)
+
+
 def test_what_stands_in_for_a_name_is_here():
     names = [place.name.lower() for place in atlas.places()]
     for asked, (words, traits) in cli.MADE_OF.items():

@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 - **`fx.leslie`**, the speaker that turns, with a lever from slow to fast; its horn, its drum and what they weigh are those of a real one, measured. **`fx.scanner`**, the vibrato of the organ.
 - **`levare hear` counts a piece made here by its own score**, that is beside it: its bars, its sections and its tune fall where they were written, also when the tempo breathes. A bossa that leads into each bar was heard with the one three beats and a half late, and 90 % sure of it. A copy of the file in another folder is heard as anybody would.
 - Two pieces that are rendered at the same time no longer take a kept take from each other, which stopped one of them with a `FileNotFoundError`.
+- The digits of how loud each bar is were 0 in every bar shorter than a second, in `levare run`, `feel` and `hear`: the loudest part of a jig said nothing.
+- `levare hear` of a stem goes by all the beats of its piece, and not by one tempo.
+- Three notes of a third of a beat end on the beat, and not a hair before it.
+- The skill has starting points for salsa, Irish music, metal and horror.
 - `levare find` knows the soloists of the orchestra by their name, `violin`, and the percussion that has a key of what is asked for, `bowed`.
 - A note that only sounds with another keyswitch down is refused, and the error says with which: it was silence in the mix. `levare show` says what each keyswitch plays, and no longer stops at a guiro.
 

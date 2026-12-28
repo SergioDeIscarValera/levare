@@ -72,12 +72,14 @@ def test_a_piece_is_heard_in_the_bars_of_its_score(studio, tmp_path, monkeypatch
     monkeypatch.setattr(hear, "hear", hears)
     (tmp_path / "elsewhere").mkdir()
     copy = shutil.copy(path, tmp_path / "elsewhere" / "a-piece.wav")
-    for file, *more in ((path,), (path, "--bpm", "90"), (copy,)):
+    stem = tmp_path / "stems" / "kick.flac"
+    for file, *more in ((path,), (path, "--bpm", "90"), (copy,), (stem,)):
         monkeypatch.setattr("sys.argv", ["levare", "hear", str(file), *more])
         assert cli.main() == 0
     assert asked[0].seconds(8) == pytest.approx(song.seconds(8), abs=0.01)
-    assert asked[1:] == [None, None]
-    assert capsys.readouterr().err.count("[score]") == 1
+    assert asked[1:3] == [None, None]
+    assert asked[3].seconds(8) == asked[0].seconds(8)
+    assert capsys.readouterr().err.count("[score]") == 2
 
 
 def test_a_file_that_is_not_as_it_was_left_is_anybodys(studio, tmp_path):

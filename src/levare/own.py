@@ -118,7 +118,11 @@ def _whose(path: Path) -> dict[Path, str] | None:
 
 
 def score(path: Path) -> Song | None:
-    """The score of a piece that was made here, if it is beside it."""
+    """The score of a piece that was made here, or of one of its stems, if it is beside it."""
+    folder = path.resolve().parent
+    if folder.name == "stems" and (folder / NOTE).is_file():
+        parts = json.loads((folder / NOTE).read_text())["whose"]
+        return midi.beside(path) if path.stem in parts else None
     return midi.beside(path) if _whose(path) else None
 
 

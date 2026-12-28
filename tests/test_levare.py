@@ -503,7 +503,7 @@ def test_a_shaker_with_two_keys_is_heard_on_them(monkeypatch):
         asked.extend(note.pitch for note in song.tracks["solo"].notes)
         return {"solo": np.ones((2, RATE), np.float32)}
 
-    monkeypatch.setattr(audition, "inspect", lambda _: {"keys": {20, 60, 61}})
+    monkeypatch.setattr(audition, "sounding", lambda *_: {20, 60, 61})
     monkeypatch.setattr(audition, "render", render)
     monkeypatch.setattr(audition.cast, "heard", lambda audio: audio)
     monkeypatch.setattr(audition.cast, "players", lambda _: {"shaker": 1.0})
@@ -659,3 +659,8 @@ def test_a_bar_that_is_nearly_lost_is_said() -> None:
     (said,) = ear.faint(wave, song)
     assert said.level == "warn"
     assert said.said == "one, bars 3: 20 LU under the rest of it"
+
+
+def test_three_thirds_of_a_beat_are_one():
+    track = Song("t", 120).track("a", engine.Sfz("salamander")).line(40, "C4:1/3 " * 9 + "D4:1")
+    assert track.notes[-1].start == 43

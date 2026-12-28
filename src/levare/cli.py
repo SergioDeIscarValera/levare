@@ -229,11 +229,13 @@ def _spot(said: argparse.Namespace) -> None:
 
 def _of_a_part(said: argparse.Namespace, file: Path) -> None:
     """A stem is one who plays alone, and the score of its piece says its tempo."""
-    from levare import midi
+    from levare import midi, own
 
     if file.resolve().parent.name != "stems" and not file.resolve().parent.name.endswith("-parts"):
         return
     said.whole = True
+    if own.score(file):  # and all of its beats
+        return
     score = midi.beside(file)
     if score and said.bpm is None and said.one is None:
         said.bpm, said.one = score.bpm, 0.0

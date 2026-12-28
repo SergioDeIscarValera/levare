@@ -127,6 +127,12 @@ def lasts(said: str) -> float:
     return float(over or 1) / float(under or 1)
 
 
+def _whole(beat: float) -> float:
+    """Three thirds of a beat are one, and not a hair less."""
+    near = round(beat * 960) / 960
+    return near if abs(near - beat) < 1e-9 else beat
+
+
 @dataclass
 class Note:
     start: float
@@ -201,7 +207,7 @@ class Track:
                         held.mark = ("!" in rest) - ("?" in rest)
                     if "~" in rest:
                         self.tied[key] = at + beats, held
-            at += beats
+            at = _whole(at + beats)
         return self
 
     def strum(
