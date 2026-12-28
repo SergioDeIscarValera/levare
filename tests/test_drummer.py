@@ -208,3 +208,42 @@ def test_a_bar_of_six_is_played_by_who_played_in_six(drummers):
     song = Song("t", 118, beats_per_bar=3)
     found = Drums(song).play(0, 2, step=0.5, kick="x.....", snare="...X..")
     assert (found.drummer, found.fit) == ("dan", 1)
+
+
+def test_a_machine_plays_as_any_other_kit(drummers):
+    song = Song("t", 100)
+    machine = Drums(song, "909", {"kick": "808"})
+    machine.steps(0, kick="X...x...X...x...", clap="....X.......X...", shaker="x.x.x.x.x.x.x.x.")
+    assert set(song.tracks) == {"kick", "clap", "percussion"}
+    assert machine.kick.instrument == KITS["808"][0]
+    assert {track.instrument for name, track in song.tracks.items() if name != "kick"} == {
+        KITS["909"][0]
+    }
+    assert {n.pitch for n in machine.clap.notes} == {39}
+    assert len(machine.layer("clap", "808").notes) == 2
+    for name in ("808", "909", "eighties", "dembow"):
+        assert GM.keys() <= KITS[name][1].keys()
+        Drums(Song("t", 118), name).play(0, 4, style="rock")
+
+
+def test_a_kit_without_a_clap_borrows_it():
+    song = Song("t", 100)
+    for name in ("vintage", "rock", "brushes"):
+        drums = Drums(song, name, prefix=f"{name} ")
+        drums.hit("clap", 0)
+        assert song.tracks[f"{name} clap"].instrument == KITS["909"][0]
+    assert Drums(song, "jazz", {"clap": "808"}).kits["clap"] == KITS["808"]
+    with pytest.raises(LevareError, match="no clap of jazz"):
+        drums.layer("clap", "jazz")
+
+
+def test_what_only_one_kit_has():
+    song = Song("t", 100)
+    Drums(song, "dembow").steps(0, snare_tight="...x......x.....", snare="......x.......x.")
+    assert len({n.pitch for n in song.tracks["snare"].notes}) == 2
+    with pytest.raises(LevareError, match=r'only Drums\(song, "dembow"\) has snare_tight'):
+        Drums(song, "808").hit("snare_tight", 0)
+    with pytest.raises(LevareError, match="no kit called 707: there are jazz"):
+        Drums(song, "707")
+    with pytest.raises(LevareError, match="no kit called tin: there are jazz"):
+        Drums(song, "808", {"snare": "tin"})

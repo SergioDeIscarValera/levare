@@ -16,32 +16,43 @@ GM = {
     "hat_pedal": 44, "tom_high": 48, "tom_mid": 48, "tom_low": 41, "crash": 49, "crash2": 57,
     "ride": 51, "bell": 53, "splash": 55, "tambourine": 54, "cowbell": 56, "bongo_high": 60,
     "bongo_low": 61, "conga_mute": 62, "conga": 63, "conga_low": 64, "cabasa": 69, "shaker": 82,
-    "claves": 75, "guiro": 73, "triangle": 81,
+    "claves": 75, "guiro": 73, "triangle": 81, "clap": 39, "timbale_high": 65, "timbale_low": 66,
 }  # fmt: skip
 ROCK = {
     "kick": 49, "snare": 50, "rimshot": 51, "sidestick": 65, "hat": 52, "hat_open": 53,
     "hat_pedal": 52, "tom_high": 61, "tom_mid": 62, "tom_low": 63, "crash": 58, "crash2": 59,
     "ride": 56, "bell": 57, "splash": 58, "china": 60,
 }  # fmt: skip
+VIRTUOSITY = {piece: key for piece, key in GM.items() if piece != "clap"}
+VINTAGE = {piece: key for piece, key in VIRTUOSITY.items() if piece in ROCK}
+MACHINE = GM | {"rimshot": 38, "tom_mid": 47, "crash2": 49}  # its rim is the side stick
 BRUSHES = {
     "kick": 36, "snare": 38, "rimshot": 40, "sidestick": 40, "hat": 42, "hat_open": 46,
     "hat_pedal": 44, "tom_high": 48, "tom_mid": 47, "tom_low": 41, "crash": 49, "crash2": 49,
     "ride": 51, "bell": 51, "splash": 55, "stir": 60, "stir_fast": 62, "flutter": 64,
 }  # fmt: skip
 KITS = {
-    "jazz": (Sfz("virtuosity-drums/Programs/01-basic-kit.sfz", tuned=False), GM),
-    "jazz-full": (Sfz("virtuosity-drums/Programs/02-full-kit.sfz", tuned=False), GM),
-    "vintage": (Sfz("virtuosity-drums/Programs/08-vintage-mic.sfz", tuned=False), GM),
+    "jazz": (Sfz("virtuosity-drums/Programs/01-basic-kit.sfz", tuned=False), VIRTUOSITY),
+    "jazz-full": (Sfz("virtuosity-drums/Programs/02-full-kit.sfz", tuned=False), VIRTUOSITY),
+    "vintage": (Sfz("virtuosity-drums/Programs/08-vintage-mic.sfz", tuned=False), VINTAGE),
     "rock": (
         Sfz("muldjordkit/MuldjordKit SFZ+FLAC-20201018/MuldjordKit 20201018.sfz", tuned=False),
         ROCK,
     ),
     "brushes": (Sfz("Brushes.sfz", tuned=False), BRUSHES),
+    "808": (Sfz("machines/Programs/808.sfz", tuned=False), MACHINE),
+    "909": (Sfz("machines/Programs/909.sfz", tuned=False), MACHINE),
+    "eighties": (Sfz("machines/Programs/Eighties.sfz", tuned=False), MACHINE | {"rimshot": 40}),
+    "dembow": (
+        Sfz("machines/Programs/Dembow.sfz", tuned=False),
+        MACHINE | {"rimshot": 40, "snare_tight": 40},
+    ),
 }
-LENT = "jazz-full"  # whose hand percussion the kits play that have none
+LENT = {"percussion": "jazz-full", "clap": "909"}  # whose the kits play that have none
 GROUPS = {
     "kick": ("kick",),
-    "snare": ("snare", "rimshot", "sidestick", "stir", "stir_fast", "flutter"),
+    "snare": ("snare", "rimshot", "sidestick", "snare_tight", "stir", "stir_fast", "flutter"),
+    "clap": ("clap",),
     "hats": ("hat", "hat_open", "hat_pedal"),
     "toms": ("tom_high", "tom_mid", "tom_low"),
     "cymbals": ("crash", "crash2", "ride", "bell", "splash", "china"),
@@ -69,8 +80,13 @@ class Drums:
     ) -> None:
         """`swap` takes a part from another kit: Drums(song, "vintage", {"kick": "rock"})."""
         self.song, self.prefix, self.feel = song, prefix, feel
-        whose = {"percussion": kit if kit.startswith("jazz") else LENT} | (swap or {})
-        self.kits = {part: KITS[whose.get(part, kit)] for part in [*GROUPS, "percussion"]}
+        parts = dict.fromkeys([*GROUPS, "percussion"], kit) | (swap or {})
+        if wrong := {*parts.values()} - {*KITS}:
+            raise LevareError(f"no kit called {', '.join(wrong)}: there are {', '.join(KITS)}")
+        for part, piece in (("percussion", "shaker"), ("clap", "clap")):
+            if part not in (swap or {}) and piece not in KITS[kit][1]:
+                parts[part] = LENT[part]
+        self.kits = {part: KITS[whose] for part, whose in parts.items()}
 
     def __getattr__(self, name: str) -> Track:
         """`drums.kick` is the track of the kick, once something is played on it."""
@@ -91,8 +107,8 @@ class Drums:
         part = next((g for g, pieces in GROUPS.items() if piece in pieces), "percussion")
         sound, keys = self.kits[part]
         if piece not in keys:
-            if piece in BRUSHES:
-                raise LevareError(f'only Drums(song, "brushes") has {piece}')
+            if whose := [f'"{name}"' for name, (_, there) in KITS.items() if piece in there]:
+                raise LevareError(f"only Drums(song, {' / '.join(whose)}) has {piece}")
             raise LevareError(f"a kit has no {piece}: there are {', '.join(GM)}")
         name = self.prefix + part
         track = self.song.tracks.get(name) or self.song.track(name, sound, **self.feel)
@@ -118,7 +134,7 @@ class Drums:
         channel: layer("snare", "rock") puts the body of one under the crack of the other. Call it
         once the part is written. The new track is called as both, `snare_rock`, or as you say."""
         own: Track = getattr(self, part)
-        if part not in GROUPS or other not in KITS:
+        if not KITS.get(other, (None, {}))[1].keys() & {*GROUPS.get(part, ())}:
             raise LevareError(f"no {part} of {other}: {', '.join(GROUPS)}, of {', '.join(KITS)}")
         (sound, keys), pieces = KITS[other], kit(own)
         track = self.song.track(
