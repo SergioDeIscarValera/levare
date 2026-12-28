@@ -105,7 +105,7 @@ def _asked(name: str, key: int | None) -> tuple[Sfz | Surge, list[int]]:
 
 def _played(names: Sequence[str], key: int | None, long: float) -> Iterator[tuple[str, int, Any]]:
     asked = [(name, *_asked(name, key)) for name in names]
-    for some in batched((one for one in asked if one[2]), TOGETHER, strict=False):
+    for some in batched((one for one in asked if one[2]), TOGETHER):
         song = Song("near", 120, "C")
         for at, (_, kind, keys) in enumerate(some):
             track = song.track(str(at), kind)
