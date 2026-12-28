@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.44.0 (2026-12-28)
+
 What a klezmer, a cumbia, a trap and a round in a tavern tripped over. **What already sounded sounds the same, but for a part that plays alone in the silences of the rest.**
 
 - **Ornaments in a line**: `D5:1t` is a trill, `m` a mordent, `c` a cut, `r` a roll, `g` a note reached from below and `k` a sob that breaks off upwards. They go by the clock and not by the beat, and to the note beside it that the tune has. What is blown or bowed does them in one breath, and the rest strikes them.
@@ -13,6 +15,7 @@ What a klezmer, a cumbia, a trap and a round in a tavern tripped over. **What al
 - `song.hurry(start, end, to=1.3)` is a dance that runs away, `d.roll("hat", beat, 1, 6, (52, 100))` a roll of any piece, `t.line(..., up=12)` the same line higher, and `ducks={"loop": Duck("kick")}` pushes a whole bus down.
 - **`levare hear` says what each section is like**, and not only the whole piece: an introduction that is dusty, tired and fragile, a hook that is cold and hopeful. Three seconds more.
 - `levare see` and `levare feel` read a song that is not finished, with no desk and no `produce` in it.
+- `levare audition KIT` says which pieces strike late, or several times in one recording: a knock on wood that is five knocks, a stomp that lands 102 ms after the beat.
 - `levare find` knows what stands in for a gaita, a guacharaca, a tambora, a cittern or a mug, and says so also when something else has that name.
 - **A part that sounds alone in the silences of the rest**, a knock on the table where the band stops, comes out as loud as its digit: it was left up to 20 dB under everybody. No other part moves.
 - A note that a bend leaves on another is judged as that one, by `clashes`, `rubs` and the digits of `feel`.
