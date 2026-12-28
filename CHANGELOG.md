@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.45.0 (2026-12-28)
+
 A scale sounds like a scale. **Whatever sampled instruments play sounds another way.**
 
 - **Every key is as loud as the keys around it.** Libraries share a recording between three or four keys, and the next one was made on another day: in 109 of 126 instruments two neighbours were more than 3 dB apart, and in 57 more than 6. A tune had accents that nobody wrote. Each key is heard in each of its layers and in each of the recordings that take turns, and is given what it lacks: 1.5 dB off became 0.6 in the instruments that the skill names. Repeated notes of a pizzicato no longer jump 5 dB either.
