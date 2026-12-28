@@ -4,6 +4,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.40.0 (2026-12-28)
+
+A choir, an electric organ with the speaker that turns, and what four more pieces tripped over: a horror, a salsa, a jig and a metal. **Nothing that already sounded sounds another way.**
+
+- **A choir**: `Sfz("Choir - Aah")`, `Oh` and `Ooh`, of men, of women or of both, soft and strong, made of twenty people who sang alone (VocalSet, CC BY 4.0). It sings vowels and no words. `levare sounds choir` brings it, 84 MB.
+- **An electric organ**: `organ("888000000", "third")` from `levare.tonewheel`, a Hammond with its nine drawbars, that `draw` moves while it plays, its click, and its percussion, that sounds in the first note of a phrase and not in the tied ones. Levare plays it by itself, wheel by wheel: there is nothing to download.
+- **An accordion, a bagpipe, a ukulele and a hang**, in the public domain, 40 MB: `levare sounds accordion bagpipe ukulele hang`, or `levare setup` again.
+- **`fx.leslie`**, the speaker that turns, with a lever from slow to fast; its horn, its drum and what they weigh are those of a real one, measured. **`fx.scanner`**, the vibrato of the organ.
+- **`levare hear` counts a piece made here by its own score**, that is beside it: its bars, its sections and its tune fall where they were written, also when the tempo breathes. A bossa that leads into each bar was heard with the one three beats and a half late, and 90 % sure of it. A copy of the file in another folder is heard as anybody would.
+- Two pieces that are rendered at the same time no longer take a kept take from each other, which stopped one of them with a `FileNotFoundError`.
+- The digits of how loud each bar is were 0 in every bar shorter than a second, in `levare run`, `feel` and `hear`: the loudest part of a jig said nothing.
+- `levare hear` of a stem goes by all the beats of its piece, and not by one tempo.
+- Three notes of a third of a beat end on the beat, and not a hair before it.
+- The skill has starting points for salsa, Irish music, metal and horror.
+- `levare find` knows the soloists of the orchestra by their name, `violin`, and the percussion that has a key of what is asked for, `bowed`.
+- A note that only sounds with another keyswitch down is refused, and the error says with which: it was silence in the mix. `levare show` says what each keyswitch plays, and no longer stops at a guiro.
+
 ## 0.39.0 (2026-12-28)
 
 The rest of what those four composers tripped over. **Some pieces sound another way when they are rendered again**: those with a guitar over rich chords, those that tie a note to the same pitch, and those with a note that leans over the end of a `stop`.

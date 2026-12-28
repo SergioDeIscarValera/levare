@@ -80,6 +80,13 @@ The numbers of `src/levare/breath.py`, how players lean on a line, come from the
 | `shinyguitar` | Archtop guitar | CC0-1.0 |  |
 | `orchestra` | VSCO 2 CE: strings, winds, brass, percussion | CC0-1.0 |  |
 | `world` | VCSL: congas, bongos, vibraphone, claves, mallets, keys | CC0-1.0 |  |
+| `choir` | A choir of men and women on three vowels, soft and strong | CC-BY-4.0 | VocalSet by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo |
+| `accordion` | Button accordion | CC0-1.0 |  |
+| `bagpipe` | Bagpipe in G, with its drones | CC0-1.0 |  |
+| `ukulele` | Ukulele | CC0-1.0 |  |
+| `hang` | Hang, or handpan, tuned in D minor | CC0-1.0 |  |
+
+The choir was put together here, by [`tools/learn/choir.py`](tools/learn/choir.py), out of twenty people of [VocalSet](https://zenodo.org/records/1442513) who sang alone, and is in a [release of Levare](https://github.com/SergioDeIscarValera/levare/releases/tag/choir-1) under their licence.
 
 CC0 asks for nothing. CC-BY asks for a credit in what you publish: `credits.txt`, beside each piece, writes the ones it needs. Voxengo and EchoThief let you use their spaces in your music, and do not let you pass the files on.
 

@@ -23,6 +23,7 @@ import numpy as np
 import scipy
 import soundfile
 
+from levare import midi
 from levare.aside import HANDS
 from levare.drums import KITS
 from levare.dsp import Audio, cut
@@ -104,16 +105,31 @@ def sign(
     note.write_text(json.dumps(said, indent=1) + "\n")
 
 
-def apart(path: Path, audio: Audio) -> Audio | None:
-    """Its drums, its bass, the rest and a voice that nobody has, as `apart.apart` gives them, if
-    its stems are beside it."""
+def _whose(path: Path) -> dict[Path, str] | None:
+    """The stems of a piece and whose each one is, if it was made here and they are beside it."""
     stems = path.parent / "stems"
     try:
         said = json.loads((stems / NOTE).read_text())
         if _mark(path) not in said["files"]:
             return None
-        whose = {stems / f"{part}.flac": group for part, group in said["whose"].items()}
+        return {stems / f"{part}.flac": group for part, group in said["whose"].items()}
     except (OSError, ValueError, KeyError):
+        return None
+
+
+def score(path: Path) -> Song | None:
+    """The score of a piece that was made here, or of one of its stems, if it is beside it."""
+    folder = path.resolve().parent
+    if folder.name == "stems" and (folder / NOTE).is_file():
+        parts = json.loads((folder / NOTE).read_text())["whose"]
+        return midi.beside(path) if path.stem in parts else None
+    return midi.beside(path) if _whose(path) else None
+
+
+def apart(path: Path, audio: Audio) -> Audio | None:
+    """Its drums, its bass, the rest and a voice that nobody has, as `apart.apart` gives them, if
+    its stems are beside it."""
+    if not (whose := _whose(path)):
         return None
     if not all(file.is_file() for file in whose):
         return None

@@ -312,10 +312,12 @@ def hear(
     bpm: float | None = None,
     whole: bool = False,
     say: Callable[[str], object] = lambda _: None,
+    score: Song | None = None,
 ) -> Heard:
     """What is played in a recording. For who knows them, `one` is a second where some bar begins
-    and `bpm` its tempo. To take it apart takes a while, the first time: `whole` hears it as it is,
-    and so does who has not brought what it takes."""
+    and `bpm` its tempo, and the `score` of the piece has all its beats. To take it apart takes a
+    while, the first time: `whole` hears it as it is, and so does who has not brought what it
+    takes."""
     from levare import loops
 
     here = sound(path, audio, whole, say)
@@ -323,7 +325,7 @@ def hear(
     # Each one listens for something else and none waits for another, so all of them go at once.
     # The longest go first, so that they are under way while what the first one brings is used.
     made = tasks([
-        alone(lambda: barred(here, one, bpm)),
+        alone(lambda: barred(here, one, bpm, score)),
         *([character.listening(here.bare())] if likened else []),
         noted(alone_),
         *([cast.listening(alone_)] if asked else []),
@@ -351,7 +353,7 @@ def hear(
 
 
 def barred(
-    here: Sound, one: float | None = None, bpm: float | None = None
+    here: Sound, one: float | None = None, bpm: float | None = None, score: Song | None = None
 ) -> tuple[Heard, Table, Table]:
     """The beats, the bars, the chords and the form of it, that is what a page needs. And how much
     begins in each moment, and which notes sound in each beat from the first bar."""
@@ -361,7 +363,11 @@ def barred(
     cents, spectrum, times = pitches(slowed(under), LONG, 480)
     loud = np.abs(mono)
     sounds = float(np.argmax(loud > loud.max() * HUSH)) * SLOW / RATE
-    beats, notes, half, meter, first, odds = _counted(begins, spectrum, times, sounds, one, bpm)
+    if score and score.beats_per_bar in dict(METERS):
+        counted = _scored(score, audio.shape[1] / RATE, begins, spectrum, times)
+    else:
+        counted = _counted(begins, spectrum, times, sounds, one, bpm)
+    beats, notes, half, meter, first, odds = counted
     notes = notes[first:]
     inside, names = _harmony(notes, meter)
     changes = [(i, name) for i, name in enumerate(names) if not i or name != names[i - 1]]
@@ -623,6 +629,20 @@ def _counted(
     ]
     way, best = order[0]
     return *ways[way], *METERS[best], odds
+
+
+def _scored(
+    score: Song, long: float, begins: Table, spectrum: Table, times: Table
+) -> tuple[Table, Table, float, int, int, list[Count]]:
+    """The same as the score says it, with nothing to guess: where its beats are, however its tempo
+    goes, and that it begins with its first bar."""
+    many = next(beat for beat in itertools.count(1) if score.seconds(beat) >= long)
+    beats = np.array([score.seconds(beat) for beat in range(many)])
+    half, meter = halved(begins, beats), int(score.beats_per_bar)
+    parts = explained(gathered(spectrum, times, between(beats, 4, half)), LONG)
+    notes = parts[: len(parts) // 4 * 4].reshape(len(parts) // 4, 4, -1).mean(1)
+    sure = Count(1.0, 60 / float(np.median(np.diff(beats))), meter, 0.0)
+    return beats, notes, half, meter, 0, [sure]
 
 
 def halved(begins: Table, beats: Table) -> float:
