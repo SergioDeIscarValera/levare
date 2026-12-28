@@ -11,6 +11,7 @@ from importlib import import_module
 from io import TextIOWrapper
 from pathlib import Path
 from typing import Any
+from zipfile import ZipFile
 
 from levare.errors import LevareError
 from levare.genres import SLOPES
@@ -286,6 +287,7 @@ def _hum(said: argparse.Namespace) -> None:
         print(f"\n{said.song} plays it: levare run {said.song}")
 
 
+HEARD = "bright quick held tail noise bell rough moves wide touch"  # the digits of the atlas
 # What people ask for under a name that no instrument has, and what does that here: its words, and
 # how it sounds.
 MADE_OF = {
@@ -324,6 +326,8 @@ MADE_OF = {
     "maraca": ("shaker", ""),
     "maracas": ("shaker", ""),
     "mellotron": ("string machine", ""),
+    "palmas": ("body", ""),
+    "castañuelas": ("claves", ""),
     "melodica": ("accordion", ""),
     "murmur": ("people", ""),
     "santur": ("dulcimer", ""),
@@ -355,10 +359,20 @@ BANDS = (  # the styles that have a module of their own
         '.riff(BEAT, "x6 Eb/2 x4 F/4") and its .channels(), through fx.high_gain()',
     ),
     (
+        {"flamenco", "bulerias", "solea", "tangos", "alegrias", "siguiriya", "sevillanas"},
+        "compas",
+        "palmas(song, BEAT, TIMES, PALO), rasgueo(TRACK, BEAT, CHORDS, PALO), cajon, tremolo",
+    ),
+    (
+        {"bigband", "swing"},
+        "band",
+        "harmony([ALTO, TENOR, ...], BEAT, LINE, CHORDS), brass(TRUMPETS, TROMBONES, ...), catch",
+    ),
+    (
         {"jazz", "swing", "bebop"},
         "trio",
         "a bass and a left hand, TRACK.line(BEAT, walk(CHORDS, KEY)), "
-        "comp(TRACK, BEAT, CHORDS, KEY)",
+        "comp(TRACK, BEAT, CHORDS, KEY), four(GUITAR, BEAT, CHORDS)",
     ),
 )
 
@@ -407,13 +421,21 @@ def _keyed(words: list[re.Pattern[str]], but: set[str]) -> list[str]:
 
 
 def _digits(names: list[str]) -> list[str]:
-    """The names, each with how it sounds beside it if that was measured."""
-    from levare import atlas
+    """The names, each with how it sounds beside it if that was measured. It reads the atlas by
+    itself: numpy takes longer to load than all the rest of a search."""
+    with ZipFile(Path(__file__).parent / "data" / "atlas.npz") as kept:
 
-    known = {place.name: "".join(map(str, place.digits)) for place in atlas.places()}
+        def table(name: str) -> bytes:
+            said = kept.read(f"{name}.npy")
+            return said[10 + int.from_bytes(said[8:10], "little") :]  # after its header
+
+        every = table("names").decode("utf-32-le").split("\n")
+        digits = table("digits")
+    # Column by column, as they are kept: a digit of each instrument, and then the next digit.
+    known = {name: "".join(map(str, digits[at :: len(every)])) for at, name in enumerate(every)}
     out = [f"{name}  {known[name]}" if name in known else name for name in names]
     if any(name in known for name in names):
-        out.append(f"The digits, 0 to 9: {' '.join(atlas.TRAITS)}. `--sounds dark slow` sorts them")
+        out.append(f"The digits, 0 to 9: {HEARD}. `--sounds dark slow` sorts them")
     return out
 
 

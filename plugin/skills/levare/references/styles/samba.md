@@ -16,7 +16,7 @@ CHORDS = ["D69", "B7b9", "Em9", "A13", "D69", "D7", "Gmaj7", "A13"]
 drums = Drums(song, "jazz-full", grid=0.5, swing=1.12)
 surdo = song.track("surdo", Sfz("Bass Drum 1", tuned=False))
 cavaco = song.track("cavaco", Sfz("Ukulele"), grid=0.5, swing=1.12)
-guitar = song.track("guitar", Sfz("SpanishClassicalGuitar"), grid=0.5, swing=1.12)
+guitar = song.track("guitar", Sfz("SpanishClassicalGuitar", fingers=3), grid=0.5, swing=1.12)
 flute = song.track("flute", Sfz("FluteSusVib"), grid=0.5, swing=1.12)
 for bar in range(0, 8, 2):
     drums.steps(

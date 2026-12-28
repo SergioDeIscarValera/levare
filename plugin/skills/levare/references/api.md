@@ -36,6 +36,7 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 ## A jazz trio (`levare.trio`)
 - `bass.line(at["solo"], walk("Dm7 | G7 | Cmaj7 | A7", "C", low="E1", high="G3", skips=2, heat=0.6, seed=0))`: a bass that walks, learnt from 48 lines of double bass players. The root when a chord arrives, a way to the next one, and after the last chord it leads to the first. `skips` are the light notes between beats, for every eight bars. Another `seed` for each chorus. It is a line of `mould`: `.again(...)`, `.others(5)`. `beats=3` for a waltz. Then `breathe(song, "bass")`
 - `comp(piano, at["solo"], CHORDS, "C", busy=3, off=7, held=4, lead=lead)`: the left hand of a pianist under a solo. It comes down when and as hard as one of 360 passages of trio pianists, in the rests of the `lead` if you give it, announces each chord half a beat before, and plays it without its root, moving as little as it can. `low="C3"`, `high="G4"`, `velocity=62`, `take=1` for another. For a Rhodes, a guitar or an organ too. 4/4. The track has the `swing` of the band: `swing=swinging(bpm)`
+- `four(guitar, at["tune"], CHORDS)`: the guitar of a swing band, three strings on each beat, felt and not heard, `heard=2`
 - The bass, the hand and the drums of `d.play` are three people: let the lead rest, and change `take` and `seed` from chorus to chorus
 
 ## A pianist (`levare.pianist`)
@@ -59,6 +60,9 @@ A hand on all the parts, once they are written and before `breathe`:
 - `stop(song, at["chorus"] - 1, 1, but=["fiddle"])`: nobody plays for a beat, but one. The loudest thing before a chorus. A note that begins in its last beat and is held past it stays: it announces what comes
 - `loop(song, 0, 8, at["outro"])`: what is written in the first 8 beats goes round until there, the same to the last stroke, a take of `d.play` too. Write the loop, call it, and then what goes over it
 - `harmony([trumpet, second, (trombone, -12), low], at["mambo"], LINE, CHORDS, velocity=96)`: a section that moves as one. The first track has the line; each of the next, the nearest note of the chord a third or more under the one before; a pair plays the tune itself so many semitones away, and who comes after goes under that. For horns, two guitars, voices or strings
+- `harmony(..., slide=[4, 12])`: into those beats of the line the whole section comes from a semitone under. The note before has to be there
+- `brass(trumpets, trombones, at["shout"], LINE, CHORDS)`: the shout of a big band, the trumpets close together and the trombones with the same chord an octave under. `catch(drums, 4, 5.5, crash=[8])`, after `d.play`: the drummer plays the hits of the band with it
+- `t.shake(beat, by=1.6, every=0.46)`: the held note that begins there trembles wider and wider, the first trumpet at the top of a chorus
 - `t.fall(beat, by=-6, over=1)`: the note that begins there drops off its end and fades, as a horn section lets go of a long one; the next one has to leave room. `t.scoop(beat, by=-1, over=0.12)`: it is reached from below. Two or three in a chorus. Neither on a piano
 
 ## Metal guitars (`levare.heavy`)
@@ -66,6 +70,13 @@ Two guitarists that play the same, one on each side, over a real palm mute:
 - `g = guitars(song, low="D2")`: tuned down to a D. `E2` is the usual one and `B1` a guitar of seven strings
 - `hits = g.riff(at["riff"], "x6 Eb/2 x4 F/2 Eb/2 | x6 Eb/2 Bb/3 x1 A/4", bass=bass)`: bars of sixteen sixteenths. `x6` is six muted ones on the open string and `e2` two muted eighths, `x2@G` two on G, `F/3` a chord that rings for three, `F^/3` an octave up, `-/2` a rest, `%` the bar before again. The bass does the same an octave under. It returns the beats where the hand comes down: `for b in hits: drums.hit("kick", b)`
 - `Desk({**g.channels(heard=7), "lead": ...}, {"room": ...})`: hard to each side, each through an `fx.high_gain` of its own. `gain=45`
+
+## Flamenco (`levare.compas`)
+All of it goes by the palo: `bulerias solea alegrias siguiriya tangos rumba sevillanas`. The bars of the song have its beats, 12, 6 or 4, and bulerías begin on the "12":
+- `palmas(song, at["copla"], 4, "bulerias", "full")`: two people clap for four times round, on the tracks `palmas` and `palmas 2`. `"holes"` leaves the accents to the guitar, `"low"` is with hollow palms, on tracks of its own, `palmas low`, under a tune, and `"hits"` only the accents, for a stop
+- `rasgueo(guitar, at["compas"], "Bb:3 C:3 Bb:4 A:2 | Dm:3 C:3 Bb:4 A:2", "bulerias", how="ABAR", capo=2, bpm=208)`: the right hand, with a figure for each bar. A and B are the usual ones, R is all rolls and leads somewhere; bulerías have C, D and E, that leave more room. The chords are grips, with the open strings of a flamenco guitar, and the capo moves them. `Sfz("SpanishClassicalGuitar", fingers=3)`
+- `cajon(song, at["copla"], 4, "bulerias", "light")`, or `"full"`, with the fingers in between
+- `tremolo(guitar, at["slow"], "E5:3 F5:1", "A2 E3 C4 E3", many=4)`: the thumb walks and the other fingers never stop saying the tune. `many=3` for a classical piece. No compás needed
 
 ## A salsa band (`levare.clave`)
 All of it agrees with one clave, that is said by the side of its first bar, `side=3` or `side=2`. Count each section in pairs of bars and never change it:

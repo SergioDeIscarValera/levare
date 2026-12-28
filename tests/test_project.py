@@ -198,6 +198,16 @@ def test_a_soloist_and_a_key_of_percussion_are_found_by_what_they_are(tmp_path):
         assert (done.returncode, done.stderr, done.stdout.splitlines()) == (0, "", found)
 
 
+def test_a_search_says_how_each_one_sounds_as_the_atlas_does():
+    first, *_, last = atlas.places()
+    said = cli._digits([first.name, "nobody", last.name])
+    assert said[0] == f"{first.name}  {''.join(map(str, first.digits))}"
+    assert said[1] == "nobody"
+    assert said[2] == f"{last.name}  {''.join(map(str, last.digits))}"
+    assert " ".join(atlas.TRAITS) in said[3]
+    assert cli._digits(["nobody"]) == ["nobody"]
+
+
 def test_what_stands_in_for_a_name_is_here():
     names = [place.name.lower() for place in atlas.places()]
     for asked, (words, traits) in cli.MADE_OF.items():

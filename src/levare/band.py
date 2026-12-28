@@ -7,11 +7,12 @@ Here a hand is laid on all the parts once they are written, as whoever leads a r
 from collections.abc import Sequence
 
 from levare.clay import changes
-from levare.drums import kit
+from levare.drums import Drums, kit
 from levare.errors import LevareError
 from levare.score import Note, Song, Track, chord
 
 NEAR = 0.02  # beats: what is this close begins at the same time
+LOWER = 65  # F4: over it a trombone is no longer under anybody
 STRUCK = ("kick", "crash", "crash2", "splash")  # of a kit, what goes with the band: hands keep time
 
 
@@ -91,11 +92,14 @@ def harmony(
     chords: str,
     velocity: float = 90,
     gate: float | None = None,
+    slide: Sequence[float] = (),
 ) -> None:
     """A tune for a section, of horns or of whoever moves as one: the first track plays the line and
     each of the next the nearest note of the chord that is a third or more under the one before. A
     pair, `(trombone, -12)`, plays the tune itself so many semitones away, and who comes after it is
-    under that. The chord that a note leans into is the one that counts."""
+    under that. The chord that a note leans into is the one that counts. Into the beats of `slide`,
+    counted from the first of the line, all of them come from a semitone under: the note before is
+    the same chord down there."""
     if not tracks or isinstance(tracks[0], tuple):
         raise LevareError("the first of a section has the tune as it is written: name its track")
     lead, said = tracks[0], changes(chords)
@@ -111,6 +115,47 @@ def harmony(
             else:
                 key = note.pitch + away
             track.note(note.start, key, note.length, note.velocity - 4)
+    for track in (each[0] if isinstance(each, tuple) else each for each in tracks):
+        for at in slide:
+            here = next((n for n in track.notes if _at(n, beat + at)), None)
+            before = [n for n in track.notes if beat - NEAR <= n.start < beat + at - NEAR]
+            if not here or not before:
+                raise LevareError(f"{track.name} has no two notes to slide with into beat {at:g}")
+            last = max(before, key=lambda n: n.start)
+            last.pitch, last.length = here.pitch - 1, here.start - last.start
+
+
+def brass(
+    high: Sequence[Track],
+    low: Sequence[Track],
+    beat: float,
+    line: str,
+    chords: str,
+    velocity: float = 104,
+    slide: Sequence[float] = (),
+) -> None:
+    """The shout of a big band: the trumpets play a tune close together, as in `harmony`, and the
+    trombones say the same chord an octave under it, from the top down."""
+    old = {id(n) for track in high for n in track.notes}
+    harmony(high, beat, line, chords, velocity, slide=slide)
+    over: dict[float, list[Note]] = {}
+    for note in (n for track in high for n in track.notes if id(n) not in old):
+        over.setdefault(note.start, []).append(note)
+    for start, notes in sorted(over.items()):
+        keys = {note.pitch - down for note in notes for down in (12, 24)}
+        under = sorted((key for key in keys if key <= LOWER), reverse=True)
+        for track, key in zip(low, under, strict=False):
+            track.note(start, key, notes[0].length, velocity - 4)
+
+
+def catch(drums: Drums, *beats: float, crash: Sequence[float] = (), velocity: float = 104) -> None:
+    """The drummer plays the figure of the band with it, the snare over the kick, and a cymbal
+    where it opens: call it after `drums.play`, for the hits that everybody has."""
+    for beat in beats:
+        drums.hit("snare", beat, velocity - 10)
+        drums.hit("kick", beat, velocity)
+    for beat in crash:
+        drums.hit("crash", beat, velocity)
 
 
 def _under(note: Note, at: float, said: list[tuple[float, str]]) -> set[int]:

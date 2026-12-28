@@ -21,7 +21,6 @@ import mido
 
 from levare import tonewheel
 from levare.errors import LevareError
-from levare.fingers import fingered
 from levare.score import NAMES, Song, Track
 from levare.sfz import damped, inspect, plays, ranges, sounding
 from levare.sounds import HOME, ROOT, Say
@@ -444,6 +443,8 @@ def asked(song: Song, raw: bool = False) -> dict[str, Job]:
         if isinstance(kind, Sfz) and kind.release and not raw:
             path = damped(path, kind.release, CACHE.parent / "held")
         if isinstance(kind, Sfz) and kind.fingers > 1 and kind.tuned and not raw:
+            from levare.fingers import fingered
+
             path = fingered(path, kind.fingers, CACHE.parent / "held")
         changed = path.stat().st_mtime_ns
         whose = type(kind).__name__
