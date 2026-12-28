@@ -104,7 +104,11 @@ def _main() -> int:
     look = act.add_parser("find", help="instruments and patches whose path holds every word")
     look.add_argument("words", nargs="*")
     look.add_argument("--sounds", nargs="+", metavar="WORD", help="dark slow wide: best first")
-    look.add_argument("--like", metavar="NAME", help="nearest to this one, or to a note in a file")
+    look.add_argument(
+        "--like",
+        metavar="NAME",
+        help="nearest to this one, to a note in a file, or to a stroke of a recording, FILE@SECOND",
+    )
     look.add_argument("--many", type=int, help="how many: 20 by their sound, or all by their name")
     show = act.add_parser(
         "show",
@@ -509,6 +513,9 @@ def _find(said: argparse.Namespace) -> None:
     from levare.drums import GM
     from levare.engine import PATCHES, SOUNDS, instruments
 
+    if said.like and "@" in said.like:
+        _find_near(said)
+        return
     if said.sounds or said.like:
         from levare import atlas
 
@@ -632,6 +639,26 @@ def _taken(one: Any) -> str:
     return f"{stars}{one.name}{'=...' if '<' in what or len(what) > 60 else what}"
 
 
+def _find_near(said: argparse.Namespace) -> None:
+    from levare import near
+    from levare.engine import PATCHES, SOUNDS, instruments
+    from levare.score import NAMES
+
+    if not (stroke := near.said(said.like)):
+        raise LevareError(f"{said.like!r}: a stroke of a recording is FILE@SECOND or FILE@FROM-TO")
+    names = [
+        f"{mark}{name}"
+        for root, suffix, mark in ((SOUNDS, ".sfz", ""), (PATCHES, ".fxp", "surge:"))
+        for name in instruments(root, suffix).values()
+        if all(word.lower() in f"{mark}{name}".lower() for word in said.words)
+    ]
+    if not names:
+        raise LevareError(f"no instrument is called {' '.join(said.words)}")
+    key, found = near.near(stroke, names)
+    print("no note in it" if key is None else f"its note: {NAMES[key % 12]}{key // 12 - 1}")
+    print(near.table(found[: said.many or 12]))
+
+
 def _show(said: argparse.Namespace) -> None:
     from levare import atlas, engine
     from levare.sfz import ALWAYS, inspect, ranges, sounding
@@ -727,16 +754,18 @@ def _check(said: argparse.Namespace) -> bool:
     measured = alone(lambda: ear.measure(said.file, to, audio=audio))
 
     def grooves(theirs: Any) -> list[Any]:
-        return [alone(lambda: groove(theirs)), alone(lambda: groove(audio))]
+        return [alone(lambda: groove(theirs, wide=whole)), alone(lambda: groove(audio))]
 
     if likened:
         from levare.hear import bare
 
-        theirs = bare(said.like, say=_going)
+        whole = files.taped(said.like)
+        theirs = bare(said.like, whole, say=_going)
         some = (character.listening(theirs), character.listening(audio))
         found, its, own, *beats = tasks([measured, *some, *grooves(theirs)])
     elif said.like:
-        found, *beats = tasks([measured, *grooves(files.taped(said.like))])
+        whole = files.taped(said.like)
+        found, *beats = tasks([measured, *grooves(whole)])
     else:
         (found,) = tasks([measured])
     for finding in found:
