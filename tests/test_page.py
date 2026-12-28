@@ -7,6 +7,7 @@ import pytest
 
 from levare import hear, page, taste
 from levare.drums import Drums
+from levare.engine import Sfz
 from levare.errors import LevareError
 from levare.score import Song, chord, voiced
 from levare.trio import comp, walk
@@ -126,3 +127,20 @@ def test_a_drum_under_another_has_the_name_of_its_part():
     rows = [row.split()[0] for row in page.page(song, 1, 1).splitlines()]
     assert rows.count("snare") == 1
     assert rows.count("snare_rock") == 1
+
+
+def test_a_piece_of_a_kit_is_a_part_too():
+    song = Song("t", 90)
+    song.track("bass", Sfz("any")).note(0, 40, 4)
+    drums = Drums(song, "vintage")
+    drums.steps(0, snare="....X.......X...", sidestick="X...............", ride="X...x...X...x...")
+    song.end = 4
+
+    def rows(*parts: str) -> list[str]:
+        return [row.split()[0] for row in page.page(song, 1, 1, parts).splitlines()[2:]]
+
+    assert rows("sidestick") == ["sidestick"]
+    assert rows("ride", "bass") == ["bass", "6", "ride"]
+    assert rows("snare") == ["sidestick", "snare"]
+    with pytest.raises(LevareError, match=r"no part called tuba: there are bass, .*sidestick"):
+        rows("tuba")

@@ -143,6 +143,7 @@ def test_what_is_not_a_style_or_a_wish():
 
 def test_a_chord_that_no_hand_holds_is_told():
     assert holds(frozenset([40, 47, 52, 56, 59, 64]))
+    assert holds(frozenset([50, 57, 61, 66, 71]))  # x57677, the last finger over two strings
     assert not holds(frozenset([60, 61, 62]))
     assert not holds(frozenset(range(40, 80, 5)))
     song = Song("t", 90)
