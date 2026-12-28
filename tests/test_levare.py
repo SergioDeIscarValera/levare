@@ -263,6 +263,28 @@ def test_two_may_push_the_same_part_down():
     assert 20 * np.log10(last / free) == pytest.approx(-8, abs=2)
 
 
+def test_a_bus_goes_down_with_all_that_goes_to_it_but_who_pushes():
+    channels = {
+        "kick": mix.Channel(bus="loop"),
+        "keys": mix.Channel(bus="loop"),
+        "lead": mix.Channel(),
+    }
+    kick = mix.Duck("kick")
+    desk = desk_of(
+        channels, buses={"loop": mix.Bus()}, ducks={"loop": kick, "keys": mix.Duck("lead")}
+    )
+    assert desk.pushed == {"keys": [kick, mix.Duck("lead")]}
+    assert not desk.wrong(Song("t", 90))
+    assert "no such channels: hall" in desk_of({"kick": mix.Channel()}, ducks={"hall": kick}).wrong(
+        Song("t", 90)
+    )
+
+
+def test_digits_in_the_place_of_the_level_are_told():
+    desk = desk_of({"keys": mix.Channel({"": 7})})
+    assert "Channel(heard={'': 7})" in desk.wrong(Song("t", 90))
+
+
 def test_a_pan_keeps_what_was_on_the_far_side():
     audio = np.stack([np.ones(10), np.zeros(10)])
     assert mix._panned(audio, 1.0)[1].min() > 0.5
