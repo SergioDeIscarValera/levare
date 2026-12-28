@@ -5,7 +5,7 @@ import pytest
 from scipy import signal
 
 from levare import balance, engine
-from levare.engine import RATE
+from levare.engine import RATE, Sfz
 from levare.loudness import loudness
 from levare.mix import Channel, Desk, Duck, Master, mixdown
 from levare.score import Song
@@ -187,3 +187,20 @@ def test_a_digit_for_all_or_for_nobody(song: Song, band: dict[str, Table]) -> No
     desk = Desk({name: Channel(-9) for name in band} | {"lead": Channel(heard=9)})
     with pytest.raises(ValueError, match="every channel or in none"):
         mixdown(song, desk, band)
+
+
+def test_a_note_that_jumps_out_of_its_part_is_named(song: Song) -> None:
+    """One note of a violin, 12 dB louder than the ones beside it, took the whole section down."""
+    many, wide = song.seconds(32), balance.SIZE / 2 / RATE
+    row = np.full(round(many / wide), 1e-6)
+    for at in range(32):
+        begins = round(song.seconds(at) / wide)
+        row[begins : begins + 6] = 10 if at == 17 else 0.6 + 0.4 * (at % 3 == 0)
+    parts = {"lead": np.stack([row, row]), "hats": np.stack([row, row])}
+    for track in (song.track("lead", Sfz("violin")), song.track("hats", Sfz("k", tuned=False))):
+        for at in range(32):
+            track.note(at, 60, 0.5)
+    (said,) = balance.jumps(song, parts)
+    assert said == "lead, bar 5: a note jumps out, 10 dB over the rest of the part around it"
+    parts["lead"] = np.minimum(parts["lead"], 1)
+    assert balance.jumps(song, parts) == []

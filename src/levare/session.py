@@ -390,7 +390,7 @@ def _produced(
     found += done["measure"]
     if not joined and not short:
         found += ear.goodbye(master, song)
-    wrong = balance.complaints(clock, stirs, mixed.balance)
+    wrong = balance.complaints(clock, stirs, mixed.balance) + balance.jumps(clock, stirs)
     found += [ear.Finding("warn", "balance", said) for said in wrong]
     if joined:
         found = [f for f in found if f.check != "ending"] + [_sewn(joined)]

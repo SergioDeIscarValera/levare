@@ -23,7 +23,7 @@ import scipy
 from levare.dsp import Audio, spectra
 from levare.engine import RATE
 from levare.loudness import WEIGHTING
-from levare.score import Song
+from levare.score import Song, ranged
 
 type Table = Any
 type Wish = float | dict[str, float]  # a digit, or one for each section and "" for the rest
@@ -43,6 +43,11 @@ CROWDED = 1.8  # digits short, all together
 AHEAD = 7  # the digit from which a part is in front
 LOUDEST = 2.0  # LU: from here on it is not the fader that is wrong
 MOST = 6.0  # LU: no fader goes over this, whatever a part would need to get to its digit
+JUMP, AROUND, FEW = (
+    8.0,
+    15.0,
+    5,
+)  # dB over the loudest of the notes so many seconds around, if so many
 HERE = 0.08  # of its loudness: from here on a part plays in a section
 
 
@@ -233,6 +238,32 @@ def complaints(song: Song, parts: Mapping[str, Table], how: Balance | None = Non
             for name, level in how.levels.items()
             if level > LOUDEST
         ]
+    return out
+
+
+def jumps(song: Song, parts: Mapping[str, Table]) -> list[str]:
+    """The one note that jumps out of its part: a recording louder than the ones beside it, or a
+    stroke that nobody meant so hard. The fader of the whole section goes down for it."""
+    out, tenth = [], round(0.1 * RATE * 2 / SIZE)
+    for name, track in song.tracks.items():
+        if name not in parts or not getattr(track.instrument, "tuned", True):
+            continue
+        loud = scipy.ndimage.uniform_filter1d(parts[name].sum(0).astype(float), 4 * tenth)
+        when = np.array(sorted({round(song.seconds(note.start), 1) for note in track.notes}))
+        looks = np.rint(when * RATE * 2 / SIZE).astype(int)
+        tops = np.array([loud[look : look + 6 * tenth].max(initial=1e-20) for look in looks])
+        tops = 10 * np.log10(np.maximum(tops, 1e-20))
+        found = dict[int, float]()
+        for at, top in zip(when, tops, strict=True):
+            near = tops[(abs(when - at) < AROUND) & (abs(when - at) > 0.6)]
+            over = float(top - np.quantile(near, 0.9)) if len(near) >= FEW else 0.0
+            if over > JUMP:
+                bar = int(song.beat(at + 0.05) // song.beats_per_bar) + 1
+                found[bar] = max(over, found.get(bar, 0))
+        if found:
+            many = "a note jumps" if len(found) == 1 else "notes jump"
+            most = f"{max(found.values()):.0f} dB over the rest of the part around it"
+            out.append(f"{name}, bar {ranged(list(found))}: {many} out, {most}")
     return out
 
 
