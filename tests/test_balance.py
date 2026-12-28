@@ -152,9 +152,17 @@ def test_says_what_is_wrong(song: Song, stirs: dict[str, Table]) -> None:
     asked = balance.balanced(song, stirs, dict.fromkeys(stirs, 9))
     said = " ".join(balance.complaints(song, stirs, asked))
     assert "in chorus all are" in said
-    assert f"{len(stirs)} ask for 7 or more, {', '.join(stirs)}, and there is room for two" in said
+    assert f"room for two, and 7 or more is asked for by {', '.join(stirs)}: who doubles" in said
     quiet = stirs | {"pad": stirs["pad"] * 1e-4}
     assert balance.complaints(song, quiet) == ["nobody hears pad: 0 at most"]
+
+
+def test_a_crowd_in_many_sections_is_said_once() -> None:
+    front = [["kick", "snare", "lead"], ["kick", "snare"], ["lead", "kick", "snare"]]
+    how = balance.Balance({}, {}, [-2.0, 0.0, -3.0], front)
+    (said,) = balance._crowds(["riff", "verse", "solo"], how)
+    assert "in riff, solo all are 2 to 3 digits under their wish" in said
+    assert "kick in 2, snare in 2, lead in 2" in said
 
 
 def test_no_fader_goes_over_the_ceiling(song: Song, stirs: dict[str, Table]) -> None:

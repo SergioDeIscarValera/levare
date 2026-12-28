@@ -11,6 +11,7 @@ every part for what it lacks is an average, no fader can run away, and there is 
 where every wish is met or missed by the same amount.
 """
 
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
@@ -224,13 +225,7 @@ def complaints(song: Song, parts: Mapping[str, Table], how: Balance | None = Non
            for name, row in heard(song, parts).items() if max(row) <= LOST]  # fmt: skip
     if how:
         names = [name for name, _ in song.sections] or ["the piece"]
-        out += [
-            f"in {name} all are {-over:.0f} digits under their wish: too much is in front"
-            + (f". {len(who)} ask for {AHEAD} or more, {', '.join(who)}, and there is room for two:"
-               " who doubles a line can ask for 4" if len(who) > 2 else "")
-            for name, over, who in zip(names, how.over, how.front, strict=True)
-            if over < -CROWDED
-        ]  # fmt: skip
+        out += _crowds(names, how)
         out += [
             f"{name} {'does not get' if level > MOST - 0.5 else 'gets'} to its digit with a fader"
             f" at {level:+.0f} LU: it is thin, short or it dies away. More notes, more body, or a"
@@ -239,6 +234,26 @@ def complaints(song: Song, parts: Mapping[str, Table], how: Balance | None = Non
             if level > LOUDEST
         ]
     return out
+
+
+def _crowds(names: list[str], how: Balance) -> list[str]:
+    """The sections where too many ask to be in front, all in one line, and who asks for it most."""
+    full = [i for i, over in enumerate(how.over) if over < -CROWDED]
+    if not full:
+        return []
+    least, most = (round(-far(how.over[i] for i in full)) for far in (max, min))
+    asks = Counter(who for i in full for who in how.front[i])
+    out = (
+        f"in {', '.join(names[i] for i in full)} all are {least}{f' to {most}' * (most > least)}"
+        " digits under their wish: too much is in front"
+    )
+    if any(len(how.front[i]) > 2 for i in full):
+        out += (
+            f". There is room for two, and {AHEAD} or more is asked for by "
+            + ", ".join(f"{who}{f' in {n}' * (len(full) > 1)}" for who, n in asks.most_common())
+            + ": who doubles a line can ask for 4"
+        )
+    return [out]
 
 
 def living(parts: Mapping[str, Table], low: float, high: float) -> str:

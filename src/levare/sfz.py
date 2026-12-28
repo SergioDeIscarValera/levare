@@ -258,6 +258,8 @@ def _pieces(files: dict[int, set[str]]) -> dict[int, str]:
     }  # fmt: skip
     common = set.intersection(*map(set, words.values())) if words else set()
     said = {key: " ".join(w for w in some if w not in common) for key, some in words.items()}
+    if all(set(some.split()) <= {"L", "R"} for some in said.values()):  # whose hand, not what
+        return {}
     return said if 1 < len(set(said.values())) <= MANY else {}
 
 

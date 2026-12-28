@@ -21,7 +21,7 @@ GM = {
 ROCK = {
     "kick": 49, "snare": 50, "rimshot": 51, "sidestick": 65, "hat": 52, "hat_open": 53,
     "hat_pedal": 52, "tom_high": 61, "tom_mid": 62, "tom_low": 63, "crash": 58, "crash2": 59,
-    "ride": 56, "bell": 57, "splash": 58,
+    "ride": 56, "bell": 57, "splash": 58, "china": 60,
 }  # fmt: skip
 KITS = {
     "jazz": (Sfz("virtuosity-drums/Programs/01-basic-kit.sfz", tuned=False), GM),
@@ -38,7 +38,7 @@ GROUPS = {
     "snare": ("snare", "rimshot", "sidestick"),
     "hats": ("hat", "hat_open", "hat_pedal"),
     "toms": ("tom_high", "tom_mid", "tom_low"),
-    "cymbals": ("crash", "crash2", "ride", "bell", "splash"),
+    "cymbals": ("crash", "crash2", "ride", "bell", "splash", "china"),
 }
 
 
