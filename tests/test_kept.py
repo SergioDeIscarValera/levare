@@ -44,7 +44,7 @@ def test_it_is_made_once_for_each_sound_and_each_network(tmp_path: Path, monkeyp
     weights.write_bytes(b"22")
     ask(one)
     assert len(done.read_text()) == 8
-    monkeypatch.setattr(kept, "_levare", lambda: b"another")
+    monkeypatch.setattr(kept, "levare", lambda: b"another")
     ask(one)
     assert len(done.read_text()) == 10
 
