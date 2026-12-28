@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 - **A drum kit with brushes**: `Drums(song, "brushes")`, which taps, and stirs with `d.stir(beat, beats)`. **Four saxes**, soprano, alto, tenor and baritone, for a section. **A banjo**, **a steel drum**, three electric pianos besides the Rhodes (a CP80, a Wurlitzer and a Pianet), and **claps, snaps and stomps** of real hands and feet. 280 MB: `levare sounds brushes saxophones banjo steel-drum electric-pianos hands-and-feet`, or `levare setup` again.
 - **A page for each of eleven styles** in the skill, with a groove that runs: afrobeat, ambient, chiptune, country, disco, gospel, string quartet, samba, tango, trance and uplifting.
 - `d.play` in a bar of three quarters also finds the drummers who played in 6/8.
+- **`Sfz(NAME, fingers=3)`**: a note that is struck again no longer plays the same recording to the last sample, as a machine does, where there is only one for each note. The keys beside it take turns, moved to its pitch and as loud, as tuned and as early as the one they stand in for. For the nylon guitar, the orchestra, the solo sax and some 220 instruments. The run says with `again` which parts need it.
+- **`fx.rise((24, 32))`**, a riser that stops on the beat, and **`fx.space(..., gate=0.25)`**, the room that somebody shuts after each stroke, for the snare of the eighties.
+- `levare find` writes ten digits beside each name, how bright, quick, long, wide it is, and `levare audition` too.
+- A drum of a synth no longer clashes with the bass for the key that it is written on, and `Surge(..., tuned=False)` says so of any other.
+- The 64 words that `levare hear` has for the character of a piece are written down, to choose from them.
 - The run names the one note that jumps out of its part, 8 dB over the loudest of those around it.
 - `levare audition` says which note each drum and each thing sounds, to tune a tom or a bell to the key.
 

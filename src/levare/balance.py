@@ -21,7 +21,7 @@ import numpy as np
 import scipy
 
 from levare.dsp import Audio, spectra
-from levare.engine import RATE
+from levare.engine import RATE, pitched
 from levare.loudness import WEIGHTING
 from levare.score import Song, ranged
 
@@ -246,7 +246,7 @@ def jumps(song: Song, parts: Mapping[str, Table]) -> list[str]:
     stroke that nobody meant so hard. The fader of the whole section goes down for it."""
     out, tenth = [], round(0.1 * RATE * 2 / SIZE)
     for name, track in song.tracks.items():
-        if name not in parts or not getattr(track.instrument, "tuned", True):
+        if name not in parts or not pitched(track):
             continue
         loud = scipy.ndimage.uniform_filter1d(parts[name].sum(0).astype(float), 4 * tenth)
         when = np.array(sorted({round(song.seconds(note.start), 1) for note in track.notes}))

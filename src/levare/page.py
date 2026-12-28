@@ -13,6 +13,7 @@ import numpy as np
 from levare import hear
 from levare.clay import letters, name
 from levare.drums import kit
+from levare.engine import pitched
 from levare.errors import LevareError
 from levare.feel import home
 from levare.lattice import Lattice
@@ -68,7 +69,7 @@ def page(song: Song, first: int, last: int, parts: Sequence[str] = ()) -> str:
     begin, end = (first - 1) * size, last * size
     tracks = {n: t for n, t in song.tracks.items() if not parts or n in asked}
     tonal = [track.notes for track in song.tracks.values()
-             if getattr(track.instrument, "tuned", True)]  # fmt: skip
+             if pitched(track)]  # fmt: skip
     inside = home(song.key, [note for notes in tonal for note in notes])
     section = next((n for n, start in reversed(song.sections) if start <= begin + 0.01), "")
     out = [f"bars {first} to {last}{f', {section}' if section else ''}, "

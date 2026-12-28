@@ -535,6 +535,24 @@ def test_a_piece_without_a_pitch_clashes_with_nobody():
         assert found.level == level
 
 
+def test_a_drum_of_a_synth_has_no_pitch_unless_it_plays_a_tune(tmp_path, monkeypatch):
+    for name in ("Drums/Kick", "Basses/Sub"):
+        (tmp_path / name).parent.mkdir()
+        (tmp_path / f"{name}.fxp").touch()
+    monkeypatch.setattr(engine, "PATCHES", tmp_path)
+
+    def asks(kind, line):
+        track = Song("t", 60).track("low", kind)
+        track.line(0, line)
+        return engine.pitched(track)
+
+    assert not asks(engine.Surge("Kick"), "C2:1 C2:1")
+    assert asks(engine.Surge("Kick"), "C2:1 Eb2:1")  # somebody tuned it
+    assert not asks(engine.Surge("Kick", tuned=False), "C2:1 Eb2:1")
+    assert asks(engine.Surge("Sub"), "C2:1 C2:1")
+    assert asks(engine.Surge("one that is not here"), "C2:1 C2:1")
+
+
 def test_a_bar_that_was_counted_wrong_is_told():
     song = Song("t", 93)
     song.end = 8

@@ -84,6 +84,7 @@ bright quick held tail noise bell rough moves wide touch
   1      0    8    9     2    3     1     4    9     0    surge:patches_3rdparty/...
 ```
 
+- `levare find WORDS` writes the same ten digits beside each name, and `levare audition` under what it says of one: there is no need to play them to know which is dark, short or wide.
 - `--sounds WORDS`: best first. bright dark, quick slow, held short plucked, ringing dry, noisy breathy pure, metallic glassy, rough smooth, moving still, wide narrow, expressive even, and warm, soft, lush, thin, aggressive, percussive. Any other word filters by name.
 - `--like NAME`: what sounds nearest to an instrument, for a double, or for a second choice when one is out of range. `--like note.wav`: nearest to one note that somebody recorded.
 - `levare audition NAME` ends with who the ear takes it for: `sax 45%, trumpet 24%`. If the piece needs somebody to say "that is a sax", an instrument that is taken for another will not do, however it is called.

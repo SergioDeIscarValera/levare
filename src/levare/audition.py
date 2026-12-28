@@ -5,7 +5,7 @@ from typing import Any
 
 import numpy as np
 
-from levare import cast
+from levare import atlas, cast
 from levare.breath import breathe
 from levare.dsp import Audio
 from levare.engine import RATE, Instrument, Sfz, facts, render, unending
@@ -274,4 +274,6 @@ def report(instrument: Instrument) -> str:
         chances = taken_for(instrument, found["keys"])
         who = [f"{name} {chance:.0%}" for name, chance in chances.items() if chance > WORTH]
         lines.append(f"  The ear takes it for: {', '.join(who[:3]) or 'nobody that it can name'}")
+    if place := atlas.of(instrument):
+        lines.append(atlas.table([place]))
     return "\n".join(lines)

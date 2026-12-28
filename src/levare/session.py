@@ -33,6 +33,7 @@ from levare.engine import (
 )
 from levare.errors import LevareError
 from levare.film import Film, dressed, nearest
+from levare.fingers import SOON, repeated
 from levare.hear import followed
 from levare.midi import whole
 from levare.mix import Desk, Duck, mixdown
@@ -42,6 +43,9 @@ from levare.rounds import ALIKE, Round, Seam, rounded, seam
 from levare.score import NAMES, Song
 from levare.sounds import HOME, MANIFEST
 from levare.tape import Tape, between, flowing
+
+AGAIN = 24  # times that a part repeats one recording, for it to be told
+AGAIN_OF = 0.15  # and of its notes
 
 
 def libraries(song: Song) -> set[str]:
@@ -121,6 +125,25 @@ def _unanswered(song: Song) -> list[ear.Finding]:
     return out
 
 
+def _again(song: Song) -> list[ear.Finding]:
+    """The parts that are given away as a machine by one recording that comes back and back."""
+    told = []
+    for name, track in song.tracks.items():
+        kind = track.instrument
+        if not isinstance(kind, Sfz) or not kind.tuned or kind.known or kind.fingers > 1:
+            continue
+        shift = kind.transpose + facts(kind)["octave"]
+        notes = [(song.seconds(n.start), n.pitch + shift, round(n.velocity)) for n in track.notes]
+        many = repeated(notes, kind.path)
+        if many >= AGAIN and many > len(notes) * AGAIN_OF:
+            told.append(f"{name} {many}")
+    if not told:
+        return []
+    said = f"times that the same recording comes back within {SOON:g} s, as in a machine: "
+    said += f"{', '.join(told)}. There is one for each note: with `Sfz(NAME, fingers=3)` those"
+    return [ear.Finding("warn", "again", f"{said} of its neighbours take turns with it")]
+
+
 def _lowest(song: Song) -> float:
     """The frequency where the lowest part lives, but for its few deepest notes: under it there is
     nothing to miss."""
@@ -183,7 +206,7 @@ def read(
     song, empty = _playing(song)
     desk = fitted(song, desk)
     found = [*empty, *ear.score_findings(song), *_watched(film, song)]
-    found += [*_too_long(song), *_unanswered(song)]
+    found += [*_too_long(song), *_unanswered(song), *_again(song)]
     for name, track in song.tracks.items():
         if isinstance(track.instrument, Sfz):
             shift = track.instrument.transpose + facts(track.instrument)["octave"]
@@ -267,7 +290,7 @@ def _begun(song: Song, clock: Song) -> tuple[dict[str, Job], list[ear.Finding], 
     def work(what: str) -> Any:
         if what == "filters":
             return import_module("scipy.signal")
-        return asked(clock), [*_too_long(song), *_unanswered(song)], to_credit(song)
+        return asked(clock), [*_too_long(song), *_unanswered(song), *_again(song)], to_credit(song)
 
     jobs, lacks, named = dict(aside(work, ["filters", "score"], here=["filters"]))["score"]
     return jobs, lacks, named

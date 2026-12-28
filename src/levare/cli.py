@@ -406,6 +406,17 @@ def _keyed(words: list[re.Pattern[str]], but: set[str]) -> list[str]:
     return out
 
 
+def _digits(names: list[str]) -> list[str]:
+    """The names, each with how it sounds beside it if that was measured."""
+    from levare import atlas
+
+    known = {place.name: "".join(map(str, place.digits)) for place in atlas.places()}
+    out = [f"{name}  {known[name]}" if name in known else name for name in names]
+    if any(name in known for name in names):
+        out.append(f"The digits, 0 to 9: {' '.join(atlas.TRAITS)}. `--sounds dark slow` sorts them")
+    return out
+
+
 def _find(said: argparse.Namespace) -> None:
     from levare.drums import GM
     from levare.engine import PATCHES, SOUNDS, instruments
@@ -461,8 +472,8 @@ def _find(said: argparse.Namespace) -> None:
                 f"nothing is called {asked}. Ask by sound: levare find WORD --sounds dark slow"
             )
         print(f"nothing is called all of that: {asked}. The nearest:")
-    for name in found[: said.many]:
-        print(name)
+    for line in _digits(found[: said.many]):
+        print(line)
     if said.many and len(found) > said.many:
         print(f"and {len(found) - said.many} more")
     if keyed:

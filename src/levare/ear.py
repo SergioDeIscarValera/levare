@@ -12,7 +12,7 @@ from levare import atlas
 from levare.aim import CENTRES, Aim, of_genre, off, slope, spread
 from levare.balance import SIZE
 from levare.dsp import ENDED, Audio, filtered, sounding
-from levare.engine import RATE, Sfz
+from levare.engine import RATE, Sfz, pitched
 from levare.files import levels, taped
 from levare.guitarist import unheld
 from levare.loudness import energies, gated, leaves, left, loudness, moved, moves
@@ -459,7 +459,7 @@ def score_findings(song: Song) -> list[Finding]:
     tonal = {
         n: t for n, t in song.tracks.items()
         if not any(w in n for w in ("kick", "snare", "hats", "toms", "cymbals", "perc"))
-        and getattr(t.instrument, "tuned", True)
+        and pitched(t)
     }  # fmt: skip
     clashes = []
     for bar in range(int(song.end // song.beats_per_bar)):

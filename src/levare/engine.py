@@ -21,6 +21,7 @@ import mido
 
 from levare import tonewheel
 from levare.errors import LevareError
+from levare.fingers import fingered
 from levare.score import NAMES, Song, Track
 from levare.sfz import damped, inspect, plays, ranges, sounding
 from levare.sounds import HOME, ROOT, Say
@@ -67,6 +68,7 @@ class Sfz:
     transpose: int = 0
     tuned: bool = True  # False for a kit, whose keys are pieces and not notes
     release: float = 0  # seconds that a note rings once it is let go, or as its file says
+    fingers: int = 1  # recordings that take turns for a note, where there was only one for each
 
     @property
     def path(self) -> Path:
@@ -93,6 +95,7 @@ class Surge:
     set: tuple[tuple[str, float], ...] = ()
     transpose: int = 0
     glide: float = 0
+    tuned: bool = True  # False for a drum, whose keys are not notes
 
     @property
     def settings(self) -> tuple[tuple[str, float], ...]:
@@ -267,7 +270,7 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
     # Without its transposition, which an audition would take for a wrong octave and undo.
     plain, tuned = replace(instrument, transpose=0), getattr(instrument, "tuned", True)
     if isinstance(plain, Sfz):
-        plain = replace(plain, release=0)
+        plain = replace(plain, release=0, fingers=1)
     known = json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {}
     key = str(plain.path.relative_to(ROOT))
     # A keyswitch or a parameter makes another sound of the same file.
@@ -295,6 +298,20 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
         new.write_text(json.dumps(known | {key: old}, indent=1, sort_keys=True) + "\n")
         new.replace(CATALOGUE)
     return old if tuned else old | {"octave": 0, "hand": []}
+
+
+def pitched(track: Track) -> bool:
+    """Whether its keys are notes. The key of a kit is a piece, and that of a synthetic drum struck
+    always on the same one says nothing either."""
+    kind = track.instrument
+    if not getattr(kind, "tuned", True):
+        return False
+    if not isinstance(kind, Surge) or len({note.pitch for note in track.notes}) != 1:
+        return True
+    try:
+        return kind.path.parent.name not in ("Drums", "Percussion")
+    except LevareError:  # it is not here
+        return True
 
 
 def unplayable(track: Track, shift: int) -> str:
@@ -426,13 +443,17 @@ def asked(song: Song, raw: bool = False) -> dict[str, Job]:
             path = bent(path, track.wide, CACHE.parent / "held")
         if isinstance(kind, Sfz) and kind.release and not raw:
             path = damped(path, kind.release, CACHE.parent / "held")
+        if isinstance(kind, Sfz) and kind.fingers > 1 and kind.tuned and not raw:
+            path = fingered(path, kind.fingers, CACHE.parent / "held")
         changed = path.stat().st_mtime_ns
         whose = type(kind).__name__
         known = asdict(kind)
         if isinstance(kind, Sfz):
             known.pop("release")  # it is in the file
+            known.pop("fingers")
         else:
             known.pop("glide")
+            known.pop("tuned")  # it plays the same
             if kind.settings:  # until the fourth version nobody heard them
                 known |= {"set": kind.settings, "heard": 4}
             if track.bends or track.controls:  # they went in steps of a sixth of a second

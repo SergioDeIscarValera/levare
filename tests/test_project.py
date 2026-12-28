@@ -10,11 +10,13 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from levare import (
     atlas,
     audition,
+    character,
     cli,
     drummer,
     drums,
@@ -324,6 +326,12 @@ def test_every_library_is_pinned_by_its_hash_and_says_its_licence():
         assert entry["licence"], name
         assert "credit" in entry or not entry["licence"].startswith("CC-BY"), name
         assert re.fullmatch("[0-9a-f]{64}", lock[name]), name
+
+
+def test_the_words_of_the_character_are_written_down():
+    with np.load(character.DATA) as kept:
+        words = " ".join(kept["words"].tolist())
+    assert f"`{words}`" in (SKILL / "references" / "clay.md").read_text()
 
 
 def test_every_library_is_counted_and_credited_in_the_documents():
