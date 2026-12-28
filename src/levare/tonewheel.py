@@ -1,21 +1,25 @@
 """The electric organ: 91 toothed wheels on one motor, and nine drawbars that say how much of each
-harmonic a key takes from them. There is nothing to record in it, so it is written: an SFZ of sines
-with the gears of the real one, that is not quite in tune, whose drawbars move while it plays. The
-speaker that turns is `fx.leslie`, and the vibrato that is inside of the organ `fx.scanner`."""
+harmonic a key takes from them. There is nothing to record in it, so it is played here: the wheels
+never stop, and a key closes nine contacts. Two keys that take the same wheel take the same wave,
+which no sampler does. Its speaker is `fx.leslie`, and the vibrato that it has inside `fx.scanner`.
+"""
 
-from collections.abc import Sequence
+import io
+import zlib
+from collections.abc import Iterator
 from functools import cache
-from math import log2
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import mido
 
 from levare.errors import LevareError
 from levare.score import Track
 
-if TYPE_CHECKING:
+if TYPE_CHECKING:  # to name an instrument takes no arithmetic, and numpy is slow to load
     from levare.engine import Sfz
+
+type Table = Any
 
 # From C to B, the gears between the motor, that turns 20 times a second, and the wheels.
 GEARS = ((85, 104), (71, 82), (67, 73), (35, 36), (69, 67), (12, 11), (37, 32), (49, 40), (48, 37),
@@ -27,9 +31,15 @@ FIRST = 13  # the wheel of the lowest key, and the lowest one that a manual has
 BARS = 20  # the control of the first drawbar, and the others after it
 STEP = 3.0  # dB from one notch of a drawbar to the next
 PINGS = {"second": (30, 12), "third": (31, 19)}  # the control of each percussion, and its harmonic
-SLOW, READY = 32, 33  # it takes longer to go, and it is there for the next key
-FADES = 1.5, 4.5  # what the sampler calls a second and four until it is 60 dB down
-CHARGED = 0.03  # seconds that the keys of a chord may take to come down
+SLOW = 32  # the control that lets it ring for longer
+FADES = 1.0, 4.0  # seconds that it takes to be 60 dB down, and with that
+PING = 2.0  # how strong it is, against a bar that is all out
+CLICK = 0.004  # seconds from the first of the nine contacts of a key to the last
+CLOSES, SLIDES = 24, 240  # samples that a contact takes, and a bar that is moved
+ALOUD = 0.05  # a bar that is all out
+QUIET = 1e-7
+BLOCK = 2048
+VERSION = 1  # of how it sounds: another one, and what was played is played again
 NAME = "Tonewheel Organ"
 FILE = f"tonewheel-hammond-b3/{NAME}.sfz"  # `levare find` goes by the path
 
@@ -54,40 +64,19 @@ def taken(key: int, partial: int) -> int:
     return number
 
 
-def _sine(key: int, partial: int) -> str:
-    cents = 1200 * log2(wheel(taken(key, partial)) / 440) + 6900 - 100 * key
-    note = round(cents / 100)
-    return f"<region> sample=*sine key={key} transpose={note} tune={cents - 100 * note:.1f}"
-
-
 @cache
 def written() -> str:
-    """The instrument. What clicks as a key goes down are nine contacts that close within a few
-    milliseconds, each at any point of its wave."""
-    notches = (10 ** (-STEP * (8 - at * 8 / 127) / 20) if at else 0 for at in range(128))
-    out = [
-        "// Written by Levare.\n<control>\n",
-        *(f"set_cc{BARS + i}={127 * (i < 3)} label_cc{BARS + i}=Drawbar {i + 1}\n"
-          for i in range(9)),
-        *(f"label_cc{control}=Percussion {name}\n" for name, (control, _) in PINGS.items()),
-        f"label_cc{SLOW}=Percussion slow\nset_cc{READY}=127 label_cc{READY}=Percussion ready\n",
-        "<curve> curve_index=20\n", *(f"v{at:03}={much:.5f}\n" for at, much in enumerate(notches)),
-        "<global> amp_veltrack=0 oscillator_phase=-1 volume=-20\n",
-        "<group> ampeg_attack=0.0006 ampeg_release=0.008 delay_random=0.004\n",
-    ]  # fmt: skip
-    for key in KEYS:
-        for control, partial in enumerate(PARTIALS, BARS):
-            out.append(
-                f"{_sine(key, partial)} amplitude_oncc{control}=100 amplitude_curvecc{control}=20\n"
-            )
-    out.append(
-        f"<group> locc{READY}=64 ampeg_attack=0.0006 ampeg_sustain=0 ampeg_release=0.008"
-        f" ampeg_decay={FADES[0]} ampeg_decay_oncc{SLOW}={FADES[1]}\n"
+    """What the rest of Levare reads of it, as of any other: its keys and its controls."""
+    names = {BARS + i: f"Drawbar {i + 1}" for i in range(9)} | {SLOW: "Percussion slow"}
+    names |= {control: f"Percussion {name}" for name, (control, _) in PINGS.items()}
+    labels = "".join(f"label_cc{control}={name}\n" for control, name in sorted(names.items()))
+    starts = "".join(f"set_cc{BARS + i}=127\n" for i in range(3))
+    moved = " ".join(f"amplitude_oncc{control}=100" for control in sorted(names))
+    return (
+        f"// Levare plays it by itself, {VERSION}: this says what it has.\n"
+        f"<control>\n{labels}{starts}"
+        f"<region> sample=*sine lokey={KEYS[0]} hikey={KEYS[-1]} amp_veltrack=0 {moved}\n"
     )
-    for key in KEYS:
-        for control, partial in PINGS.values():
-            out.append(f"{_sine(key, partial)} amplitude_oncc{control}=200\n")
-    return "".join(out)
 
 
 def put(sounds: Path) -> None:
@@ -143,24 +132,98 @@ def _pinging(percussion: str) -> list[tuple[int, int]]:
     ]
 
 
-def struck(events: Sequence[tuple[float, mido.Message]]) -> list[tuple[float, mido.Message]]:
-    """The percussion sounds once: with the first key after all of them were up, and with those that
-    come down with it. A line that is tied has it in its first note and in no other."""
-    out, down, since = [], set[int](), None
+def play(midi: bytes, rate: int) -> Table:
+    """The wave of a score, on both sides. Each wheel is a sine that began long ago, and what
+    changes is how much of it goes through: most of the time nothing does, and a block is one
+    product of matrices."""
+    import numpy as np
 
-    def ready(value: int) -> mido.Message:
-        return mido.Message("control_change", control=READY, value=value)
+    song = mido.MidiFile(file=io.BytesIO(midi))
+    turns = 2 * np.pi * np.array([wheel(n) for n in range(1, WHEELS + 1)]) / rate
+    since = np.random.default_rng(0).uniform(0, 2 * np.pi, WHEELS)  # nobody lines them up
+    along = np.outer(turns, np.arange(BLOCK))
+    cosines, sines = np.cos(along).astype(np.float32), np.sin(along).astype(np.float32)
+    moves = list(_moves(song, rate))
+    size = max((at for at, *_ in moves), default=0) + rate
+    out = np.zeros(size + BLOCK, np.float32)
+    open_, pinging = np.zeros(WHEELS), np.zeros(WHEELS)
+    ping, fade, index = 0.0, 1.0, 0
+    for start in range(0, size, BLOCK):
+        if np.abs(open_).max() < QUIET and np.abs(pinging).max() < QUIET:
+            open_[:], pinging[:] = 0, 0  # and not what is left of adding and taking away
+            if index == len(moves) or moves[index][0] >= start + BLOCK:
+                continue
+        now = since + turns * start
+        sine, cosine = np.sin(now), np.cos(now)
+        wave = (open_ * sine) @ cosines + (open_ * cosine) @ sines
+        pinged = (pinging * sine) @ cosines + (pinging * cosine) @ sines
+        shape = ping * fade ** np.arange(BLOCK) if ping else np.zeros(BLOCK)
+        while index < len(moves) and moves[index][0] < start + BLOCK:
+            at, what, number, much, over = moves[index]
+            index += 1
+            # What begins at the end of a block is done when the next one begins.
+            here = min(at - start, BLOCK - over)
+            if what == "strike":
+                ping, fade = 1.0, 10 ** (-3 / (much * rate))
+                shape[here:] = fade ** np.arange(BLOCK - here)
+                continue
+            some = sine[number] * cosines[number, here:] + cosine[number] * sines[number, here:]
+            some *= much * np.minimum(1, np.arange(1, BLOCK - here + 1) / over)
+            if what == "ping":
+                pinging[number] += much
+                pinged[here:] += some
+            else:
+                open_[number] += much
+                wave[here:] += some
+        out[start : start + BLOCK] = wave + pinged * shape
+        ping = float(shape[-1] * fade) if shape[-1] > 1e-5 else 0.0
+    return np.stack([out[:size]] * 2, 1)
 
-    for at, message in events:
-        if since is not None and at > since + CHARGED:
-            out.append((since + CHARGED, ready(0)))
-            since = None
-        if message.type == "note_on" and message.velocity:
+
+def _moves(song: mido.MidiFile, rate: int) -> Iterator[tuple[int, str, int, float, int]]:
+    """What the hands do to the wheels, in order: at which sample, whether it is a contact, one of
+    the percussion, or the blow that charges it, on which wheel, how much, and for how long."""
+    import numpy as np
+
+    controls = dict.fromkeys(range(128), 0) | dict.fromkeys(range(BARS, BARS + 3), 127)
+    bars = [_notch(controls[BARS + bar]) for bar in range(9)]
+    down = dict[int, list[int]]()  # the keys that are, and the wheel of each of their contacts
+    found = list[tuple[int, str, int, float, int]]()
+    now = 0.0
+    for message in song:
+        now += message.time
+        at = round(now * rate)
+        if message.type == "control_change":
+            controls[message.control] = message.value
+            bar = message.control - BARS
+            if 0 <= bar < 9:
+                much = _notch(message.value)
+                for wheels in down.values():
+                    found.append((at, "open", wheels[bar], much - bars[bar], SLIDES))
+                bars[bar] = much
+            continue
+        if message.type not in ("note_on", "note_off") or message.note not in KEYS:
+            continue
+        key, pressed = message.note, message.type == "note_on" and message.velocity > 0
+        if pressed == (key in down):
+            continue
+        # No key is worn as another, and each closes its nine contacts in an order of its own.
+        order = np.random.default_rng(zlib.crc32(bytes([key, pressed]))).permutation(9)
+        late = (order * CLICK / 8 * rate).round().astype(int)
+        if pressed:
             if not down:
-                out.append((at, ready(127)))
-                since = at
-            down.add(message.note)
-        elif message.type in ("note_on", "note_off"):
-            down.discard(message.note)
-        out.append((at, message))
-    return out
+                found.append((at, "strike", 0, FADES[controls[SLOW] > 63], CLOSES))
+            down[key] = [taken(key, partial) - 1 for partial in PARTIALS]
+        sign, wheels = 1 if pressed else -1, down[key]
+        for bar in range(9):
+            found.append((at + int(late[bar]), "open", wheels[bar], sign * bars[bar], CLOSES))
+        for control, partial in PINGS.values():
+            much = sign * PING * ALOUD * controls[control] / 127
+            found.append((at, "ping", taken(key, partial) - 1, much, CLOSES))
+        if not pressed:
+            del down[key]
+    yield from sorted((move for move in found if move[3]), key=lambda move: move[0])
+
+
+def _notch(value: float) -> float:
+    return ALOUD * 10 ** (-STEP * (8 - value * 8 / 127) / 20) if value else 0.0

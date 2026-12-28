@@ -178,6 +178,11 @@ def _played(
 
 
 def _sfizz(path: Path, midi: bytes, out: Path) -> None:
+    if path.stem == tonewheel.NAME:
+        import soundfile
+
+        soundfile.write(out, tonewheel.play(midi, RATE), RATE, "FLOAT")
+        return
     score = out.with_suffix(".mid")
     score.write_bytes(midi)
     run = _played(
@@ -402,8 +407,6 @@ def asked(song: Song, raw: bool = False) -> dict[str, Job]:
         if missing := unplayable(track, shift):
             raise RenderError(f"track {name}: {missing}")
         events = [(max(0, at + early), _shifted(m, shift)) for at, m in song.events(track)]
-        if isinstance(kind, Sfz) and kind.name == tonewheel.NAME:
-            events = tonewheel.struck(events)
         first = []
         if isinstance(kind, Sfz):
             first = [mido.Message("control_change", control=c, value=v) for c, v in kind.controls]
@@ -413,6 +416,10 @@ def asked(song: Song, raw: bool = False) -> dict[str, Job]:
         midi = song.midi(track, first, events)
         last = max(at for at, _ in events)
         path = kind.path if raw else played_from(song, track, kind)
+        if track.bends and kind.name == tonewheel.NAME:
+            raise RenderError(
+                f"track {name}: the wheels of an organ all turn on one motor: no bend"
+            )
         if track.bends and isinstance(kind, Surge):
             kind = replace(kind, set=(*kind.set, *turned(path, track.wide)))
         elif track.bends:

@@ -9,6 +9,10 @@
 | Rhodes | `Sfz("jRhodes3d-st.sfz")` | add `tremolo` and light `saturate` |
 | Electric organ | `organ("888000000", "third")` from `levare.tonewheel` | a Hammond, with drawbars, percussion and a speaker that turns: [below](#the-electric-organ). C1 to C6 |
 | Church organ | `Sfz("OrganLoud.sfz")`, `Sfz("Pipe Organ - Quiet.sfz")` | pipes, with `Pedal` files for the feet; into `fx.space("St Nicolaes Church")` |
+| Choir | `Sfz("Choir - Aah")`, `Oh`, `Ooh`; `Choir Women - Aah`, `Choir Men - Aah` | people, and no words. As four parts, women F3 to C6 and men D2 to A4, each a line that moves little, or as a pad behind a chorus. Softly it is another recording, not the same with less. Half a second of `fx.space("St Nicolaes Church")` on a send and it is a church |
+| Accordion | `Sfz("Button Accordion")` | recorded from B3 to G6; under it, as a bass of chords, it is a stretch. Bandoneon, concertina: this one |
+| Bagpipe | `Sfz("Bagpipe 2026")` | the chanter from F4 to G5; G2 and G3 are the drones, held all through. In G |
+| Ukulele, hang | `Sfz("Ukulele")`, `Sfz("Hang-D")` | the hang has only its nine notes, in D minor: A3 D4 E4 F4 G4 A4 Bb4 C5 D5 |
 | Drums | `Drums(song, "vintage" / "jazz" / "jazz-full" / "rock")` | mix kits: `{"kick": "rock"}`. The rock kick has the real low end. All of them play bongos, congas, claves, shaker, guiro, tambourine |
 | Electric bass | `Sfz("05-darkblack_pluck")` from B1, `Sfz("03-babyblue_all")` from E1 | `01-darkblack_keysw` has staccato, ghost |
 | Upright bass | `Sfz("d_smolken_rubner_bass_pizz")`, `..._arco` | up to C4 |
@@ -21,9 +25,9 @@
 | Nylon | `Sfz("SpanishClassicalGuitar")` | small, fine in a mix. Over B4 a note is gone in a second |
 | Harp | `Sfz("Concert Harp")` with `fx.ring(-9)` | E1 to F#7. Nobody damps a harp: give it no `release`, which cuts each string and turns it into a piano, but where the harmony moves, 3. It leans to the left: `pan=0.12` or more, until `centre` is quiet. `Harp`, of the orchestra, is for a chord that ripples behind others |
 | Tenor sax | `Sfz("Tenor Saxophone - Vibrato")` for the notes that stay, `Sfz("Tenor Saxophone - Non-Vibrato")` for the ones that run, as two parts with the same channel | G#2 to F6, soft up to 4 kHz and still a sax. `Tenor Saxophone - Staccato` for short tongued notes. `Weresax/Programs/Sax.sfz` bends well and is pretty, but the ear takes it for a synth: not where the sax is what names the piece |
-| Orchestra | `ViolinEnsSusVib`, `CelloEnsSpic`, `FHornSus`, `TrumpetStac`, `Harp`, `Timpani`... | winds, brass and percussion are strong; layer the strings with a Surge pad and a big hall |
+| Orchestra | `SViolinVib` (one violin: a fiddle), `ViolinEnsSusVib`, `CelloEnsSpic`, `FHornSus`, `TrumpetStac`, `Harp`, `Timpani`... | winds, brass and percussion are strong; layer the strings with a Surge pad and a big hall |
 | Mallets, bells | `Sfz("Vibraphone - Soft Mallets")`, `Sfz("Struck Idiophones/Marimba.sfz")`, `Sfz("Kalimba, Kenya")` | the orchestra has some of the same names, so give the folder too. The vibraphone rings for seconds whatever length you write, as with its pedal down: `release=0.3` for a tune of short notes |
-| Hand percussion | `Sfz("Conga.sfz", tuned=False)`, Bongos, Cajon, Darbuka, Guiro, Claves, Cabasa, Shaker | `levare show` says what each key plays |
+| Hand percussion | `Sfz("Conga.sfz", tuned=False)`, Bongos, Cajon, Darbuka, `Frame Drum` (a bodhran), Cowbells (a campana), Guiro, Claves, Cabasa, Shaker | `levare show` says what each key plays |
 | World | harmonicas, recorders, saxello, Dan Tranh, harpsichords, two harps, mbiras, didgeridoo | `levare find world` |
 | Electronic drums | `Surge("Percussion/Kick 909ish")`, `levare find clap`, `levare find 808` | as tracks of their own, one pitch |
 | Synths | `Surge("Basses/...")`, `Leads`, `Pads`, `Plucks`, `Polysynths` | 3,000 patches: ask by sound, below, and audition the one you pick |
@@ -35,8 +39,12 @@ from levare.tonewheel import draw, organ
 
 right = song.track("right", organ("888000000", "third"))
 left = song.track("left", organ("848000000"))
-draw(right, (at["solo"], "888400000"), (at["shout"], "888888888"))      # over=2 to pull them in two beats
-speaker = Bus([fx.scanner("C3"), fx.saturate(5, 0.7), fx.leslie((0, "slow"), (at["shout"], "fast"))])
+draw(
+    right, (at["solo"], "888400000"), (at["shout"], "888888888")
+)  # over=2 to pull them in two beats
+speaker = Bus(
+    [fx.scanner("C3"), fx.saturate(5, 0.7), fx.leslie((0, "slow"), (at["shout"], "fast"))]
+)
 ```
 
 - Nine digits, one for each drawbar, 0 to 8: how much of 16', 5 1/3', 8' (the note), 4', 2 2/3', 2', 1 3/5', 1 1/3' and 1'. `888000000` with `"third"` is jazz; `888888888` the shout of a gospel or a rock; `848000000` a left hand that stays behind; `800000888` a whistle over a rumble; `008000000` a flute.
