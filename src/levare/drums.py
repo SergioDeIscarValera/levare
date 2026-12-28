@@ -114,6 +114,21 @@ class Drums:
         track = self.song.tracks.get(name) or self.song.track(name, sound, **self.feel)
         track.note(beat, keys[piece], length, velocity, shift)
 
+    def roll(
+        self,
+        piece: str,
+        beat: float,
+        beats: float,
+        many: int,
+        velocity: tuple[float, float] = (56, 104),
+    ) -> None:
+        """So many strokes in the room of those beats, from one strength to another: the hats of
+        trap in threes and sixes, a snare that grows into a drop."""
+        first, last = velocity
+        for one in range(many):
+            level = first + (last - first) * one / max(1, many - 1)
+            self.hit(piece, beat + beats * one / many, level, length=min(0.2, beats / many))
+
     def stir(
         self,
         beat: float,
