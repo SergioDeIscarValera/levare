@@ -2,12 +2,13 @@
 
 import json
 import shutil
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 import soundfile
 
-from levare import apart, drums, engine, own, session
+from levare import apart, cli, drums, engine, hear, own, session
 from levare.engine import RATE, Sfz
 from levare.files import taped
 from levare.mix import Channel, Desk, Master
@@ -57,6 +58,26 @@ def test_a_return_is_of_whoever_sends_the_most_to_it(studio, tmp_path):
     said = json.loads((tmp_path / "stems" / own.NOTE).read_text())
     whose = {"tune": "rest", "low bass": "bass", "kick": "drums", "return-hall": "drums"}
     assert said["whose"] == whose
+
+
+def test_a_piece_is_heard_in_the_bars_of_its_score(studio, tmp_path, monkeypatch, capsys):
+    song, desk = piece()
+    session.produce(song, desk, tmp_path)
+    path, asked = tmp_path / "a-piece.wav", []
+
+    def hears(*said):
+        asked.append(said[-1])
+        return SimpleNamespace(told=lambda: "heard")
+
+    monkeypatch.setattr(hear, "hear", hears)
+    (tmp_path / "elsewhere").mkdir()
+    copy = shutil.copy(path, tmp_path / "elsewhere" / "a-piece.wav")
+    for file, *more in ((path,), (path, "--bpm", "90"), (copy,)):
+        monkeypatch.setattr("sys.argv", ["levare", "hear", str(file), *more])
+        assert cli.main() == 0
+    assert asked[0].seconds(8) == pytest.approx(song.seconds(8), abs=0.01)
+    assert asked[1:] == [None, None]
+    assert capsys.readouterr().err.count("[score]") == 1
 
 
 def test_a_file_that_is_not_as_it_was_left_is_anybodys(studio, tmp_path):

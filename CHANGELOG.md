@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **`levare hear` counts a piece made here by its own score**, that is beside it: its bars, its sections and its tune fall where they were written, also when the tempo breathes. A bossa that leads into each bar was heard with the one three beats and a half late, and 90 % sure of it. A copy of the file in another folder is heard as anybody would.
+
 ## 0.39.0 (2026-12-28)
 
 The rest of what those four composers tripped over. **Some pieces sound another way when they are rendered again**: those with a guitar over rich chords, those that tie a note to the same pitch, and those with a note that leans over the end of a `stop`.

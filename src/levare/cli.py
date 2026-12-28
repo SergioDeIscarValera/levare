@@ -245,12 +245,20 @@ def _going(done: str) -> None:
 
 
 def _hear(said: argparse.Namespace) -> None:
+    from levare import own
     from levare.hear import hear
     from levare.tape import keep_the_room
 
     keep_the_room()
     _of_a_part(said, said.file)
-    print(hear(said.file, one=said.one, bpm=said.bpm, whole=said.whole, say=_going).told())
+    score = own.score(said.file) if said.one is None and said.bpm is None else None
+    if score:
+        print(
+            "[score] its own is beside it, and says the beats and the bars. A copy of the file"
+            " somewhere else is heard as anybody would",
+            file=sys.stderr,
+        )
+    print(hear(said.file, None, said.one, said.bpm, said.whole, _going, score).told())
 
 
 def _apart(said: argparse.Namespace) -> None:
