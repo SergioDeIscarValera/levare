@@ -8,11 +8,11 @@ from levare.score import Song
 
 song = Song("Quartet", 84, "G minor")
 at = song.form(("theme", 4), ("answer", 4))
-first = song.track("first", Sfz("SViolinVib", short="SViolinSpic"))
-second, viola, cello = (
-    song.track(name, Sfz(f"Solo {who} - Vibrato", short=f"Solo {who} - Spiccato"))
-    for name, who in (("second", "Violin"), ("viola", "Viola"), ("cello", "Cello"))
+first, viola, cello = (
+    song.track(name, Sfz(f"Solo {who}", short=f"Solo {who} - Spiccato"))
+    for name, who in (("first", "Violin"), ("viola", "Viola"), ("cello", "Cello"))
 )
+second = song.track("second", Sfz("SViolinVib", short="SViolinSpic"))  # another player
 pluck = song.track("pluck", Sfz("Solo Cello - Pizz"))
 first.line(0, "D5:1.5 Eb5:.5 D5:1 Bb4:1 | A4:2~ G4:1 -:1 | C5:1.5 D5:.5 C5:1 A4:1 | Bb4:3 -:1", 84)
 second.line(0, "-:.5 G4:.5 G4:.5 G4:.5 -:.5 G4:.5 G4:.5 G4:.5 | " * 2
@@ -36,8 +36,8 @@ viola.line(at["answer"], "Bb3:4 | G3:4 | G3:2 A3:2 | G3:3 -:1", 56)
 
 - **Four lines and not four chords.** Each part has to be singable alone. When the tune moves, the others hold; when it holds, somebody moves. No fifths nor octaves in parallel between the outer parts; thirds and sixths under the tune, contrary motion with the bass.
 - **Textures**, one for each eight bars: tune and pulse of repeated eighths; a canon at a bar, the `Echo` of [clay.md](../clay.md); all four together in chords, as a hymn; a held note and three that whisper `trem`; pizzicato and one that sings; two against two.
-- **One player for each part**: `SViolinVib` and the three `Solo`. `ViolaEns` and `CelloEns` are sections, and four sections are a small orchestra.
-- **Say it with the bow**: `Vibrato` sings and `Plain`, without vibrato, is cold, old or whispered. `short="Solo Viola - Spiccato"` gives the short notes a bow that bounces. `Pizz`, and `Trem` of the sections, go each on its track, with one channel for all of a player. `breathe` who has the tune, `fx.swell` what is held, from -6 to 0 and back.
+- **One player for each part**: `Solo Violin`, `Solo Viola`, `Solo Cello`, and `SViolinVib`, that is another violin, for the second. `ViolaEns` and `CelloEns` are sections, and four sections are a small orchestra.
+- **Say it with the bow**: they were recorded in three strengths, each with its own colour, so 45 whispers and 110 digs in. `Solo Viola - Plain`, without vibrato, is cold, old or lost. `short="Solo Viola - Spiccato"` gives the short notes a bow that bounces. `Pizz`, and `Trem` of the sections, go each on its track, with one channel for all of a player. `breathe` who has the tune, `fx.swell` what is held, from -6 to 0 and back.
 - **Form**: a theme of eight bars, 4 and 4, the first half open and the second closed; a middle in another key that works on a scrap of the theme; and the theme again, changed by what happened.
 - **Harmony**: I, V and what leads to them, one bar of borrowed chord where it hurts, suspensions: hold a note over the change and let it fall by step.
 - **Mix**: from left to right, first -0.4, second -0.15, viola 0.15, cello 0.35. One hall, `space("Musikvereinsaal")`, -8. No compression. `genre="classical"`, -18.

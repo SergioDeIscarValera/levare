@@ -10,8 +10,8 @@ from levare.tango import drag, fraseo, walk
 
 song = Song("Tango", 122, "D minor")
 at = song.form(("A", 4), ("B", 4))
-squeeze = song.track("bandoneon", Sfz("Button Accordion"))
-violin = song.track("violin", Sfz("SViolinVib"))
+squeeze = song.track("bandoneon", Sfz("Bandoneon", fingers=3))
+violin = song.track("violin", Sfz("Solo Violin"))
 cellos = song.track("cellos", Sfz("CelloEnsSusVib", short="CelloEnsSpic"))
 # The piano, the bass and the bandoneon are the drums: a chord, or two, and how that bar walks.
 walk(song, at["A"], "Dm y | Gm6 m | Em7b5 A7 m | Dm s", also=[squeeze])

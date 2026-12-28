@@ -1,6 +1,6 @@
 """Makes players who play alone, and a bandoneon, out of TinySOL: 2913 notes that fourteen people
 played one by one at Ircam, every semitone in three strengths, https://zenodo.org/records/3685367,
-CC BY 4.0, by Carmine-Emanuele Cella, Daniele Ghisi, Vincent Lostanlen, Fabien Levy, Joshua Fineberg
+CC BY 4.0, by Carmine-Emanuele Cella, Daniele Ghisi, Vincent Lostanlen, Fabien Lévy, Joshua Fineberg
 and Yan Maresz.
 
     OPENBLAS_NUM_THREADS=1 uv run python tools/learn/soloists.py TINYSOL OUT
@@ -55,7 +55,7 @@ KEYS = {"Bandoneon": (36, 95), "Concert Accordion": (28, 105)}
 FADES = {"Vn": 0.2, "Va": 0.22, "Vc": 0.25, "Cb": 0.3, "Acc": 0.09}  # and 0.14 who blows
 NOTICE = """Thirteen players and a bandoneon, made by tools/learn/soloists.py of Levare out of
 TinySOL, https://zenodo.org/records/3685367, by Carmine-Emanuele Cella, Daniele Ghisi, Vincent
-Lostanlen, Fabien Levy, Joshua Fineberg and Yan Maresz: a part of Studio On Line, recorded at Ircam.
+Lostanlen, Fabien Lévy, Joshua Fineberg and Yan Maresz: a part of Studio On Line, recorded at Ircam.
 
 Creative Commons Attribution 4.0 International: https://creativecommons.org/licenses/by/4.0/
 
