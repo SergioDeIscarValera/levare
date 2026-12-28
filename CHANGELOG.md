@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.49.0 (2026-12-28)
+
 The salsa that was thrown away is approved, beside the published one that it was made after: "now it is at its level". This is what was missing. **What sounded sounds the same.**
 
 - **A page for salsa**, from the piece that was approved: the hands that go round, the guitar and the small piano that never stop behind, the trumpets that come in, stop and leave it to the street. `levare.clave` stays for the one that is danced fast.
