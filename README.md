@@ -133,7 +133,7 @@ Three complete pieces are in [the examples of the skill](plugin/skills/levare/ex
 | `levare sounds [NAME...]` | lists the libraries with their licences, or downloads some |
 | `levare find WORDS` | instruments and synth patches by name |
 | `levare find --sounds "dark slow wide"` | by how they sound, or `--like` another one or a recorded note |
-| `levare show NAME` | keys, keyswitches and controls of an instrument |
+| `levare show NAME` | keys, keyswitches and controls of an instrument, or what `fx.echo` takes and does |
 | `levare audition NAME` | plays it alone: tuning, attack, strength |
 | `levare feel SONG.py` | reads the score bar by bar, without playing it |
 | `levare see SONG.py [BARS or SECTION]` | writes down what each part plays, also of a MIDI file or of a recording |

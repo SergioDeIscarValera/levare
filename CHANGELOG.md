@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **`levare show fx`** says what each effect takes, what it is when nobody says it, and what it does. So does `levare show score.Track`, `mix.Master` or `fx.echo`: any function of Levare, out of its own code.
+
 ## 0.41.0 (2026-12-28)
 
 A salsa band, a section of horns and the guitars of a metal band: what the salsa and the metal of the last four pieces had to write by hand. **Nothing that already sounded sounds another way.**
