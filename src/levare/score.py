@@ -5,6 +5,7 @@ import io
 import itertools
 import math
 import re
+import zlib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
@@ -126,6 +127,12 @@ def lasts(said: str) -> float:
     """The beats that a word of a line lasts, `1.5` or `1/3`, whatever its marks. Nothing is one."""
     over, _, under = said.rstrip("!?~").partition("/")
     return float(over or 1) / float(under or 1)
+
+
+def loose(who: str, wide: int) -> int:
+    """Something from -wide to wide, always the same for the same words: no two strokes of a hand
+    are as hard, and a song rendered again is the same song."""
+    return zlib.crc32(who.encode()) % (2 * wide + 1) - wide
 
 
 def _whole(beat: float) -> float:

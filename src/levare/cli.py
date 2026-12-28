@@ -338,6 +338,12 @@ BANDS = (  # the styles that have a module of their own
         'montuno(TRACK, BEAT, CHORDS), tumbao(TRACK, BEAT, CHORDS), Master(genre="latin")',
     ),
     (
+        {"metal", "thrash", "djent", "metalcore"},
+        "heavy",
+        'two guitars that mute with the palm, guitars(song, low="D2"), its '
+        '.riff(BEAT, "x6 Eb/2 x4 F/4") and its .channels(), through fx.high_gain()',
+    ),
+    (
         {"jazz", "swing", "bebop"},
         "trio",
         "a bass and a left hand, TRACK.line(BEAT, walk(CHORDS, KEY)), "

@@ -1,6 +1,6 @@
 """Plays an instrument alone and says what it does: in tune, how fast it speaks, how it answers."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -201,9 +201,14 @@ def octave_off(cents: list[float | None]) -> int:
     return -12 * most if octaves.count(most) >= max(3, len(cents) - 1) else 0
 
 
+CHORDS = "// Each key is a chord"  # what an SFZ says of itself, in its first lines
+
+
 def learn(instrument: Instrument) -> dict[str, Any]:
     """What a render needs to know of an instrument. The octave counts when every key agrees."""
     heard = audition(instrument)
+    if isinstance(instrument, Sfz) and CHORDS in instrument.path.read_text(errors="replace")[:400]:
+        heard = [replace(one, cents=None) for one in heard]  # its loudest note may not be the root
     octave = octave_off([h.cents for h in heard])
     return {
         "octave": octave,

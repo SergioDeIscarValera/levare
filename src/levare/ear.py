@@ -295,7 +295,8 @@ def faint(audio: Audio, song: Song) -> list[Finding]:
                     lost[bar + 1] = under
         if lost:
             most = max(lost.values())
-            said = f"{name}, bars {ranged(list(lost))}: {most:.0f} LU under the rest of it"
+            said = f"{name}, bars {ranged(list(lost))}: {most:.0f} LU under the rest of it."
+            said += " Faders and `arc` go by the loud bars: in a section of their own they come up"
             out.append(Finding("warn", "faint", said))
     return out
 

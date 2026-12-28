@@ -658,7 +658,7 @@ def test_a_bar_that_is_nearly_lost_is_said() -> None:
     wave[:, 12 * RATE : 14 * RATE] *= 0.001  # and the one of the rest
     (said,) = ear.faint(wave, song)
     assert said.level == "warn"
-    assert said.said == "one, bars 3: 20 LU under the rest of it"
+    assert said.said.startswith("one, bars 3: 20 LU under the rest of it.")
 
 
 def test_three_thirds_of_a_beat_are_one():

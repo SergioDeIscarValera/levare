@@ -95,7 +95,7 @@ What a listener chose, of two that they liked, for "old school, boom bap, heavy"
 | --- | --- | --- |
 | Surf, rock and roll | 140 to 175 | twang lead, spring, snare doubled on the two |
 | Rock | 90 to 140 | two distorted guitars wide, `rock` kit, bass with the kick |
-| Metal | 140 to 200, a breakdown at half | the riff is the piece: low string muted and short, chords of a fifth that ring where the riff breathes, a flat second or a tritone. It is played twice, not copied, hard to each side, at 6 or 7 with the lead at 8; bass on the same notes at 6, kick with the riff at 8. Low cut the guitars at 80. A quiet bar somewhere, or nothing is heavy |
+| Metal | 140 to 200, a breakdown at half | the riff is the piece, `levare.heavy` plays it: low string muted and short, chords of a fifth that ring where the riff breathes, a flat second or a tritone. The guitars at 7, lead at 8 where there is one; bass on the same notes at 6, kick with the riff at 7, `china` on the quarters of a breakdown. A quiet bar somewhere, or nothing is heavy |
 | Funk, soul | 95 to 118 | human groove, sixteenth guitar, bass in the holes; a guitar through `wah()`, horns in stabs that answer |
 | Reggae, dub | 66 to 84 | kick and sidestick together on two and four and nothing on one, `grooves("reggae")`; chops of guitar or piano on every "and", a bass that sings low and leaves holes. In a dub the band goes and comes part by part, and one stroke at a time flies off: `throw` and `tape` on a return |
 | Bossa, latin | 100 to 140 | nylon, sidestick, congas and shaker, bass on one and the and of two |

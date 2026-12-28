@@ -2,13 +2,12 @@
 does not agree with them is heard to be wrong before anybody knows why. Here each part is written
 on its side of the clave, so none can turn round."""
 
-import zlib
 from collections.abc import Iterator
 
 from levare.clay import changes
 from levare.drums import Drums
 from levare.errors import LevareError
-from levare.score import Track, chord, parted, pitch
+from levare.score import Track, chord, loose, parted, pitch
 
 BAR = 4.0
 # Eighths of a bar, on the side of three strokes and on the side of two. A digit is a strength.
@@ -46,7 +45,7 @@ def percussion(kit: Drums, beat: float, bars: int, part: str = "tune", side: int
             for i, digit in enumerate(sides[where]):
                 if digit in ".0":
                     continue
-                much = OUT * (int(digit) / 9) ** 0.8 * lean + _loose(name, beat + at + i / 2)
+                much = OUT * (int(digit) / 9) ** 0.8 * lean + loose(f"{name}{beat + at + i / 2}", 5)
                 piece = "bongo_low" if name == "bongo_high" and i == 6 else name
                 kit.hit(piece, beat + at + i / 2, min(127, much))
 
@@ -67,7 +66,7 @@ def tumbao(
     said, bars, floor = changes(chords), _long(chords), pitch(low)
 
     def play(when: float, key: int, length: float, more: float) -> None:
-        much = velocity + more + _loose("bass", beat + when) / 2
+        much = velocity + more + loose(f"bass{beat + when}", 5) / 2
         bass.note(beat + when, key, length, much)
 
     play(0, _deep(said[0][1], floor), 1.3, 4)
@@ -114,7 +113,7 @@ def montuno(
             keys = [k for k in range(home - 7, home + 8) if k % 12 == step % 12]
             middle = min(keys, key=lambda k: (abs(k - middle), abs(k - home)))
             inside = sorted(middle + (each - middle) % 12 for each in inner)
-            much = velocity + _loose("piano", beat + when)
+            much = velocity + loose(f"piano{beat + when}", 5)
             if what == "O":
                 octaves = [middle - 12, middle, middle + 12, *(inside if full else [])]
                 piano.note(beat + when, octaves, 0.42, much + (8 if i in (3, 7) else 2))
@@ -128,11 +127,6 @@ def _bars(bars: int, side: int) -> Iterator[tuple[int, int, float]]:
         raise LevareError(f"a clave begins on its side of 3 or on its side of 2, not of {side}")
     for bar in range(bars):
         yield bar, (bar + (side == 2)) % 2, bar * BAR
-
-
-def _loose(who: str, beat: float) -> int:
-    """No two strokes of a hand are the same. In strength: a steady beat is heard as the better."""
-    return zlib.crc32(f"{who}{beat}".encode()) % 11 - 5
 
 
 def _long(chords: str) -> int:

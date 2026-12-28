@@ -6,7 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 - **A salsa band, `levare.clave`**: `percussion`, `montuno` and `tumbao` write the hands, the piano and the bass, each on its side of a clave that never turns round.
 - **`levare.band.harmony`**: a tune for a section, in as many voices as it has. `Track.fall` lets go of a long note as horns do, down and softer, and `Track.scoop` reaches one from below.
-- `levare find salsa` and `levare find jazz` say which module writes them.
+- **Metal guitars, `levare.heavy`**: `guitars(song, low="D2").riff(BEAT, "x6 Eb/2 x4 F/4")` plays a riff twice, once to each side, over real chords of a fifth, muted by the palm and open, from B1 to G3. They are in the public domain, 37 MB: `levare sounds heavy-guitars`, or `levare setup` again. `Sfz("Heavy Single L")` is the same guitar for a lead, up to E6.
+- **`fx.high_gain`**, the amplifier for them, with its pedal and its speaker, set against a real one.
+- The rock kit has its `china`.
+- `levare find salsa`, `metal` and `jazz` say which module writes them.
+- The run says once, and not in each section, that too many parts ask to be in front, and which ones ask most.
+- A bar that is lost under a loud one is told with what to do: a section of its own.
 
 ## 0.40.0 (2026-12-28)
 
