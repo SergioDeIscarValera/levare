@@ -254,6 +254,21 @@ def test_a_song_that_nobody_produces_is_told(tmp_path, monkeypatch, capsys):
     assert "never calls produce" in capsys.readouterr().err
 
 
+def test_no_program_reads_what_was_typed_for_another():
+    """A player that inherits the keyboard eats the rest of a script that a shell reads."""
+    left = []
+    for path in sorted((ROOT / "src" / "levare").glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Call) and ast.unparse(node.func) in (
+                *("subprocess.run", "subprocess.Popen"),
+                *("subprocess.check_output", "subprocess.check_call"),
+            ):
+                said = {word.arg for word in node.keywords}
+                if not said & {"stdin", "input"}:
+                    left.append(f"{path.name}:{node.lineno}")
+    assert not left
+
+
 def test_an_audition_goes_on_after_a_wrong_name(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["levare", "audition", "no such", "surge:horn"])
 

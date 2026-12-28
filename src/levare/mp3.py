@@ -32,7 +32,9 @@ class _Turn:
         command += ["-c:a", "libmp3lame", "-b:a", "320k", "-f", "tee"]
         command += [f"{self.out.name}|[f=mp3]pipe:1"]
         with self.said.open("w") as said:
-            coder = subprocess.Popen(command, cwd=folder, stdout=subprocess.PIPE)
+            coder = subprocess.Popen(
+                command, stdin=subprocess.DEVNULL, cwd=folder, stdout=subprocess.PIPE
+            )
             self.both = coder, subprocess.Popen(meter("-"), stdin=coder.stdout, stderr=said)
         assert coder.stdout  # it is of the meter now
         coder.stdout.close()

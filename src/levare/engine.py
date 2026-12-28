@@ -171,7 +171,7 @@ def _played(
     """Runs a player to its end, for as long as the longest piece could need."""
     try:
         return subprocess.run(
-            command, input=asked, env=around,
+            command, input=asked, stdin=None if asked else subprocess.DEVNULL, env=around,
             check=False, capture_output=True, text=True, timeout=900,
         )  # fmt: skip
     except FileNotFoundError:
@@ -232,7 +232,7 @@ def _take(
             raise RenderError(f"{kind.name} is silent")
     # Most of a take is silence, and written as a hole it takes no room on the disk.
     whole = fresh.with_suffix(".whole")
-    subprocess.run(["cp", "--sparse=always", fresh, whole], check=True)
+    subprocess.run(["cp", "--sparse=always", fresh, whole], stdin=subprocess.DEVNULL, check=True)
     whole.rename(kept)
 
 
