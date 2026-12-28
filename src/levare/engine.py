@@ -444,6 +444,8 @@ def render(
     size = max(soundfile.info(path).frames for path in paths.values()) - round(LEAD_IN * RATE)
     # A sampler ends with its last note, and the hall where it played rings on.
     size = max(size, round(max(length for _, _, _, length, _ in jobs.values()) * RATE))
-    size = min(size, round((song.seconds(song.stops) + 8) * RATE)) if song.end else size
+    if song.end:  # an echo may go on to the end of the form, long after the last note
+        end = song.seconds(song.stops)
+        size = min(max(size, round((end + 6) * RATE)), round((end + 8) * RATE))
     _prune(set(paths.values()))
     return Takes(paths, size)
