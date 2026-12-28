@@ -25,7 +25,7 @@ from levare.score import NAMES, Song, Track
 from levare.sfz import damped, inspect, plays, ranges, sounding
 from levare.sounds import HOME, ROOT, Say
 from levare.still import stopped
-from levare.wheel import bent, turned
+from levare.wheel import bent, slid, turned
 
 if TYPE_CHECKING:  # to name an instrument takes no arithmetic, and numpy is slow to load
     from levare.dsp import Audio
@@ -59,7 +59,9 @@ class RenderError(LevareError):
 
 @dataclass(frozen=True)
 class Sfz:
-    """An SFZ of the sound library, by its path or by any part of it that names only one."""
+    """An SFZ of the sound library, by its path or by any part of it that names only one. With
+    `glide`, in milliseconds, it has one voice, and slides from a note to the next when they
+    touch."""
 
     name: str
     switch: int | None = None  # keyswitch held before the first note
@@ -69,6 +71,7 @@ class Sfz:
     release: float = 0  # seconds that a note rings once it is let go, or as its file says
     fingers: int = 1  # recordings that take turns for a note, where there was only one for each
     player: int = 0  # which of them comes first: two in unison have to differ
+    glide: float = 0
 
     @property
     def path(self) -> Path:
@@ -270,7 +273,7 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
     # Without its transposition, which an audition would take for a wrong octave and undo.
     plain, tuned = replace(instrument, transpose=0), getattr(instrument, "tuned", True)
     if isinstance(plain, Sfz):
-        plain = replace(plain, release=0, fingers=1, player=0)
+        plain = replace(plain, release=0, fingers=1, player=0, glide=0)
     known = json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {}
     key = str(plain.path.relative_to(ROOT))
     # A keyswitch or a parameter makes another sound of the same file.
@@ -418,12 +421,20 @@ def asked(song: Song, raw: bool = False) -> dict[str, Job]:
         kind = track.instrument
         if not isinstance(kind, Sfz | Surge):
             raise RenderError(f"track {name} is played by {kind!r}, which is no Sfz and no Surge")
+        if isinstance(kind, Sfz) and kind.glide:
+            track = slid(track, kind.glide)
         known = {"octave": 0, "attack": 0} if raw else facts(kind)
         shift = kind.transpose + known["octave"]
         early = LEAD_IN - known["attack"] / 1000
         if missing := unplayable(track, shift):
             raise RenderError(f"track {name}: {missing}")
-        events = [(max(0, at + early), _shifted(m, shift)) for at, m in song.events(track)]
+        # A note is asked for before it is to be heard, and a wheel is heard at once.
+        wait = known["attack"] / 1000 if track.graced else 0
+        events = [
+            (max(0, at + early + wait * (m.type == "pitchwheel")), _shifted(m, shift))
+            for at, m in song.events(track)
+        ]
+        events.sort(key=lambda one: one[0])
         first = []
         if isinstance(kind, Sfz):
             first = [mido.Message("control_change", control=c, value=v) for c, v in kind.controls]
@@ -454,6 +465,7 @@ def asked(song: Song, raw: bool = False) -> dict[str, Job]:
             known.pop("release")  # it is in the file
             known.pop("fingers")
             known.pop("player")
+            known.pop("glide")  # it is in the notes
         else:
             known.pop("glide")
             known.pop("tuned")  # it plays the same

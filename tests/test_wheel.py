@@ -167,3 +167,19 @@ def test_a_synth_hears_every_turn_of_the_wheel_in_a_short_block(tmp_path) -> Non
         surge.play(plugin, job | {"out": tmp_path / "a.wav"}, 48000)
         blocks[name] = asked[-1]
     assert blocks == {"still": surge.BLOCK, "falls": surge.FINE}
+
+
+def test_a_sampler_with_a_glide_goes_on_to_the_notes_that_touch():
+    song = Song("t", 60)
+    bass = song.track("bass", None).line(0, "F1:1~ F2:1~ Ab1:.5 -:.5 C2:1 F1:1", 100)
+    written = [note.pitch for note in bass.notes]
+    slides = wheel.slid(bass, 100)
+    assert [(n.pitch, n.start) for n in slides.notes] == [(29, 0), (36, 3), (29, 4)]
+    assert slides.notes[0].length == pytest.approx(2.475)
+
+    def at(beat):
+        return max([(0.0, 0.0), *(one for one in slides.bends if one[0] <= beat + 1e-6)])[1]
+
+    assert [at(beat) for beat in (0.9, 1.11, 1.9, 2.11, 2.9, 3, 4)] == [0, 12, 12, 3, 3, 0, 0]
+    assert [note.pitch for note in bass.notes] == written  # the score says what is heard
+    assert not bass.bends
