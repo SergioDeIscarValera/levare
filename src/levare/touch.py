@@ -24,7 +24,7 @@ type Hand = Sequence[tuple[int, float]]  # dB to be added at some strengths
 # to be added from a key on, in dB.
 type Row = tuple[int, int, int, int, Sequence[float]]
 
-VERSION = 3  # of how the file is written
+VERSION = 4  # of how the file is written
 LAW = 40.0  # dB for a hand ten times as strong
 NEAR = 3.0  # dB off the law that are let be: a real piano is as far
 SHARED = 0.85  # of what a key is off the law: what may be left of it by what the others lack
@@ -178,11 +178,15 @@ def evened(
             for place, (soft, strong, turn, *_) in enumerate(rows, index + len(hands))
             if turn in (0, one.turn)
         }
-        parts = [part for part in own.values() if part[1] <= part[2]]
+        parts = sorted((part for part in own.values() if part[1] <= part[2]), key=lambda p: p[1])
         for place, soft, strong in parts:
             out.append(f"{whole}gain_oncc133={DEEP:g} gain_curvecc133={place}\n")
-            if len(parts) > 1:
-                out.append(f"lovel={soft} hivel={strong}\n")
+            # The first and the last go on to where the recording does, that may be far into the
+            # next one, where they melt.
+            if place != parts[0][0]:
+                out.append(f"lovel={soft}\n")
+            if place != parts[-1][0]:
+                out.append(f"hivel={strong}\n")
         if not parts:
             out.append(whole)
     folder.mkdir(parents=True, exist_ok=True)

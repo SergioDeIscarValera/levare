@@ -759,7 +759,9 @@ def wah(*foot: tuple[float, float], rock: float = 1, touch: bool = False) -> Eff
 def swell(*points: tuple[float, float], bright: float = 0.15) -> Effect:
     """A hairpin through (beat, dB) points, on what is already sounding: a held note grows. The
     highs grow by `bright` more than the rest, as they do when somebody bows harder: 0.1 in the
-    strings and 0.3 in the brass of the orchestra that Levare downloads."""
+    strings and 0.3 in the brass of the orchestra that Levare downloads. All that is before the
+    first point is as loud as it, and what is after the last one as that: a part that also plays
+    elsewhere begins and ends at 0 dB, `(23.9, 0), (24, -9), (32, 0)`."""
     split = scipy.signal.butter(1, 1500 / (RATE / 2), output="sos")
 
     def effect(audio: Audio, song: Song) -> Audio:
