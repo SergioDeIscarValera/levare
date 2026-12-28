@@ -20,7 +20,7 @@ def main() -> int:
         said = dict[str, Any]()
         try:
             for code in re.findall(r"```python\n(.*?)```", page.read_text(), re.S):
-                exec(code, said)
+                exec(code, said)  # noqa: S102 - our own pages
             song = said["song"]
             asked(song)
             lost = [u for track in song.tracks.values() if (u := unanswered(track))]
