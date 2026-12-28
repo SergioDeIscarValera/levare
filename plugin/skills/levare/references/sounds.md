@@ -105,6 +105,7 @@ bright quick held tail noise bell rough moves wide touch
 - `--like NAME`: what sounds nearest to an instrument, for a double, or for a second choice when one is out of range. `--like note.wav`: nearest to one note that somebody recorded.
 - `levare audition NAME` ends with who the ear takes it for: `sax 45%, trumpet 24%`. If the piece needs somebody to say "that is a sax", an instrument that is taken for another will not do, however it is called.
 - A digit is a place among all: 9 is the tenth that has most of it. `touch` is how much a stronger hand changes it: a lead wants it, a pad does not.
+- `levare audition "Door Knock"` says which pieces of a kit or a thing strike late, or several times in one recording: its `Wood` is five knocks, and a stomp of `body.sfz` comes 0.1 s after the heel.
 - `levare feel SONG.py` ends with these digits for the parts of the piece. Pick parts that differ in `bright` and in `quick`: two that are alike in both, in the same octave, hide each other.
 
 Real spaces for `fx.space()`: Voxengo ("Musikvereinsaal", "Masonic Lodge", "Nice Drum Room", "Scala Milan Opera Hall", "French 18th Century Salon", "St Nicolaes Church") and EchoThief, plus `"spring"`. Cabinets: "Direct Cabinet N1" to "N4"; N3 is the all-rounder, N4 is bright and full.

@@ -704,3 +704,13 @@ def test_a_bar_that_is_nearly_lost_is_said() -> None:
 def test_three_thirds_of_a_beat_are_one():
     track = Song("t", 120).track("a", engine.Sfz("salamander")).line(40, "C4:1/3 " * 9 + "D4:1")
     assert track.notes[-1].start == 43
+
+
+def test_a_door_that_is_knocked_three_times_says_so():
+    t = np.arange(round(2 * RATE)) / RATE
+    knock = np.random.default_rng(0).normal(size=len(t)) * np.exp(-t * 40)
+    three = sum(np.roll(knock, round(at * RATE)) * (t >= at) for at in (0.05, 0.4, 0.75))
+    assert audition.strokes(np.stack([three, three])) == pytest.approx([50, 400, 750], abs=10)
+    swell = np.sin(2 * np.pi * 90 * t) * np.interp(t, (0, 0.1, 0.6), (0.05, 1, 0))
+    (one,) = audition.strokes(np.stack([swell, swell]))
+    assert one == pytest.approx(100, abs=10)

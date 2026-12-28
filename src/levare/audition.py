@@ -13,7 +13,7 @@ from levare.engine import RATE, Instrument, Sfz, facts, render, unending
 from levare.errors import LevareError
 from levare.loudness import WEIGHTING, loudness
 from levare.score import NAMES, Song
-from levare.sfz import sounding
+from levare.sfz import inspect, sounding
 from levare.touch import Hand, given, lacks, strengths
 
 type Table = Any
@@ -21,6 +21,7 @@ type Table = Any
 STRENGTHS = (40, 80, 115)
 WORTH = 0.2  # the chance from which who it could be is worth a word
 WITHIN = 2 ** (50 / 1200)  # of the note that was asked for: further than that it is another
+LATE = 40  # milliseconds from the start of a piece to its loudest: from here on it is told
 DOWN = 10.0  # seconds that a key is held to know how long it sounds
 # What it plays for the ear to say who it is, in semitones: something short, something held.
 PHRASE = (
@@ -219,6 +220,47 @@ def lacking(held: Sfz, struck: Sfz) -> float:
     return round(float(np.median(10 * np.log10(np.array(level[0]) / level[1]))), 1)
 
 
+def strokes(audio: Audio) -> list[int]:
+    """The milliseconds where each stroke of a recording is at its loudest: a knock on a door may
+    be three. One is another when there is a valley before it, and it is not far under the first."""
+    hop = RATE // 200
+    mono = np.abs(audio).max(0)
+    level = mono[: len(mono) // hop * hop].reshape(-1, hop).max(1)
+    under = 20 * np.log10(level / (level.max() + 1e-12) + 1e-6)
+    found = list[int]()
+    peaks, _ = scipy.signal.find_peaks(np.r_[-120.0, under, -120.0], height=-14, distance=8)
+    for peak in (peaks - 1).tolist():
+        if found and under[found[-1] : peak].min() > min(under[found[-1]], under[peak]) - 10:
+            if under[peak] > under[found[-1]]:
+                found[-1] = peak
+        else:
+            found.append(peak)
+    return [5 * peak for peak in found]
+
+
+def odd(kit: Sfz, attack: float) -> list[str]:
+    """The pieces of a kit that do not strike once and at once, to read, beside what the attack of
+    all of it makes up for."""
+    names, each, out = inspect(kit.path)["pieces"], 3, list[str]()
+    song = Song("odd", 60)
+    track = song.track("solo", kit)
+    for index, key in enumerate(names):
+        track.note(index * each, key, 2, 100)
+    song.end = len(names) * each
+    audio = render(song, say=lambda _: None, raw=True)["solo"]
+    for index, (key, name) in enumerate(names.items()):
+        found = strokes(audio[:, index * each * RATE :][:, : each * RATE])
+        if len(found) > 1:
+            times = ", ".join(str(at - found[0]) for at in found)
+            said = f"{len(found)} strokes, at {times} ms"
+        elif found and (late := round(found[0] - attack)) > LATE:
+            said = f"is at its loudest {late} ms after the beat: `late=-{late}` in its track"
+        else:
+            continue
+        out.append(f"  {NAMES[key % 12]}{key // 12 - 1} ({key}) {name}: {said}")
+    return out
+
+
 def octave_off(cents: list[float | None]) -> int:
     """Semitones to add so that what is written is what sounds. Only when nearly every key tells
     the same: the extremes of a real instrument mislead, and a drum has no octave at all."""
@@ -297,6 +339,8 @@ def report(instrument: Instrument) -> str:
         lines.append(
             "  Each key has a pitch of its own, as what is struck does: `transpose` moves them all."
         )
+    if isinstance(instrument, Sfz) and inspect(instrument.path)["pieces"]:
+        lines += odd(instrument, found["attack"])
     if cast.ready() and getattr(instrument, "tuned", True):
         chances = taken_for(instrument, found["keys"])
         who = [f"{name} {chance:.0%}" for name, chance in chances.items() if chance > WORTH]
