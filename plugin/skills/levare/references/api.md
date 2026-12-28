@@ -98,7 +98,8 @@ All of it agrees with one clave, that is said by the side of its first bar, `sid
 - Give both songs one tempo, and `old.end`. It takes a second or two each time that the file is read. The key of a chop is no note: `feel` and `see` leave it out of the harmony, so think of what the bass plays under it
 
 ## Breath (`levare.breath`)
-- `breathe(song, "lead", "oboe", style="song" or "jazz", much=1, shakes=False)`: plays those tracks as people do, once, after their last note is written and before `produce`. It finds the phrases and moves the strength of each note, how long it is held and, in jazz, how late it falls. Your accents are never made softer. `much` 0 is as written, 1 a player, 2 a ham. `shakes=True` adds vibrato to long notes: for synths and samples that hold still, one note at a time
+- `breathe(song, "lead", "oboe", style="song" or "jazz", much=1, shakes=False)`: plays those tracks as people do, once, after their last note is written and before `produce`. It finds the phrases and moves the strength of each note, how long it is held and, in jazz, how late it falls. Your accents are never made softer. `much` 0 is as written, 1 a player, 2 a ham. `shakes=True` adds vibrato to long notes: for synths and samples that hold still, one note at a time. It is that of a singer; `shakes=0.4` is a string quartet
+- `bow(song, "violin", "cello", much=1, blown=False)`: what the arm does inside a held note, after `breathe`: the first one of a phrase comes in from under and grows, and the last one before a rest dies away in place of being let go like a switch. `blown=True` for winds and brass, that come in at once. For who plays alone or one to a part. Notes under half a second stay as they are
 - `swinging(bpm)`: the `swing=` of a jazz soloist at that tempo
 - One line to a track: a left hand in the same track as the tune hides its phrases
 
