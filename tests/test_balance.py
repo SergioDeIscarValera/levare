@@ -148,6 +148,20 @@ def test_the_desk_gives_each_part_its_digit(song: Song, band: dict[str, Table]) 
     assert not list(engine.CACHE.iterdir())
 
 
+def test_what_is_written_and_no_digit_reaches_is_told(song: Song, stirs: dict[str, Table]) -> None:
+    name = "lead"
+    part = song.track(name, None).note(8, 60, 8)
+    assert balance.told(song, stirs).splitlines()[-1][:2] != ". "
+    begin, end = song.spans()[0]
+    first = slice(*(round(at * RATE * 2 / balance.SIZE) for at in (begin, end)))
+    whisper = stirs[name].copy()
+    whisper[:, first] *= 1e-9
+    part.note(0, 60, song.beat(end), 5)
+    told = balance.told(song, stirs | {name: whisper}).splitlines()
+    assert next(row for row in told if row.startswith(name)).split()[1] == "."
+    assert told[-1].startswith(". : written there")
+
+
 def test_a_bus_has_a_row_as_one_part(song: Song, stirs: dict[str, Table]) -> None:
     lone, *rest = stirs
     before = balance.heard(song, stirs)
