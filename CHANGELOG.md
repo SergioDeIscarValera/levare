@@ -4,6 +4,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **Things that sound**: `Sfz("Rain", tuned=False)`, thunder, wind, the sea, a fire, crickets, people in a room, a train; doors, steps, clocks, a heartbeat, glass, a telephone. 35 instruments with 137 recordings, in the public domain, 32 MB: `levare sounds things`, or `levare setup` again. What is a place goes round without a seam, for as long as its note, and in stereo.
 - **`levare show fx`** says what each effect takes, what it is when nobody says it, and what it does. So does `levare show score.Track`, `mix.Master` or `fx.echo`: any function of Levare, out of its own code.
 
 ## 0.41.0 (2026-12-28)

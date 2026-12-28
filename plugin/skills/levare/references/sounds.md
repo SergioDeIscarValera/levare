@@ -31,6 +31,7 @@
 | Mallets, bells | `Sfz("Vibraphone - Soft Mallets")`, `Sfz("Struck Idiophones/Marimba.sfz")`, `Sfz("Kalimba, Kenya")` | the orchestra has some of the same names, so give the folder too. The vibraphone rings for seconds whatever length you write, as with its pedal down: `release=0.3` for a tune of short notes |
 | Hand percussion | `Sfz("Conga.sfz", tuned=False)`, Bongos, Cajon, Darbuka, `Frame Drum` (a bodhran), Cowbells (a campana), Guiro, Claves, Cabasa, Shaker | `levare show` says what each key plays |
 | World | harmonicas, recorders, saxello, Dan Tranh, harpsichords, two harps, mbiras, didgeridoo | `levare find world` |
+| Things | `Sfz("Rain", tuned=False)`, Thunder, Wind, Sea, Stream, Fire, Crickets, Frogs, Birds, People, City, `Record Crackle`: they go round for as long as the note. `Clock`, `Heartbeat`, `Door Creak`, `Door Slam`, `Door Knock`, `Steps on Wood`, `Steps Outside`, `Breath`, `Glass Break`, `Whoosh`, `Church Bells`, `Telephone`, `Train`, `Applause`... | recorded, one on each white key from C4: `levare show Rain` says which. A tick and its tock, or the two strokes of a heart, are two keys, to be written in time |
 | Electronic drums | `Surge("Percussion/Kick 909ish")`, `levare find clap`, `levare find 808` | as tracks of their own, one pitch |
 | Synths | `Surge("Basses/...")`, `Leads`, `Pads`, `Plucks`, `Polysynths` | 3,000 patches: ask by sound, below, and audition the one you pick |
 
