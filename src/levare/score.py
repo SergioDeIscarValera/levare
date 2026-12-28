@@ -190,10 +190,12 @@ class Track:
         velocity: float = 90,
         gate: float | None = None,
         accent: float = 8,
+        up: int = 0,
     ) -> "Track":
         """'E4:1 G4:.5 -:.5 A4:1!' : note:beats, '-' rests, '!' accents, '?' ghosts, '~' ties on: to
         another pitch the two touch, and to the same one it is one note, held, from a line to the
-        next one too. A note sounds for `gate` of its beats: 0.95, and all of them in a record.
+        next one too. A note sounds for `gate` of its beats: 0.95, and all of them in a record. All
+        of it goes `up` so many semitones, or down.
 
         A letter after the beats is an ornament, `D5:1t`: `t` a trill, `m` a mordent, `c` a cut, a
         flick of the note above where it begins, `r` a roll, `g` reached from below, `k` a sob, that
@@ -211,7 +213,7 @@ class Track:
             if name != "-":
                 level = velocity + accent * rest.count("!") - 35 * rest.count("?")
                 long = beats * (1.02 if "~" in rest else gate)
-                for key in map(pitch, name.split("+")):
+                for key in (pitch(one) + up for one in name.split("+")):
                     until, held = self.tied.get(key, (-1.0, None))
                     if (
                         held
@@ -231,7 +233,9 @@ class Track:
             from levare.graces import grace
 
             names = [word.partition(":")[0] for word in text.replace("|", " ").split()]
-            scale = {pitch(key) % 12 for name in names if name != "-" for key in name.split("+")}
+            scale = {
+                (pitch(key) + up) % 12 for name in names if name != "-" for key in name.split("+")
+            }
             for note, marks in graced:
                 grace(self, note, marks, scale)
             self.graced = True
