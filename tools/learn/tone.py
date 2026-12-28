@@ -1,4 +1,5 @@
 """Counts how far from the tone of its genre a recording usually is: what `genres.USUAL` says.
+And how much it moves, `genres.MOVES`.
 
 A slope is the middle of many recordings and none of them is on it. So before a piece is told that
 it is far from pop, the recordings of pop are asked how far they are. OpenMIC-2018 is 20,000 pieces
@@ -21,6 +22,7 @@ from levare.aim import BODY, Aim, of_genre, off, slope, spread
 from levare.aside import aside
 from levare.files import load
 from levare.genres import CURVES, SLOPES
+from levare.loudness import moves
 
 type Table = Any
 
@@ -60,13 +62,14 @@ def named(row: dict[str, str]) -> set[str]:
     return {str(one["genre_title"]).replace(" ", "-") for one in some}
 
 
-def tone(path: str) -> Table | None:
-    """How much it has of each band, level in the body, unless nothing sounds."""
+def tone(path: str) -> tuple[Table, float] | None:
+    """How much it has of each band, level in the body, and how much it moves, unless nothing
+    sounds."""
     audio = load(Path(path))
     if np.sqrt((audio**2).mean()) < 1e-3:
         return None
     power, _ = spread(audio)
-    return power - power[BODY].mean()
+    return power - power[BODY].mean(), moves(audio)
 
 
 def main(folder: Path, only: list[str]) -> None:
@@ -79,7 +82,8 @@ def main(folder: Path, only: list[str]) -> None:
         mine = {*NAMES[genre].split()}
         some = [key for key, own in rows if own & mine and not own & apart][:MOST]
         files = [f"{folder}/audio/{key[:3]}/{key}.ogg" for key in some]
-        made = np.array([one for _, one in aside(tone, files) if one is not None])
+        asked = [one for _, one in aside(tone, files) if one is not None]
+        made = np.array([one for one, _ in asked])
         to = of_genre(genre) if genre in SLOPES else None
         if genre in CURVES or not to:
             middle = np.median(made, 0).round()
@@ -91,6 +95,8 @@ def main(folder: Path, only: list[str]) -> None:
         low, high = np.quantile(tilt, (0.1, 0.9))
         said = f'    "{genre}": (({low:.1f}, {high:.1f}), ({tenths})),  # {len(far)}'
         print(f"{said}, slope {np.median(tilt):.1f}", flush=True)
+        much = np.quantile([one for _, one in asked], np.linspace(0, 1, 11))
+        print(f'    "{genre}": ({", ".join(f"{x:.1f}" for x in much)}),  # MOVES', flush=True)
 
 
 if __name__ == "__main__":

@@ -159,6 +159,18 @@ def test_a_bus_has_a_row_as_one_part(song: Song, stirs: dict[str, Table]) -> Non
     assert all(whole >= max(some) for whole, some in zip(few, each, strict=True))
 
 
+def test_who_holds_through_the_holes_of_the_rest_is_named() -> None:
+    looks = np.arange(400)
+    drums = np.where(looks % 12 < 3, 1.0, 1e-5)  # half a second from one stroke to the next
+    held = np.full(400, 0.05)
+    said = balance.filled({"drums": drums, "organ": held}, (), 13)
+    assert balance.filled({"drums": drums, "organ": held}, ["organ"], 13) == ""
+    assert "full of organ" in said
+    assert "dB more" in said
+    assert balance.filled({"drums": drums, "bass": 0.05 * drums}, (), 50) == ""
+    assert "the master take" in balance.filled({"drums": drums, "bass": 0.05 * drums}, (), 9)
+
+
 def test_says_what_is_wrong(song: Song, stirs: dict[str, Table]) -> None:
     asked = balance.balanced(song, stirs, dict.fromkeys(stirs, 9))
     said = " ".join(balance.complaints(song, stirs, asked))

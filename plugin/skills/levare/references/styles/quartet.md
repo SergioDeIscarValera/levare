@@ -16,7 +16,7 @@ second = song.track("second", Sfz("SViolinVib", short="SViolinSpic"))  # another
 pluck = song.track("pluck", Sfz("Solo Cello - Pizz"))
 first.line(0, "D5:1.5 Eb5:.5 D5:1 Bb4:1 | A4:2~ G4:1 -:1 | C5:1.5 D5:.5 C5:1 A4:1 | Bb4:3 -:1", 84)
 second.line(0, "-:.5 G4:.5 G4:.5 G4:.5 -:.5 G4:.5 G4:.5 G4:.5 | " * 2
-               + "-:.5 F#4:.5 F#4:.5 F#4:.5 -:.5 F#4:.5 F#4:.5 F#4:.5 | G4:3 -:1", 56)  # fmt: skip
+               + "-:.5 F#4:.5 F#4:.5 F#4:.5 -:.5 F#4:.5 F#4:.5 F#4:.5 | G4:3 -:1", 64)  # fmt: skip
 viola.line(0, "Bb3:4~ | C4:2 Bb3:2 | A3:4 | G3:3 -:1", 62)
 pluck.line(
     0, "G2:1 -:1 D2:1 -:1 | Eb2:1 -:1 G2:1 -:1 | D2:1 -:1 F#2:1 -:1 | G2:1 D2:1 G2:1 -:1", 80
@@ -30,13 +30,13 @@ cello.line(
 first.line(
     at["answer"], "-:3 D5:.5? Eb5:.5? | -:1 G5:1? F5:.5? Eb5:.5? D5:1? | -:4 | -:1 D5:1 G5:2", 70
 )
-second.line(at["answer"], "D4:4~ | C4:2 Bb3:2 | A3:2 C4:2 | Bb3:3 -:1", 58)
+second.line(at["answer"], "D4:4~ | C4:2 Bb3:2 | A3:2 C4:2 | Bb3:3 -:1", 66)
 viola.line(at["answer"], "Bb3:4 | G3:4 | G3:2 A3:2 | G3:3 -:1", 56)
 ```
 
 - **Four lines and not four chords.** Each part has to be singable alone. When the tune moves, the others hold; when it holds, somebody moves. No fifths nor octaves in parallel between the outer parts; thirds and sixths under the tune, contrary motion with the bass.
 - **Textures**, one for each eight bars: tune and pulse of repeated eighths; a canon at a bar, the `Echo` of [clay.md](../clay.md); all four together in chords, as a hymn; a held note and three that whisper `trem`; pizzicato and one that sings; two against two.
-- **One player for each part**: `Solo Violin`, `Solo Viola`, `Solo Cello`, and `SViolinVib`, that is another violin, for the second. `ViolaEns` and `CelloEns` are sections, and four sections are a small orchestra.
+- **One player for each part**: `Solo Violin`, `Solo Viola`, `Solo Cello`, and `SViolinVib`, that is another violin, for the second, from 63 up: under it, its long notes swell by themselves. Whoever has to whisper is asked in the desk, with `heard=`. `ViolaEns` and `CelloEns` are sections, and four sections are a small orchestra.
 - **Say it with the bow**: they were recorded in three strengths, each with its own colour, so 45 whispers and 110 digs in. `Solo Viola - Plain`, without vibrato, is cold, old or lost. `short="Solo Viola - Spiccato"` gives the short notes a bow that bounces. `Pizz`, and `Trem` of the sections, go each on its track, with one channel for all of a player. `breathe` who has the tune, `fx.swell` what is held, from -6 to 0 and back.
 - **Form**: a theme of eight bars, 4 and 4, the first half open and the second closed; a middle in another key that works on a scrap of the theme; and the theme again, changed by what happened.
 - **Harmony**: I, V and what leads to them, one bar of borrowed chord where it hurts, suspensions: hold a note over the change and let it fall by step.

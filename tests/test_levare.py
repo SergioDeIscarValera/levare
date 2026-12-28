@@ -38,6 +38,11 @@ def test_names_become_pitches():
     assert chord("Eb5") == [51, 58]
 
 
+def test_a_mark_without_a_length_is_told_where_it_goes():
+    with pytest.raises(ValueError, match="as D4:1\\?"):
+        pitch("D4?")
+
+
 @pytest.mark.parametrize("name", ["H", "Cmaj8", "", "C#b"])
 def test_what_is_no_chord_says_which_there_are(name):
     with pytest.raises(ValueError, match=r"not a chord.*The kinds are"):
