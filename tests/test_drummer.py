@@ -16,7 +16,7 @@ FILL = {KICK: "X...............", SNARE: "....X...XXXX....", TOM: "............X
 HARD = {"X": 120, "x": 90, "o": 60, "g": 20}
 
 
-def recorded(folder, name, style, bpm, bars, late=0):
+def recorded(folder, name, style, bpm, bars, late=0, metre="4-4"):
     """A performance: the kick on the grid, and the snare behind it."""
     file = mido.MidiFile(ticks_per_beat=480)
     track = mido.MidiTrack()
@@ -26,14 +26,14 @@ def recorded(folder, name, style, bpm, bars, late=0):
         for note, text in lanes.items():
             for step, mark in enumerate(text):
                 if mark in HARD:
-                    at = 480 * 4 * bar + 120 * step + (late if note == SNARE else 0)
+                    at = 120 * (len(text) * bar + step) + (late if note == SNARE else 0)
                     found += [(at, note, HARD[mark]), (at + 40, note, 0)]
     now = 0
     for at, note, hard in sorted(found):
         track.append(mido.Message("note_on", note=note, velocity=hard, time=at - now))
         now = at
     file.save(folder / f"{name}.mid")
-    return f"{name},{style},{bpm},beat,4-4,{name}.mid"
+    return f"{name},{style},{bpm},beat,{metre},{name}.mid"
 
 
 @pytest.fixture(autouse=True)
@@ -177,3 +177,34 @@ def test_a_drum_goes_under_another_with_the_same_strokes():
         drums.layer("snare", "tin")
     with pytest.raises(AttributeError, match="nobody has played the toms"):
         drums.layer("toms", "rock")
+
+
+def test_brushes_go_round_on_the_snare():
+    song = Song("t", 60)
+    drums = Drums(song, "brushes")
+    drums.stir(4, 8, velocity=60)
+    drums.hit("snare", 5)
+    turns = [n for n in drums.snare.notes if n.pitch == KITS["brushes"][1]["stir"]]
+    assert [(n.start, n.length) for n in turns] == [(4, 2), (6, 2), (8, 2), (10, 2)]
+    assert turns[0].velocity < turns[1].velocity == 60
+    assert len(drums.layer("snare", "vintage").notes) == 1  # there nobody has a brush
+    with pytest.raises(LevareError, match=r'only Drums\(song, "brushes"\) has stir'):
+        Drums(song, "rock").stir(0, 4)
+
+
+def test_who_plays_can_play_with_brushes(drummers):
+    song = Song("t", 118)
+    Drums(song, "brushes").play(0, 4, style="jazz")
+    assert {"kick", "snare", "cymbals"} >= set(song.tracks) > {"cymbals"}
+    said = set(drummer.PIECES)
+    assert all(said <= keys.keys() for _, keys in KITS.values())
+
+
+def test_a_bar_of_six_is_played_by_who_played_in_six(drummers):
+    six = {KICK: "X...........", SNARE: "......X....g", HAT: "x.o.o.x.o.o."}
+    row = recorded(drummers, "dan", "rock", 120, [six] * 4, metre="6-8")
+    with (drummers / "info.csv").open("a") as text:
+        text.write("\n" + row)
+    song = Song("t", 118, beats_per_bar=3)
+    found = Drums(song).play(0, 2, step=0.5, kick="x.....", snare="...X..")
+    assert (found.drummer, found.fit) == ("dan", 1)

@@ -23,6 +23,11 @@ ROCK = {
     "hat_pedal": 52, "tom_high": 61, "tom_mid": 62, "tom_low": 63, "crash": 58, "crash2": 59,
     "ride": 56, "bell": 57, "splash": 58, "china": 60,
 }  # fmt: skip
+BRUSHES = {
+    "kick": 36, "snare": 38, "rimshot": 40, "sidestick": 40, "hat": 42, "hat_open": 46,
+    "hat_pedal": 44, "tom_high": 48, "tom_mid": 47, "tom_low": 41, "crash": 49, "crash2": 49,
+    "ride": 51, "bell": 51, "splash": 55, "stir": 60, "stir_fast": 62, "flutter": 64,
+}  # fmt: skip
 KITS = {
     "jazz": (Sfz("virtuosity-drums/Programs/01-basic-kit.sfz", tuned=False), GM),
     "jazz-full": (Sfz("virtuosity-drums/Programs/02-full-kit.sfz", tuned=False), GM),
@@ -31,11 +36,12 @@ KITS = {
         Sfz("muldjordkit/MuldjordKit SFZ+FLAC-20201018/MuldjordKit 20201018.sfz", tuned=False),
         ROCK,
     ),
+    "brushes": (Sfz("Brushes.sfz", tuned=False), BRUSHES),
 }
 LENT = "jazz-full"  # whose hand percussion the kits play that have none
 GROUPS = {
     "kick": ("kick",),
-    "snare": ("snare", "rimshot", "sidestick"),
+    "snare": ("snare", "rimshot", "sidestick", "stir", "stir_fast", "flutter"),
     "hats": ("hat", "hat_open", "hat_pedal"),
     "toms": ("tom_high", "tom_mid", "tom_low"),
     "cymbals": ("crash", "crash2", "ride", "bell", "splash", "china"),
@@ -74,14 +80,38 @@ class Drums:
             raise AttributeError(f"nobody has played the {name} yet")
         return self.song.tracks[self.prefix + name]
 
-    def hit(self, piece: str, beat: float, velocity: float = 90, shift: float = 0.0) -> None:
+    def hit(
+        self,
+        piece: str,
+        beat: float,
+        velocity: float = 90,
+        shift: float = 0.0,
+        length: float = 0.2,
+    ) -> None:
         part = next((g for g, pieces in GROUPS.items() if piece in pieces), "percussion")
         sound, keys = self.kits[part]
         if piece not in keys:
+            if piece in BRUSHES:
+                raise LevareError(f'only Drums(song, "brushes") has {piece}')
             raise LevareError(f"a kit has no {piece}: there are {', '.join(GM)}")
         name = self.prefix + part
         track = self.song.tracks.get(name) or self.song.track(name, sound, **self.feel)
-        track.note(beat, keys[piece], 0.2, velocity, shift)
+        track.note(beat, keys[piece], length, velocity, shift)
+
+    def stir(
+        self,
+        beat: float,
+        beats: float,
+        every: float = 2,
+        velocity: float = 60,
+        piece: str = "stir",
+    ) -> None:
+        """A brush goes round on the snare, a turn for every so many beats, the second of each two
+        a little stronger. The other hand writes its own strokes over it. `piece` can be
+        "stir_fast" too, or "flutter"."""
+        for turn in range(round(beats / every)):
+            hard = velocity * (1 if turn % 2 else 0.85)
+            self.hit(piece, beat + turn * every, hard, length=every)
 
     def layer(self, part: str, other: str, gain: float = 1.0, name: str = "") -> Track:
         """The strokes of a part on the drum of another kit too, on a track of its own, with its
@@ -95,6 +125,8 @@ class Drums:
             name or f"{self.prefix}{part}_{other}", sound, own.late, own.swing, own.grid
         )
         for note in own.notes:
+            if pieces[note.pitch] not in keys:
+                continue  # no other kit has a brush that goes round
             hard = max(1, min(127, round(note.velocity * gain)))
             track.notes.append(replace(note, pitch=keys[pieces[note.pitch]], velocity=hard))
         return track
