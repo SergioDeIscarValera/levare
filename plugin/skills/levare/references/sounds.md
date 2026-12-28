@@ -16,7 +16,7 @@
 | Banjo | `Sfz("Banjo.sfz")` | a guitar banjo, D2 to F5, short and bright. Rolls of eighths over three strings, thumb on the beat, and no strums |
 | Ukulele, hang | `Sfz("Ukulele")`, `Sfz("Hang-D")` | the hang has only its nine notes, in D minor: A3 D4 E4 F4 G4 A4 Bb4 C5 D5 |
 | Steel drum | `Sfz("jSteelDrum.sfz")` | of Trinidad, F#3 to F6 |
-| Drums | `Drums(song, "vintage" / "jazz" / "jazz-full" / "rock" / "brushes")` | mix kits: `{"kick": "rock"}`. The rock kick has the real low end. All of them play bongos, congas, claves, shaker, guiro, tambourine |
+| Drums | `Drums(song, "vintage" / "jazz" / "jazz-full" / "rock" / "brushes")` | mix kits: `{"kick": "rock"}`. The rock kick has the real low end. All of them play bongos, congas, claves, shaker, guiro, tambourine, clap |
 | Electric bass | `Sfz("05-darkblack_pluck")` from B1, `Sfz("03-babyblue_all")` from E1 | `01-darkblack_keysw` has staccato, ghost |
 | Upright bass | `Sfz("d_smolken_rubner_bass_pizz")`, `..._arco` | up to C4 |
 | Twang guitar | `Sfz("EGuitarFSBS-clean bridge 20260807")` | into `amp()` |
@@ -37,8 +37,24 @@
 | Hands and feet | `Sfz("body.sfz", tuned=False)` | claps (C#4, and C4 with the fingers alone), snaps, stomps, slaps: `levare show body.sfz`. Under 100 Hz there is only the floor of the room: `low_cut(120)` for a clap. Palmas are three people, three tracks a few milliseconds apart: soft strokes are the deaf ones, hard ones the clear ones |
 | World | harmonicas, recorders, saxello, Dan Tranh, harpsichords, two harps, mbiras, didgeridoo | `levare find world` |
 | Things | `Sfz("Rain", tuned=False)`, Thunder, Wind, Sea, Stream, Fire, Crickets, Frogs, Birds, People, City, `Record Crackle`: they go round for as long as the note. `Clock`, `Heartbeat`, `Door Creak`, `Door Slam`, `Door Knock`, `Steps on Wood`, `Steps Outside`, `Breath`, `Glass Break`, `Whoosh`, `Church Bells`, `Telephone`, `Train`, `Applause`... | recorded, one on each white key from C4: `levare show Rain` says which. A tick and its tock, or the two strokes of a heart, are two keys, to be written in time |
-| Electronic drums | `Surge("Percussion/Kick 909ish")`, `levare find clap`, `levare find 808` | as tracks of their own, one pitch |
+| Electronic drums | `Drums(song, "808" / "909" / "eighties" / "dembow")` | trap and rap, techno and house, synthwave and pop, reggaeton: [below](#the-drum-machines). Others are patches, `levare find kick`, as tracks of their own, one pitch |
+| 808 bass | `Sfz("808 Bass")` | the long kick of the 808 in tune, C0 to C6 |
 | Synths | `Surge("Basses/...")`, `Leads`, `Pads`, `Plucks`, `Polysynths` | 3,000 patches: ask by sound, below, and audition the one you pick |
+
+## The drum machines
+
+`Drums(song, "909")` plays as any other kit, and `{"kick": "dembow"}` swaps its parts with those of all of them.
+
+| Kit | What it is | Kick |
+| --- | --- | --- |
+| `808` | round and soft, with a snare of two tones, metal hats, `cowbell`, `claves`, `shaker` (the maracas) and three congas: `conga_mute` is the high one | G1, 0.75 s until it is 20 dB down |
+| `909` | hard: a kick that falls and clicks, a snare of noise, the clap of house, hats and cymbals in 6 bits | G1, 0.4 s |
+| `eighties` | drums that were recorded, in 8 bits, and toms of a hexagonal pad that fall more than an octave. Its snare is dry: the room is `fx.space("Large Wide Echo Hall", gate=0.25)` on a send | Bb1, 0.2 s |
+| `dembow` | `snare_tight` and `snare`, the fat one, take turns; `timbale_high`, `timbale_low`, a tight `shaker` | 50 Hz, 0.2 s: it leaves the bottom to the sub |
+
+- **Harder is another sound**, not only a louder one: more click, more noise, a higher start. Hats in three strengths say more than sixteen alike.
+- **The 808 that plays the tune** is `Sfz("808 Bass")`: written in the key, E1 to C2 for most, each note as long as it should sound, for the next one cuts nothing. `~` ties, and `t.bend` slides. Its strokes are the kick: under it, `Drums(song, "808", {"kick": "dembow"})` with a kick only where the bass begins, or none, and `Duck("kick", 5, 70)`. Hard, over 85, it has the overtones that a telephone needs. The kick of the kit has one note, G1: alone it is a bass in G, and in another key a drum.
+- What a machine never had, a guiro or a triangle, it borrows from the `eighties`.
 
 ## The electric organ
 
