@@ -5,6 +5,7 @@ import os
 import re
 import signal
 import sys
+from collections.abc import Callable
 from contextlib import suppress
 from difflib import get_close_matches
 from importlib import import_module
@@ -144,27 +145,54 @@ def _sounds(said: argparse.Namespace) -> bool:
 
 
 def _run(said: argparse.Namespace) -> None:
+    _left(said)
+
+
+def _left(said: argparse.Namespace) -> dict[str, Any]:
+    """Runs a song file, and hands over what it left written."""
     import runpy
 
     sys.argv = [str(said.song), *getattr(said, "more", ())]  # as python does it
     if str(said.song) == "-":
         sys.path.insert(0, "")
-        exec(compile(sys.stdin.read(), "<stdin>", "exec"), {"__name__": "__main__"})  # noqa: S102
-        return
+        left: dict[str, Any] = {"__name__": "__main__"}
+        exec(compile(sys.stdin.read(), "<stdin>", "exec"), left)  # noqa: S102
+        return left
     if not said.song.is_file():
         raise LevareError(f"there is no {said.song}")
     if said.song.suffix != ".py":
         raise LevareError(f"{said.song} is not a song file, which is written in Python")
     # So that a song can import what lies beside it.
     sys.path.insert(0, str(said.song.resolve().parent))
-    runpy.run_path(str(said.song), run_name="__main__")
+    return runpy.run_path(str(said.song), run_name="__main__")
 
 
 def _feel(said: argparse.Namespace) -> None:
-    from levare import session
+    from levare import mix, session
 
-    session.produce = session.read
-    _run(said)
+    read = []
+
+    def feel(song: Any, *about: Any, **more: Any) -> bool:
+        read.append(song)
+        return session.read(song, *about, **more)
+
+    def bare(song: Any) -> None:
+        feel(song, mix.Desk({name: mix.Channel() for name in song.tracks}), ".")
+
+    session.produce = feel
+    _alone(_left(said), read, said.song, bare)
+
+
+def _alone(left: dict[str, Any], seen: list[Any], file: Path, look: Callable[[Any], Any]) -> None:
+    """Looks at the song of a file that is not finished, and never calls `produce`."""
+    from levare.score import Song
+
+    songs = {id(what): what for what in left.values() if isinstance(what, Song)}
+    if seen or len(songs) == 1:
+        for song in () if seen else songs.values():
+            look(song)
+        return
+    raise LevareError(f"{file} never calls produce, that says which song is its own")
 
 
 def _see(said: argparse.Namespace) -> None:
@@ -179,9 +207,7 @@ def _see(said: argparse.Namespace) -> None:
 
     if said.song.suffix.lower() == ".py":
         session.produce = show
-        _run(said)
-        if not shown:
-            raise LevareError(f"{said.song} never calls produce, that says which song is its own")
+        _alone(_left(said), shown, said.song, show)
         return
     if said.song.suffix.lower() in (".mid", ".midi"):
         song = midi.read(said.song)

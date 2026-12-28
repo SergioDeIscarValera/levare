@@ -254,6 +254,20 @@ def test_a_song_that_nobody_produces_is_told(tmp_path, monkeypatch, capsys):
     assert "never calls produce" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("what", ["see", "feel"])
+def test_a_song_that_is_not_finished_can_be_looked_at(what, tmp_path, monkeypatch, capsys):
+    song = tmp_path / "song.py"
+    song.write_text(
+        "from levare.score import Song\n"
+        "song = Song('Half', 100)\n"
+        "song.track('tune', None).line(0, 'D5:1 E5:1 F5:2')\n"
+    )
+    monkeypatch.setattr(session, "produce", session.produce)
+    monkeypatch.setattr(sys, "argv", ["levare", what, str(song)])
+    assert cli.main() == 0
+    assert {"see": "tune", "feel": "tension"}[what] in capsys.readouterr().out
+
+
 def test_no_program_reads_what_was_typed_for_another():
     """A player that inherits the keyboard eats the rest of a script that a shell reads."""
     left = []

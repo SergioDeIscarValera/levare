@@ -296,7 +296,7 @@ def _planned(song: Song, desk: Desk | None, bars: int) -> Table:
             level = _level(desk.channels[name]) if desk else -10
             parts.append(10 ** (level / 10) * part / part[part > 0].mean())
     planned = 10 * np.log10(np.sum(parts, axis=0))
-    if desk:
+    if desk and song.sections:
         ends = [start for _, start in song.sections[1:]] + [song.end]
         for (name, start), end in zip(song.sections, ends, strict=True):
             a, b = round(start / size), round(end / size)
