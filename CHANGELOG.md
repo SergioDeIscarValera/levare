@@ -4,16 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
-What a klezmer, a cumbia, a trap and a round in a tavern tripped over.
+What a klezmer, a cumbia, a trap and a round in a tavern tripped over. **What already sounded sounds the same, but for a part that plays alone in the silences of the rest.**
 
 - **Ornaments in a line**: `D5:1t` is a trill, `m` a mordent, `c` a cut, `r` a roll, `g` a note reached from below and `k` a sob that breaks off upwards. They go by the clock and not by the beat, and to the note beside it that the tune has. What is blown or bowed does them in one breath, and the rest strikes them.
 - **Short notes with their own recordings**: `Sfz("ClarinetSus", short="ClarinetStac")` is one part, and its notes under 0.3 s are played by who was recorded short, as loud as the others. A clarinet speaks 13 ms after the beat and not 69. For all the winds and the strings of the orchestra and the recorders: `levare show` says who has such a brother, and the run, with `tongue`, which part asks for it.
 - **`Sfz("808 Bass", glide=80)`** slides between the notes that are tied, as a `Surge` with a glide does, and the score says the notes that are heard.
 - **Four pages more**, with a groove that runs: trap, cumbia, klezmer, and the tavern of a medieval town.
 - `song.hurry(start, end, to=1.3)` is a dance that runs away, `d.roll("hat", beat, 1, 6, (52, 100))` a roll of any piece, `t.line(..., up=12)` the same line higher, and `ducks={"loop": Duck("kick")}` pushes a whole bus down.
+- **`levare hear` says what each section is like**, and not only the whole piece: an introduction that is dusty, tired and fragile, a hook that is cold and hopeful. Three seconds more.
 - `levare see` and `levare feel` read a song that is not finished, with no desk and no `produce` in it.
 - `levare find` knows what stands in for a gaita, a guacharaca, a tambora, a cittern or a mug, and says so also when something else has that name.
-- **A part that sounds alone in the silences of the rest**, a knock on the table where the band stops, comes out as loud as its digit: it was left some 20 dB under everybody. No other part moves.
+- **A part that sounds alone in the silences of the rest**, a knock on the table where the band stops, comes out as loud as its digit: it was left up to 20 dB under everybody. No other part moves.
 - A note that a bend leaves on another is judged as that one, by `clashes`, `rubs` and the digits of `feel`.
 - What a shell had still to read is no longer eaten by `levare run`, when it is one line of a script that comes by its standard input.
 - The run names all the notes that are held for longer than their recording, and says it when digits were written in the place of a level.

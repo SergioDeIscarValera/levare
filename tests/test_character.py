@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from levare import character, cli
-from levare.aside import Task
+from levare.aside import Task, tasks
 from levare.engine import RATE
 from levare.files import save
 
@@ -166,6 +166,17 @@ def test_what_is_short_goes_round(monkeypatch) -> None:
     (made,) = character.heard(some(2, 4 * RATE) / 9)
     assert len(made) == character.PIECE
     assert np.array_equal(made[: 4 * RATE], made[4 * RATE : 8 * RATE])
+
+
+def test_each_section_is_heard_in_its_middle(monkeypatch) -> None:
+    monkeypatch.setattr(character, "_known", dict)
+    monkeypatch.setattr(character, "seen", lambda mono: mono)
+    monkeypatch.setattr(character, "features", np.stack)
+    audio = np.tile(np.arange(60 * RATE, dtype=np.float32) / RATE + 1, (2, 1)) / 100
+    (made,) = tasks([character.passing(audio, [(0, 30), (30, 34), (34, 99), (59.9, 60)])])
+    seconds = made / made[0, 0] * 11 - 1  # the first one begins ten seconds after the start
+    assert seconds[:, 0] == pytest.approx([10, 30, 42, 59], abs=0.01)
+    assert seconds[1, 4 * RATE] == pytest.approx(30, abs=0.01)  # what is short goes round
 
 
 def test_a_character_is_said_in_words() -> None:
