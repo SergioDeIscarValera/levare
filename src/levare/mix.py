@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 
 from levare import aim
+from levare.again import travel
 from levare.aim import BASS, BODY, CENTRES, EMPTY, Aim, bands, shaped, smoothed, spread
 from levare.aside import aside
 from levare.balance import Balance, Wish, balanced, excites, looks
@@ -351,14 +352,19 @@ def mixdown(
     push: dict[str, list[Curve]] = {}
     ready: dict[str, _Strip] = {}
 
-    # What passes by an effect that somebody wrote stays in this process: its noise goes on from one
-    # part to the next, and each process would begin with the same one.
+    # What passes by an effect that somebody wrote stays in this process, until it is known to leave
+    # nothing behind: its noise may go on from one part to the next, and each process would begin
+    # with the same one.
     chains = [
         *((name, channel.fx) for name, channel in desk.channels.items()),
         *((RETURN + name, chain) for name, chain in desk.returns.items()),
         *((BUS + name, bus.fx) for name, bus in desk.buses.items()),
     ]
     mine = {name for name, chain in chains if not all(map(ours, chain))}
+    if travel(
+        effect for name, chain in chains if name in mine for effect in chain if not ours(effect)
+    ):
+        mine = set()
 
     # The ones that push others down come first, and a push is worked out in its order.
     keys = {duck.by for some in desk.pushed.values() for duck in some}

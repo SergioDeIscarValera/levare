@@ -37,9 +37,13 @@ def fit(each: int, most: int) -> int:
     """How many can work at once if each takes so many bytes: `most`, if there is room for them."""
     free = re.findall(r"MemAvailable:\s+(\d+) kB", Path("/proc/meminfo").read_text())
     room = [int(kilobytes) << 10 for kilobytes in free]
-    given = Path("/sys/fs/cgroup/memory.max")  # what a container may take, or "max"
-    if given.exists() and (told := given.read_text().strip()).isdecimal():
-        room.append(int(told))
+    # What a container may take, or whoever started this for it, or "max".
+    name = Path("/proc/self/cgroup").read_text().rpartition("::")[2].strip().lstrip("/")
+    mine = Path("/sys/fs/cgroup", name)
+    for group in (mine, *mine.parents[:-3]):
+        given = group / "memory.max"
+        if given.exists() and (told := given.read_text().strip()).isdecimal():
+            room.append(int(told))
     return max(1, min(most, min(room, default=0) // each))
 
 

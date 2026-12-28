@@ -15,6 +15,7 @@ import scipy
 import soundfile
 
 from levare import aim, engine, taste
+from levare.again import again
 from levare.dsp import (
     HOP,
     REACH,
@@ -80,7 +81,7 @@ def run(audio: Audio, chain: list[Effect], song: Song) -> Audio:
                 if ours(effect):
                     audio = effect(audio, song)
                 else:
-                    out = np.asarray(effect(whole(audio), song), np.float32)
+                    out = again(effect, whole(audio), song)
                     audio = out if isinstance(audio, np.ndarray) else taped(out)
     return audio.astype(np.float32, copy=False) if isinstance(audio, np.ndarray) else audio
 
