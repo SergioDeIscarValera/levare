@@ -231,7 +231,8 @@ def measure(
         whose = _whistling(at, stems or {})
         said += f", at {_clock(at)} and {hz:.0f} Hz{whose}, more than in {whistles(share):.0f} of a"
         said += (
-            " hundred published pieces: it whistles. Another octave, another player, or fewer highs"
+            " hundred published pieces: it whistles. Another octave, another player, or a narrow"
+            f" cut, for a wide one hardly touches it: `fx.bell({hz:.0f}, -12, 7)`"
         )
     say(share <= SHRILL, "shrill", said, "warn")
     match, lost, side, lean = _sides(audio)

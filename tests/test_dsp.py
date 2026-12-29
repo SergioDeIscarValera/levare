@@ -1,7 +1,5 @@
 """The arithmetic goes by blocks and skips the silences: it has to say what the plain way says."""
 
-import types
-
 import numpy as np
 import pytest
 from scipy import signal
@@ -9,8 +7,9 @@ from scipy import signal
 from levare import dsp, fx
 from levare.engine import RATE
 from levare.loudness import leaves, left, loudness, moved, moves, whistle, whistles
+from levare.score import Song
 
-SONG = types.SimpleNamespace(seconds=lambda beat: beat / 2, bpm=120)
+SONG = Song("t", 120)
 
 
 @pytest.fixture

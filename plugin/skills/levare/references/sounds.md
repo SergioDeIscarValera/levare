@@ -18,7 +18,7 @@
 | Ukulele, hang | `Sfz("Ukulele")`, `Sfz("Hang-D")` | the hang has only its nine notes, in D minor: A3 D4 E4 F4 G4 A4 Bb4 C5 D5 |
 | Steel drum | `Sfz("jSteelDrum.sfz")` | of Trinidad, F#3 to F6 |
 | Drums | `Drums(song, "vintage" / "jazz" / "jazz-full" / "rock" / "brushes")` | mix kits: `{"kick": "rock"}`. The rock kick has the real low end. All of them play bongos, congas, claves, shaker, guiro, tambourine, clap |
-| Electric bass | `Sfz("05-darkblack_pluck")` from B1, `Sfz("03-babyblue_all")` from E1 | `01-darkblack_keysw` has staccato, ghost |
+| Electric bass | `Sfz("05-darkblack_pluck")` from B0, `Sfz("03-babyblue_all")` from E1 and lower | `01-darkblack_keysw` has staccato, ghost |
 | Upright bass | `Sfz("d_smolken_rubner_bass_pizz")`, `..._arco` | up to C4. The bowed one dies away in 3 s: for a drone, `Solo Cello - Plain`, `CelloEnsSusVib` or `ContrabassSusVB` |
 | Twang guitar | `Sfz("EGuitarFSBS-clean bridge 20260807")` | into `amp()` |
 | Clean and low guitar | `Sfz("emily_clean")` | goes down to A1, so it does the baritone lines |

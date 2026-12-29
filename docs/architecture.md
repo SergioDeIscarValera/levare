@@ -75,6 +75,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `loupe.py` | a stretch of some files close up: level, pitch and octaves at each moment |
 | `picture.py`, `sheet.py` | the picture, and the sheet it is drawn on |
 | `rounds.py` | a piece that goes round for ever, and where one turn is sewn to the next |
+| `excerpt.py` | some bars and some parts of a song, played as if they were all of it |
 | `cues.py` | short pieces that share a song: each waits for the one before, and is cut where nothing is left of it |
 | `session.py` | `produce`: all of it, in order |
 | `sounds.py`, `install.py`, `data/` | the pinned downloads, and `levare setup` |

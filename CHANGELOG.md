@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **`levare run song.py --only chorus --parts kick snare bass`** plays some bars and some parts of a song and nothing else: the base alone, or the place where something changed, in a third of the time and with no second file to write. Curves, echoes, throws and faders stay on the beats where they were written.
+- `levare audition` finds a synth by its name, as `levare show` does.
+- The check `shrill` says which cut takes a whistle out: a wide one hardly touches it.
+- The lowest note of the two electric basses is the one that they have.
+
 ## 0.62.0 (2026-12-29)
 
 A boom bap by an agent with only the skill, beside an instrumental of 2007 by one of the listener's own makers, half a minute of each with no names on them. That person knows the genre best of all: "incredible, very, very good", and would keep the whole of it among his favourite songs. He knew which one was ours by one thing, a voice in the other.
