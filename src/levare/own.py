@@ -59,7 +59,7 @@ def _group(track: Track, part: str) -> str:
         if isinstance(kind, Sfz)
         else _says(kind.name, KIT)
     )
-    if kit or _says(part, KIT):
+    if kit or track.piece or _says(part, KIT):
         return "drums"
     low = np.median([note.pitch for note in track.notes]) + kind.transpose <= DEEP
     return "bass" if low and _says(f"{part} {kind.name}", BASSES) else "rest"

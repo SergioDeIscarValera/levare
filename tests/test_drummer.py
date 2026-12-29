@@ -3,8 +3,9 @@
 import mido
 import pytest
 
-from levare import drummer
-from levare.drums import GM, KITS, Drums, grooves
+from levare import drummer, midi
+from levare.drums import GM, KITS, Drums, grooves, kit
+from levare.engine import Surge
 from levare.errors import LevareError
 from levare.score import Song
 
@@ -177,6 +178,31 @@ def test_a_drum_goes_under_another_with_the_same_strokes():
         drums.layer("snare", "tin")
     with pytest.raises(AttributeError, match="nobody has played the toms"):
         drums.layer("toms", "rock")
+
+
+def test_a_drum_from_anywhere_is_a_piece_of_the_kit(tmp_path):
+    song = Song("t", 100)
+    kick, crack, clap = Surge("Kick 1"), Surge("T9 Snare"), Surge("Clap")
+    own = {"kick": (kick, "G1"), "snare": (crack, 48), "hat_open": (Surge("Hat"), "C2")}
+    drums = Drums(song, "909", own, late=3)
+    drums.steps(
+        0, kick="X...X...", snare="..X...X.", hat="xxxxxxxx", hat_open=".......X", sidestick="x"
+    )
+    assert set(song.tracks) == {"kick", "snare", "hats", "hat_open", "sidestick"}
+    assert drums.kick.instrument == Surge("Kick 1", tuned=False)  # no pitch to put right
+    assert {n.pitch for n in drums.kick.notes} == {31}
+    assert drums.hat_open.late == 3
+    assert drums.sidestick.instrument == KITS["909"][0]
+    slap = drums.layer("snare", (clap, "C2"), 0.8, "slap")
+    assert [(n.start, n.pitch) for n in slap.notes] == [(0.5, 36), (1.5, 36)]
+    assert slap.notes[0].velocity < drums.snare.notes[0].velocity
+    assert drums.layer("snare", "rock").notes[0].pitch == KITS["rock"][1]["snare"]
+    assert [kit(track) for track in (drums.kick, slap)] == [{31: "kick"}, {36: "snare"}]
+    (tmp_path / "song.mid").write_bytes(midi.whole(song))
+    struck = {n.pitch for t in midi.read(tmp_path / "song.mid").tracks.values() for n in t.notes}
+    assert struck == {GM[piece] for piece in ("kick", "snare", "hat", "hat_open", "sidestick")}
+    with pytest.raises(LevareError, match="a kit has no kicks"):
+        Drums(song, "909", {"kicks": (kick, "C1")})
 
 
 def test_brushes_go_round_on_the_snare():
