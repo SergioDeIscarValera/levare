@@ -131,6 +131,7 @@ def _main() -> int:
     style = act.add_parser("style", help="what a published piece of a style is like, before yours")
     style.add_argument("name", nargs="*", help="disco: with no name, the ones that there are")
     check.add_argument("--picture", type=Path)
+    act.add_parser("habits", help="what the last pieces made here have in common, before the next")
     said = parser.parse_args()
     # A long download or render is followed from a log, line by line.
     if isinstance(sys.stdout, TextIOWrapper):
@@ -548,10 +549,11 @@ def _find(said: argparse.Namespace) -> None:
     found = [name for name in names if all(word.search(apart[name]) for word in begins)]
     found = found or [name for name in names if all(word in name.lower() for word in words)]
     keyed = _keyed(begins, set(found)) if words else []
-    people = [line for word in words if len(word) > 3 and word not in MADE_OF
-              for line in _who_plays(word)]  # fmt: skip
+    people = {word: lines for word in words if len(word) > 3 and word not in MADE_OF
+              if (lines := _who_plays(word))}  # fmt: skip
     if people:
-        print("\n".join([f"{' '.join(words)} is a style.", *people]))
+        print("\n".join(line for word, lines in people.items()
+                        for line in (f"{word} is a style.", *lines)))  # fmt: skip
         if not found:
             return
         print("\nAnd by that name:")
@@ -764,6 +766,12 @@ def _style(said: argparse.Namespace) -> None:
         print(f"{', '.join(piece.styles)}: {piece.name}, by {piece.by}")
 
 
+def _habits(_: argparse.Namespace) -> None:
+    from levare.habits import told
+
+    print(told())
+
+
 def _changed(file: Path) -> Path | None:
     """The song file that was written after this was made from it, if there is one."""
     from levare.files import named
@@ -782,23 +790,25 @@ def _check(said: argparse.Namespace) -> bool:
     from levare.aside import Task, alone, tasks
     from levare.groove import against, groove
     from levare.loudness import moved, moves
+    from levare.own import score
     from levare.pieces import beside
     from levare.tape import keep_the_room
 
     keep_the_room()
-    audio = files.taped(said.file)
+    audio, written = files.taped(said.file), score(said.file)
+    bar = written.beats_per_bar if written else 0
     to = aim.of_file(said.like) if said.like else aim.of_genre(said.genre)
     likened = said.like and character.ready()
     piece = beside(str(said.like)) if said.like and not said.like.is_file() else None
     measured = alone(lambda: ear.measure(said.file, to, audio=audio))
 
     def grooves(theirs: Any) -> list[Any]:
-        return [alone(lambda: groove(theirs, wide=whole)), alone(lambda: groove(audio))]
+        return [alone(lambda: groove(theirs, wide=whole)), alone(lambda: groove(audio, bar=bar))]
 
     much = 0.0
     if piece:
         listened = character.listening(audio) if likened else Task[Any]([], lambda _: None)
-        beat = alone(lambda: groove(audio))
+        beat = alone(lambda: groove(audio, bar=bar))
         found, own, *yours = tasks([measured, listened, beat])
         its, beats = piece.like, [piece.groove, *yours]
         much = (to.levels or {})["moves"]

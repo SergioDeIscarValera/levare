@@ -14,7 +14,7 @@ from typing import Any, TextIO
 
 import numpy as np
 
-from levare import atlas, balance, ear, feel, files, own, pieces, square, tongue
+from levare import atlas, balance, ear, feel, files, habits, own, pieces, square, tongue
 from levare.aside import HANDS, aside
 from levare.cues import TOLD, Apart, Cue, Moved, apart, cut, listed, packed, table, written
 from levare.dsp import Audio, each, let_go, settled, spectra
@@ -406,7 +406,7 @@ def _produced(
         "mp3": lambda: export_mp3(path, song.title, how.ceiling),
         "measure": lambda: ear.measure(
             path, how.aim, how.loud, how.ceiling, master, _lowest(song),
-            lambda low, high: balance.living(stirs, low, high),
+            partial(balance.living, stirs),
             {part: Moved(short, tape) if short else tape
              for part, tape in ((part, takes.tape(part)) for part in takes)},
             {part: Moved(short, some["stem"]) if short else some["stem"]
@@ -501,6 +501,11 @@ def _produced(
     minutes, seconds = divmod(round(master.shape[1] / RATE), 60)
     spent = time.monotonic() - begun
     print(f"[done] {path}, {minutes}:{seconds:02d} long, in {spent:.0f} s")
+    if not short and master.shape[1] >= habits.SHORT * RATE:
+        mine = habits.of(song)
+        if said := habits.again(mine):
+            print(f"[habits] {said}")
+        habits.keep(mine)
     if piece := pieces.of(str(desk.master.like or desk.master.genre)):
         print(f"[next] beside {piece.name}, that is published: "
               f"levare check {path} --like {piece.styles[0]}")  # fmt: skip

@@ -58,10 +58,13 @@ class Groove(NamedTuple):
     sides: Table  # (tenths,): dB of the sides over the centre, from 800 Hz up
 
 
-def groove(audio: Audio, eighths: Table | None = None, wide: Audio | None = None) -> Groove | None:
-    """What comes back every two bars. `eighths` are the seconds where they fall, for who knows
-    them. Whoever sings is taken out in one channel: `wide` is the recording as it was, for its
-    sides. None if it is too short to come back."""
+def groove(
+    audio: Audio, eighths: Table | None = None, wide: Audio | None = None, bar: int = 0
+) -> Groove | None:
+    """What comes back every two bars. `eighths` are the seconds where they fall and `bar` the beats
+    that it has, for who knows them: eight bars of a base over eight chords were taken for threes.
+    Whoever sings is taken out in one channel: `wide` is the recording as it was, for its sides.
+    None if it is too short to come back."""
     at = _eighths(audio) if eighths is None else np.asarray(eighths, float)
     at = at[at < audio.shape[1] / RATE - 0.1]
     if len(at) < LEAST * LOOPS[0]:
@@ -76,7 +79,8 @@ def groove(audio: Audio, eighths: Table | None = None, wide: Audio | None = None
     )
     cells = 10 * np.log10(seen[:, begin].max(2) + 1e-12)
     four, three = (_folded(cells, long) for long in LOOPS)
-    loop, again = three if three[1] < SURE * four[1] else four
+    threes = bar % 3 == 0 if bar else three[1] < SURE * four[1]
+    loop, again = three if threes else four
     sides = _looks(audio if wide is None else wide, _side)
     return Groove(30 / half, loop, again, _holes(looks, begin), *_grows(looks, sides))
 

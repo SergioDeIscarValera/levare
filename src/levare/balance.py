@@ -324,15 +324,24 @@ def _crowds(names: list[str], how: Balance) -> list[str]:
     return [out]
 
 
-def living(parts: Mapping[str, Table], low: float, high: float) -> str:
-    """Who sounds most between two frequencies: one or two names, or nobody."""
+def living(parts: Mapping[str, Table], low: float, high: float, still: bool = False) -> str:
+    """Who sounds most between two frequencies: one or two names, or nobody. Or who does it while
+    it is `still`, in the half of the looks where least is struck there."""
     half = 2 ** (1 / 6)
     near = np.abs(np.log(CENTRES / np.sqrt(low * high)))
     near = near <= max(near.min(), np.log(half * np.sqrt(high / low)))
-    much = {name: float(stirred[near].sum()) for name, stirred in parts.items()}
-    whole = sum(much.values())
+    there = {name: stirred[near].sum(0) for name, stirred in parts.items()}
+    if still and there:
+        whole = np.sum(list(there.values()), axis=0)
+        many = round(4 * RATE / SIZE)  # looks, in two seconds: each is half new
+        rounds = whole[: max(1, len(whole) // many) * many]
+        rounds = rounds.reshape(-1, min(many, len(rounds)))
+        quiet = (rounds <= np.median(rounds, axis=1, keepdims=True)).ravel()
+        there = {name: own[: len(quiet)][quiet] for name, own in there.items()}
+    much = {name: float(own.sum()) for name, own in there.items()}
+    every = sum(much.values())
     order = sorted(much, key=lambda name: -much[name])[:2]
-    return " and ".join(n for n in order if much[n] > 0.25 * whole) or "nobody"
+    return " and ".join(n for n in order if much[n] > 0.25 * every) or "nobody"
 
 
 def together(

@@ -133,7 +133,7 @@ def measure(
     ceiling: float = -1.0,
     audio: Audio | None = None,
     lowest: float = 0,
-    who: Callable[[float, float], str] | None = None,
+    who: Callable[..., str] | None = None,
     takes: Mapping[str, Any] | None = None,
     stems: Mapping[str, Any] | None = None,
     fills: Callable[[float], str] | None = None,
@@ -170,16 +170,19 @@ def measure(
     over = moved(much, to.moves) if to.moves else moved(much)
     also = f"recordings of {to.name}" if to.moves else "songs"
     also += f"; {to.name} has {its:.1f}{_others(to, 'moves')}" if its else ""
-    also += fills(much) if fills and over < 50 and much < (its or np.inf) else ""
+    stirs = much > max(STILL, NEARLY * its) and (not to.moves or over >= CARPET)
+    also += fills(much) if fills and not stirs else ""
     still = its and much < NEARLY * its
     also += HINT if still and much >= _least(to, "moves") else ""
-    say(much > max(STILL, NEARLY * its) and (not to.moves or over >= CARPET), "moves",
+    say(stirs, "moves",
         f"{much:.1f} dB from its quiet moments to its loud ones, more than {over:.0f} of a"
         f" hundred {also}", "warn")  # fmt: skip
     if to.levels and "strikes" in to.levels:
         stand, its = strikes(audio), to.levels["strikes"]
         buried = stand < NEARLY * its
         why = ". The drums are under who holds: they go in front, and strings, horns and keys down"
+        if who:
+            why += f". Between two strokes {who(2000, 5000, True)} sounds most there"
         why += HINT if stand >= _least(to, "strikes") else ""
         say(not buried, "strokes",
             f"{stand:.1f} dB over what goes on around them, where the snare and the claps are;"

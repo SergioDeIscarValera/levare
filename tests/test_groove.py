@@ -117,3 +117,9 @@ def test_whoever_sings_is_taken_out_and_the_sides_stay():
     alone = wide.mean(0, keepdims=True)
     assert groove(alone, beats, wide).sides == pytest.approx(groove(wide, beats).sides, abs=0.1)
     assert (groove(alone, beats).sides < -60).all()
+
+
+def test_who_knows_the_bar_is_believed():
+    """Eight bars over eight chords look as much like threes as like fours."""
+    assert groove(played(WALTZ), np.arange(16 * 8) * EIGHTH, bar=4).loop.shape[1] == 16
+    assert groove(played(MARCH), np.arange(16 * 8) * EIGHTH, bar=3).loop.shape[1] == 12

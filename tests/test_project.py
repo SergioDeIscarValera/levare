@@ -230,9 +230,11 @@ def test_a_style_brings_who_plays_it(tmp_path):
         ("reggae", "reggae is a style.", 'master: Master(like="reggae"), at -14 LUFS'),
         ("funk", "funk is a style.", 'guitar: pick(TRACK, BEAT, CHORDS, "funk")',
          'master: Master(like="funk"), at -14 LUFS', "", "And by that name:", "Funk Horn.sfz"),
+        ("horn funk", "funk is a style.", 'guitar: pick(TRACK, BEAT, CHORDS, "funk")',
+         'master: Master(like="funk"), at -14 LUFS', "", "And by that name:", "Funk Horn.sfz"),
     ):  # fmt: skip
         done = subprocess.run(
-            [sys.executable, "-m", "levare.cli", "find", asked],
+            [sys.executable, "-m", "levare.cli", "find", *asked.split()],
             env={**os.environ, "LEVARE_HOME": str(tmp_path)},
             capture_output=True,
             text=True,
