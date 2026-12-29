@@ -16,6 +16,7 @@
 
 ## Arranging
 - Something changes every 8 bars; something small every 4. One or two parts at a time (R): a pad a bar before the chorus, a tambourine four bars into it. In 148 changes of section of 18 published pieces, what plays over the drums and the bass grows or thins in half of them, how loud it is in a third, and all of it at once in one of twenty. In a disco and a funk the drums stay as they are, and what changes is who is over them. `levare style` shows it bar by bar. An element leaves just before a big entrance.
+- **Who has heard five pieces of yours knows the sixth.** "Ours is up to the professional one, but I am getting used to the sounds and the shapes." Four agents had written four discos with these pages: the same kit, the same hands, guitar and electric piano in all of them, 115 or 116 bpm, a stop at two thirds, and the last tune a tone higher. Of 23 published pieces two at most end in another key, and they stop anywhere between a fifth and four fifths of the way, or never. `levare habits` says what your last ones shared: another cast, another tempo of the range, another place for what surprises.
 - One lead at a time. A second line plays in the holes of the first or moves with it in thirds and sixths.
 - Below 150 Hz only kick and bass. Pads live over 200 Hz.
 - **Leave holes: what strikes is heard by what shuts up around it.** It is what people chose. Side by side with published pieces of the same style, the ones made here were named every time, and what gave them away was that nobody ever stopped: 4.8 dB from the soft moments to the loud ones in a salsa where the other had 11.7, 7.5 against 16.8 in a funk. **The bass is who fills them**: `gate=0.75` or rests written in, a whole beat of the bar without it, and the end of its note before the snare. Then cut the chord, let one bar in eight stop, and only then think of the desk: `ducks={"record": (Duck("kick", 3.5, 160), Duck("snare", 7, 350))}`. `levare run` says in `moves` how many recordings of the genre move less, and who is in the holes: aim at the middle of them or over it in what is danced. A drone, a wall of guitars or a techno do not move, and are right.
@@ -51,21 +52,21 @@
 
 | Part | Rock, pop, film | House, techno | Disco | Hip hop | Jazz, chamber |
 | --- | --- | --- | --- | --- | --- |
-| Lead or solo | 9 | 7 | 8 | 7, and 5 under a voice | 9 |
-| Bass | 7 | 8 | 8 | 8 | 7 to 8 |
-| Kick | 7 | 9 | 8 | 9 | 5 |
-| Snare, clap | 6 | 7 | 7, 8 | 8, 6 | 5 to 6 |
-| Hats, cymbals | 3 | 6, 4 | 6, 4 | 5, 2 | 4 to 5 |
-| Second voice, answers | 4 to 6 | 6 to 7 | 5 | 6 | 8 |
-| Chords: keys, guitars, organ | 4 | 6 | 4 to 6 | 5 | 6 |
+| Lead or solo | 9 | 7 | 7 | 7, and 5 under a voice | 9 |
+| Bass | 7 | 8 | 7 | 8 | 7 to 8 |
+| Kick | 7 | 9 | 7 | 9 | 5 |
+| Snare, clap | 6 | 7 | 6, 7 | 8, 6 | 5 to 6 |
+| Hats, cymbals | 3 | 6, 4 | 5, 3 | 5, 2 | 4 to 5 |
+| Second voice, answers | 4 to 6 | 6 to 7 | 4 | 6 | 8 |
+| Chords: keys, guitars, organ | 4 | 6 | 3 to 5 | 5 | 6 |
 | A loop off a record, its stabs | | | | 7 | |
-| Brass, percussion, toms | 4 to 5 | 6 | 4 | 4 | 4 |
-| Pads, strings behind | 2 to 3 | 6 | 3 | 3 | 4 |
+| Brass, percussion, toms | 4 to 5 | 6 | 3 to 6 | 4 | 4 |
+| Pads, strings behind | 2 to 3 | 6 | 2 | 3 | 4 |
 
 - `levare run` ends with a table, `heard`: the digit of each part in each section, as it came out, and its fader. Read it as you would listen: who is in front, who is lost, who never lets the lead through. A bus with several parts has a row at the end, as if it were one: six horns in unison are a 9, and each of them a 4.
 - **What people dance to stands in front of who holds.** `strokes` in the run says by how many dB the snare and the claps stand over what goes on around them. In seven of ten pieces that somebody turned down beside a published one, it was less than two thirds of what that one had; in none of the eight approved. Do not turn the drums up alone: strings, horns, guitar and keys go one or two digits down in the chorus, that is where they bury them.
 - A sub alone in its octave needs little: 3 or 4 is a wall. Look at `bands` in the run, that says by how many decibels it is over a record of its genre.
-- Few things in front. When five parts ask for an 8 nobody gets it, and the run says by how much. Take a part out of that section before you turn it down.
+- Few things in front. When five parts ask for an 8 nobody gets it, and the run says by how much. Take a part out of that section before you turn it down. In a disco the kick, the snare, the clap, the bass and the lead are all in front, and there a 7 is as much as each can have: a digit less for everybody is the same mix, to the tenth of a dB.
 - `clear` counts what covers the lead, and no more, as a tune that is written down again from the mix: it says nothing of a lead of one note, of a chord or of a record: listeners have not found what it finds. Low where the lead has its 9, look at the register or the rhythm, and not at the level. Two hands of one piano share their octave by nature: leave it.
 - A part has one fader in a section: a loud riff and the soft strokes under it, on one track, keep their distance. Give each its own. What an echo or a hall brings back is in no row of the table.
 - With `level` in place of `heard`, by hand: lead -4, bass -7, kick and snare -10, chords -13, pads -14, hats -19.

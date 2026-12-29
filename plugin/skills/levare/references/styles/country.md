@@ -41,7 +41,7 @@ twang.bend((at["verse"] + 4, -2), (at["verse"] + 4.2, 0))
 
 - **The bass** plays the root and the fifth on one and three and walks up to the next chord in the last bar of four: G A B | C.
 - **The snare** is a train: sixteenths with brushes, all soft, an accent on every "and" or on two and four. In bluegrass nobody hits: the chop of the mandolin, here `Sfz("Strumstick.sfz", release=0.04)`, steel and no body, falls on two and four, or on every "and" at 150.
-- **Harmony**: I IV V, a II7 that announces the V, a vi for the sad line. Up a tone for the last chorus.
+- **Harmony**: I IV V, a II7 that announces the V, a vi for the sad line.
 - **Tune**: the major pentatonic with the third reached from below, `scoop` or a `bend` of two semitones that arrives late. Phrases of two bars, and the fiddle, the banjo or the steel answers in the two that follow. Never two answers at once.
 - **Rolls of banjo**: `strums` with digits, a string each, `1` the highest: `43214321` goes forward, `43125312` takes the thumb to the low ones, and `23412341` backward. Eighths at 116, and sixteenths from 130 on, `step=0.25`, or it goes at half speed. No holes, and the left hand changes only what the chord asks. It is the hat of the band: `heard` 4 behind, 8 when it has the solo.
 - **A pedal steel** is a clean guitar or `Surge` with `glide`, two notes, one of which bends up a tone while the other holds, through `swell` and a long room.
