@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.59.0 (2026-12-29)
+
 A ukulele by an agent with only the skill, beside a published one with no names on them, lost: "strident, very loud claps". The page that it had read asked for them. Made again with no claps, a softer hand, wood and bongos from the first bar, it was "perfect, from beginning to end".
 
 - **A page for the ukulele, and that whole piece in the examples, `window_down.py`**: the hand itself is the snare, nearly nothing on one and three and a stroke that falls away on two and four.
