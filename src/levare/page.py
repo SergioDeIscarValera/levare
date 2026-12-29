@@ -43,6 +43,8 @@ def place(song: Song, said: Sequence[str], most: int = MOST) -> tuple[int, int]:
         wanted, names = " ".join(said), [section for section, _ in song.sections]
         if wanted not in names:
             there = f"there are {', '.join(names)}" if names else "the song has none"
+            if len(said) > 1 and set(said) <= {*names}:
+                there = "one at a time, or the first bar and the last"
             raise LevareError(f"no section called {wanted}: {there}")
         starts = [start for _, start in song.sections] + [song.end]
         index = names.index(wanted)

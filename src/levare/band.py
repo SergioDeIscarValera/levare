@@ -93,20 +93,21 @@ def harmony(
     velocity: float = 90,
     gate: float | None = None,
     slide: Sequence[float] = (),
+    up: int = 0,
 ) -> None:
     """A tune for a section, of horns or of whoever moves as one: the first track plays the line and
     each of the next the nearest note of the chord that is a third or more under the one before. A
     pair, `(trombone, -12)`, plays the tune itself so many semitones away, and who comes after it is
     under that. The chord that a note leans into is the one that counts. Into the beats of `slide`,
     counted from the first of the line, all of them come from a semitone under: the note before is
-    the same chord down there."""
+    the same chord down there. The tune and its chords go `up` so many semitones, or down."""
     if not tracks or isinstance(tracks[0], tuple):
         raise LevareError("the first of a section has the tune as it is written: name its track")
     lead, said = tracks[0], changes(chords)
     old = {id(n) for n in lead.notes}
-    lead.line(beat, line, velocity, gate)
+    lead.line(beat, line, velocity, gate, up=up)
     for note in [n for n in lead.notes if id(n) not in old]:
-        steps = _under(note, note.start - beat, said)
+        steps = _under(note, note.start - beat, said, up)
         key = note.pitch
         for each in tracks[1:]:
             track, away = each if isinstance(each, tuple) else (each, None)
@@ -133,11 +134,12 @@ def brass(
     chords: str,
     velocity: float = 104,
     slide: Sequence[float] = (),
+    up: int = 0,
 ) -> None:
     """The shout of a big band: the trumpets play a tune close together, as in `harmony`, and the
     trombones say the same chord an octave under it, from the top down."""
     old = {id(n) for track in high for n in track.notes}
-    harmony(high, beat, line, chords, velocity, slide=slide)
+    harmony(high, beat, line, chords, velocity, slide=slide, up=up)
     over: dict[float, list[Note]] = {}
     for note in (n for track in high for n in track.notes if id(n) not in old):
         over.setdefault(note.start, []).append(note)
@@ -158,13 +160,13 @@ def catch(drums: Drums, *beats: float, crash: Sequence[float] = (), velocity: fl
         drums.hit("crash", beat, velocity)
 
 
-def _under(note: Note, at: float, said: list[tuple[float, str]]) -> set[int]:
+def _under(note: Note, at: float, said: list[tuple[float, str]], up: int = 0) -> set[int]:
     """The notes of the chord that is under this one, or that it comes in on before the bar."""
     now = next((name for start, name in reversed(said) if start <= at + NEAR), said[0][1])
-    steps = {key % 12 for key in chord(now)}
+    steps = {(key + up) % 12 for key in chord(now)}
     near = [name for start, name in said if at + NEAR < start <= at + 0.5 + NEAR]
     if near:
-        after = {key % 12 for key in chord(near[0])}
+        after = {(key + up) % 12 for key in chord(near[0])}
         start = next(start for start, name in said if start > at + NEAR)
         if at + note.length > start + 0.2 or note.pitch % 12 not in steps - after:
             return after

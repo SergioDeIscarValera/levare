@@ -364,7 +364,7 @@ def told(
     )
     rows |= (all_ := together(song, parts, groups or {}))
     wide = max(len(name) for name in [*rows, "heard"])
-    out, lost = [f"{'heard':{wide}}  {'  '.join(names)}"], False
+    out, lost, little = [f"{'heard':{wide}}  {'  '.join(names)}"], False, False
     for name in [*order, *all_]:
         marks = [str(d) if d >= 0 else "-" for d in rows[name]]
         if name in song.tracks:
@@ -373,9 +373,12 @@ def told(
                 "." if m == "-" and w > WRITTEN else m for m, w in zip(marks, much, strict=True)
             ]
             lost |= "." in marks
+            little |= any(m == "-" and w > 0 for m, w in zip(marks, much, strict=True))
         cells = [f"{mark:<{len(s)}}" for mark, s in zip(marks, names, strict=True)]
         fader = f"  {how.levels[name]:5.1f} LU" if how and name in how.levels else ""
         out.append(f"{name:{wide}}  {'  '.join(cells)}{fader}".rstrip())
+    if little:
+        out.append("- : silent there, or it plays too little for a digit")
     if lost:
         out.append(
             ". : written there, and so far under itself elsewhere that its digit does not reach it."

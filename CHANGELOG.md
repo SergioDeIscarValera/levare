@@ -4,6 +4,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.54.0 (2026-12-29)
+
+An agent with the skill and nothing else made a disco, and a person heard it beside a published one with no names on them. They knew at once: ours was "simple", the other "livelier, and cleaner". Every check had been green. The last five pieces, all of them approved beside a published one, had been made with a recording at hand, and this one had none. **What sounded sounds the same.**
+
+- **`levare style disco`**: what a published disco measures, to read before you write one. Its groove in digits, what is left between its strokes, its tone, how it grows, who plays. `levare style` lists the styles.
+- **`levare check mine.wav --like disco`** lays yours beside it with no file at hand, and so does `Master(like="disco")`. `levare run` ends by saying the command.
+- The skill makes the base first and alone, for every piece and not only for those that come with a recording.
+- **The disco page is written again.** Its own bass jumped octaves and left holes: the lows fell 29 dB between two strokes where a published one falls 9. Now the bass holds the floor over the drums, hands and a guitar never stop, and the example comes mixed: 0.71 alike in groove, from 0.45. No person has heard it yet.
+- **A style is a genre by its own name**: `Master(genre="disco")`, `levare check --genre techno`, "Hip-Hop". There were sixteen names, and who made a disco had to know that it is among the funk. The big band page asked for the tone of a jazz trio, and its own pieces never did.
+- **`play(loose=0.3)`** keeps a third of the time of the drummer. People stray some 12 ms from the beat, and a disco stands on it.
+- `harmony(..., up=2)` and `brass(..., up=2)` take the tune and its chords a tone higher, as `line` did.
+- `levare find congas` finds what is called conga. `levare see NAME.py back out` says that sections are asked for one at a time, and the table `heard` that a dash is somebody who is silent or who plays too little. The pages say up to where each horn goes, and that there are drummers of disco.
+
 ## 0.53.0 (2026-12-29)
 
 A funk made after a published one. Its base was approved at once, "very, very alike, nearly one to one", and the whole of it too: "ten out of ten, blind I could not tell them apart, and the second one even has more things in it". **What sounded sounds the same.**

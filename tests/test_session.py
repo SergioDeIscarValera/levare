@@ -285,7 +285,7 @@ def test_players_that_are_not_there_say_how_to_install_them(studio):
             Desk({"a": Channel()}, scenes={"end": -3}),
             r"sections: end\. There are \['all'\]",
         ),
-        (Desk({"a": Channel()}, master=Master(genre="orchestral")), "no such genre: 'orchestral'"),
+        (Desk({"a": Channel()}, master=Master(genre="polka")), "no such genre: 'polka'"),
         (Desk({"a": Channel()}, master=Master(like="none.mp3")), "none.mp3"),
     ],
 )

@@ -28,12 +28,18 @@ FLOOR = 24.0  # dB under the hardest stroke of a loop: what is softer does not m
 FADED = 30.0  # and a band that is so far under its loudest loop is not playing
 DIGIT = 1.5  # dB
 LEAST = 4  # loops, under which nothing is said to come back
-# The three versions that a person turned down are under it, and the two that they approved over it.
+# Of fourteen pieces that a person judged beside a published one, the six that they approved are at
+# 0.61 or more, and the eight that they turned down at 0.50 or less. But the six were made after it,
+# and other published pieces of its style are at 0.19 to 0.58: it says who is like that one, and not
+# who is good.
 OTHER = 0.6
 # What is left between two strokes, in dB under the hardest of its loop. A person missed a strum or
 # a shaker in the versions whose holes were so much deeper than those of the other piece, and found
 # heavy or crowded those where they were so much shallower.
 DEEPER, SHALLOWER = 5.0, 8.0
+# In the lows a bass may be let go sooner than theirs and be right: of those fourteen, only the
+# disco that was "less lively" fell more than 5 dB more there, 17.
+EMPTIER = 10.0
 TENTHS, STEP = 10, 2.0  # parts of a piece to say how it grows, and dB of a digit there
 AROUND = slice(5, 8)  # the bands where the ear hears a room: from 800 Hz up
 # dB that a tenth is narrower than theirs. The piece that lacked "stars, space" was 7 in one of its
@@ -172,14 +178,10 @@ def against(theirs: Groove, yours: Groove) -> list[str]:
     more = float(np.interp(near, ALIKE, np.linspace(0, 100, len(ALIKE))))
     beats = [len(each.loop[0]) // 4 for each in (theirs, yours)]
     out = ["groove, two bars in eighths, theirs over yours: 9 the hardest, 1 less each 1.5 dB"]
-    count = "".join(f"{beat} & " for beat in range(1, max(beats) + 1))
-    out.append(f"{'':18}{count}  {count}".rstrip())
+    out.append(_count(max(beats)))
     for name, rows in ROWS.items():
         for whose, loop in ((name, np.roll(theirs.loop, turn, 1)), ("", yours.loop)):
-            line = loop[rows].mean(0)
-            digits = [f"{d:.0f}" for d in np.clip(9 + (line - line.max()) / DIGIT, 0, 9)]
-            half = len(digits) // 2
-            out.append(f"  {whose:<16}{' '.join(digits[:half])}   {' '.join(digits[half:])}")
+            out.append(_strokes(whose, loop[rows]))
     said = f"  alike           {near:.2f}, more than {more:.0f} of a hundred pairs of songs"
     if near < OTHER:
         said += f": another rhythm, for a person hears it so under {OTHER}"
@@ -196,11 +198,49 @@ def against(theirs: Groove, yours: Groove) -> list[str]:
     ]
 
 
+def alone(one: Groove) -> list[str]:
+    """The same of a single piece, for who is about to write one like it. Its loop begins where
+    most falls in the lows, for nobody says where its bar does."""
+    turn = -int(np.argmax(one.loop[ROWS["low"]].mean(0)))
+    left = "  ".join(f"{name} {much:.0f}" for name, much in zip(ROWS, one.holes, strict=True))
+    return [
+        "groove, two bars in eighths: 9 the hardest, 1 less each 1.5 dB",
+        _count(len(one.loop[0]) // 4),
+        *(_strokes(name, np.roll(one.loop, turn, 1)[rows]) for name, rows in ROWS.items()),
+        f"  comes back      an eighth is {one.again:.1f} dB from itself two bars later",
+        f"  between strokes {left} dB under the hardest: what never stops behind keeps it small",
+        "",
+        "shape, in tenths: 9 the fullest of its row, 1 less each 2 dB",
+        *(_tenths(name, one.grows[at]) for at, name in enumerate(ROWS)),
+        _tenths("sides", one.sides),
+    ]
+
+
+def _count(beats: int) -> str:
+    count = "".join(f"{beat} & " for beat in range(1, beats + 1))
+    return f"{'':18}{count}  {count}".rstrip()
+
+
+def _strokes(whose: str, loop: Table) -> str:
+    line = loop.mean(0)
+    digits = [f"{d:.0f}" for d in np.clip(9 + (line - line.max()) / DIGIT, 0, 9)]
+    half = len(digits) // 2
+    return f"  {whose:<16}{' '.join(digits[:half])}   {' '.join(digits[half:])}"
+
+
+def _tenths(whose: str, much: Table) -> str:
+    return f"  {whose:<16}{' '.join(f'{d:.0f}' for d in np.clip(9 + much / STEP, 0, 9))}"
+
+
 def _between(theirs: Groove, yours: Groove) -> list[str]:
     """What is behind the strokes of each one, in words where the two are far."""
     pairs = list(zip(ROWS, theirs.holes, yours.holes, strict=True))
     told = "  ".join(f"{name} {its:.0f} ({own:.0f})" for name, its, own in pairs)
     out = [f"  between strokes {told} dB under the hardest"]
+    if pairs[0][2] - pairs[0][1] > EMPTIER:
+        out.append(
+            "                  yours falls to nothing in low: theirs has a bass that goes on"
+        )
     if empty := [name for name, its, own in pairs if own - its > DEEPER and name != "low"]:
         out.append(
             f"                  yours falls to nothing in {' and '.join(empty)}: behind theirs"
@@ -219,11 +259,9 @@ def _shapes(theirs: Groove, yours: Groove) -> list[str]:
     out = ["", "shape, in tenths, theirs over yours: 9 the fullest of its row, 1 less each 2 dB"]
     for at, name in enumerate(ROWS):
         for whose, each in ((name, theirs), ("", yours)):
-            digits = np.clip(9 + each.grows[at] / STEP, 0, 9)
-            out.append(f"  {whose:<16}{' '.join(f'{d:.0f}' for d in digits)}")
+            out.append(_tenths(whose, each.grows[at]))
     for whose, each in (("sides", theirs), ("", yours)):  # 9 as much as in the centre
-        digits = np.clip(9 + each.sides / STEP, 0, 9)
-        out.append(f"  {whose:<16}{' '.join(f'{d:.0f}' for d in digits)}")
+        out.append(_tenths(whose, each.sides))
     if len(thin := np.flatnonzero(theirs.sides - yours.sides > NARROW)):
         out.append(
             f"                  yours is narrow in {', '.join(str(at + 1) for at in thin)} of 10:"

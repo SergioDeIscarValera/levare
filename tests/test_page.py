@@ -71,6 +71,10 @@ def test_a_place_is_a_bar_or_two_or_the_name_of_a_section() -> None:
     for wrong in (["bridge"], ["0"], ["21"], ["5", "4"]):
         with pytest.raises(LevareError):
             page.place(song, wrong)
+    two = Song("t", 120)
+    two.form(("back", 4), ("out", 4))
+    with pytest.raises(LevareError, match="one at a time, or the first bar and the last"):
+        page.place(two, ["back", "out"])
     song.track("lead", None).line(0, "C4")
     with pytest.raises(LevareError, match="no part called sax: there are lead"):
         page.page(song, 1, 1, ["sax"])
