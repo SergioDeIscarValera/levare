@@ -560,6 +560,9 @@ def _find(said: argparse.Namespace) -> None:
                 said.words, said.sounds = called.split(), sounds.split()
                 _find(said)
             return
+        ones = [re.compile(rf"(?<![a-z]){re.escape(word.removesuffix('s'))}") for word in words]
+        found = [name for name in names if all(one.search(apart[name]) for one in ones)]
+    if words and names and not found and not keyed:
         # The nearest have the word that fewest of them have.
         there = [{name for name in names if word.search(apart[name])} for word in begins]
         worth = {name: sum(1 / len(some) for some in there if name in some) for name in names}

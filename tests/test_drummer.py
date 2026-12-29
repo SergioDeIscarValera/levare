@@ -96,6 +96,16 @@ def test_the_hands_are_those_of_the_drummer():
     assert {round(n.shift) for n in song.tracks["kick"].notes} == {0}
 
 
+def test_a_drummer_stands_as_near_to_the_beat_as_is_asked():
+    late = []
+    for loose in (1, 0.3, 0):
+        song = Song("t", 120)
+        Drums(song).play(0, 4, kick=ROCK[KICK], snare="....X.......X...", loose=loose)
+        late.append(max(abs(n.shift) for n in song.tracks["snare"].notes))
+    assert late[0] > 15
+    assert late[1:] == [pytest.approx(0.3 * late[0]), 0]
+
+
 def test_a_fill_is_the_drummers_own():
     song = Song("t", 120)
     lanes = {"kick": ROCK[KICK], "snare": "....X.......X...", "hat": ROCK[HAT]}

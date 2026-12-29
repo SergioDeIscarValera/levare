@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 ## Unreleased
 
 - **A style is a genre by its own name**: `Master(genre="disco")`, `levare check --genre techno`, "Hip-Hop". There were sixteen names, and who made a disco had to know that it is among the funk. The big band page asked for the tone of a jazz trio, and its own pieces never did.
+- **`play(loose=0.3)`** keeps a third of the time of the drummer. People stray some 12 ms from the beat, and a disco stands on it.
+- `harmony(..., up=2)` and `brass(..., up=2)` take the tune and its chords a tone higher, as `line` did.
+- `levare find congas` finds what is called conga. `levare see NAME.py back out` says that sections are asked for one at a time, and the table `heard` that a dash is somebody who is silent or who plays too little. The pages say up to where each horn goes, and that there are drummers of disco.
 
 ## 0.53.0 (2026-12-29)
 

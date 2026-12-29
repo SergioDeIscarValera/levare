@@ -168,6 +168,7 @@ def test_a_name_that_nothing_has_brings_the_nearest(tmp_path):
          "Music Box.sfz"),
         ("horn stab", "nothing is called all of that: horn stab. The nearest:",
          "Stab.sfz", "Horn Long.sfz", "Horn Short.sfz"),  # fewer are called stab
+        ("leads", "Lead 1.sfz", "Lead 2.sfz"),
         ("lead --many 1", "Lead 1.sfz", "and 1 more"),
     ):  # fmt: skip
         done = subprocess.run(
