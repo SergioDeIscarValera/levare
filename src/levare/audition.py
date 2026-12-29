@@ -412,7 +412,8 @@ def report(instrument: Instrument) -> str:
         lines.append(f"  key {name:10} {off:15} {loud}  {_lasts(lasts, still, round_)}{flag}")
     if struck:
         lines.append(
-            "  Each key has a pitch of its own, as what is struck does: `transpose` moves them all."
+            "  Each key has a pitch of its own, as what is struck does. `track.bend((0, -3))` tunes"
+            " it three semitones lower: `transpose` only asks for another key."
         )
     if isinstance(instrument, Sfz) and inspect(instrument.path)["pieces"]:
         lines += odd(instrument, found["attack"])

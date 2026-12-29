@@ -1,11 +1,12 @@
 """The short notes of a part, played by the recordings that were made short."""
 
 import re
+from pathlib import Path
 
 import mido
 import pytest
 
-from levare import tongue
+from levare import engine, tongue
 from levare.engine import Sfz
 from levare.score import Song, pitch
 
@@ -88,3 +89,16 @@ def test_the_brother_plays_with_the_same_hands():
     kind = Sfz("ClarinetSus", transpose=-2, fingers=3, controls=((1, 90),), short="ClarinetStac")
     assert kind.brother == Sfz("ClarinetStac", transpose=-2, fingers=3)
     assert Sfz("ClarinetSus").brother is None
+
+
+def test_a_short_note_that_nobody_recorded_short_is_played_by_the_long_ones(monkeypatch):
+    kind = Sfz("Long", short="Short")
+    monkeypatch.setattr(Sfz, "path", property(lambda self: Path(f"{self.name}.sfz")))
+    monkeypatch.setattr(engine, "sounding", lambda *_: frozenset({60, 72}))
+    monkeypatch.setattr(engine, "facts", lambda _: {"octave": 12, "attack": 0})
+    song = Song("t", 120)
+    horn = song.track("horn", kind).line(0, "C3:.25 -:.75 C4:.25 -:.75 D4:.25 -:.75 C4:4")
+    held, struck = engine.parts(song, horn)
+    assert [note.pitch for note in held.notes] == [62, 60]
+    assert [note.pitch for note in struck.notes] == [48, 60]
+    assert struck.instrument.name == "Short"
