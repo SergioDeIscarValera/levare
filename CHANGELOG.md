@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.58.0 (2026-12-29)
+
 A tavern by an agent with only the skill, beside a published one with no names on them: "I have been at it for a while and I cannot tell which is the professional one".
 
 - `levare check --like` calls its two measures `character alike` and `groove alike`: both were `alike`, and only one of them is the one to follow.
