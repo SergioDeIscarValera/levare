@@ -10,7 +10,7 @@ from levare import cli, fx, session
 from levare.engine import RATE, Sfz
 from levare.errors import LevareError
 from levare.excerpt import only
-from levare.mix import Channel, Desk, Master
+from levare.mix import Channel, Desk, Duck, Master
 from levare.score import Song
 
 
@@ -53,16 +53,25 @@ def test_a_section_begins_at_nothing_and_keeps_what_had_been_left():
 
 def test_some_bars_and_some_parts():
     song, desk = only(*piece(), ["4", "5"], ["low"])
-    assert list(song.tracks) == list(desk.channels) == ["low"]
+    assert list(song.tracks) == ["low"]
     assert [n.start for n in song.tracks["low"].notes] == [0, 4]
     assert song.sections == [("chorus", 0), ("out", 4)]
     assert desk.master.fade == (4, 8)
+    assert list(session.fitted(song, desk).channels) == ["low"]
     everything, _ = only(*piece(), (), ["tune"])
     assert everything.end == 20
     with pytest.raises(LevareError, match="no part called horn: there are tune, low, late"):
         only(*piece(), (), ["horn"])
     with pytest.raises(LevareError, match="nobody of late plays there"):
         only(*piece(), ["verse"], ["late"])
+
+
+def test_who_ducks_may_be_left_out_and_so_may_who_is_ducked():
+    song, desk = piece()
+    desk.ducks = {"tune": Duck("low")}
+    assert session.fitted(*only(song, desk)).ducks == {"tune": [Duck("low")]}
+    assert session.fitted(*only(song, desk, (), ["low"])).ducks == {}
+    assert session.fitted(*only(song, desk, (), ["tune"])).ducks == {}
 
 
 def test_an_effect_goes_by_the_beats_that_were_written_for_it():
