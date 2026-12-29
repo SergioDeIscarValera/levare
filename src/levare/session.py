@@ -19,6 +19,7 @@ from levare.aside import HANDS, aside
 from levare.cues import TOLD, Apart, Cue, Moved, apart, cut, listed, packed, table, written
 from levare.dsp import Audio, each, let_go, settled, spectra
 from levare.engine import (
+    INSIDE,
     RATE,
     RECORDS,
     Job,
@@ -130,6 +131,27 @@ def _unanswered(song: Song) -> list[ear.Finding]:
             hint = ". `fx.swell` in its channel makes a held note grow" if track.controls else ""
             out.append(ear.Finding("warn", "controls", f"{name}: {said}{hint}"))
     return out
+
+
+def _inside(song: Song) -> dict[str, dict[str, Any]]:
+    """What there is to say of the records that it is made of, by the part that plays each."""
+    out, seen = {}, set[Path]()
+    for name, track in song.tracks.items():
+        kind = track.instrument
+        if isinstance(kind, Sfz) and kind.pressed and kind.path not in seen:
+            seen.add(kind.path)
+            if (said := kind.path.parent / INSIDE).is_file():
+                out[name] = json.loads(said.read_text())
+    return out
+
+
+def _unheard(song: Song) -> list[ear.Finding]:
+    """What is wrong inside those records: from here each is one part, and nobody would notice."""
+    return [
+        ear.Finding("warn", "record", f"inside {name}: {wrong}")
+        for name, said in _inside(song).items()
+        for wrong in said["wrong"]
+    ]
 
 
 def _every(song: Song) -> list[tuple[str, Track]]:
@@ -249,7 +271,7 @@ def read(
     song, empty = _playing(song)
     desk = fitted(song, desk)
     found = [*empty, *ear.score_findings(song), *_watched(film, song)]
-    found += [*_too_long(song), *_unanswered(song), *_again(song), *_late(song)]
+    found += [*_too_long(song), *_unanswered(song), *_again(song), *_late(song), *_unheard(song)]
     for name, track in _every(song):
         if isinstance(track.instrument, Sfz):
             shift = track.instrument.transpose + facts(track.instrument)["octave"]
@@ -341,7 +363,9 @@ def _begun(song: Song, clock: Song) -> tuple[dict[str, Job], list[ear.Finding], 
     def work(what: str) -> Any:
         if what == "filters":
             return import_module("scipy.signal")
-        told = [*_too_long(song), *_unanswered(song), *_again(song), *_late(song)]
+        told = [
+            *_too_long(song), *_unanswered(song), *_again(song), *_late(song), *_unheard(song),
+        ]  # fmt: skip
         return asked(clock), told, to_credit(song)
 
     jobs, lacks, named = dict(aside(work, ["filters", "score"], here=["filters"]))["score"]
@@ -416,6 +440,7 @@ def _produced(
                 {part: mixed.taken[part]["weighs"] for part in desk.channels},
                 feel.leads(lead),
             ),
+            desk.dusty,
         ),
         "rows": lambda: feel.strips(song, lead, bars),
         "bars": lambda: (ear.faint(bars, song), ear.compare_sections(bars, song)),
@@ -493,6 +518,8 @@ def _produced(
     print(feel.told(song, done["rows"] | ({"clear": done["clear"]} if tune else {})))
     groups = {bus: [n for n, one in desk.channels.items() if one.bus == bus] for bus in desk.buses}
     print("\n" + balance.told(clock, stirs, mixed.balance, groups), end="\n\n")
+    for part, inside in _inside(song).items():
+        print(f"inside {part}, as its own desk left it\n{inside['heard']}\n")
     print("[form]", "  ".join(f"{n} {level}" for n, level in levels))
     for part in feel.leads(lead):
         covers = [f"{n} {share}%" for n, share in ear.masking(heard, part)[:5]]

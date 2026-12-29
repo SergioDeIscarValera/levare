@@ -13,9 +13,11 @@ import numpy as np
 import pytest
 import soundfile
 
-from levare import audition, ear, engine, files, mix, sounds, surge
+from levare import aim, audition, ear, engine, files, fx, mix, sounds, surge
 from levare.audition import fundamental, octave_off
-from levare.engine import RATE
+from levare.engine import RATE, Sfz
+from levare.loudness import loudness
+from levare.mix import Bus, Channel, Desk
 from levare.score import Song, chord, pitch, voiced
 from levare.sfz import ALWAYS, inspect, plays
 from levare.surge import juce64
@@ -387,6 +389,45 @@ def test_the_ear_catches_what_is_wrong(heard):
     gap = tone(200, level=0.5)
     gap[:, 2 * RATE + 60 : 2 * RATE + 90] = 0
     assert heard(gap)["clicks"] == "warn"  # nobody says who played it
+
+
+def test_the_dust_of_a_record_is_no_fault(tmp_path):
+    cut = tone(200, level=0.5)
+    cut[:, 2 * RATE + 60 :] *= -1
+    clean = tone(200, level=0.5)
+    soundfile.write(tmp_path / "x.wav", cut.T, RATE, subtype="FLOAT")
+
+    def said(take, pops):
+        some = {"loop": take}
+        told = ear.measure(tmp_path / "x.wav", takes=some, stems={"loop": cut}, pops=pops)
+        return next(f for f in told if f.check == "clicks")
+
+    assert said(clean, False).level == "fail"
+    assert said(clean, True).level == "warn"
+    assert "the pops of `vinyl`" in said(clean, True).said
+    assert said(cut, True).level == "fail"  # the loop itself was cut: that is no dust
+    song = Song("t", 90)
+    song.track("loop", Sfz("loop")).note(0, "C4", 1)
+    assert Desk({"loop": Channel(fx=[fx.vinyl()])}).dusty
+    assert Desk({"loop": Channel(bus="b")}, buses={"b": Bus([fx.vinyl()])}).dusty
+    assert not Desk({"loop": Channel(fx=[fx.sampler()])}).dusty
+
+
+def test_a_master_that_people_approve_is_no_fault_beside_a_louder_one(tmp_path):
+    def said(mine, theirs):
+        wave = tone(1000)
+        wave *= 10 ** ((mine - loudness(wave)) / 20)
+        soundfile.write(tmp_path / f"{-mine}.wav", wave.T, RATE, subtype="FLOAT")
+        to = aim.of_file(tmp_path / f"{-mine}.wav")
+        to = replace(to, levels=to.levels | {"lufs": theirs})
+        told = ear.measure(tmp_path / f"{-mine}.wav", to)
+        return next(f for f in told if f.check == "loudness")
+
+    assert said(-14.0, -10.0).level == "ok"
+    assert said(-14.0, -10.0).said.endswith("those that people approved -16 to -13")
+    assert said(-18.0, -10.0).level == "warn"
+    assert said(-14.0, -18.0).level == "warn"
+    assert said(-14.0, -15.0).level == "ok"
 
 
 def test_the_ear_says_who_whistles(tmp_path):

@@ -91,6 +91,28 @@ def test_a_record_is_pressed_once_and_nothing_has_to_be_learnt_of_it(asked, monk
     assert session.to_credit(beat) == ["A Drummer (CC)"]
 
 
+def test_the_song_says_who_is_lost_inside_its_record(asked) -> None:
+    song, desk = old()
+    desk.channels["break"] = Channel(-60)
+    record = chop.chop(song, desk, 4, 0)
+    beat = Song("beat", 90)
+    beat.track("record", record).line(0, "C2:4 C#2:4")
+    beat.track("again", record).line(0, "C2:8")
+    ((part, said),) = session._inside(beat).items()
+    assert part == "record"
+    first, *rows = said["heard"].splitlines()
+    assert first.split() == ["heard", "C#2", "C2"]  # in the order of the record
+    assert any(row.startswith("horns") for row in rows)
+    assert rows[-1].startswith("in LUFS: C#2 -")
+    (found,) = [one for one in session._unheard(beat) if "nobody hears" in one.said]
+    assert (found.level, found.check) == ("warn", "record")
+    assert found.said.startswith("inside record: nobody hears break")
+    (record.path.parent / session.INSIDE).unlink()  # one that an older Levare pressed
+    assert session._unheard(beat) == []
+    chop.chop(song, desk, 4, 0)
+    assert session._unheard(beat)
+
+
 def test_the_oldest_records_make_room(asked, monkeypatch) -> None:
     monkeypatch.setattr(chop, "MOST", 2)
     song, desk = old()

@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+What an agent stumbled on while it made a beat with only the skill:
+
+- **What is lost inside a record of `chop` is said.** To the song it is one part, and a loop that nobody would hear gave no warning. Now `levare run` ends with who is heard at each cut, how loud each cut is, and a `warn` for whoever is lost.
+- The pops of `vinyl` are no longer a `fail` of the wave: they are told as what they are.
+- A master between -16 and -13 LUFS is no fault beside a louder piece: it is where people approved theirs.
+- A tempo over 140 is said with its half: boom bap at 86 was read as 171, and nothing else.
+- `levare show fx.scratch` says what a stroke is, and the pages, how `arc` hears a fill and what `old.end` is.
+
 ## 0.61.0 (2026-12-29)
 
 A surf by an agent with only the skill, and no page of its own, beside a published one with no names on them: ours was "quite superior", "much more lively", and was taken for the professional one.

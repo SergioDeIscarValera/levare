@@ -89,6 +89,13 @@ class Desk:
     master: Master = field(default_factory=Master)
 
     @property
+    def dusty(self) -> bool:
+        """Whether the dust of a record is on some of its chains."""
+        chains = [one.fx for one in self.channels.values()]
+        chains += [self.master.fx, *(one.fx for one in self.buses.values()), *self.returns.values()]
+        return any(getattr(effect, "pops", False) for chain in chains for effect in chain)
+
+    @property
     def pushed(self) -> dict[str, list[Duck]]:
         """Who pushes each one down: one, or several. A bus goes down by way of all that goes to it,
         but for the one that pushes."""

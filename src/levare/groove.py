@@ -41,6 +41,7 @@ DEEPER, SHALLOWER = 5.0, 8.0
 # In the lows a bass may be let go sooner than theirs and be right: of those fourteen, only the
 # disco that was "less lively" fell more than 5 dB more there, 17.
 EMPTIER = 10.0
+QUICK = 140  # bpm over which the beat may be twice what a foot taps: boom bap at 86 is read as 171
 TENTHS, STEP = 10, 2.0  # parts of a piece to say how it grows, and dB of a digit there
 AROUND = slice(5, 8)  # the bands where the ear hears a room: from 800 Hz up
 # dB that a tenth is narrower than theirs. The piece that lacked "stars, space" was 7 in one of its
@@ -203,6 +204,8 @@ def against(theirs: Groove, yours: Groove) -> list[str]:
         said += f". Theirs goes in {'threes' if beats[0] == 3 else 'fours'} and yours does not:"
         said += " if you chose that, this number says nothing, and `strokes` and `moves` still do"
     paces = f"{theirs.bpm:.0f} bpm ({yours.bpm:.0f})"
+    if max(theirs.bpm, yours.bpm) > QUICK:
+        paces += ", or half of it: a machine cannot tell which of the two is felt"
     back = f"an eighth is {theirs.again:.1f} dB ({yours.again:.1f}) from itself two bars later"
     return [
         *out,
@@ -211,6 +214,11 @@ def against(theirs: Groove, yours: Groove) -> list[str]:
         *_between(theirs, yours),
         *_shapes(theirs, yours),
     ]
+
+
+def pace(bpm: float) -> str:
+    """Its tempo, and the other one that it may be: nothing in a loop says at which it is felt."""
+    return f"{bpm:.0f} bpm" + (f" or {bpm / 2:.0f}" if bpm > QUICK else "")
 
 
 def alone(one: Groove) -> list[str]:
