@@ -1,6 +1,7 @@
 """What holds the project together: its licence, its commands and its documents."""
 
 import ast
+import hashlib
 import importlib
 import inspect
 import json
@@ -8,6 +9,7 @@ import os
 import re
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 import numpy as np
@@ -404,6 +406,91 @@ def test_setup_names_what_is_missing_before_it_touches_anything(monkeypatch, cap
     monkeypatch.setattr(install.platform, "machine", lambda: "x86_64")
     assert install.main(["core"]) == 1
     assert "['ffmpeg']" in capsys.readouterr().err
+
+
+def test_who_brings_the_sampler_needs_nothing_to_build_it(monkeypatch, tmp_path):
+    monkeypatch.setattr(install.shutil, "which", lambda tool: tool if tool == "ffmpeg" else None)
+    monkeypatch.setattr(install, "SFIZZ", tmp_path / "sfizz_render")
+    assert install.missing() == ["git", "c++"]
+    install.SFIZZ.touch()
+    install._recipe().write_text(install.RECIPE)
+    assert not install.missing()
+
+
+@pytest.mark.parametrize("machine", install.MACHINES)
+def test_each_machine_gets_a_synth_and_its_patches(machine, monkeypatch, tmp_path):
+    held = {
+        install.WHOLE[0]: [
+            "./lib/vst3/Surge XT.vst3/x86",
+            "./share/surge-xt/patches_factory/a.fxp",
+        ],
+        install.FOR_ARM[0]: ["./Surge XT.vst3/arm", "./Surge XT.clap"],
+    }
+
+    def download(url, target, say):
+        with tarfile.open(target, "w:gz") as bundle:
+            for name in [*held[url], "./bin/surge"]:
+                bundle.addfile(tarfile.TarInfo(name))
+        return dict([install.WHOLE, install.FOR_ARM])[url]
+
+    monkeypatch.setattr(install, "ROOT", tmp_path)
+    monkeypatch.setattr(install, "CACHE", tmp_path / "cache" / "takes")
+    monkeypatch.setattr(install.platform, "machine", lambda: machine)
+    monkeypatch.setattr(sounds, "download", download)
+    install.install_surge(lambda said: None)
+    found = {str(p.relative_to(tmp_path / "surge")) for p in tmp_path.rglob("*") if p.is_file()}
+    plugin = {"x86_64": "x86", "aarch64": "arm"}[machine]
+    assert found == {
+        f"lib/vst3/Surge XT.vst3/{plugin}",
+        "share/surge-xt/patches_factory/a",
+    }
+
+
+def test_the_container_sees_what_it_is_told_of_and_no_network(tmp_path):
+    here, there = tmp_path / "my songs", tmp_path / "films"
+    here.mkdir()
+    there.mkdir()
+
+    def asked(*words):
+        run = subprocess.run(
+            [ROOT / "container" / "levare", *words], cwd=here, capture_output=True, text=True,
+            check=True, env={"PATH": os.environ["PATH"], "LEVARE_ENGINE": "echo"},
+        )  # fmt: skip
+        return run.stdout
+
+    said = asked("spot", "../films/a film.mp4", "--at", "1.5")
+    assert said.endswith("spot ../films/a film.mp4 --at 1.5\n")
+    assert f"-v {here}:{here}" in said
+    assert f"-v {there}:{there}" in said
+    assert "--network none" in said
+    assert "--network bridge" in asked("setup", "salamander")
+
+
+def test_maps_come_from_their_commit_or_not_at_all(monkeypatch, tmp_path):
+    said = {"a b/One.sfz": b"<region>", "a b/One.wav": b"sound"}
+    tree = [
+        {"path": path, "sha": hashlib.sha1(b"blob %d\0" % len(text) + text).hexdigest()}  # noqa: S324
+        for path, text in said.items()
+    ]
+    asked = []
+
+    def download(url, target, say):
+        asked.append(url)
+        listed = json.dumps({"tree": tree}).encode()
+        target.write_bytes(listed if "/trees/" in url else said["a b/One.sfz"])
+
+    monkeypatch.setattr(sounds, "HOME", tmp_path)
+    monkeypatch.setattr(sounds, "download", download)
+    (tmp_path / "world" / "top").mkdir(parents=True)
+    maps = {"repository": "who/what", "commit": "c0"}
+    sounds.add_maps(tmp_path / "world", maps)
+    assert (tmp_path / "world" / "top" / "a b" / "One.sfz").read_bytes() == b"<region>"
+    assert asked[1:] == ["https://raw.githubusercontent.com/who/what/c0/a%20b/One.sfz"]
+    sounds.add_maps(tmp_path / "world", maps)
+    assert len(asked) == 2
+    said["a b/One.sfz"] = b"cut"
+    with pytest.raises(sounds.SoundError, match="not the one of its commit"):
+        sounds.add_maps(tmp_path / "world", maps | {"commit": "c1"})
 
 
 def test_surge_gets_a_home_of_its_own_and_keeps_its_settings(tmp_path):
