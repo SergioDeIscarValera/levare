@@ -41,7 +41,7 @@ RUN ./configure --prefix=/made --enable-shared --disable-static --disable-autode
 # The same recipe that `levare setup` follows anywhere else.
 FROM tools AS python
 COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
-# The Python of uv: a fifth faster here than the one of the image that Docker has for Python.
+# The Python of uv: a sixth faster here than the one of the image that Docker has for Python.
 ENV UV_PROJECT_ENVIRONMENT=/opt/levare UV_PYTHON_INSTALL_DIR=/opt/python UV_LINK_MODE=copy \
     UV_PYTHON=3.15.2 UV_PYTHON_PREFERENCE=only-managed
 WORKDIR /source
