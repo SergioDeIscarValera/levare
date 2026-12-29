@@ -141,7 +141,7 @@ if __name__ == "__main__":
 levare run first_light.py
 ```
 
-Three complete pieces are in [the examples of the skill](plugin/skills/levare/examples): [One Thread](plugin/skills/levare/examples/one_thread.py), a tune that is its own shadow, from a canon for two winds to a night club and an orchestra, [Thirty Minutes Away](plugin/skills/levare/examples/thirty_minutes_away.py), surf noir with an orchestra, and [After the Job](plugin/skills/levare/examples/after_the_job.py), deep house. The [reference](plugin/skills/levare/references/api.md) is short, and so are the pages on [craft](plugin/skills/levare/references/craft.md) and on [melodies with holes](plugin/skills/levare/references/clay.md).
+Four complete pieces are in [the examples of the skill](plugin/skills/levare/examples): [One Thread](plugin/skills/levare/examples/one_thread.py), a tune that is its own shadow, from a canon for two winds to a night club and an orchestra, [Thirty Minutes Away](plugin/skills/levare/examples/thirty_minutes_away.py), surf noir with an orchestra, [After the Job](plugin/skills/levare/examples/after_the_job.py), deep house, and [Bolt](plugin/skills/levare/examples/bolt.py), space disco. The references of [the score](plugin/skills/levare/references/api.md) and of [the desk](plugin/skills/levare/references/mixing.md) are short, and so are the pages on [craft](plugin/skills/levare/references/craft.md) and on [melodies with holes](plugin/skills/levare/references/clay.md).
 
 | Command | Does |
 | --- | --- |

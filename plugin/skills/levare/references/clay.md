@@ -140,7 +140,7 @@ A melody that somebody wrote is theirs, and so are a riff and a bass line. Take 
 
 **A piece for one instrument is its tone.** Before you look for another piano, give the one you have the tone of theirs: `fx=[fx.low_cut(60), fx.toned("REF")]` on the part took one from 0.86 alike to 0.94, and no other piano of six came as near. Then `Master(-14, like="REF", match=0)`: the tone is right already, and a master that looks for the highs of a dark piano finds hiss.
 
-With `--picture P.png` it draws one spectrum over the other as well, of any two files. For a mix that is already made, `Master(like=...)` in [api.md](api.md), `Mastering a file`.
+With `--picture P.png` it draws one spectrum over the other as well, of any two files. For a mix that is already made, `Master(like=...)` in [mixing.md](mixing.md), `Mastering a file`.
 
 ## From a voice
 Somebody hums, sings or whistles a tune alone, into a telephone. `levare hum FILE` writes what they meant, not what came out:

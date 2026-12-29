@@ -55,6 +55,8 @@ WORDS: dict[str, dict[str, float]] = {
     "soft": {"bright": -0.7, "quick": -0.7, "rough": -0.7},
     "lush": {"wide": 1, "held": 0.7, "moves": 0.5, "quick": -0.5},
     "thin": {"wide": -0.5, "bright": 0.7}, "percussive": {"quick": 1, "held": -1, "tail": -0.7},
+    "punchy": {"quick": 1, "tail": -0.7, "bright": 0.3}, "swirling": {"moves": 1, "wide": 0.5},
+    "spacey": {"moves": 1, "wide": 1, "held": 0.5},
 }  # fmt: skip
 
 

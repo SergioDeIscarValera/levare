@@ -512,7 +512,7 @@ def test_run_plays_a_song_file_from_any_folder(tmp_path, monkeypatch, capsys):
 
 
 def test_the_reference_names_every_effect():
-    said = (SKILL / "references" / "api.md").read_text()
+    said = (SKILL / "references" / "mixing.md").read_text()
     made = inspect.getmembers(fx, inspect.isfunction)
     made = [(n, f) for n, f in made if n[0] != "_"]
     effects = {n for n, f in made if inspect.signature(f).return_annotation is fx.Effect}
