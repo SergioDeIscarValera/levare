@@ -24,8 +24,18 @@ own = {
 drums = Drums(song, "909", own, **feel)
 for bar in range(12):
     end = 7 if bar == 11 else 16  # and there everybody stops
-    kick, snare = ("X.........X.....", "....X.......X...") if bar % 2 == 0 else ("X.X.......X.....", "....X.......X.x.")
-    drums.steps(4 * bar, kick=kick[:end], snare=snare[:end], hat="oog.g.g.oog.g.g."[:end], hat_open=".......x.......X"[:end])
+    kick, snare = (
+        ("X.........X.....", "....X.......X...")
+        if bar % 2 == 0
+        else ("X.X.......X.....", "....X.......X.x.")
+    )
+    drums.steps(
+        4 * bar,
+        kick=kick[:end],
+        snare=snare[:end],
+        hat="oog.g.g.oog.g.g."[:end],
+        hat_open=".......x.......X"[:end],
+    )
 drums.layer("snare", (Surge(L + "Giana Brotherz/Drums/Clap"), "C2"), name="slap")
 bass = T("bass", Sfz("04-babyblue_warm"), late=6, **feel)
 LOW = [
@@ -60,7 +70,11 @@ for bar, line in enumerate(LOW):
         if bar < 11 or step < 7:
             stab.note(beat + step / 4, UP[bar - 8].split(), 0.2)
 lead = T("lead", Surge("patches_factory/Leads/Talky 1 MW", glide=40), late=6, **feel)
-lead.line(at["stairs"], "-:2 C5:.5 Db5:.25 Eb5:.25~ Db5:.5 C5:.5~ | D5:1.5~ Bb4:.5 -:.5 G4:.25 Ab4:.25 Bb4:.5 D5:.5~ | E5:2~ D5:.25~ C5:.25~ Bb4:.5", 100)
+lead.line(
+    at["stairs"],
+    "-:2 C5:.5 Db5:.25 Eb5:.25~ Db5:.5 C5:.5~ | D5:1.5~ Bb4:.5 -:.5 G4:.25 Ab4:.25 Bb4:.5 D5:.5~ | E5:2~ D5:.25~ C5:.25~ Bb4:.5",
+    100,
+)
 AMP = [fx.amp(3, 3, "Direct Cabinet N3"), fx.low_cut(170), fx.bell(640, -5), fx.high_cut(5000, 2)]
 SHUT = [fx.width(0), fx.damp(2, 30)]
 desk = Desk(
