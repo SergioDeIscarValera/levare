@@ -14,7 +14,7 @@ from typing import Any, TextIO
 
 import numpy as np
 
-from levare import atlas, balance, ear, feel, files, own, square, tongue
+from levare import atlas, balance, ear, feel, files, own, pieces, square, tongue
 from levare.aside import HANDS, aside
 from levare.cues import TOLD, Apart, Cue, Moved, apart, cut, listed, packed, table, written
 from levare.dsp import Audio, each, let_go, settled, spectra
@@ -501,4 +501,7 @@ def _produced(
     minutes, seconds = divmod(round(master.shape[1] / RATE), 60)
     spent = time.monotonic() - begun
     print(f"[done] {path}, {minutes}:{seconds:02d} long, in {spent:.0f} s")
+    if not desk.master.like and (piece := pieces.of(desk.master.genre)):
+        print(f"[next] beside {piece.name}, that is published: "
+              f"levare check {path} --like {piece.styles[0]}")  # fmt: skip
     return all(f.level != "fail" for f in found)

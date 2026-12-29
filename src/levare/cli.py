@@ -122,7 +122,14 @@ def _main() -> int:
     check = act.add_parser("check", help="measure an audio file and draw it")
     check.add_argument("file", type=Path)
     check.add_argument("--genre", default="pop", help="disco, techno, jazz: a wrong one says all")
-    check.add_argument("--like", type=Path, metavar="FILE", help="against a file, not a genre")
+    check.add_argument(
+        "--like",
+        type=Path,
+        metavar="FILE",
+        help="against a file, or against a published piece of a style: disco, salsa, funk",
+    )
+    style = act.add_parser("style", help="what a published piece of a style is like, before yours")
+    style.add_argument("name", nargs="*", help="disco: with no name, the ones that there are")
     check.add_argument("--picture", type=Path)
     said = parser.parse_args()
     # A long download or render is followed from a log, line by line.
@@ -744,28 +751,50 @@ def _audition(said: argparse.Namespace) -> None:
         raise LevareError("\n".join(failed))
 
 
+def _style(said: argparse.Namespace) -> None:
+    from levare import pieces
+
+    if said.name:
+        name = " ".join(said.name)
+        print("\n".join([*pieces.told(pieces.beside(name)), *_who_plays(name.lower())]))
+        return
+    for piece in pieces.pieces():
+        print(f"{', '.join(piece.styles)}: {piece.name}, by {piece.by}")
+
+
 def _check(said: argparse.Namespace) -> bool:
     from levare import aim, apart, character, ear, files
-    from levare.aside import alone, tasks
+    from levare.aside import Task, alone, tasks
     from levare.groove import against, groove
+    from levare.loudness import moved, moves
+    from levare.pieces import beside
     from levare.tape import keep_the_room
 
     keep_the_room()
     audio = files.taped(said.file)
     to = aim.of_file(said.like) if said.like else aim.of_genre(said.genre)
     likened = said.like and character.ready()
+    piece = beside(str(said.like)) if said.like and not said.like.is_file() else None
     measured = alone(lambda: ear.measure(said.file, to, audio=audio))
 
     def grooves(theirs: Any) -> list[Any]:
         return [alone(lambda: groove(theirs, wide=whole)), alone(lambda: groove(audio))]
 
-    if likened:
+    much = 0.0
+    if piece:
+        listened = character.listening(audio) if likened else Task[Any]([], lambda _: None)
+        beat = alone(lambda: groove(audio))
+        found, own, *yours = tasks([measured, listened, beat])
+        its, beats = piece.like, [piece.groove, *yours]
+        much = (to.levels or {})["moves"]
+    elif likened:
         from levare.hear import bare
 
         whole = files.taped(said.like)
         theirs = bare(said.like, whole, say=_going)
         some = (character.listening(theirs), character.listening(audio))
         found, its, own, *beats = tasks([measured, *some, *grooves(theirs)])
+        much = moves(theirs)
     elif said.like:
         whole = files.taped(said.like)
         found, *beats = tasks([measured, *grooves(whole)])
@@ -774,10 +803,8 @@ def _check(said: argparse.Namespace) -> bool:
     for finding in found:
         print(f"[{finding.level:4}] {finding.check}: {finding.said}")
     if likened:
-        from levare.loudness import moved, moves
-
         print("\n".join(["", *character.against(its, own)]))
-        much, less = moves(theirs), moves(audio)
+        less = moves(audio)
         places = f"more than {moved(much):.0f} ({moved(less):.0f}) of a hundred"
         print(f"  moves           {much:.1f} dB ({less:.1f}) from quiet to loud, {places}")
     elif said.like:

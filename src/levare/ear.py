@@ -40,6 +40,11 @@ FAINT = 15.0  # LU under its section: a bar that somebody plays and nobody will 
 RANGE = 4.0  # LU: two pieces that breathe more or less the same differ by less
 WIDER = 5.0  # dB: and two that are as wide, by less than this
 ALIKE = 3.5  # dB by band, on the whole: of a hundred pairs of songs, four are nearer than this
+# Hertz, where a listener hears body and air, and how many dB a piece may be from the one that it is
+# made after. Of the six that a person approved so, one was farther, and most of the eight that
+# they turned down. Two published ones of a style are farther half of the times: no fault by itself.
+ENDS = {"lows": (45, 130), "highs": (6000, 12000)}
+END = 4.5
 FAR = 80  # recordings of a hundred: what is off its genre more than so many of them is far
 STILL = 1.8  # dB: five of a hundred songs move less than this from one beat to the next
 CARPET = 15  # of a hundred recordings of its genre: who moves less than that has no holes
@@ -183,6 +188,11 @@ def measure(
         for low, high, much in _runs(CENTRES, gap, 7 if to.sides is None else 4)
     ]
     also = f". Most of all {', '.join(most)}" if most else ""
+    if to.sides is not None:
+        some = {name: float(gap[(low < CENTRES) & (high > CENTRES)].mean())
+                for name, (low, high) in ENDS.items()}  # fmt: skip
+        if off_ := [f"its {end} {much:+.0f} dB" for end, much in some.items() if abs(much) > END]:
+            near, place = False, f", and {' and '.join(off_)} from it"
     say(near, "bands", f"{far:.1f} dB from {to.name} on the whole{place}{also}", "warn")
     if to.sides is not None:
         pairs = {name: [float(np.median(its[part])) for its in (sides, to.sides)]
