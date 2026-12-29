@@ -237,6 +237,8 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 
 **The sounds are packed.** A WAV is kept as FLAC, checked against the original sample by sample, in half the disk: 7 GB in place of 15. It keeps its name, because the maps ask for it by that name and the sampler looks at what is inside, and it keeps its loop points, that go in a block of their own.
 
+**The container is born for each command and dies with it.** A server that waits, as those of MCP do, would hold memory all day for a tool that is asked for a few times in an hour. This holds none, and costs a third of a second each time on Linux and 0.6 on Windows, measured with Docker in WSL2: ten seconds for all the commands of a piece. To enter one that sleeps would take 0.1, and somebody would have to put it out. What it can bring made, it brings: the sampler, the clock, and all the Python compiled, because a container has no memory of the last one and would compile numpy again at every command. Its Python is the one of uv, a sixth faster here than the one of the official image, and its ffmpeg has what Levare writes and all that people bring. So it is 130 MB to download, and takes the processor and the memory that it takes outside. Against the same piece outside, a sample of a stem differs here and there by the last of its 16 bits, and the master by -119 dB at most: the mathematics of another version of the system. The sounds and the synth are in a volume, since two of the libraries may not be passed on.
+
 **No compiled code of ours, but for a clock.** `still.py` has twenty lines of C, because nothing else can stand between a plugin and the hour. And sfizz is patched as it is built, in `data/sfizz.patch`: it is made to play live, and holds ready what somebody may play next. Here all the notes are known, so it reads each sample as far as it is played and lets go of the ones that are over: a fifth of the memory, and the same bits. The rest stays as it is: the loops that matter already run in C, in numpy, scipy, libsndfile and the players. The filters written in C++ were three times faster and a whole piece only 8 % faster, which does not pay for a second engine that has to say the same as the first.
 
 **Few things to trust.** Each library that is installed is one more to watch for faults, so what a few lines can do is done here: loudness, and the picture, which would bring nine libraries for one PNG.
@@ -272,7 +274,8 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 - **Surge has no way to load a patch from outside**, so `surge.py` writes the state a host would have saved. A new version of Surge may change that format: `named_can_play` will say so.
 - **Two parts on one library can differ by its version.** The cache looks at the date of the SFZ and not at its samples.
 - **The genre curves are slopes, not targets.** `match` moves the tone at most 3 dB towards them.
-- **Only Linux on x86_64.** Surge XT and sfizz exist for macOS and Windows: `install.py` and the path of the plugin in `engine.py` are what is missing.
+- **Only Linux, on x86_64 or ARM.** macOS and Windows use the container. Surge XT and sfizz exist for both: `install.py` and the path of the plugin in `engine.py` are what is missing.
+- **On ARM the synth is another version.** Its authors built none for Linux there before Surge XT 1.4.2, and on x86_64 it is 1.3.4. The patches are the same files, and each of them leaves as loud and as bright, by less than 1 dB, with the chances of its oscillators drawn otherwise. What is sampled is the same as on x86_64 but for its last bit.
 
 ## The voice
 

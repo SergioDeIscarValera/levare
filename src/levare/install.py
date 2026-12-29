@@ -51,13 +51,25 @@ SFIZZ_OPTIONS = {
 }
 # What the sampler is made from. It is kept beside it, so that an update that changes it is noticed.
 RECIPE = hashlib.sha256(repr((PARTS, SFIZZ_OPTIONS, PATCH.read_text())).encode()).hexdigest()
-SURGE_URL = (
-    "https://github.com/surge-synthesizer/releases-xt/releases/download/1.3.4/"
-    "surge-xt-linux-x86_64-1.3.4.tar.gz"
+MACHINES = ("x86_64", "aarch64")
+SURGE_XT = "https://github.com/surge-synthesizer"
+WHOLE = (
+    f"{SURGE_XT}/releases-xt/releases/download/1.3.4/surge-xt-linux-x86_64-1.3.4.tar.gz",
+    "fdd578eea384f5ec1b40cd26936b213dc75438a18a787b21227f941d2a680ecd",
 )
-SURGE_SHA = "fdd578eea384f5ec1b40cd26936b213dc75438a18a787b21227f941d2a680ecd"
-# The plugin and the patches. The rest is the program with a window, and what it alone looks at.
-SURGE_NEEDS = ("lib/vst3/Surge XT.vst3/", "share/surge-xt/patches_")
+# For ARM its authors have built it since 1.4.2 and not before. The patches are the same for all.
+FOR_ARM = (
+    f"{SURGE_XT}/surge/releases/download/v1.4.2/surge-xt-linux-aarch64-1.4.2-pluginsonly.tar.gz",
+    "07c2ae707364c2560ba8726bd3007e761486f45ffb9e81256ddf94f4261a1603",
+)
+# The plugin and the patches, and where each goes. The rest is the program with a window, and what
+# it alone looks at. The plugin comes last: when it is there, all is.
+PLUGIN, PATCHES = "lib/vst3/Surge XT.vst3/", "share/surge-xt/patches_"
+type Archive = tuple[str, str]  # its address and its hash
+SURGE_NEEDS: dict[str, list[tuple[Archive, tuple[str, ...], str]]] = {
+    "x86_64": [(WHOLE, (PLUGIN, PATCHES), ".")],
+    "aarch64": [(WHOLE, (PATCHES,), "."), (FOR_ARM, ("Surge XT.vst3/",), "lib/vst3")],
+}
 PROOF = "salamander"  # always there, to play the note that proves the sampler works
 
 
@@ -65,7 +77,9 @@ class SetupError(LevareError):
     pass
 
 
-def missing(asked: tuple[str, ...] = ("git", "c++", "ffmpeg")) -> list[str]:
+def missing() -> list[str]:
+    """Of what the system has to bring. To build takes tools that to play does not."""
+    asked = ("ffmpeg",) if sampler_is_ready() else ("git", "c++", "ffmpeg")
     return [tool for tool in asked if not shutil.which(tool)]
 
 
@@ -126,11 +140,12 @@ def install_surge(say: Say) -> None:
     say("downloading")
     with _workshop() as work:
         archive = Path(work) / "surge.tar.gz"
-        if (found := sounds.download(SURGE_URL, archive, say)) != SURGE_SHA:
-            raise SetupError(f"Surge XT: expected sha256 {SURGE_SHA}, got {found}")
-        with tarfile.open(archive) as bundle:
-            needed = [m for m in bundle if m.name.removeprefix("./").startswith(SURGE_NEEDS)]
-            bundle.extractall(ROOT / "surge", needed, filter="data")
+        for (url, sha), needs, where in SURGE_NEEDS[platform.machine()]:
+            if (found := sounds.download(url, archive, say)) != sha:
+                raise SetupError(f"Surge XT: expected sha256 {sha}, got {found}")
+            with tarfile.open(archive) as bundle:
+                needed = [m for m in bundle if m.name.removeprefix("./").startswith(needs)]
+                bundle.extractall(ROOT / "surge" / where, needed, filter="data")
 
 
 def _workshop() -> tempfile.TemporaryDirectory[str]:
@@ -148,8 +163,11 @@ def proof(instrument: Instrument) -> str:
 
 
 def setup(sets: list[str], say: Say = print) -> int:
-    if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
-        raise SetupError("only Linux on x86_64 is supported for now")
+    if platform.system() != "Linux" or platform.machine() not in MACHINES:
+        raise SetupError(
+            f"only Linux on {' or '.join(MACHINES)} is supported for now: anywhere else, the"
+            " container of the README"
+        )
     if lacking := missing():
         raise SetupError(f"install these first, with the system's package manager: {lacking}")
     synths = find_spec("pedalboard") is not None

@@ -1,0 +1,83 @@
+name: Image
+
+# The container on both kinds of processor, each built and played where it runs. A tag publishes it.
+
+on:
+  pull_request:
+    paths:
+      - .dockerignore
+      - .github/workflows/image.yml
+      - Dockerfile
+      - container/**
+      - evals/from_nothing.py
+      - src/levare/engine.py
+      - src/levare/install.py
+      - src/levare/sounds.py
+      - src/levare/still.py
+      - src/levare/surge.py
+      - uv.lock
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/sergiodeiscarvalera/levare
+
+jobs:
+  build:
+    name: From the image to a piece, on ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker buildx create --use
+      - run: docker buildx build --load -t levare:here .
+      - name: The README, to the letter
+        env:
+          LEVARE_IMAGE: levare:here
+        run: |
+          docker image ls levare:here
+          container/levare setup salamander
+          container/levare run evals/from_nothing.py
+      - name: Publish it for this processor
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx build . \
+            --output "type=image,name=$IMAGE:$GITHUB_REF_NAME-${{ matrix.arch }},push=true,compression=zstd,compression-level=19,force-compression=true,oci-mediatypes=true"
+
+  publish:
+    name: One name for both
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    env:
+      TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:$GITHUB_REF_NAME" -t "$IMAGE:latest" \
+            "$IMAGE:$GITHUB_REF_NAME-amd64" "$IMAGE:$GITHUB_REF_NAME-arm64"

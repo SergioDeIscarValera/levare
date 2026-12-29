@@ -13,6 +13,8 @@ This repository holds code, text and three scores. It holds no sample, no impuls
 
 Levare does not include or link any of them. If you distribute a bundle that carries Surge XT or pedalboard, the GPL applies to that bundle.
 
+The container is such a bundle: it carries sfizz, pedalboard and FFmpeg, each a program of its own beside Levare, and no Surge XT and no sound, which `levare setup` downloads there as anywhere else. FFmpeg is built from its release without changes and without its GPL parts, with [LAME](https://lame.sourceforge.io/) (LGPL-2.0) and [dav1d](https://code.videolan.org/videolan/dav1d) (BSD-2-Clause) as Debian packs them. The [`Dockerfile`](Dockerfile) says where the source of each one is and how it was built, and the image keeps their licences in `/usr/share/doc`, in `/opt/levare/players` and beside each Python package.
+
 ## Networks
 
 `levare hear` does the sums of three networks that others taught, in code of its own. `levare setup` downloads the weights of the first two from their authors, and of the third from a [release of Levare](https://github.com/SergioDeIscarValera/levare/releases/tag/character-1): the half of it that hears, with its numbers rounded to whole ones from -127 to 127 by rows, as `tools/learn/character.py` leaves it.

@@ -14,6 +14,12 @@ A third disco by an agent with only the skill, beside a published one with no na
 - `voiced(..., most=3)` is a chord as a guitar or a keyboard chops it over a bass: it leaves out the root and the fifth first, keeps what names the chord, and nobody rubs. A thirteenth was six notes side by side.
 - The skill says what changes from one section to the next in published pieces: seldom all of it, and in a disco or a funk never the drums.
 
+**Levare runs on any computer that has Docker or Podman**: Windows, macOS and Linux, on x86_64 and on ARM. **What sounded sounds the same.**
+
+- **A container that holds what plays and nothing that only builds**, with a script called `levare` that passes on what you ask. Nothing stays running between two commands, and a score has no network. The README says how.
+- **`levare setup` works on Linux on ARM**, with the synth that its authors build for it since Surge XT 1.4.2.
+- The maps of the instruments of the world come without git.
+
 ## 0.55.0 (2026-12-29)
 
 A second disco by an agent with only the skill, beside a published one with no names on them, and it lost as well: "I like the claps of the other, it moves more; ours is flatter, weaker". With its notes as they were, the drums in front, a softer master and a string machine behind the violins, it was approved: "now it is perfect". This brings that to the skill.
