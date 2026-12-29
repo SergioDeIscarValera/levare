@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+**Levare runs on any computer that has Docker or Podman**: Windows, macOS and Linux, on x86_64 and on ARM. **What sounded sounds the same.**
+
+- **A container that holds what plays and nothing that only builds**, with a script called `levare` that passes on what you ask. Nothing stays running between two commands, and a score has no network. The README says how.
+- **`levare setup` works on Linux on ARM**, with the synth that its authors build for it since Surge XT 1.4.2.
+- The maps of the instruments of the world come without git.
+
 ## 0.54.0 (2026-12-29)
 
 An agent with the skill and nothing else made a disco, and a person heard it beside a published one with no names on them. They knew at once: ours was "simple", the other "livelier, and cleaner". Every check had been green. The last five pieces, all of them approved beside a published one, had been made with a recording at hand, and this one had none. **What sounded sounds the same.**
