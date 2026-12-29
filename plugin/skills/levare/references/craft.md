@@ -9,13 +9,13 @@
 - People lean over the bar line: one bar in ten begins half a beat early and holds over it (R). `push` for the band, a note of `1.5` on the last half beat for a tune, with no `|` in that place of the `line`: there a bar has to end.
 - A bar has the rhythm of the one before it one time in four, not every time (R). What comes back is the phrase, after one that was not it.
 - One or two chords a bar. Change the rate of harmony to change energy: slower is wider, faster pushes.
-- Inner voices move as little as they can: `voiced()`, and `wide=True` for ninths, elevenths and thirteenths.
+- Inner voices move as little as they can: `voiced()`, `wide=True` for ninths, elevenths and thirteenths, and `most=3` for a guitar or keys that chop over a bass: with all of their notes they rub.
 - Tension comes from what is withheld: a bar without drums, a bass that stays on the fifth, a chord that waits for its root.
 - Before the chorus: shorter fragments, faster harmony, away from the tonic. The chorus is louder than the verse (R).
 - End on a cadence and let the last chord ring. Beats after it are part of the piece.
 
 ## Arranging
-- Something changes every 8 bars; something small every 4. One or two parts at a time (R): a pad a bar before the chorus, a tambourine four bars into it. An element leaves just before a big entrance.
+- Something changes every 8 bars; something small every 4. One or two parts at a time (R): a pad a bar before the chorus, a tambourine four bars into it. In 148 changes of section of 18 published pieces, what plays over the drums and the bass grows or thins in half of them, how loud it is in a third, and all of it at once in one of twenty. In a disco and a funk the drums stay as they are, and what changes is who is over them. `levare style` shows it bar by bar. An element leaves just before a big entrance.
 - One lead at a time. A second line plays in the holes of the first or moves with it in thirds and sixths.
 - Below 150 Hz only kick and bass. Pads live over 200 Hz.
 - **Leave holes: what strikes is heard by what shuts up around it.** It is what people chose. Side by side with published pieces of the same style, the ones made here were named every time, and what gave them away was that nobody ever stopped: 4.8 dB from the soft moments to the loud ones in a salsa where the other had 11.7, 7.5 against 16.8 in a funk. **The bass is who fills them**: `gate=0.75` or rests written in, a whole beat of the bar without it, and the end of its note before the snare. Then cut the chord, let one bar in eight stop, and only then think of the desk: `ducks={"record": (Duck("kick", 3.5, 160), Duck("snare", 7, 350))}`. `levare run` says in `moves` how many recordings of the genre move less, and who is in the holes: aim at the middle of them or over it in what is danced. A drone, a wall of guitars or a techno do not move, and are right.

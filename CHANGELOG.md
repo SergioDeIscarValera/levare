@@ -4,6 +4,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- `voiced(..., most=3)` is a chord as a guitar or a keyboard chops it over a bass: it leaves out the root and the fifth first, keeps what names the chord, and nobody rubs. A thirteenth was six notes side by side.
+- The skill says what changes from one section to the next in published pieces: seldom all of it, and in a disco or a funk never the drums.
+
 ## 0.55.0 (2026-12-29)
 
 A second disco by an agent with only the skill, beside a published one with no names on them, and it lost as well: "I like the claps of the other, it moves more; ours is flatter, weaker". With its notes as they were, the drums in front, a softer master and a string machine behind the violins, it was approved: "now it is perfect". This brings that to the skill.

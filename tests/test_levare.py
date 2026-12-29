@@ -44,6 +44,16 @@ def test_a_mark_without_a_length_is_told_where_it_goes():
         pitch("D4?")
 
 
+def test_a_small_voicing_keeps_what_names_the_chord():
+    for name, kept in (("G13", "BFE"), ("Dm7", "FAC"), ("Am11", "CGD"), ("C13sus4", "FBbA")):
+        want = {pitch(f"{n}4") % 12 for n in re.findall("[A-G]b?", kept)}
+        assert {n % 12 for n in voiced(name, [], 57, 79, most=3)} == want
+    near = []
+    for name in ("Cmaj9", "Am9", "Dm9", "G13"):
+        near = voiced(name, near, 57, 79, most=3)
+        assert 1 not in np.diff(near)  # nobody rubs, with the same notes in another order
+
+
 @pytest.mark.parametrize("name", ["H", "Cmaj8", "", "C#b"])
 def test_what_is_no_chord_says_which_there_are(name):
     with pytest.raises(ValueError, match=r"not a chord.*The kinds are"):
