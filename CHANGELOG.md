@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.55.0 (2026-12-29)
+
 A second disco by an agent with only the skill, beside a published one with no names on them, and it lost as well: "I like the claps of the other, it moves more; ours is flatter, weaker". With its notes as they were, the drums in front, a softer master and a string machine behind the violins, it was approved: "now it is perfect". This brings that to the skill.
 
 - **`levare check --like` and `levare run` say when the drums are buried**: `strokes`, by how many dB the snare and the claps stand over what goes on around them. It and `moves` warn under two thirds of the published piece: that finds eight of nine pieces that a person had turned down, and none of the seven approved.
