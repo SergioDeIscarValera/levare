@@ -2,14 +2,19 @@
 
 import csv
 import zlib
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 
 from levare import drummer
 from levare.drummer import LEVELS, performance, root
-from levare.engine import Sfz
+from levare.engine import Instrument, Sfz
 from levare.errors import LevareError
-from levare.score import Song, Track
+from levare.score import Note, Song, Track, pitch
+
+type Own = tuple[
+    Instrument, int | str
+]  # a sound that is in no kit, and the key that it is struck on
 
 GM = {
     "kick": 36, "snare": 38, "rimshot": 40, "sidestick": 37, "hat": 42, "hat_open": 46,
@@ -61,10 +66,21 @@ GROUPS = {
 
 def kit(track: Track) -> dict[int, str]:
     """The piece that each key plays, if it is a part of a drum kit."""
+    if track.piece:
+        return dict.fromkeys((note.pitch for note in track.notes), track.piece)
     for sound, keys in KITS.values():
         if track.instrument == sound:
             return {key: piece for piece, key in reversed(keys.items())}
     return {}
+
+
+def _struck(own: Own) -> tuple[Instrument, int]:
+    """It plays as it is, for a drum has no pitch to be put right."""
+    return replace(own[0], tuned=False), pitch(own[1])
+
+
+def _as_hard(note: Note, key: int, gain: float) -> Note:
+    return replace(note, pitch=key, velocity=max(1, min(127, round(note.velocity * gain))))
 
 
 class Drums:
@@ -74,13 +90,23 @@ class Drums:
         self,
         song: Song,
         kit: str = "jazz",
-        swap: dict[str, str] | None = None,
+        swap: Mapping[str, str | Own] | None = None,
         prefix: str = "",
         **feel: float,
     ) -> None:
-        """`swap` takes a part from another kit: Drums(song, "vintage", {"kick": "rock"})."""
+        """`swap` takes a part from another kit: Drums(song, "vintage", {"kick": "rock"}). Or a
+        piece from anywhere, with the key that it is struck on, on a track with the name of the
+        piece: {"snare": (Surge("T9 Snare"), "C3")}."""
         self.song, self.prefix, self.feel = song, prefix, feel
-        parts = dict.fromkeys([*GROUPS, "percussion"], kit) | (swap or {})
+        self.own: dict[str, tuple[Instrument, int]] = {}
+        parts = dict.fromkeys([*GROUPS, "percussion"], kit)
+        for part, whose in (swap or {}).items():
+            if isinstance(whose, str):
+                parts[part] = whose
+            elif part in GM:
+                self.own[part] = _struck(whose)
+            else:
+                raise LevareError(f"a kit has no {part}: there are {', '.join(GM)}")
         if wrong := {*parts.values()} - {*KITS}:
             raise LevareError(f"no kit called {', '.join(wrong)}: there are {', '.join(KITS)}")
         for part, piece in (("percussion", "shaker"), ("clap", "clap")):
@@ -90,7 +116,7 @@ class Drums:
 
     def __getattr__(self, name: str) -> Track:
         """`drums.kick` is the track of the kick, once something is played on it."""
-        if name not in (*GROUPS, "percussion"):
+        if name not in (*GROUPS, "percussion", *(GM if vars(self).get("own") else ())):
             raise AttributeError(f"a kit has no {name}: there are {', '.join(GROUPS)}, percussion")
         if self.prefix + name not in self.song.tracks:
             raise AttributeError(f"nobody has played the {name} yet")
@@ -104,15 +130,25 @@ class Drums:
         shift: float = 0.0,
         length: float = 0.2,
     ) -> None:
+        if piece in self.own:
+            sound, key = self.own[piece]
+            self._track(piece, sound, piece).note(beat, key, length, velocity, shift)
+            return
         part = next((g for g, pieces in GROUPS.items() if piece in pieces), "percussion")
         sound, keys = self.kits[part]
         if piece not in keys:
             if whose := [f'"{name}"' for name, (_, there) in KITS.items() if piece in there]:
                 raise LevareError(f"only Drums(song, {' / '.join(whose)}) has {piece}")
             raise LevareError(f"a kit has no {piece}: there are {', '.join(GM)}")
-        name = self.prefix + part
-        track = self.song.tracks.get(name) or self.song.track(name, sound, **self.feel)
+        # The side stick of a kit whose snare is another one is on a track of its own.
+        track = self._track(piece if part in self.own else part, sound)
         track.note(beat, keys[piece], length, velocity, shift)
+
+    def _track(self, name: str, sound: Instrument, piece: str = "") -> Track:
+        name = self.prefix + name
+        track = self.song.tracks.get(name) or self.song.track(name, sound, **self.feel)
+        track.piece = piece
+        return track
 
     def roll(
         self,
@@ -144,11 +180,20 @@ class Drums:
             hard = velocity * (1 if turn % 2 else 0.85)
             self.hit(piece, beat + turn * every, hard, length=every)
 
-    def layer(self, part: str, other: str, gain: float = 1.0, name: str = "") -> Track:
+    def layer(self, part: str, other: str | Own, gain: float = 1.0, name: str = "") -> Track:
         """The strokes of a part on the drum of another kit too, on a track of its own, with its
         channel: layer("snare", "rock") puts the body of one under the crack of the other. Call it
-        once the part is written. The new track is called as both, `snare_rock`, or as you say."""
+        once the part is written. The new track is called as both, `snare_rock`, or as you say.
+        `other` may be a sound from anywhere, with its key: (Surge("Clap"), "C2")."""
         own: Track = getattr(self, part)
+        if not isinstance(other, str):
+            sound, key = _struck(other)
+            track = self.song.track(
+                name or f"{self.prefix}{part}_two", sound, own.late, own.swing, own.grid
+            )
+            track.piece = own.piece or GROUPS.get(part, (part,))[0]
+            track.notes = [_as_hard(note, key, gain) for note in own.notes]
+            return track
         if not KITS.get(other, (None, {}))[1].keys() & {*GROUPS.get(part, ())}:
             raise LevareError(f"no {part} of {other}: {', '.join(GROUPS)}, of {', '.join(KITS)}")
         (sound, keys), pieces = KITS[other], kit(own)
@@ -158,8 +203,7 @@ class Drums:
         for note in own.notes:
             if pieces[note.pitch] not in keys:
                 continue  # no other kit has a brush that goes round
-            hard = max(1, min(127, round(note.velocity * gain)))
-            track.notes.append(replace(note, pitch=keys[pieces[note.pitch]], velocity=hard))
+            track.notes.append(_as_hard(note, keys[pieces[note.pitch]], gain))
         return track
 
     def steps(self, start: float, step: float = 0.25, **lanes: str) -> None:
