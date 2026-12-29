@@ -74,7 +74,7 @@ speaker = Bus(
 )
 ```
 
-- Nine digits, one for each drawbar, 0 to 8: how much of 16', 5 1/3', 8' (the note), 4', 2 2/3', 2', 1 3/5', 1 1/3' and 1'. `888000000` with `"third"` is jazz; `888888888` the shout of a gospel or a rock; `848000000` a left hand that stays behind; `800000888` a whistle over a rumble; `008000000` a flute.
+- Nine digits, one for each drawbar, 0 to 8: how much of 16', 5 1/3', 8' (the note), 4', 2 2/3', 2', 1 3/5', 1 1/3' and 1'. `888000000` with `"third"` is jazz; `888888888` the shout of a gospel or a rock; `848000000` a left hand that stays behind; `800000888` a whistle over a rumble; `008000000` a flute; `008806004`, with nothing under 8', stood in for the small organ of a surf band.
 - It has no strength: `velocity` does nothing. What an organist has in its place is the bars, the foot, `fx.swell((beat, dB), ...)` on the bus, and the lever of the speaker.
 - The percussion, `"third"`, `"second"`, `"third slow"`, `"third soft"`, sounds only when no other key is down: tie a run with `~` and it has it in its first note, leave a gap and each note pings. With it, leave the ninth bar at 0, as in the real one.
 - A chord is held until the next one, with `~`: there is no pedal, and nothing rings.

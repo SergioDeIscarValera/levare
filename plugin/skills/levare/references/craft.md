@@ -103,7 +103,7 @@ Some have a page, short, with the groove written out, what it is made of and wha
 
 | Genre | BPM | Bones |
 | --- | --- | --- |
-| Surf, rock and roll | 140 to 175 | twang lead, spring, snare doubled on the two |
+| Surf, rock and roll | 140 to 175 | drums that mark all the time: the ride or the floor tom in eighths, the snare on two, its and, and four, as near the front as the lead, 7 and 7. A clean bridge guitar with the `spring`, whose long notes are picked in sixteenths in one of the tunes; another that strums, bass in eighths, organ, a tenor sax. The guitar calls and the toms answer. "Much more lively", said a person of one made so beside a published one |
 | Rock | 90 to 140 | two distorted guitars wide, `rock` kit, bass with the kick |
 | Metal | 140 to 200, a breakdown at half | the riff is the piece, `levare.heavy` plays it: low string muted and short, chords of a fifth that ring where the riff breathes, a flat second or a tritone. The guitars at 7, lead at 8 where there is one; bass on the same notes at 6, kick with the riff at 7, `china` on the quarters of a breakdown. A quiet bar somewhere, or nothing is heavy |
 | Bossa, latin | 100 to 140 | nylon, sidestick, congas and shaker, bass on one and the and of two |
