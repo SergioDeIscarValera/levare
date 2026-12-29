@@ -1,6 +1,6 @@
 # Boom bap, of a record that does not exist
 
-84 to 96. One made this way was laid beside an instrumental of 2007 by one of that listener's makers: "incredible, very, very good", and he would keep it among his favourite songs. Two things make it: a record of your own, written, mixed and cut up, and a break that goes round the same.
+84 to 96. One made this way was found as good as a published instrumental of 2007. Two things make it: a record of your own, written, mixed and cut up, and a break that goes round the same.
 
 ```python
 from levare import fx

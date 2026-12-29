@@ -1,6 +1,6 @@
 # Ukulele, light and happy
 
-96 to 112, major, one soft hand, and small things around it. One with claps on two and four, two hands that strummed everything and a bright master lost beside a published one: "strident, very loud claps". It got better where the claps went and wood and bongos came in. Made of that from its first bar it was "perfect, from beginning to end": [window_down.py](../../examples/window_down.py).
+96 to 112, major, one soft hand, and small things around it. One with claps on two and four, two hands that strummed everything and a bright master lost beside a published one. It got better where the claps went and wood and bongos came in. Made of that from its first bar it was approved whole: [window_down.py](../../examples/window_down.py).
 
 ```python
 from levare import fx
