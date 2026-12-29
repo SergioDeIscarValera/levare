@@ -4,6 +4,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+A fourth disco by an agent with only the skill, beside a published one with no names on them: "ours is up to the professional one already. What happens is that I am getting used to the sounds and the shapes of Levare."
+
+- **`levare habits` says what the last pieces made on this machine have in common**: their sounds, their tempos, their keys, and whether they end in another one. The four discos of four agents had the same kit, the same hands, guitar and electric piano, 115 or 116 bpm, and the last tune a tone higher. The skill asks for it before the cast, and a run says it at its end when a piece has much of the ones before.
+- No style page asks for the last chorus a tone higher by habit: of 23 published pieces, two at most end in another key.
+- `levare check` takes the metre of a piece made here from its score: a base of eight bars over eight chords was read in threes, and nothing of its groove could be believed.
+- The warning of `strokes` names who sounds between the snare and the claps, and `moves` gives advice only when it warns.
+- In a disco the skill asked for more in front than there is room for, and the run warned every time. A digit less for everybody is the same mix.
+- `levare find surge bass funk` says that funk is the style, `levare style disco-strings` answers as a disco, and a noise that rises is no longer counted as a note that clashes.
+
 ## 0.56.1 (2026-12-29)
 
 - The first command of the README for the container failed in a new home: it wrote in a folder that was not there yet. It makes it, and says what to do when the terminal does not find `levare`.
