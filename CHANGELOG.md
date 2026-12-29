@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.54.0 (2026-12-29)
+
 An agent with the skill and nothing else made a disco, and a person heard it beside a published one with no names on them. They knew at once: ours was "simple", the other "livelier, and cleaner". Every check had been green. The last five pieces, all of them approved beside a published one, had been made with a recording at hand, and this one had none. **What sounded sounds the same.**
 
 - **`levare style disco`**: what a published disco measures, to read before you write one. Its groove in digits, what is left between its strokes, its tone, how it grows, who plays. `levare style` lists the styles.
