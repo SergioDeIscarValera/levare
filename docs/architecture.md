@@ -266,7 +266,8 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 - **Surge has no way to load a patch from outside**, so `surge.py` writes the state a host would have saved. A new version of Surge may change that format: `named_can_play` will say so.
 - **Two parts on one library can differ by its version.** The cache looks at the date of the SFZ and not at its samples.
 - **The genre curves are slopes, not targets.** `match` moves the tone at most 3 dB towards them.
-- **Only Linux on x86_64.** Surge XT and sfizz exist for macOS and Windows: `install.py` and the path of the plugin in `engine.py` are what is missing.
+- **Only Linux, on x86_64 or ARM.** macOS and Windows use the container. Surge XT and sfizz exist for both: `install.py` and the path of the plugin in `engine.py` are what is missing.
+- **On ARM the synth is another version.** Its authors built none for Linux there before Surge XT 1.4.2, and on x86_64 it is 1.3.4. The patches are the same files.
 
 ## The voice
 

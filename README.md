@@ -6,7 +6,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/SergioDeIscarValera/levare/ci.yml?branch=main&label=CI&color=f2c230&labelColor=111111)](https://github.com/SergioDeIscarValera/levare/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-f2c230?labelColor=111111)](LICENSE)
 ![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-c8102e?labelColor=111111)
-![Linux x86_64](https://img.shields.io/badge/linux-x86__64-c8102e?labelColor=111111)
+![Linux, macOS and Windows](https://img.shields.io/badge/linux%20%C2%B7%20macOS%20%C2%B7%20windows-c8102e?labelColor=111111)
 
 **[Start it](#start-it)** · **[What you get](#what-you-get)** · **[Write a piece](#write-a-piece)** · **[How it works](#how-it-works)** · **[Questions](#questions)** · **[Changelog](CHANGELOG.md)**
 
@@ -63,7 +63,23 @@ https://github.com/user-attachments/assets/cbde7e90-afd2-486b-960f-ed25e0ad13e4
 
 ## Start it
 
-You need Linux on x86_64, [uv](https://docs.astral.sh/uv/), git, a C++ compiler and ffmpeg.
+**On any computer, in a container.** You need [Docker](https://docs.docker.com/get-started/get-docker/) or [Podman](https://podman.io/), and a small script that is called `levare` and passes on what you ask. On Linux and macOS:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/SergioDeIscarValera/levare/main/container/levare -o ~/.local/bin/levare && chmod +x ~/.local/bin/levare
+levare setup         # downloads the sounds: 8 GB, once
+```
+
+On Windows, in PowerShell:
+
+```powershell
+"levare", "levare.cmd" | % { irm https://raw.githubusercontent.com/SergioDeIscarValera/levare/main/container/$_ -OutFile "$env:LOCALAPPDATA\Microsoft\WindowsApps\$_" }
+levare setup
+```
+
+Nothing stays running: each command has a container of its own, that ends with it. It sees the folder you are in and the files you name, and no network but to download.
+
+**On Linux, without one.** You need [uv](https://docs.astral.sh/uv/), git, a C++ compiler and ffmpeg: on Debian and Ubuntu, `sudo apt install git g++ ffmpeg`.
 
 ```bash
 uv tool install "levare[synths] @ git+https://github.com/SergioDeIscarValera/levare"
