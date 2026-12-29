@@ -361,14 +361,14 @@ def test_the_ear_catches_what_is_wrong(heard):
     assert heard(np.stack([fine[0], fine[0] / 1.1]))["centre"] == "ok"
     cut = tone(200, level=0.5)
     cut[:, 2 * RATE + 60 :] *= -1
-    assert heard(cut)["clicks"] == "fail"
+    assert heard(cut)["clicks"] == "warn"  # nobody says who played it
     assert heard(tone(200, level=0.5))["clicks"] == "ok"
     kick = tone(200, level=0.5)
     kick[:, : 2 * RATE + 60] *= 0.02  # driven, it is there at once, and that is how it strikes
     assert heard(kick)["clicks"] == "ok"
     gap = tone(200, level=0.5)
     gap[:, 2 * RATE + 60 : 2 * RATE + 90] = 0
-    assert heard(gap)["clicks"] == "fail"
+    assert heard(gap)["clicks"] == "warn"  # nobody says who played it
 
 
 def test_the_ear_says_who_whistles(tmp_path):

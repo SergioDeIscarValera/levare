@@ -20,6 +20,10 @@ LEAVES = (0.0, 0.3, 0.8, 1.7, 2.5, 3.7, 5.6, 7.6, 9.8, 13.4, 26.6)
 KEEN = 2500, 6500
 WHISTLES = (0.0, 0.02, 0.04, 0.07, 0.09, 0.11, 0.13, 0.17, 0.23, 0.35, 0.81)
 LOOK, HELD = 4096, 4  # samples, and the looks that make a moment: a third of a second
+# Where the snare and the claps are, in hertz, with the least of who holds; a moment to look at, and
+# how many dB under the loudest one it may be to count.
+CLAP = scipy.signal.butter(4, (2000, 5000), "band", fs=RATE, output="sos")
+MOMENTS, FAINT = 2, 12.0  # of a round
 
 
 def _weighting() -> Audio:
@@ -95,6 +99,28 @@ def stirred(energy: Audio, many: int) -> float:
 def moved(much: float, tenths: tuple[float, ...] = MOVES) -> float:
     """Out of a hundred songs, how many move less than so many dB."""
     return float(np.interp(much, tenths, np.linspace(0, 100, len(tenths))))
+
+
+def strikes(audio: Audio) -> float:
+    """How far what is struck stands over what goes on around it, in dB, where the snare and the
+    claps are: in the middle one of all the stretches of two seconds. Strings and horns that hold
+    over a band that dances fill it, with the drums as hard as they were."""
+    audio = wound(audio)
+
+    def look(places: range) -> Audio:
+        out = np.full((len(places), MOMENTS, 2), -np.inf)
+        for at, moments in zip(places, out, strict=True):
+            if near(audio, at - STEP, at + ROUND):
+                some = cut(audio, at - STEP, at + ROUND).mean(0)
+                heard = scipy.signal.sosfilt(CLAP, some)[STEP:].reshape(MOMENTS, -1, STEP // 10)
+                power = np.einsum("mts,mts->mt", heard, heard) + 1e-9
+                low, high = np.quantile(10 * np.log10(power), (0.5, 0.98), axis=1)
+                moments[:] = np.stack([10 * np.log10(power.mean(1)), high - low], 1)
+        return out.reshape(-1, 2)
+
+    loud, stands = np.concatenate(shared(audio, look, ROUND)).T
+    some = stands[loud > max(loud.max() - FAINT, -80)]
+    return float(np.median(some)) if len(some) else 0.0
 
 
 def leaves(audio: Audio) -> float:

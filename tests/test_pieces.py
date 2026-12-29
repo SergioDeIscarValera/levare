@@ -1,5 +1,6 @@
 """What a published piece of each style measures, and a piece beside it with nothing at hand."""
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -10,6 +11,7 @@ from levare.aim import CENTRES, of_file
 from levare.engine import RATE
 from levare.files import ListenError, save
 from levare.groove import LOOPS, ROWS, TENTHS
+from levare.loudness import strikes
 from levare.mix import Channel, Desk, Master
 from levare.score import Song
 
@@ -70,6 +72,53 @@ def test_a_style_is_told_before_anybody_writes(monkeypatch, capsys) -> None:
     assert "between strokes" in said
     with pytest.raises(ListenError, match=r"no style of that name: disco, "):
         pieces.beside("polka")
+
+
+def held(seconds: int = 24) -> np.ndarray:
+    """What fills the holes where a snare is heard: a chord that never lets go."""
+    at = np.arange(seconds * RATE) / RATE
+    chord = sum(np.sin(2 * np.pi * hz * at) for hz in (2093, 2637, 3136, 4186))
+    return np.stack([0.02 * np.asarray(chord)] * 2).astype(np.float32)
+
+
+def test_drums_under_who_holds_are_told(monkeypatch, tmp_path: Path, capsys) -> None:
+    assert strikes(beat()) > 2 * strikes(beat() + held())
+    assert strikes(0 * beat()) == 0
+    monkeypatch.setattr(character, "ready", lambda: False)
+    said = {}
+    for name, band in (("alone", beat()), ("buried", beat() + 3 * held())):
+        save(tmp_path / f"{name}.wav", band)
+        monkeypatch.setattr("sys.argv", ["levare", "check", str(tmp_path / f"{name}.wav"),
+                                         "--like", "disco"])  # fmt: skip
+        cli.main()
+        (said[name],) = [row for row in capsys.readouterr().out.splitlines() if "strokes:" in row]
+    assert said["alone"].startswith("[ok")
+    assert "more of its style" in said["alone"]
+    assert said["buried"].startswith("[warn]")
+    assert "The drums are under who holds" in said["buried"]
+
+
+def test_an_old_file_is_told(monkeypatch, tmp_path: Path, capsys) -> None:
+    song, mine = tmp_path / "it.py", tmp_path / "out" / "new-shoes.wav"
+    mine.parent.mkdir()
+    song.write_text('song = Song("New Shoes", 115)\n')
+    save(mine, beat())
+    monkeypatch.setattr("sys.argv", ["levare", "check", str(mine)])
+    for late, told in ((-60, False), (60, True)):
+        when = mine.stat().st_mtime + late
+        os.utime(song, (when, when))
+        cli.main()
+        assert ("it.py changed after" in capsys.readouterr().out) is told
+
+
+def test_a_form_is_told_when_its_bars_are_known() -> None:
+    disco, tango = (next(p for p in pieces.pieces() if s in p.styles) for s in ("disco", "tango"))
+    told = pieces.told(disco)
+    (form,) = [row for row in told if row.startswith("form")]
+    head, _, *rows = form.splitlines()
+    assert "of 4 at 115 bpm" in head
+    assert [row.split()[0] for row in rows] == ["loud", "busy", "wide", "drums", "bass", "rest"]
+    assert not any(row.startswith("form") for row in pieces.told(tango))
 
 
 def test_a_channel_is_no_piece() -> None:
