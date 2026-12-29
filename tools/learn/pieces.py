@@ -4,13 +4,17 @@ Each one is of its author, and nothing that sounds is kept: only what `levare ch
 measure in the file. LIST says who they are, a row for each: file, name, author, styles, who plays,
 and the files of others of its style, of which only two numbers are kept.
 
-uv run python tools/learn/pieces.py LIST.json
+uv run python tools/learn/pieces.py LIST.json [--new]
+
+A piece takes a minute. With `--new`, one that was measured before keeps its numbers, and only what
+LIST says of it changes: not after a change in how anything is measured.
 """
 
 import json
 import sys
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -38,11 +42,30 @@ def form(heard: Heard) -> str:
     return f"of {heard.meter} at {heard.bpm:.0f} bpm, 9 the most\n{heard.strip(*FORM)}"
 
 
+def known() -> dict[str, tuple[Any, Any, Any]]:
+    """What is there of each piece, by its name: what is told, its facts and its character."""
+    with np.load(pieces.DATA) as kept:
+        told, facts, like = json.loads(str(kept["told"])), kept["facts"], kept["like"]
+    # The rows are as long as the longest one, and the rest of each is no number.
+    full = [row[: len(row) - int(np.isnan(row[::-1]).cumprod().sum())] for row in facts]
+    return {one["name"]: (one, *rest) for one, *rest in zip(told, full, like, strict=True)}
+
+
 def main() -> None:
     keep_the_room()
     told, facts, like = [], [], []
+    before = known() if "--new" in sys.argv else {}
     for one in json.loads(Path(sys.argv[1]).read_text()):
         path = Path(one["file"])
+        said = {name: one[name] for name in ("name", "by", "styles", "who", "judged")}
+        if one["name"] in before:
+            was, row, near = before[one["name"]]
+            if [name for name, *_ in was["others"]] != [Path(o).stem for o in one["others"]]:
+                was["others"] = [_other(Path(o)) for o in one["others"]]
+            told.append(was | said)
+            facts.append(row)
+            like.append(near)
+            continue
         whole = taped(path)
         without = bare(path, whole, say=lambda _: None)
         beat = alone(partial(groove, without, wide=whole))
@@ -52,7 +75,7 @@ def main() -> None:
         facts.append(pieces.row(aim.of_file(path), found))
         like.append(np.round(near / np.abs(near).max() * 127).astype(np.int8))
         told.append(
-            {name: one[name] for name in ("name", "by", "styles", "who", "judged")}
+            said
             | {
                 "lasts": round(lasts(path), 1),
                 "others": [_other(Path(o)) for o in one["others"]],

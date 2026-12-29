@@ -17,7 +17,7 @@ ALSO = {
     "hiphop": "rap trap drill boombap lofi reggaeton dembow",
     "latin": "salsa mambo son cumbia samba bossa bossanova tango",
     "rnb": "soul motown",
-    "folk": "celtic country bluegrass klezmer flamenco tavern americana",
+    "folk": "celtic country bluegrass klezmer flamenco tavern americana ukulele",
     "rock": "punk indie surf trailer battle",
     "metal": "thrash djent metalcore",
     "classical": "quartet orchestral baroque",
