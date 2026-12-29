@@ -72,7 +72,7 @@ jobs:
           echo "$GITLEAKS_SHA  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner
-      - run: shellcheck tools/*.sh
+      - run: shellcheck tools/*.sh container/levare
       - name: No sound and no file over 512 KB
         run: |
           found="$(git ls-files | grep -iE '\.(wav|flac|mp3|ogg|aiff?|sf2|sfz|fxp|7z|zip)$' || true)"
