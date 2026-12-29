@@ -12,7 +12,7 @@ SLOPES = {
 
 # Whose recordings each of these is among, or who sounds like it: a disco is asked of the funk.
 ALSO = {
-    "funk": "disco nudisco boogie afrobeat",
+    "funk": "disco nudisco spacedisco italo boogie afrobeat",
     "electronic": "techno house trance dance dubstep breakbeat chiptune synthwave eighties idm",
     "hiphop": "rap trap drill boombap lofi reggaeton dembow",
     "latin": "salsa mambo son cumbia samba bossa bossanova tango",

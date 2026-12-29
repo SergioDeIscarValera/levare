@@ -83,13 +83,22 @@ def chord(name: str, octave: int = 3) -> list[int]:
     return ([pitch(f"{bass}{octave - 1}")] if bass else []) + notes
 
 
+SPARED = 0, 7, 2, 5, 6, 9, 11, 10  # semitones over the root, from who is missed the least
+
+
 def voiced(
-    name: str, near: list[int], low: int = 48, high: int = 76, wide: bool = False
+    name: str, near: list[int], low: int = 48, high: int = 76, wide: bool = False, most: int = 0
 ) -> list[int]:
     """The inversion of the chord that moves least from the one before. `wide` spreads it: the
     second, the third or both the second and the fourth from the top go an octave down where that
-    parts notes that rub. Closed, a thirteenth is six notes of the scale side by side."""
-    classes = sorted({note % 12 for note in chord(name.partition("/")[0])})
+    parts notes that rub. Closed, a thirteenth is six notes of the scale side by side. With no more
+    than `most` notes it leaves out who says least of it, where a bass has the root already."""
+    root, *over = chord(name.partition("/")[0])
+    steps = {(note - root) % 12 for note in over} | {0}
+    for least in SPARED if most else ():
+        if len(steps) > most:
+            steps.discard(least)
+    classes = sorted((root + step) % 12 for step in steps)
     options = []
     for start in range(low, low + 12):
         notes: list[int] = []
@@ -111,14 +120,15 @@ def voiced(
     if not options:
         raise ValueError(f"no way to spread {name} between {low} and {high}: give it an octave")
     target = sorted(near) or [(low + high) // 2]
-    return min(
-        options,
-        key=lambda o: (
-            sum(min(abs(n - t) for t in target) for n in o)
-            + abs(sum(o) / len(o) - sum(target) / len(target))
-            + (_rubs(o) if wide else 0)
-        ),
-    )
+
+    def cost(notes: list[int]) -> float:
+        middle = abs(sum(notes) / len(notes) - sum(target) / len(target))
+        moves = sum(min(abs(n - t) for t in target) for n in notes)
+        if most:  # few notes, and all of them heard
+            return middle + (moves if near else 0) + 4 * _rubs(notes)
+        return moves + middle + (_rubs(notes) if wide else 0)
+
+    return min(options, key=cost)
 
 
 def _rubs(notes: list[int]) -> float:

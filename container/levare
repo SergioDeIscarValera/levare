@@ -1,0 +1,56 @@
+#!/bin/sh
+# Levare out of a container, as if it were installed: for Linux, macOS and the Git Bash of Windows.
+# It sees this folder and those of the files that it is told of, under the names they have here.
+set -eu
+
+image="${LEVARE_IMAGE:-ghcr.io/sergiodeiscarvalera/levare:latest}"
+engine="${LEVARE_ENGINE:-$(command -v docker || command -v podman || true)}"
+if [ -z "$engine" ]; then
+    echo "levare: install Docker or Podman first" >&2
+    exit 127
+fi
+
+# Only what downloads has a network: a score is a program, and somebody else may have written it.
+case "${1:-}" in
+setup | sounds) network=bridge ;;
+*) network=none ;;
+esac
+
+case "$(uname -s)" in
+MINGW* | MSYS*)
+    # No path is alike on both sides, so there everything is told from this folder.
+    export MSYS_NO_PATHCONV=1
+    set -- -v "$(pwd -W):/work" "$image" "$@"
+    ;;
+*)
+    here="$(pwd -P)"
+    folders="$here:$here"
+    for word in "$@"; do
+        # The folder as it is, and as it was said, that may go through a link.
+        case "$word" in
+        /*) seen="$(cd "$(dirname "$word")" 2>/dev/null && echo "$(pwd -P):$(pwd -L)")" || continue ;;
+        */*) seen="$(cd "$(dirname "$word")" 2>/dev/null && echo "$(pwd -P):$(pwd -P)")" || continue ;;
+        *) continue ;;
+        esac
+        case "$seen" in
+        /:* | "$here:$here" | "$here"/*:"$here"/*) ;;
+        *) folders="$folders
+$seen" ;;
+        esac
+    done
+    set -- -w "$here" "$image" "$@"
+    while IFS= read -r folder; do
+        set -- -v "$folder" "$@"
+    done <<FOLDERS
+$(echo "$folders" | sort -u)
+FOLDERS
+    # What it writes belongs to whoever asked for it.
+    case "$engine" in
+    *podman) set -- --userns=keep-id "$@" ;;
+    *) set -- --init --user "$(id -u):$(id -g)" "$@" ;;
+    esac
+    ;;
+esac
+
+exec "$engine" run --rm -i --network "$network" --cap-drop ALL \
+    --security-opt no-new-privileges -e LEVARE_WORKERS -v "${LEVARE_VOLUME:-levare}:/levare" "$@"

@@ -1,4 +1,6 @@
-# Reference
+# Reference of the score: notes, instruments and players
+
+The desk, the effects, `produce`, MIDI and mastering are in [mixing.md](mixing.md).
 
 Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers, and `pitch("E4")`, of `levare.score`, is the number. Velocity 1 to 127, and in every instrument twice as much is 12 dB: 90 speaks, 64 is 6 dB under it, 45 is a ghost. Organs and harpsichords do not answer to the hand.
 
@@ -17,7 +19,7 @@ Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers, and `pitch("E4")`,
 - `t.notes` holds what is written, to be read or changed: `note.start`, `length` in beats, `pitch`, `velocity`, `shift` in ms
 - `swing=2` moves what is written on the half beat, `.5`, and what is on thirds stays. `grid=0.5` moves the sixteenths, `.25` and `.75`, and leaves the eighths. Give the same to every part that plays with the drums, `Drums(song, "jazz", swing=2)` too. Without it they fall apart, and `levare feel` says so
 - Time that gives, once the form is there: `song.ritard(start, end, to=0.6)` ends a piece, `song.hold(beat, beats=1, times=2)` is a fermata, `song.sway(start, end, every=16, much=0.06)` is rubato, a phrase at a time. No drum loop under them. `song.hurry(start, end, to=1.3)` is a dance that runs away: a little more in each beat, and it stays there
-- `chord("F#m7b5", octave)` knows 36 kinds, from `5` to `13sus4`, `69`, `maj13` and `7#11`: a wrong one is answered with all of them. `voiced("Am9", near, low, high)`: near is the last voicing. With `wide=True` it parts the notes that rub: for chords of five notes or more, that closed are half a scale side by side
+- `chord("F#m7b5", octave)` knows 36 kinds, from `5` to `13sus4`, `69`, `maj13` and `7#11`: a wrong one is answered with all of them. `voiced("Am9", near, low, high)`: near is the last voicing. With `wide=True` it parts the notes that rub: for chords of five notes or more, that closed are half a scale side by side. `most=3` or 4 is how a guitar or a keyboard chops in a band: it leaves out who says least, the root and the fifth first, and nobody rubs: `voiced("Am9", near, 57, 79, most=3)` is C G B
 
 Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.laws`, `levare.harmony`): [clay.md](clay.md).
 
@@ -103,66 +105,3 @@ For the salsa that is danced fast; that of the street, with the hands in front, 
 - `bow(song, "violin", "cello", much=1, blown=False)`: what the arm does inside a held note, after `breathe`: the first one of a phrase comes in from under and grows, and the last one before a rest dies away in place of being let go like a switch. `blown=True` for winds and brass, that come in at once. For one who plays alone and is heard to stop as a switch. In a quartet, where the others hold, a person preferred it without. Notes under half a second stay as they are
 - `swinging(bpm)`: the `swing=` of a jazz soloist at that tempo
 - One line to a track: a left hand in the same track as the tune hides its phrases
-
-## Desk (`levare.mix`)
-- `Channel(heard=7, pan=0, fx=[fx], sends={"return": dB}, bus="", ride=[(beat, dB), ...])`: `ride` moves the fader in a straight line from each point to the next, so a step is two of them, a hundredth of a beat apart. `pan` goes from -1, all left, to 1. A harp or a piano that was recorded with its low strings on one side may pull the piece there: `centre` says so
-- `heard` is how much the part is heard among the others, to the ear and not to the meter: 9 in front, 1 behind, two digits less half as loud. Levare finds the fader, and moves it 3 dB at most from section to section to keep it there. `heard={"": 4, "solo": 9}` asks for more in one section. It is of the part alone: what a return gives back comes on top, so a snare that is half room asks for a digit less. In every channel or in none; the table of [craft.md](craft.md) has the digits of each genre
-- `Channel(level, ...)`, with a number in place of `heard`, is a fader set by hand: LU under the reference while the part plays
-- An effect of your own is a function of `(audio, song)`, two rows at 48,000 samples a second, that gives back as many. `song.played(song.tracks["lead"])` are the notes as they sound, `(on, off, pitch, velocity)` in seconds, and `song.seconds(beat)` is when a beat comes. What it makes is kept, and a slow one is slow once, unless it opens a file, prints or takes from `np.random` with no `default_rng(SEED)` of its own
-- `Desk(channels, returns={"hall": [fx.space(...)]}, buses={"drums": Bus([fx])}, ducks={"bass": Duck("kick", 3)}, scenes={"verse": -2, "build": (-8, -1)}, master=Master(lufs, genre=, match=, drive=, fade=(beat, beat)))`
-- `Duck("kick", 4, 120)` lowers a part 4 dB while the kick sounds and lets it back in 120 ms. Several may push the same one: `ducks={"record": (Duck("kick", 3.5, 160), Duck("snare", 7, 350))}`. The name of a bus lowers all that goes to it
-- `scenes` moves the whole band by so many dB from what it was. `arc={"verse": -6, "build": (-8, -2), "chorus": 0}` says how loud each section comes out, in LU under the loudest, whoever plays in it: it names them all and goes alone, without `scenes`
-- `Master(like="ref.mp3")` sounds like a file in place of a genre: its tone and its width, 6 dB at most, and its loudness, unless you give `lufs`
-- `Master`: `match` is how far it goes, 0 to 1, to the spectrum of the genre, 3 dB at most, half of the way unless told, or all of it to `like`; `drive` is dB into the limiter; `fade=(from, to)` in beats; `fx=[...]` goes before all that.
-- Every track needs a channel of its name. A return is as loud as what is sent to it, so a send of -10 is 10 dB under the dry part. A `Bus` has no sends: its channels do.
-
-## Effects (`levare.fx`)
-Each one goes in the list of a channel, a bus, a return or the master. `levare show fx` says what each one takes, what it is when you say nothing, and what it does. So does `levare show score.Track`, or `mix.Master`, or `fx.echo`, for all that is on this page.
-
-`low_cut(hz) high_cut(hz) bell(hz, dB, q) shelf_low(hz, dB) shelf_high(hz, dB) compress(threshold, ratio, attack, release) saturate(drive, mix) amp(drive, bright, cab) high_gain(gain, tight, bright, cab) cabinet(name) tremolo(per_beat, depth) double(ms, cents) chorus(hz, ms, mix) leslie((beat, "slow" or "fast"), ...) scanner("C3") width(amount, mono_below) sweep((beat, hz), ..., resonance, high=False) swell((beat, dB), ..., bright=0.15) rise((from, to), ..., low, high) echo(beats, feedback) tape(beats, feedback, low, high, dirt, wow, wide) throw((beat, beats), ...) brake((beat, beats), ...) wah(rock=1) space(name, predelay, low, high, decay, gate) toned(like, most=24, lift=6) ring(much=-10, seconds=2, strings) sampler(pitch, bits, rate) vinyl(dust) air(hiss) damp(times, most) scratch(beat, ...) backwards((from, to), ...)`
-
-The cuts fall 12 dB an octave, 24 with `order=4`.
-
-`swell` is a hairpin on notes that are already held: strings, brass, pads. The highs grow a little more, as when somebody plays harder: `bright=0.3` for brass. `sampler()` is the machine that old hip hop was made on: 12 bits, 26 kHz, a record taken in too fast and played back slow. Drums get a rasp and a loop goes dark; `pitch=0` is cleaner, `pitch=9` ruined. On the bus of the drums, on the bus of the loop, with a `high_cut` after it if the rasp is too much. `vinyl(-30)` is the dust of the record, so many dB under what plays: once, on the bus of the loop. `damp(2.5)` is a cloth on a drum, that dies so many times sooner while its front stays as it was: a boom becomes a hit. `air(-35)` is the room and the amplifiers under it, once in a piece, for drums that are shut leave holes of nothing. `scratch(4, 12, 28)` is a hand on the turntable: what begins to sound at each of those beats goes to and fro for a beat, and nothing else of that part is heard. A horn stab or a chop of one beat, in a track of its own, first in its `fx`. `backwards((28, 32))` plays what sounds between those beats from its end to its beginning: a crash struck at 28 grows out of nothing and is cut at 32, where the chorus begins. In a track of its own, first in its `fx`. `space("Large Wide Echo Hall", gate=0.25)` is a hall that somebody shuts a quarter of a second after each stroke, the snare of the eighties: on a return, with the snare sent at 0. `rise((24, 32))` on a channel makes what is held there climb out of nothing and stop at beat 32: with `Surge("Noise Make")` and a note from 24 to 32 it is a riser, and on a chord a band that comes nearer. `toned("note.wav")` takes a part to the tone of a recording, by thirds of an octave: up to `most` dB down and `lift` up, and nothing lifted under 100 Hz nor over 8 kHz, where a lift only brings noise. It is for whoever plays alone, or alone in both; a whole mix gives a part the tone of the others. `ring(-9)` are the strings that nobody plays: in a harp every note wakes up the ones that share something with it, and samples of one string at a time have none of that. They are the ones of the key of the song, so many dB under the part; `strings=range(21, 109)` are the ones of a piano with its pedal down. `wah()` is a pedal rocked once a beat, heel on it and toe between; `rock=2` twice, `wah((beat, 0 to 1), ...)` a foot that you move, and `wah(touch=True)` one that opens as hard as each note is struck, for a clavinet or a funk bass. `tape(0.75, 0.6)` is the echo of a dub, each repeat narrower and dirtier than the one before, and `feedback=((beat, 0.6), (beat, 1.05))` is a hand that turns it up until it feeds itself. `throw((7, 0.5), (15, 0.5))` lets into a return only what sounds then: `returns={"throws": [fx.throw((7, 0.5)), fx.tape()]}` repeats one stroke of the snare and not the rest. `brake((31, 1))` is a finger on the record: it slows down until it stops, and at 32 all goes on; on the master, a loop or a return. `echo`, `tape` and `space` are wet only: use them in returns. `decay=0.5` makes a space drier and `decay=3` lasts three times as long: [sounds.md](sounds.md) says how long each one is. Any function of `(audio, song)` that returns the audio, an array of 2 by samples at 48 kHz, fits in the same lists.
-
-## Produce (`levare.session`)
-`produce(song, desk, folder, lead="name" or ("name", ...))` with `film=film` puts it on the film too: [film.md](film.md). It leaves in the folder the WAV (24 bit), the MP3, the PNG, a MIDI file with all the parts, for a sequencer, `stems/` in FLAC, with a note of whose they are so that `hear` can use them, `midi/` with each part alone in real time, `credits.txt`, and `report.txt` with all that the run said. The files are called as the title, without its accents.
-
-`loop="chorus"`, or `loop=("verse", "chorus")` for sections that follow each other, makes music that goes round for ever: for a game, a page, a stream. What comes after the last of them is left out, and the run says from which second to go back to which, in seconds and in samples, with a check of the `seam`:
-- `NAME.mp3` and `NAME.wav` have the introduction, the loop and its first bars again. Play it from the start and go back when it says: in a browser, `source.loopStart` and `source.loopEnd`. The jump is not on a bar line, and is right a moment early or late, so what a codec adds at the start does no harm
-- `NAME-loop.wav` and `NAME-loop.ogg` are one turn alone, bar 1 at 0, for a player that only repeats a whole file. An MP3 cannot do that: it adds silence at its ends
-- `stems/` go round at the same place, so a game can bring parts in and out
-- Its last bar has to lead into its first one: write the pickup and the fill there. A `fade` of the master is left out
-
-`cues=True` makes a short piece of each section, for the moments of a game or a video: `song.form(("win", 3), ("miss", 1), ("prize", 2))`. They share the band, the desk and the master, and nothing of one is heard in the next:
-- `cues/win.wav` and `cues/win.ogg`, and so on: from the first beat of the section until the last of its tail is gone, some 60 dB under. Beat 6 of a section at 120 is at 3 s of its file, for a page that shows the name on the stroke
-- `NAME.wav` and `NAME.mp3` have them all with half a second of silence in between, and `NAME-cues.json` says for each its `start` and its `length` in seconds, its `lufs` and its `file`: one download for a page that plays them by the second
-- Write no rest at the end of a section: the band stops by itself until the room is quiet, 6 s at most. A note that is held over the end rings on for 3 s. What still rings after that fades, and `tails` warns
-- An upbeat belongs to its section: put it in the first bar, and not in the last one of the section before
-- `arc={"win": 0, "miss": -3}` says how loud each one is against the others. With `heard`, one digit for each part is enough
-
-## A MIDI file (`levare.midi`)
-`levare see their.mid` names its parts and writes down its bars. `read` makes a `Song` of it, with its tempo, its bars and its sections. Each part needs an instrument; a track of drums has one already, a jazz kit.
-
-```python
-song = read(Path("their.mid"))
-song.tracks["piano"].instrument = Sfz("salamander")
-del song.tracks["part 7"]
-breathe(song, "lead")  # if it was written with a mouse, all of it as strong
-```
-
-If it says that it was played with no click, its notes are right and its bars are not: play it as it is, with no drums, and do not cut it by bars.
-
-## Mastering a file
-```python
-import soundfile
-from levare.engine import RATE
-from levare.mix import Master, master
-from levare.score import Song
-
-audio, rate = soundfile.read("mix.wav", dtype="float32", always_2d=True)
-assert rate == RATE  # 48000: convert it first with ffmpeg -ar 48000
-how = Master(lufs=-12, genre="rock", drive=1)  # or Master(like="theirs.mp3")
-done = master(audio.T, how, Song("mix", 120))
-soundfile.write("master.wav", done.T, RATE, subtype="PCM_24")
-```
