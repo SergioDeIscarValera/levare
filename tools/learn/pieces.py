@@ -1,7 +1,8 @@
 """Measures the published pieces that a style is laid beside: `levare/data/pieces.npz`.
 
 Each one is of its author, and nothing that sounds is kept: only what `levare check --like` would
-measure in the file. LIST says who they are, a row for each: file, name, author, styles, who plays.
+measure in the file. LIST says who they are, a row for each: file, name, author, styles, who plays,
+and the files of others of its style, of which only two numbers are kept.
 
 uv run python tools/learn/pieces.py LIST.json
 """
@@ -17,8 +18,16 @@ from levare import aim, character, pieces
 from levare.aside import alone, tasks
 from levare.files import lasts, taped
 from levare.groove import groove
-from levare.hear import bare
+from levare.hear import bare, hear
+from levare.loudness import moves, strikes
 from levare.tape import keep_the_room
+
+FORM = ("loud", "busy", "wide", "drums", "bass", "rest")  # rows of a digit for each bar
+
+
+def _other(path: Path) -> tuple[str, float, float]:
+    audio = taped(path)
+    return path.stem, round(moves(audio), 1), round(strikes(audio), 1)
 
 
 def main() -> None:
@@ -36,7 +45,11 @@ def main() -> None:
         like.append(np.round(near / np.abs(near).max() * 127).astype(np.int8))
         told.append(
             {name: one[name] for name in ("name", "by", "styles", "who", "judged")}
-            | {"lasts": round(lasts(path), 1)}
+            | {
+                "lasts": round(lasts(path), 1),
+                "others": [_other(Path(o)) for o in one["others"]],
+                "form": hear(path, say=lambda _: None).strip(*FORM),
+            }
         )
         print(f"{one['name']}: {found.bpm:.0f} bpm, {character.most(near)}", flush=True)
     table = np.full((len(facts), max(map(len, facts))), np.nan, np.float32)

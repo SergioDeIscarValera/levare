@@ -13,7 +13,7 @@ from levare.engine import RATE
 from levare.errors import LevareError
 from levare.files import ListenError, levels, taped
 from levare.genres import CURVES, MOVES, SLOPES, USUAL, Usual, named
-from levare.loudness import moves
+from levare.loudness import moves, strikes
 from levare.tape import wound
 
 CENTRES = 1000 * 2 ** (np.arange(-14, 13) / 3)  # hertz of each band
@@ -23,7 +23,10 @@ CLIFF = 14.0  # dB from one band to the next, high up: not the music, the codec 
 BASS = 120.0  # hertz: under this the sides are never raised
 EMPTY = -40.0  # dB under the middle: sides that are nothing, and that nothing is asked of
 LONG = 24  # letters of the name of a file, which is said many times
-QUIET, LOUD = -20.0, -9.0  # LUFS: a file is followed between these, and over them punch is lost
+# LUFS: a file is followed between these. Streaming plays everything near -14, and there a master
+# at -11.5 had lost 3 dB of its peaks for nothing: "flatter, weaker" than the piece beside it. The
+# seven that a person approved beside a published one are at -13 to -16.
+QUIET, LOUD, UNSAID = -20.0, -13.0, -14.0
 
 
 @dataclass(frozen=True)
@@ -35,6 +38,7 @@ class Aim:
     levels: dict[str, float] | None = None  # as `files.levels`, and how much it `moves`
     usual: Usual | None = None  # how near recordings of a genre are to it
     moves: tuple[float, ...] | None = None  # dB that each tenth of them stays under
+    others: dict[str, tuple[float, ...]] | None = None  # levels of more pieces of its style
 
 
 def bands(audio: Audio | list[Audio]) -> tuple[Audio, Audio]:
@@ -119,7 +123,7 @@ def _of_file(path: Path, _: int) -> Aim:
     level = levels(path)
     if level["lufs"] < -60:
         raise ListenError(f"{path} is silent: nothing can sound like it")
-    level["moves"] = moves(audio)
+    level |= {"moves": moves(audio), "strikes": strikes(audio)}
     curve, sides = spread(audio)
     for i in np.flatnonzero(CENTRES > 9000):
         if curve[i] < curve[i - 1] - CLIFF:
@@ -130,7 +134,7 @@ def _of_file(path: Path, _: int) -> Aim:
 
 def loudness_of(aim: Aim) -> float:
     """What to master to when nobody says: that of the file, without its excesses."""
-    return min(LOUD, max(QUIET, aim.levels["lufs"])) if aim.levels else -12.0
+    return min(LOUD, max(QUIET, aim.levels["lufs"])) if aim.levels else UNSAID
 
 
 def smoothed(gap: Audio, many: int) -> Audio:

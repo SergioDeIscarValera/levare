@@ -450,6 +450,7 @@ BANDS = (  # the styles that have a module of their own
 
 def _who_plays(style: str) -> list[str]:
     """The people here that play a style, and the master that knows it: a name for no instrument."""
+    from levare import pieces
     from levare.drums import grooves
     from levare.guitarist import STYLES
 
@@ -470,7 +471,8 @@ def _who_plays(style: str) -> list[str]:
         out.append(f'guitar: pick(TRACK, BEAT, CHORDS, "{style}")')
     out += [f"by `levare.{module}`: {what}" for words, module, what in BANDS if style in words]
     if named(style) in SLOPES:
-        out.append(f'master: Master(genre="{style}")')
+        how = f'like="{style}"), at -14 LUFS' if pieces.of(style) else f'genre="{style}")'
+        out.append(f"master: Master({how}")
     return out
 
 

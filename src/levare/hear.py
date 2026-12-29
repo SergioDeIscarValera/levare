@@ -195,10 +195,14 @@ class Heard:
         where = "" if len(bars) == self.bars else f" in bars {ranged(bars)}"
         return f"Taken apart to be heard. Somebody {self.voice}{where}: the rest is without them."
 
-    def told(self) -> str:
-        """All of it, to read."""
+    def strip(self, *names: str) -> str:
+        """A digit for each bar, under the section where it is, of some rows or of all."""
         marks = [(letter, (bar - 1) * float(self.meter)) for letter, bar in self.sections]
         shape = Song("", self.bpm, beats_per_bar=self.meter, sections=marks)
+        return feel.told(shape, {n: r for n, r in self.rows.items() if not names or n in names})
+
+    def told(self) -> str:
+        """All of it, to read."""
         slow = self.bpm > FAST and any(self.loops)
         minutes, seconds = divmod(round(self.seconds), 60)
         concert = 440 * 2 ** (self.cents / 1200)
@@ -224,7 +228,7 @@ class Heard:
             f"  moves   {self.moves:.1f} dB from its quiet moments to its loud ones, more than"
             f" {moved(self.moves):.0f} of a hundred songs",
             "",
-            feel.told(shape, self.rows),
+            self.strip(),
         ]
         ends = [bar - 1 for _, bar in self.sections[1:]] + [self.bars]
         for i, ((letter, first), last) in enumerate(zip(self.sections, ends, strict=True)):
