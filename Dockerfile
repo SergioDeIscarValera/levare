@@ -74,7 +74,8 @@ RUN strip /made/sfizz_render
 FROM ${DEBIAN} AS root
 RUN apt-get update -q \
     && apt-get install -qy --no-install-recommends \
-        ca-certificates libasound2t64 libatomic1 libdav1d7 libfreetype6 libmp3lame0 libstdc++6
+        ca-certificates libasound2t64 libatomic1 libdav1d7 libfreetype6 libmp3lame0 libstdc++6 \
+        $(dpkg --print-architecture | sed -n 's/arm64/libfontconfig1/p') # for the synth there
 COPY --from=python /opt/python /opt/python
 COPY --from=python /opt/levare /opt/levare
 COPY --from=ffmpeg /made /usr/local

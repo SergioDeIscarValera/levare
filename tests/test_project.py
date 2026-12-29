@@ -422,7 +422,7 @@ def test_each_machine_gets_a_synth_and_its_patches(machine, monkeypatch, tmp_pat
     held = {
         install.WHOLE[0]: [
             "./lib/vst3/Surge XT.vst3/x86",
-            "./share/surge-xt/patches_factory/a.fxp",
+            "./share/surge-xt/patches_factory/a",
         ],
         install.FOR_ARM[0]: ["./Surge XT.vst3/arm", "./Surge XT.clap"],
     }
