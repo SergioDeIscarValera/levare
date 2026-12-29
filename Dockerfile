@@ -19,7 +19,7 @@ FROM tools AS ffmpeg
 ARG FFMPEG=8.1.4
 ARG FFMPEG_SHA=8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
 WORKDIR /ffmpeg
-RUN curl -sSfL "https://ffmpeg.org/releases/ffmpeg-${FFMPEG}.tar.xz" -o /ffmpeg.tar.xz \
+RUN curl -sSfL --retry 6 --retry-all-errors "https://ffmpeg.org/releases/ffmpeg-${FFMPEG}.tar.xz" -o /ffmpeg.tar.xz \
     && echo "${FFMPEG_SHA}  /ffmpeg.tar.xz" | sha256sum --check \
     && tar -xJf /ffmpeg.tar.xz --strip-components=1
 RUN ./configure --prefix=/made --enable-shared --disable-static --disable-autodetect \
