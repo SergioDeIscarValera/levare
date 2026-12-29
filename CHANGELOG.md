@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.57.0 (2026-12-29)
+
 A fourth disco by an agent with only the skill, beside a published one with no names on them: "ours is up to the professional one already. What happens is that I am getting used to the sounds and the shapes of Levare."
 
 - **`levare habits` says what the last pieces made on this machine have in common**: their sounds, their tempos, their keys, and whether they end in another one. The four discos of four agents had the same kit, the same hands, guitar and electric piano, 115 or 116 bpm, and the last tune a tone higher. The skill asks for it before the cast, and a run says it at its end when a piece has much of the ones before.
