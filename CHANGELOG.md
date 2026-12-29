@@ -4,6 +4,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.61.0 (2026-12-29)
+
+A surf by an agent with only the skill, and no page of its own, beside a published one with no names on them: ours was "quite superior", "much more lively", and was taken for the professional one.
+
+- What it was made of is in the table of styles: drums that mark all the time as near the front as the lead, long notes picked in sixteenths, toms that answer the guitar.
+- Drawbars for the small organ of a surf band.
+
+And a samba of carnival, made the same way: "the clear winner: a finished song by itself". With the ukulele and the surf they are three blind tests in a row that the skill won alone.
+
+- **A page for the carnival samba**: three surdos, caixa, tamborins, bells and a repique that calls, tuned and written out. With what that person did not like: a synth in the place of a cuíca.
+- A short note that nobody recorded short is played by the long recording, where a brass with `short=` stopped the whole run.
+- `levare find` knows the caixa, the tamborim, the repinique, the chocalho, the ganza and the apito.
+- `levare zoom stems/*.flac --bars` finds the score where several pieces were made in one folder.
+- `levare audition` says how a drum is tuned: with `bend`, and not with `transpose`.
+
 ## 0.60.0 (2026-12-29)
 
 A second ukulele by an agent with only the skill, beside a published one with no names on them: "both are very good; I like ours more". It is the first one made so that the person preferred.

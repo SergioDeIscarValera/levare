@@ -1,6 +1,6 @@
 # Samba, bossa and baião
 
-Samba 96 to 104 BPM, felt in two: each beat here is one step of the dance, four sixteenths. Bossa 60 to 72 to the same step, written at 120 to 144. Baião 100 to 116.
+Samba 96 to 104 BPM, felt in two: each beat here is one step of the dance, four sixteenths. Bossa 60 to 72 to the same step, written at 120 to 144. Baião 100 to 116. With the drums of the street it is [another page](carnival.md).
 
 ```python
 from levare.drums import Drums

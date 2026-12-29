@@ -488,14 +488,21 @@ class Takes(Mapping[str, "Audio"]):
 
 
 def parts(song: Song, track: Track) -> list[Track]:
-    """The part, or the two that its long notes and its short ones are when each has a player."""
+    """The part, or the two that its long notes and its short ones are when each has a player. A
+    short note that nobody recorded short is played by the long ones."""
     kind = track.instrument
-    if not isinstance(kind, Sfz) or not kind.brother:
+    if not isinstance(kind, Sfz) or not (brother := kind.brother):
         return [track]
     from levare.tongue import brief
 
     held, struck = brief(song, track)
-    return [part for part in (held, replace(struck, instrument=kind.brother)) if part.notes]
+    there = sounding(brother.path, brother.switch) if struck.notes else frozenset()
+    shift = brother.transpose + (facts(brother)["octave"] if struck.notes else 0)
+    near = {id(note) for note in struck.notes if note.pitch + shift in there}
+    if len(near) < len(struck.notes):
+        held = replace(held, notes=[note for note in track.notes if id(note) not in near])
+        struck = replace(struck, notes=[note for note in struck.notes if id(note) in near])
+    return [part for part in (held, replace(struck, instrument=brother)) if part.notes]
 
 
 def _file(song: Song, track: Track, wide: int, raw: bool) -> Path:

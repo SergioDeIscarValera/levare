@@ -81,8 +81,9 @@ def beside(path: Path) -> Song | None:
     own, folder = path.with_suffix(".mid"), path.resolve().parent
     if own.is_file():
         return read(own)
+    # Where several pieces were made in one folder, the stems are of the last one.
     some = list(folder.parent.glob("*.mid")) if folder.name == "stems" else []
-    return read(some[0]) if len(some) == 1 else None
+    return read(max(some, key=lambda one: one.stat().st_mtime_ns)) if some else None
 
 
 def _told(file: mido.MidiFile) -> Iterator[tuple[float, Any]]:
