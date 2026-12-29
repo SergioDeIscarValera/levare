@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- The first command of the README for the container failed in a new home: it wrote in a folder that was not there yet. It makes it, and says what to do when the terminal does not find `levare`.
+
 ## 0.56.0 (2026-12-29)
 
 A third disco by an agent with only the skill, beside a published one with no names on them, and the third that lost. The published one had "all those little sounds of its time, very galactic, very laser"; ours was "harmonic, composed, mechanical".

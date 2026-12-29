@@ -66,9 +66,12 @@ https://github.com/user-attachments/assets/cbde7e90-afd2-486b-960f-ed25e0ad13e4
 **On any computer, in a container.** You need [Docker](https://docs.docker.com/get-started/get-docker/) or [Podman](https://podman.io/), and a small script that is called `levare` and passes on what you ask. On Linux and macOS:
 
 ```bash
+mkdir -p ~/.local/bin
 curl -fsSL https://raw.githubusercontent.com/SergioDeIscarValera/levare/main/container/levare -o ~/.local/bin/levare && chmod +x ~/.local/bin/levare
 levare setup         # downloads the sounds: 8 GB, once
 ```
+
+If it says that there is no `levare`, open another terminal: that folder may be new. macOS looks there only if you say so, once: `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile`.
 
 On Windows, in PowerShell:
 
