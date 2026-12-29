@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+A tavern by an agent with only the skill, beside a published one with no names on them: "I have been at it for a while and I cannot tell which is the professional one".
+
+- `levare check --like` calls its two measures `character alike` and `groove alike`: both were `alike`, and only one of them is the one to follow.
+- When there is no groove to compare it says why, eight bars of 6/8 are enough when the score is beside the file, and a piece in another metre than its model is told that it is no fault.
+- The warning that too many ask to be in front says what does not help: a digit less for everybody is the same mix.
+- `shapes(CHORDS, 3, fret=5)` leaves out the open strings, that ring where a chop has to stop.
+- The page of the tavern no longer has the same hole and the same last round for everybody.
+
 ## 0.57.0 (2026-12-29)
 
 A fourth disco by an agent with only the skill, beside a published one with no names on them: "ours is up to the professional one already. What happens is that I am getting used to the sounds and the shapes of Levare."
