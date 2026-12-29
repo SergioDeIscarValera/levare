@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.56.0 (2026-12-29)
+
 A third disco by an agent with only the skill, beside a published one with no names on them, and the third that lost. The published one had "all those little sounds of its time, very galactic, very laser"; ours was "harmonic, composed, mechanical".
 
 - **The skill says that a synth changes its colour while it holds a note**, and how: a filter that climbs, notes that slide in from an octave under, brass that opens over a bar, lasers. The person had asked for it beside three pieces, and it had been mended in each song and never written down.
