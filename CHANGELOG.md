@@ -9,6 +9,7 @@ A second ukulele by an agent with only the skill, beside a published one with no
 - **A rhythm of its own is no fault.** The skill asked for `groove alike` over 0.6 of every base, and that ukulele is at 0.14 of the published one. Now it asks for it only when a piece has to pass for a recording, and `levare check` says so.
 - The page of the ukulele has another tune than the example, more players to choose from, and says that `like="ukulele"` is brighter.
 - `levare style ukulele` counts the two that people approved among those of its style.
+- A note of a line that is written wrong is named, with its part and its beat. `voiced` takes `[]` or a pitch for the first chord.
 - `levare audition` says of a woodblock that it may have no note, and not only that it is out of tune. What each key of the Cajon is.
 
 ## 0.59.0 (2026-12-29)

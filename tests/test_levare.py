@@ -42,6 +42,14 @@ def test_names_become_pitches():
 def test_a_mark_without_a_length_is_told_where_it_goes():
     with pytest.raises(ValueError, match="as D4:1\\?"):
         pitch("D4?")
+    lead = Song("t", 100).track("lead", None)
+    with pytest.raises(ValueError, match=r"lead: no beats in '-:1.5!C5:.5', beat 1 of its line"):
+        lead.line(8, "E4:1 -:1.5!C5:.5")
+
+
+def test_the_first_voicing_has_nothing_near_or_a_pitch():
+    assert voiced("Am", 57) == voiced("Am", [57])
+    assert voiced("Am", []) == voiced("Am", 62)
 
 
 def test_a_small_voicing_keeps_what_names_the_chord():

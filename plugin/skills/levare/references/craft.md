@@ -86,7 +86,7 @@
 | Funk, disco, reggae, dub, latin | -16 to -14 | funk, disco, reggae, latin |
 | House, techno, trap, drum and bass | -10 to -8 | electronic, hiphop, dnb |
 
-A style goes by its own name too, `genre="disco"` or `"techno"`, and `levare check` says whose recordings it was measured on.
+A style goes by its own name too, `genre="disco"` or `"techno"`, and `levare check` says whose recordings it was measured on: a surf is asked of the rock. Where `levare style` has a piece of it, `Master(like="surf")` and `check --like surf` say the same, and a genre may say the opposite: follow the piece.
 
 Streaming plays everything near -14, so louder only buys density, and pays for it with the strokes. The same mix had 10.4 dB from its loudness to its peaks at -11.5, and 12.8 at -14: turned down to stand beside a published piece, the first one was "flatter, weaker". The seven pieces that people approved are at -13 to -16. With nothing said, `Master()` goes to -14. True peak at or under -1 dBTP (R). Keep peak to loudness over 8 dB, but in hard techno, which is a wall: 7 is what it sounds like.
 
