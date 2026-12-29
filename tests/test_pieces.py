@@ -1,5 +1,6 @@
 """What a published piece of each style measures, and a piece beside it with nothing at hand."""
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -95,6 +96,19 @@ def test_drums_under_who_holds_are_told(monkeypatch, tmp_path: Path, capsys) -> 
     assert "more of its style" in said["alone"]
     assert said["buried"].startswith("[warn]")
     assert "The drums are under who holds" in said["buried"]
+
+
+def test_an_old_file_is_told(monkeypatch, tmp_path: Path, capsys) -> None:
+    song, mine = tmp_path / "it.py", tmp_path / "out" / "new-shoes.wav"
+    mine.parent.mkdir()
+    song.write_text('song = Song("New Shoes", 115)\n')
+    save(mine, beat())
+    monkeypatch.setattr("sys.argv", ["levare", "check", str(mine)])
+    for late, told in ((-60, False), (60, True)):
+        when = mine.stat().st_mtime + late
+        os.utime(song, (when, when))
+        cli.main()
+        assert ("it.py changed after" in capsys.readouterr().out) is told
 
 
 def test_a_form_is_told_when_its_bars_are_known() -> None:

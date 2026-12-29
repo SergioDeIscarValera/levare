@@ -10,7 +10,7 @@ A second disco by an agent with only the skill, beside a published one with no n
 - **A master goes to -14 LUFS when nobody says, and follows a file up to -13.** It was -12 and -9. **A score with no `lufs` comes out 2 dB softer**, and with the peaks that the limiter used to take. The table of the skill asks for less too.
 - **`levare style disco` shows the form of the published piece**, a digit for each bar of how loud, busy and wide it is, its drums, its bass and the rest: who comes in and who goes away. Six of the 26 have none, for nobody was sure where their bars begin. For twelve styles it also says from where to where other published pieces go, for one alone may be the odd one.
 - **The disco page is mixed again**, from the piece that was approved, and strings are a machine behind violins, an octave above too, in a long bright hall. The table of levels has a column for disco.
-- `levare check` warns of a jump in the wave where it used to fail: it cannot tell a click from a clap, and `levare run` can. It rounds what it says of the other piece.
+- `levare check` warns of a jump in the wave where it used to fail: it cannot tell a click from a clap, and `levare run` can. It rounds what it says of the other piece, and says so when the song has changed since the file was made: a run that failed left old numbers to be read as new.
 
 ## 0.54.0 (2026-12-29)
 
