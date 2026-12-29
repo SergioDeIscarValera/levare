@@ -83,6 +83,8 @@
 | Funk, reggae, dub, latin | -14 to -12 | funk, reggae, latin |
 | House, techno, trap, drum and bass | -10 to -8 | electronic, hiphop, dnb |
 
+A style goes by its own name too, `genre="disco"` or `"techno"`, and `levare check` says whose recordings it was measured on.
+
 Streaming plays everything near -14, so louder only buys density. True peak at or under -1 dBTP (R). Keep peak to loudness over 8 dB, but in hard techno, which is a wall: 7 is what it sounds like.
 
 ## A beat made of loops

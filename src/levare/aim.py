@@ -12,7 +12,7 @@ from levare.dsp import Audio, convolved, halves, spectra
 from levare.engine import RATE
 from levare.errors import LevareError
 from levare.files import ListenError, levels, taped
-from levare.genres import CURVES, MOVES, SLOPES, USUAL, Usual
+from levare.genres import CURVES, MOVES, SLOPES, USUAL, Usual, named
 from levare.loudness import moves
 from levare.tape import wound
 
@@ -74,6 +74,7 @@ def slope(power: Audio) -> float:
 
 def of_genre(genre: str) -> Aim:
     """Its slope to 4 kHz, steeper above, off below 60 Hz, if it is not known by its curve."""
+    genre = named(genre)
     if genre not in SLOPES:
         there = ", ".join(SLOPES)
         raise LevareError(f"no such genre: {genre!r}. There are {there}, or a file in `like`")
@@ -94,16 +95,21 @@ def spread(audio: Audio) -> tuple[Audio, Audio]:
     return 10 * np.log10(centre + sides), 10 * np.log10(sides / centre)
 
 
-def there(path: Path | str) -> Path:
-    """The file to sound like, if it is one. Asked before anybody plays, for a wrong name."""
-    path = Path(path)
-    if not path.is_file():
-        raise ListenError(f"no file {path.absolute()} to sound like")
-    return path
+def there(path: Path | str) -> None:
+    """If there is no file nor style to sound like. Asked before anybody plays, for a wrong name."""
+    if not Path(path).is_file():
+        from levare.pieces import beside
+
+        beside(str(path))
 
 
 def of_file(path: Path | str) -> Aim:
-    path = there(path)
+    """What a file measures, or a published piece of a style, for who says the name of one."""
+    path = Path(path)
+    if not path.is_file():
+        from levare.pieces import beside
+
+        return beside(str(path)).aim
     return _of_file(path, path.stat().st_mtime_ns)
 
 

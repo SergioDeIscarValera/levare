@@ -63,5 +63,5 @@ catch(
 - **Rhythm section**: `walk`, `four`, felt and not heard, `heard` 2, a pianist who hardly plays, hats on 2 and 4, a kick that is feathered. The drummer sets up each hit of the band half a beat before and catches it.
 - **Form**: 32 bars, AABA. Intro with the hook, the tune, a solo over riffs behind, a whispered chorus, the shout, a fourth higher and as loud as it goes, eight bars of drums, the tune once more, and three goodbyes.
 - **Harmony**: sixths at home and not major sevenths, dominants with ninths, a diminished on the way back.
-- **Mix**: `genre="jazz"`, -14. A real room for all of them, saxes a little left, brass right and behind. No compressor that anybody notices.
+- **Mix**: `genre="bigband"`, -14. A real room for all of them, saxes a little left, brass right and behind. No compressor that anybody notices.
 - **What spoils it**: block chords in the keys, a bass in two under the shout, twelve horns all the time.

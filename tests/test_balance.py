@@ -162,6 +162,15 @@ def test_what_is_written_and_no_digit_reaches_is_told(song: Song, stirs: dict[st
     assert told[-1].startswith(". : written there")
 
 
+def test_a_part_that_plays_little_is_not_told_as_silent(
+    song: Song, stirs: dict[str, Table]
+) -> None:
+    said = "- : silent there, or it plays too little for a digit"
+    assert said not in balance.told(song, stirs)
+    song.track("hats", None).note(0, 60, 0.1)  # one stroke of a verse
+    assert said in balance.told(song, stirs).splitlines()
+
+
 def test_a_bus_has_a_row_as_one_part(song: Song, stirs: dict[str, Table]) -> None:
     lone, *rest = stirs
     before = balance.heard(song, stirs)

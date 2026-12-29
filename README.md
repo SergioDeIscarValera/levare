@@ -143,6 +143,7 @@ Three complete pieces are in [the examples of the skill](plugin/skills/levare/ex
 | `levare apart FILE` | writes its drums, its bass, its voice and the rest as four files |
 | `levare hum FILE --song NAME.py` | writes down a tune that somebody hums, and a first arrangement of it |
 | `levare run SONG.py` | plays, mixes, masters, measures and exports |
+| `levare style disco` | what a published piece of a style measures, to read before you write yours and to lay yours beside it: `levare check FILE --like disco` |
 | `levare check FILE --genre G --picture P.png` | measures any audio file, or against another one with `--like`, its groove too |
 
 ## How it works

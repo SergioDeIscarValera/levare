@@ -1,0 +1,77 @@
+"""What a published piece of each style measures, and a piece beside it with nothing at hand."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from levare import character, cli, groove, pieces
+from levare.aim import CENTRES, of_file
+from levare.engine import RATE
+from levare.files import ListenError, save
+from levare.groove import LOOPS, ROWS, TENTHS
+from levare.mix import Channel, Desk, Master
+from levare.score import Song
+
+
+def beat(seconds: int = 24) -> np.ndarray:
+    """A kick on every beat and a hat between them, at 120."""
+    at = np.arange(seconds * RATE) / RATE
+    kick = np.sin(2 * np.pi * 60 * at) * np.exp(-20 * (at % 0.5))
+    noise = np.random.default_rng(3).standard_normal(len(at))
+    hat = 0.1 * noise * np.exp(-60 * ((at + 0.25) % 0.5))
+    return np.stack([0.3 * (kick + hat)] * 2).astype(np.float32)
+
+
+def test_every_piece_has_all_its_measures() -> None:
+    names = [name for piece in pieces.pieces() for name in piece.styles]
+    assert len(names) == len(set(names))
+    for piece in pieces.pieces():
+        assert pieces.of(piece.name) is piece
+        assert piece.aim.sides is not None
+        assert len(piece.aim.curve) == len(piece.aim.sides) == len(CENTRES)
+        assert piece.groove.loop.shape[1] in LOOPS
+        assert piece.groove.grows.shape == (len(ROWS), TENTHS)
+        assert np.linalg.norm(piece.like) == pytest.approx(1)
+        assert -30 < (piece.aim.levels or {})["lufs"] < -5
+
+
+def test_what_is_kept_is_what_was_measured() -> None:
+    piece = pieces.pieces()[0]
+    row = pieces.row(piece.aim, piece.groove)
+    assert row.size == sum(pieces.LONG.values()) + piece.groove.loop.size
+    near, turn = groove.alike(piece.groove.loop, piece.groove.loop)
+    assert (round(near, 3), turn) == (1, 0)
+
+
+def test_a_style_does_for_a_file(monkeypatch, tmp_path: Path, capsys) -> None:
+    mine = tmp_path / "mine.wav"
+    save(mine, beat())
+    monkeypatch.setattr(character, "ready", lambda: False)
+    monkeypatch.setattr("sys.argv", ["levare", "check", str(mine), "--like", "Disco"])
+    cli.main()
+    said = capsys.readouterr().out
+    disco = pieces.beside("disco")
+    assert f"{disco.name} has" in said
+    assert "theirs over yours" in said
+    assert "yours falls to nothing in" in said  # a kick and a hat, and nobody behind
+    assert of_file("disco") is disco.aim
+    assert Desk({}, master=Master(like="disco")).wrong(Song("t", 120)) == ""
+
+
+def test_a_style_is_told_before_anybody_writes(monkeypatch, capsys) -> None:
+    monkeypatch.setattr("sys.argv", ["levare", "style"])
+    cli.main()
+    assert len(capsys.readouterr().out.splitlines()) == len(pieces.pieces())
+    monkeypatch.setattr("sys.argv", ["levare", "style", "nu", "disco"])
+    cli.main()
+    said = capsys.readouterr().out
+    assert "who plays" in said
+    assert "between strokes" in said
+    with pytest.raises(ListenError, match=r"no style of that name: disco, "):
+        pieces.beside("polka")
+
+
+def test_a_channel_is_no_piece() -> None:
+    with pytest.raises(ListenError, match="no file"):
+        Desk({"a": Channel()}, master=Master(like="nobody")).wrong(Song("t", 120))

@@ -225,6 +225,7 @@ class Drums:
         step: float = 0.25,
         fill: bool = False,
         take: int = 0,
+        loose: float = 1.0,
         **lanes: str,
     ) -> drummer.Take:
         """A human drummer plays what is written. Of 500 performances, the bars that come nearest to
@@ -232,7 +233,8 @@ class Drums:
         it is written, and a lane that is not named is up to the drummer; "-" keeps it silent.
 
         `style` is a word of theirs, as in `grooves`. With `fill` the last two beats are the
-        drummer's own. `take` 1, 2... is somebody else."""
+        drummer's own. `take` 1, 2... is somebody else. `loose` is how much of their time is kept:
+        0.3 stands with a bass and with machines that are on the beat, and 0 is on it."""
         self.song.sources.add("grooves")
         wanted = {p: t.replace(" ", "").replace("|", "") for p, t in lanes.items()}
         beats = self.song.beats_per_bar
@@ -246,7 +248,7 @@ class Drums:
         swung = self.feel.get("swing", 1.0) != 1
         for hit in drummer.played(found, wanted, step, fill, swung):
             piece = turned.get(hit.piece, hit.piece)
-            self.hit(piece, at + hit.beat, hit.velocity, hit.shift)
+            self.hit(piece, at + hit.beat, hit.velocity, hit.shift * loose)
         return found
 
     def groove(

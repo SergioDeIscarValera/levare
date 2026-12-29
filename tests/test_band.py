@@ -108,6 +108,19 @@ def test_a_section_plays_a_tune_in_as_many_voices_as_it_has() -> None:
             assert b.pitch % 12 in gm
 
 
+def test_a_section_goes_up_with_its_chords() -> None:
+    line, name = "D5:1 F5:.5 G5:2! | C5:3.5 D5:1.5", "Gm7 | F7 | F7"
+    song = Song("horns", 120)
+    here, there = ([song.track(f"{n}{i}", Sfz(n)) for i in range(4)] for n in "ab")
+    brass(here[:2], here[2:], 0, line, name)
+    brass(there[:2], there[2:], 16, line, name, up=2)
+    for one, other in zip(here[:2], there[:2], strict=True):
+        assert [n.pitch + 2 for n in one.notes] == [n.pitch for n in other.notes]
+    for some in zip(*(track.notes for track in there), strict=True):  # as low as trombones go
+        of = chord("Am7" if some[0].start < 19 else "G7")
+        assert {n.pitch % 12 for n in some} <= {key % 12 for key in (*of, some[0].pitch)}
+
+
 def test_a_section_that_leans_into_a_chord_has_its_notes() -> None:
     song = Song("horns", 120)
     one, two = song.track("1", Sfz("1")), song.track("2", Sfz("2"))
