@@ -172,6 +172,7 @@ class Track:
     tied: dict[int, tuple[float, Note]] = field(default_factory=dict, repr=False)  # till what beat
     song: "Song | None" = field(default=None, repr=False, compare=False)  # whose clock it goes by
     graced: bool = False  # it has ornaments, that go by when a note is heard
+    piece: str = ""  # of a drum kit, if that is what it plays and its sound is of no kit
 
     def note(
         self,

@@ -1,71 +1,102 @@
 # Funk
 
-95 to 116 BPM, one chord for a long time. A bar has sixteen places, and the art is in who is silent in each: the hole in the third beat makes it easy, and somebody who says another thing every two bars makes it rich.
+95 to 116 BPM. The bass is the boss, and the third beat is empty: that hole is what moves the head. This is the electric kind.
 
 ```python
-from levare.band import harmony, stop
+from levare import fx
 from levare.drums import Drums
-from levare.engine import Sfz
+from levare.engine import Sfz, Surge
+from levare.mix import Channel, Desk, Master
 from levare.score import Song
+from levare.tonewheel import organ
 
-song = Song("Funk", 102, "E minor")
-at = song.form(("groove", 8), ("horns", 8))
-feel = {"swing": 1.15, "grid": 0.5}
-drums = Drums(song, "vintage", {"kick": "rock"}, **feel)
-bass = song.track("bass", Sfz("03-babyblue_all"), late=5, **feel)
-chank = song.track("chank", Sfz("07-black_twang", release=0.04, fingers=3), **feel)
-dead = song.track("dead", Sfz("07-black_twang", controls=((70, 127),)), **feel)  # damped
-pick = song.track("pick", Sfz("emily_clean", release=0.05), late=4, **feel)
-clav = song.track("clav", Sfz("TX81Z - Clavisynth", release=0.03), **feel)
-trumpet, tenor, trombone = (song.track(name, Sfz(long, short=short), late=5, **feel) for name, long, short in (
-    ("trumpet", "TrumpetSus", "TrumpetStac"),
-    ("tenor", "Tenor Saxophone - Non-Vibrato", "Tenor Saxophone - Staccato"),
-    ("trombone", "Solo Trombone", "TromboneStac")))  # fmt: skip
-# Four bars that go round: said, answered, said again, and the way back.
+L = "patches_3rdparty/"
+song = Song("Funk", 101, "C major")
+at = song.form(("street", 8), ("stairs", 4))
+feel = {"swing": 1.3, "grid": 0.5}
+T = song.track
+own = {
+    "kick": (Surge(L + "Databroth/FX/Kick"), "G1"),
+    "snare": (Surge(L + "Emu/Drums/T9 Snare"), "C3"),
+    "hat": (Surge(L + "Cybersoda/Drums/Old Hat"), "C4"),
+    "hat_open": (Surge(L + "Psiome Send Sound/Percussion/Hat Electro"), "C2"),
+}
+drums = Drums(song, "909", own, **feel)
+for bar in range(12):
+    end = 7 if bar == 11 else 16  # and there everybody stops
+    kick, snare = (
+        ("X.........X.....", "....X.......X...")
+        if bar % 2 == 0
+        else ("X.X.......X.....", "....X.......X.x.")
+    )
+    drums.steps(
+        4 * bar,
+        kick=kick[:end],
+        snare=snare[:end],
+        hat="oog.g.g.oog.g.g."[:end],
+        hat_open=".......x.......X"[:end],
+    )
+drums.layer("snare", (Surge(L + "Giana Brotherz/Drums/Clap"), "C2"), name="slap")
+bass = T("bass", Sfz("04-babyblue_warm"), late=6, **feel)
 LOW = [
-    "E1:.5! -:.25 E1:.25 G1:.25 -:.25 A1:.25 B1:.25 -:1 D2:.25 E2:.25 -:.5",
-    "E1:.5! -:1.75 E2:.25 D2:.25 B1:.25 -:.25 A1:.25 G1:.25 -:.25",
-    "E1:.5! -:.25 E1:.25 G1:.25 -:.25 A1:.25 B1:.25 -:1.25 G2:.25 E2:.25 -:.25",
-    "E1:.5! -:.5 D2:.25 -:.25 B1:.25 A1:.25 -:.5 G1:.25 G#1:.25 A1:.25 A#1:.25 B1:.25 D2:.25",
+    "C2:.25! -:.5 Eb2:.2 -:.05 C2:.34 -:2.16 G1:.25 Bb1:.25!",
+    "C2:.34! -:.16 C2:.34 -:.16 F2:.4 -:.1 Eb2:.25~ C2:.25 -:1.5 Bb1:.34 -:.16",
+] * 4 + [
+    "Ab1:.7! -:.05 Ab2:.2 -:.05 Ab1:.34 -:.16 C2:.34 -:.16 Db2:.2 -:.05 D2:.2 -:.05 Eb2:.34 -:.16 Ab1:.34 -:.16 Gb1:.2 -:.05 A1:.2 -:.05",
+    "Bb1:.7! -:.05 Bb2:.2 -:.05 Bb1:.34 -:.16 D2:.34 -:.16 Eb2:.2 -:.05 E2:.2 -:.05 F2:.34 -:.16 Bb1:.34 -:.16 Ab1:.2 -:.05 B1:.2 -:.05",
+    "C2:.7! -:.05 C3:.2 -:.05 C2:.34 -:.66 G1:.34 -:.16 Bb1:.34 -:.16 C2:.2 -:.8",
+    "G1:.34! -:.16 G2:.2 -:.3 G1:.34 -:.16 G2:.2",
 ]
-PICK = "-:.5 E4:.25 -:.25 D4:.25 -:.75 E4:.25 -:.75 B3:.25 -:.25 D4:.25 -:.25"
-CHORD = ["-...u.........u.", "-..u............", "-...u.........u.", "-..u...u......u."]
-DEAD = ["-..x..x...x.xx..", "-.x...x.......xx", "-..x..x...x.xx..", "-.x...x........."]
-CLAV = [
-    "-:1.25 G3:.25 G#3:.25 -:.25 B3:.25 D4:.25 -:1.5",
-    "-:2.75 D4:.25 B3:.25 A3:.25 G3:.25 -:.25",
-    "-:1.25 G3:.25 G#3:.25 -:.25 B3:.25 D4:.25 -:1 E4:.25 D4:.25",
-    "-:.75 D4:.25 E4:.25 -:2.75",
+C, UP = "G3 C4 E4", ["Gb3 C4 Eb4", "Ab3 D4 F4", "Bb3 E4 G4", "B3 F4 G4"]
+hands = [
+    T(name, Sfz(guitar, release=0.03, fingers=3), late=late, **feel)
+    for name, guitar, late in (("left", "emily_clean", 4), ("right", "07-black_twang", 14))
 ]
-for bar in range(16):
-    beat, two = song.bar(bar + 1), bar % 4
-    bass.line(beat, LOW[two], 104, gate=0.75)
-    chank.strums(beat, ["D4 F#4 G#4 B4".split()], CHORD[two], step=0.25, velocity=88)
-    dead.strums(beat, ["B2 E3 A3 D4".split()], DEAD[two], step=0.25, velocity=88)
-    clav.line(beat, CLAV[two], 92, gate=0.6)
-    if bar >= 4:  # one string, always the same and always between the others
-        pick.line(beat, PICK, 74, gate=0.5)
-KICK, SNARE = "X..x..x...x..x..X.x.......x..x..", "....X..g.g..X..g"
-for take, start in enumerate(at.values()):
-    drums.play(start, 7, kick=KICK, snare=SNARE, hat="x.x.x.x.x.x.x.x.", style="funk", take=take)
-    # Everybody strikes the one and shuts up, and the drums bring it back.
-    stop(song, start + 28.5, 3.5)
-    drums.steps(start + 28, kick="X.........x.....", snare="..........x.xxXX")
-drums.hit("crash", at["horns"], 100)
-harmony(
-    [trumpet, tenor, (trombone, -12)], at["horns"],
-    "-:4 | -:2.5 B4:.25 D5:.25 E5:.5! -:.5 | -:4 | -:1.5 G5:.25! -:.25 E5:.25 D5:.25 E5:1.5"
-    "| -:4 | -:2.5 B4:.25 D5:.25 E5:.5! -:.5 | D5:.25 -:.25 E5:.25! -:3.25 | E5:.25! -:3.75",
-    "E7 | " * 7 + "E7", velocity=100,
-)  # fmt: skip
+stab = T("stab", organ("868000000", "third"), **feel)
+for bar, line in enumerate(LOW):
+    beat = 4 * bar
+    bass.line(beat, line, 104)
+    for hand in hands:
+        if bar >= 8:  # dead strings that never stop, and a chord before the two and the four
+            text = "-.xx..Dx-.xx..Dx"[: 8 if bar == 11 else 16]
+            hand.strums(beat, [UP[bar - 8].split()], text, 0.25, 96, 7)
+        elif bar % 2:
+            hand.strums(beat, [C.split()], "D.xD-", 0.25, 92, 9)
+            hand.strums(beat + 1.75, [["F3", "Bb3", "D4"]], "D-.U-", 0.25, 92, 9)
+            hand.strums(beat + 3, [["A3", "C4", "F4"]], "DU.-", 0.25, 92, 9)
+        else:
+            hand.strums(beat, [C.split()], "D.xD-..D-.U-DU.-", 0.25, 92, 9)
+    for step in (0, 3, 6, 8, 11, 14) if bar >= 8 else ():
+        if bar < 11 or step < 7:
+            stab.note(beat + step / 4, UP[bar - 8].split(), 0.2)
+lead = T("lead", Surge("patches_factory/Leads/Talky 1 MW", glide=40), late=6, **feel)
+lead.line(
+    at["stairs"],
+    "-:2 C5:.5 Db5:.25 Eb5:.25~ Db5:.5 C5:.5~ | D5:1.5~ Bb4:.5 -:.5 G4:.25 Ab4:.25 Bb4:.5 D5:.5~ | E5:2~ D5:.25~ C5:.25~ Bb4:.5",
+    100,
+)
+AMP = [fx.amp(3, 3, "Direct Cabinet N3"), fx.low_cut(170), fx.bell(640, -5), fx.high_cut(5000, 2)]
+SHUT = [fx.width(0), fx.damp(2, 30)]
+desk = Desk(
+    {
+        "kick": Channel(1.5, fx=[fx.bell(44, 5)]),
+        "snare": Channel(-1, fx=SHUT, sends={"room": -16}),
+        "slap": Channel(-7, fx=SHUT, sends={"room": -10}),
+        "hat": Channel(-15, fx=[fx.double(9, 4)], sends={"room": -8}),
+        "hat_open": Channel(-12, fx=[fx.double(11, 5)]),
+        "bass": Channel(5, fx=[fx.shelf_low(85, 3), fx.high_cut(360, 2), fx.width(0)]),
+        "left": Channel(-12, pan=-1, fx=AMP, sends={"room": -3}),
+        "right": Channel(-12, pan=1, fx=AMP, sends={"room": -3}),
+        "stab": Channel(-14, fx=[fx.low_cut(250), fx.leslie((0, "fast"))], sends={"room": -8}),
+        "lead": Channel(-3, fx=[fx.low_cut(250), fx.chorus(0.6, 2)], sends={"room": -6}),
+    },
+    {"room": [fx.space("Masonic Lodge", 4, 400, 17000, decay=0.7), fx.width(2), fx.air(-16)]},
+    master=Master(-15, genre="funk"),
+)
 ```
 
-- **The one**: all fall together on it, and nowhere else. Then the bass says five or six short notes and leaves a whole beat; the next bar answers, and the fourth comes back by semitones.
-- **Two guitars, and none plays chords**: one scratches dead strings, with two chords a bar that speak, of four notes. Both its tracks through `[fx.wah(touch=True), fx.amp(3, 0, "Direct Cabinet N3")]`, hard to a side: with no amplifier it is heard as a synth. The other, opposite, says the same three notes for ever. The clavinet, low, never coincides with either.
-- **Drums**: a human with ghost notes, the hat in eighths: in sixteenths it paints every hole.
-- **Horns** answer: a short run at the end of the second bar, and a rest as long. In a chorus, one long note that swells and `fall`s.
-- **Rich by turns, not by layers**: every eight bars something goes and something else comes: a guitar joins, a clavinet alone with the kick, a break, a solo over half the band.
-- **Stops**: every eight bars all hit the one and one goes on alone: a fill, a lick, a slide of the bass.
-- **Harmony**: one ninth chord, a bridge a fourth up, and back.
-- **Mix**: dry. Bass 8, kick and snare 7, hats 3, guitars 6 and 4, clavinet 5, horns 6; `fx.bell(850, 9, 0.6)` on this bass; short room, short plate: a tail fills what cost so much to empty. `genre="funk"`, -14.
-- **What spoils it**: everybody in sixteenths, a bass that holds, a solo that never ends, pads.
+- **Weight**: the bass 17 dB over the guitars, dark, in notes of a fifth of a second. The snare is gone in a tenth.
+- **Street and stairs**: in one the hole, in the other strings that never stop, 3+3+2 of the organ, and a tune that begins in the third beat. In its eighth bar all stop.
+- **Form**: guitars alone 4, street, stairs, street with a held organ, stairs, drums nearly alone 8, street with a clavinet that falls in the hole, 8 quiet bars, stairs twice. To end, a hit, and the tune alone in the hole.
+- **A band**: `Drums(song, "vintage")` with `play(style="funk")` and ghost notes, E9 for long, horns that answer with a short run, a clavinet through `fx.wah(touch=True)`, a guitar that says three notes for ever.
+- **What spoils it**: everybody in sixteenths, a bass that holds, pads in the street.
