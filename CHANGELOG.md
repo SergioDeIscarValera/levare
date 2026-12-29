@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.56.1 (2026-12-29)
+
 - The first command of the README for the container failed in a new home: it wrote in a folder that was not there yet. It makes it, and says what to do when the terminal does not find `levare`.
 
 ## 0.56.0 (2026-12-29)
