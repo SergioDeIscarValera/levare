@@ -84,10 +84,10 @@ def only(
         sections, {}, song.sources, last - first, there,
     )  # fmt: skip
     out.tracks = {name: replace(track, song=out) for name, track in kept.items()}
+    # whoever is not there keeps a channel, that a duck may name: the session leaves both out
     channels = {
         name: replace(channel, ride=_shifted(channel.ride, first, last))
         for name, channel in desk.channels.items()
-        if name in kept
     }
     fade = desk.master.fade
     fades = fade and fade[0] >= first and fade[1] <= last + NEAR

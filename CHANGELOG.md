@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.63.2 (2026-12-30)
+
+- `levare run song.py --parts` stopped with `no such channels` where a part that was left out ducks under another, or pushes it down.
+
 ## 0.63.1 (2026-12-30)
 
 - Nothing works another way: comments in the code say what was learnt and nothing else.
