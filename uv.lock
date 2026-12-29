@@ -393,7 +393,7 @@ wheels = [
 
 [[package]]
 name = "levare"
-version = "0.56.0"
+version = "0.56.1"
 source = { editable = "." }
 dependencies = [
     { name = "cmake" },
