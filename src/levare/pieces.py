@@ -16,7 +16,7 @@ import numpy as np
 
 from levare.aim import CENTRES, Aim
 from levare.files import ListenError
-from levare.groove import ROWS, TENTHS, Groove, alone
+from levare.groove import ROWS, TENTHS, Groove, alone, pace
 
 type Table = Any
 
@@ -119,7 +119,7 @@ def told(piece: Piece) -> list[str]:
                      zip(CENTRES[::2], piece.aim.curve[::2], strict=True))  # fmt: skip
     return [
         f"{piece.styles[0]}, as {piece.name} is, by {piece.by}: {minutes}:{seconds:02},"
-        f" {piece.groove.bpm:.0f} bpm, {level['lufs']:.1f} LUFS",
+        f" {pace(piece.groove.bpm)}, {level['lufs']:.1f} LUFS",
         *["  Nobody has judged one made here beside it yet: trust it less"] * (not piece.judged),
         f"  who plays       {piece.who}",
         f"  character       {character.most(piece.like)}",

@@ -36,8 +36,10 @@ from levare.tape import flowing
 FLAM = 0.035  # seconds: from here on two notes are not one
 RUB = 0.7  # seconds that two notes a semitone apart may sound together before it is said
 ALONE = 8.0  # times what the wave around it does: a jump of a part, where the mix has one
+OF_EFFECTS = "in no part as it was played"
 STRUCK = 2.0  # times louder in three thousandths: it is no click, but something that strikes
 FAINT = 15.0  # LU under its section: a bar that somebody plays and nobody will hear
+KEPT = (-16.0, -13.0)  # LUFS of seven that a person approved beside a published one
 RANGE = 4.0  # LU: two pieces that breathe more or less the same differ by less
 WIDER = 5.0  # dB: and two that are as wide, by less than this
 ALIKE = 3.5  # dB by band, on the whole: of a hundred pairs of songs, four are nearer than this
@@ -137,11 +139,13 @@ def measure(
     takes: Mapping[str, Any] | None = None,
     stems: Mapping[str, Any] | None = None,
     fills: Callable[[float], str] | None = None,
+    pops: bool = False,
 ) -> list[Finding]:
     """Against a genre, pop when nobody says, or against another file. `audio` is what the file
     holds, for who has it at hand. Nothing is missed under the `lowest` note, in hertz, `who` says
     which parts live between two frequencies, `fills` why it moves no more than so much, in `takes`
-    is each of them as it was played, and in `stems` as its effects left it."""
+    is each of them as it was played, and in `stems` as its effects left it. With `pops` some effect
+    has the dust of a record, and its jumps are no fault."""
     audio = taped(path) if audio is None else audio
     to = to or of_genre("pop")
     out = []
@@ -154,8 +158,11 @@ def measure(
         say(abs(level["lufs"] - lufs) <= 1, "loudness", f"{level['lufs']} LUFS, asked {lufs:g}")
     elif to.levels:
         its = to.levels["lufs"]
-        say(abs(level["lufs"] - its) <= 2, "loudness",
-            f"{level['lufs']} LUFS; {to.name} has {its}", "warn")  # fmt: skip
+        low, high = KEPT
+        kept = low <= level["lufs"] <= high and level["lufs"] < its
+        said = f"{level['lufs']} LUFS; {to.name} has {its}"
+        said += f", and those that people approved {low:g} to {high:g}" if kept else ""
+        say(kept or abs(level["lufs"] - its) <= 2, "loudness", said, "warn")
     say(level["peak"] <= ceiling + 0.05, "true peak", f"{level['peak']} dBTP, ceiling {ceiling}")
     punch, lra = level["peak"] - level["lufs"], level["lra"]
     peaks, roams, right = "", ", and under 3 it is flat", lra >= 3
@@ -249,7 +256,12 @@ def measure(
     also = f", at {places}{' and later' if len(clicks) > 5 else ''}" if clicks else ""
     if clicks and not takes:
         also += ". Something struck in a loud band begins so too: `levare run` tells them apart"
-    say(not clicks, "clicks", f"{len(clicks)} jumps in the wave{also}", "fail" if takes else "warn")
+    dusty = pops and clicks and all(OF_EFFECTS in whose for _, whose in clicks)
+    if dusty:
+        also = " are the pops of `vinyl`. If they stand out of what you want, take it down: -28 is"
+        also += " what a person approved"
+    say(not clicks, "clicks", f"{len(clicks)} jumps in the wave{also}",
+        "fail" if takes and not dusty else "warn")  # fmt: skip
     return out
 
 
@@ -343,7 +355,7 @@ def _blamed(
         said = " and ".join(whose)
         if not whose:
             after = " and ".join(_jumping(at, stems)) or "a bus or the master"
-            said = f"in no part as it was played: the effects of {after} made it"
+            said = f"{OF_EFFECTS}: the effects of {after} made it"
         out.append((at, f" ({said})" if takes else ""))
     return out
 
