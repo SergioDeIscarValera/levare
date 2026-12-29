@@ -19,6 +19,7 @@ from levare import (
     atlas,
     audition,
     character,
+    chop,
     cli,
     drummer,
     drums,
@@ -31,6 +32,7 @@ from levare import (
     surge,
     wheel,
 )  # fmt: skip
+from levare.engine import Sfz
 
 ROOT = Path(__file__).parents[1]
 SKILL = ROOT / "plugin" / "skills" / "levare"
@@ -606,7 +608,12 @@ def test_the_page_of_a_style_is_told_of_and_its_groove_is_played(page, monkeypat
     assert f"(styles/{page.name})" in (SKILL / "references" / "craft.md").read_text()
     text = page.read_text()
     assert len(text.split()) < 700  # it is read whole, in the middle of a job
-    monkeypatch.setattr(drummer, "seek", lambda *_: drummer.Take("ann", "rock", 100, 1, 32, ()))
+
+    def seek(_, bars, beats, *__):
+        return drummer.Take("ann", "rock", 100, 1, bars * beats, ())
+
+    monkeypatch.setattr(drummer, "seek", seek)
+    monkeypatch.setattr(chop, "chop", lambda *_, **__: Sfz("Upright Piano, Knight"))  # in silence
     (code,) = re.findall(r"```python\n(.*?)```", text, re.S)
     said: dict = {}
     exec(code, said)  # noqa: S102

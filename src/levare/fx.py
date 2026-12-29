@@ -203,7 +203,11 @@ def vinyl(dust: float = -30.0, seed: int = 0) -> Effect:
     first sound to its last. It turns 33 times a minute, and every eight turns the dust is the
     same. Once in a piece, on the bus of the loop."""
 
-    return lambda audio, song: _under(audio, dust, _dust(seed))
+    def effect(audio: Audio, song: Song) -> Audio:
+        return _under(audio, dust, _dust(seed))
+
+    effect.pops = True  # type: ignore[attr-defined]  # each one is a jump in the wave, and is meant
+    return effect
 
 
 def _under(audio: Audio, much: float, laid: Audio, fade: int = 0) -> Audio:
@@ -281,7 +285,9 @@ STROKES = (
 def scratch(*beats: float, strokes: Sequence[tuple[float, float, float]] = STROKES) -> Effect:
     """A hand on a turntable. What begins to sound at each of those beats goes to and fro under the
     needle, for a beat, and nothing else of the part is heard. Write there a stab or a chop as long
-    as the furthest stroke, some 0.3 seconds, in a part of its own."""
+    as the furthest stroke, some 0.3 seconds, in a part of its own. Each of the `strokes` is for how
+    many beats, from which second of that sound and to which: (0.25, 0, 0.17) goes, (0.25, 0.17, 0)
+    comes back."""
     if not beats or not strokes:
         raise LevareError("a scratch takes the beats where the hand comes down: scratch(4, 12, 20)")
     far = max(max(a, b) for _, a, b in strokes)

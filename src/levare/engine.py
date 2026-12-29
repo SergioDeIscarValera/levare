@@ -51,6 +51,7 @@ VERSIONS = {"Sfz": "2", "Surge": "3"}  # of how each player is asked
 CATALOGUE = ROOT / "catalogue.json"
 _writes = threading.Lock()  # one at a time in it
 RECORDS = "libraries.json"  # beside a record of one's own: what plays in it
+INSIDE = "inside.json"  # and who is heard there, and who is not
 LEGATO = 0.8  # the play mode of Surge with one voice, that slides only between notes that touch
 BEFORE = 0.05  # seconds: a bend that is so near to the next note belongs to it
 RANK = {"note_off": 0, "note_on": 2}  # of what happens at once
