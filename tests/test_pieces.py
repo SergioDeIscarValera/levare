@@ -97,6 +97,16 @@ def test_drums_under_who_holds_are_told(monkeypatch, tmp_path: Path, capsys) -> 
     assert "The drums are under who holds" in said["buried"]
 
 
+def test_a_form_is_told_when_its_bars_are_known() -> None:
+    disco, tango = (next(p for p in pieces.pieces() if s in p.styles) for s in ("disco", "tango"))
+    told = pieces.told(disco)
+    (form,) = [row for row in told if row.startswith("form")]
+    head, _, *rows = form.splitlines()
+    assert "of 4 at 115 bpm" in head
+    assert [row.split()[0] for row in rows] == ["loud", "busy", "wide", "drums", "bass", "rest"]
+    assert not any(row.startswith("form") for row in pieces.told(tango))
+
+
 def test_a_channel_is_no_piece() -> None:
     with pytest.raises(ListenError, match="no file"):
         Desk({"a": Channel()}, master=Master(like="nobody")).wrong(Song("t", 120))

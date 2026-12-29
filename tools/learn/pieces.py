@@ -18,16 +18,24 @@ from levare import aim, character, pieces
 from levare.aside import alone, tasks
 from levare.files import lasts, taped
 from levare.groove import groove
-from levare.hear import bare, hear
+from levare.hear import Heard, bare, hear
 from levare.loudness import moves, strikes
 from levare.tape import keep_the_room
 
 FORM = ("loud", "busy", "wide", "drums", "bass", "rest")  # rows of a digit for each bar
+SURE = 0.45  # of where the bars begin: a form cut in the wrong place teaches what is not there
 
 
 def _other(path: Path) -> tuple[str, float, float]:
     audio = taped(path)
     return path.stem, round(moves(audio), 1), round(strikes(audio), 1)
+
+
+def form(heard: Heard) -> str:
+    """Who comes in and who goes away, or nothing if its bars are a guess."""
+    if heard.sure < SURE:
+        return ""
+    return f"of {heard.meter} at {heard.bpm:.0f} bpm, 9 the most\n{heard.strip(*FORM)}"
 
 
 def main() -> None:
@@ -48,7 +56,7 @@ def main() -> None:
             | {
                 "lasts": round(lasts(path), 1),
                 "others": [_other(Path(o)) for o in one["others"]],
-                "form": hear(path, say=lambda _: None).strip(*FORM),
+                "form": form(hear(path, say=lambda _: None)),
             }
         )
         print(f"{one['name']}: {found.bpm:.0f} bpm, {character.most(near)}", flush=True)

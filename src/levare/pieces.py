@@ -41,7 +41,7 @@ class Piece(NamedTuple):
     aim: Aim
     groove: Groove
     like: Table  # its character, as `character.listening` gives it
-    form: str = ""  # a digit for each bar, of what tells who comes in and who goes away
+    form: str = ""  # how it is counted, and a digit for each bar of what tells who comes and goes
     others: tuple[str, ...] = ()  # more of its style, that only say how far it goes
 
 
@@ -129,7 +129,7 @@ def told(piece: Piece) -> list[str]:
         f"  strokes         {level['strikes']:.1f} dB over what goes on around them, where the"
         f" snare and the claps are{_far(piece, 'strikes')}",
         "",
-        *([f"form, a digit for each bar, 9 the most\n{piece.form}", ""] if piece.form else []),
+        *([f"form, a digit for each bar {piece.form}", ""] if piece.form else []),
         *alone(piece.groove),
         "",
         f'Lay yours beside it: levare check out/NAME.wav --like "{piece.styles[0]}"',
