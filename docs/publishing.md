@@ -15,6 +15,8 @@ The command line and the skill are both installed from the default branch, `main
    gh release create v0.1.0 --title "v0.1.0" --notes-file NOTES.md
    ```
 
+The tag also builds the container on both kinds of processor, plays a piece in each, and publishes it as that version and as `latest`: `image.yml`. The first time, GitHub keeps it private: make it public in the settings of the package, or nobody can download it.
+
 ## Making the repository public, once
 
 1. Read [THIRD_PARTY.md](../THIRD_PARTY.md) again: no sample, impulse, patch or model may be in the history. `git log --all --name-only --format= | sort -u` lists every file there has ever been.

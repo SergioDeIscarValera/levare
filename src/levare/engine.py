@@ -37,7 +37,9 @@ if TYPE_CHECKING:  # to name an instrument takes no arithmetic, and numpy is slo
 
 RATE = 48_000
 SOUNDS = HOME
-SFIZZ = ROOT / "bin" / "sfizz_render"
+# An image brings the sampler, and the sounds are in a place that outlives it.
+BIN = Path(os.environ.get("LEVARE_BIN", ROOT / "bin"))
+SFIZZ = BIN / "sfizz_render"
 SURGE = ROOT / "surge" / "lib" / "vst3" / "Surge XT.vst3"
 PATCHES = ROOT / "surge" / "share" / "surge-xt"
 LEARNT = Path(__file__).parent / "data" / "facts.json.xz"  # of the library, by whoever made this
@@ -233,7 +235,7 @@ def _surge(kind: Surge, midi: bytes, length: float, out: Path) -> None:
         **{"patch": str(kind.path), "set": kind.settings, "midi": midi.hex(), "length": length},
         **{"out": str(out), "home": str(ROOT / "surge" / "home")},
     }
-    around = stopped(ROOT / "bin", f"{kind}".encode() + midi)
+    around = stopped(BIN, f"{kind}".encode() + midi)
     run = _played(
         [sys.executable, "-m", "levare.surge", SURGE, str(RATE)], json.dumps(asked), around
     )

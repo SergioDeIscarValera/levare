@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.svg text
 uv.lock linguist-generated=true -diff
+# As it is, with the line ends of Windows: people download it alone.
+*.cmd -text

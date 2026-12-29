@@ -5,7 +5,6 @@ import json
 import os
 import shutil
 import stat
-import subprocess
 import tempfile
 import time
 import zipfile
@@ -14,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from threading import Lock
 from typing import Any
+from urllib.parse import quote
 
 from levare.errors import LevareError
 
@@ -88,31 +88,33 @@ def download(url: str, target: Path, say: Say) -> str:
 
 
 def add_maps(folder: Path, maps: dict[str, str]) -> None:
-    """The SFZ files of a library whose maps live in another commit than its samples."""
+    """The SFZ files of a library whose maps live in another commit than its samples. One by one: an
+    archive of that commit would bring its samples again."""
     mark = folder / ".maps"
     if mark.exists() and mark.read_text() == maps["commit"]:
         return
     root = next(p for p in folder.iterdir() if p.is_dir())
+    where = f"{maps['repository']}/{maps['commit']}"
     with tempfile.TemporaryDirectory(dir=HOME) as work:
-        for step in (
-            ["init", "-q"],
-            ["fetch", "-q", "--depth=1", "--filter=blob:none", maps["repository"], maps["commit"]],
-            ["remote", "add", "origin", maps["repository"]],
-            ["config", "remote.origin.promisor", "true"],
-            # Sparse, so that the checkout asks for all the maps at once and for no sample.
-            ["sparse-checkout", "set", "--no-cone", "*.sfz"],
-            ["checkout", "-q", maps["commit"]],
-        ):
-            subprocess.run(
-                ["git", "-C", work, *step],
-                stdin=subprocess.DEVNULL,
-                check=True,
-                capture_output=True,
-            )
-        for path in Path(work).rglob("*.sfz"):
-            target = _inside(root, str(path.relative_to(work)))
+        listed = Path(work) / "listed.json"
+        api = f"https://api.github.com/repos/{maps['repository']}/git/trees/{maps['commit']}"
+        download(f"{api}?recursive=1", listed, print)
+        found = [one for one in _json(listed)["tree"] if one["path"].endswith(".sfz")]
+
+        def bring(number: int) -> None:
+            path, fresh = found[number]["path"], Path(work) / str(number)
+            target = _inside(root, path)
+            download(f"https://raw.githubusercontent.com/{where}/{quote(path)}", fresh, print)
+            text = fresh.read_bytes()
+            # As git names what it keeps, by what it holds.
+            name = hashlib.sha1(b"blob %d\0" % len(text) + text, usedforsecurity=False)
+            if name.hexdigest() != found[number]["sha"]:
+                raise SoundError(f"{path} is not the one of its commit")
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, target)
+            shutil.copyfile(fresh, target)
+
+        with ThreadPoolExecutor(HANDS) as pool:
+            list(pool.map(bring, range(len(found))))
     mark.write_text(maps["commit"])
 
 
