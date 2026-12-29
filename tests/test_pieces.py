@@ -54,6 +54,7 @@ def test_a_style_does_for_a_file(monkeypatch, tmp_path: Path, capsys) -> None:
     cli.main()
     said = capsys.readouterr().out
     disco = pieces.beside("disco")
+    assert pieces.beside("disco-strings") == disco
     assert f"{disco.name} has" in said
     assert "theirs over yours" in said
     assert "yours falls to nothing in" in said  # a kick and a hat, and nobody behind

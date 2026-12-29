@@ -376,14 +376,17 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
 
 def pitched(track: Track) -> bool:
     """Whether its keys are notes. The key of a kit is a piece, and that of a synthetic drum struck
-    always on the same one says nothing either."""
+    always on the same one says nothing either, nor that of a wind that rises."""
     kind = track.instrument
     if not getattr(kind, "tuned", True):
         return False
     if not isinstance(kind, Surge) or len({note.pitch for note in track.notes}) != 1:
         return True
     try:
-        return kind.path.parent.name not in ("Drums", "Percussion", "FX")
+        told = kind.path.stem.lower()
+        return kind.path.parent.name not in ("Drums", "Percussion", "FX") and not any(
+            word in told for word in ("noise", "whoosh", "riser")
+        )
     except LevareError:  # it is not here
         return True
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from levare import apart, cast, engine, session
+from levare import apart, cast, engine, habits, session
 from levare.engine import RATE
 
 # A test hears the same with the networks and without them.
@@ -17,6 +17,7 @@ apart.FILE = cast.FILE = Path("not here")
 def takes(tmp_path_factory: pytest.TempPathFactory) -> None:
     """What is kept in a test is not kept with the takes of whoever runs it."""
     engine.CACHE = tmp_path_factory.mktemp("takes")
+    habits.KEPT = tmp_path_factory.mktemp("habits") / "pieces.jsonl"
 
 
 PLAYER = """#!{python}
