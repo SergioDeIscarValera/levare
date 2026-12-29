@@ -78,11 +78,11 @@ desk = Desk(
 )
 ```
 
-- **In front**: drums 9 in the table `heard`, bass 7, strings 7, horns 6, keys 4. With strings as loud as the drums a disco was "flatter, weaker" than the published one, which had "the claps". The same notes with these levels were approved.
-- **The bass** stays on the low root and its notes touch. Octaves with holes were "less lively"; [with synths](disco.md) they were right.
+- **In front**: drums 9 in the table `heard`, bass 7, strings 7, horns 6, keys 4. With strings as loud as the drums a disco was flatter and weaker than the published one, whose claps stand out. The same notes with these levels were approved.
+- **The bass** stays on the low root and its notes touch. Octaves with holes were less lively; [with synths](disco.md) they were right.
 - **What never stops**: congas, tambourine, hats and a hand on dead strings, soft, first bar to last.
 - **Drums**: straight, a short kick at 60 to 100 Hz, bright claps on two and four.
-- **Strings** are a machine behind violins: the tune, and again an octave above, with chorus, a long bright hall and an echo. Violins alone lacked "something galactic". Runs that fall into a long note; they answer who sings.
+- **Strings** are a machine behind violins: the tune, and again an octave above, with chorus, a long bright hall and an echo. Violins alone were not enough. Runs that fall into a long note; they answer who sings.
 - **Form**: sections of eight bars within 2 LU, and who plays the tune changes in each. At full from bar 1; one section leaves the bass and the keys alone, another has no drums.
 - **Few at once**: drums, hands, bass, guitar, keys, and one in front.
 - **Harmony**: two or four chords that go round, `Cmaj9 | Am9 | Dm9 | G13`.

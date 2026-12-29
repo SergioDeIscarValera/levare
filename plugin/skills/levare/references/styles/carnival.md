@@ -1,6 +1,6 @@
 # Carnival samba, with the drums of the street
 
-130 to 145, in bars of 4/4 that are two of the samba. The drums are the piece, and a song goes over them. One made so was the "clear winner" beside a published one that was drums alone: "a finished song by itself, it needs nothing more". The [quiet samba](samba.md) is another music.
+130 to 145, in bars of 4/4 that are two of the samba. The drums are the piece, and a song goes over them. One made so was preferred to a published one that was drums alone. The [quiet samba](samba.md) is another music.
 
 ```python
 from levare.engine import Sfz
@@ -61,6 +61,6 @@ whistle.note(16, "C4", 1.2, 96, shift=-240)  # the long one speaks late
 - **Three surdos**: the first, low, on two; the second, a fifth over it, stopped, on one; the third cuts between them, another way in each of four bars.
 - **A row that talks**: the repique calls in the last bar of each section, the tamborins turn their sentence for the chorus, a whistle gives the order.
 - **The song**: a verse for one trombone over fewer drums, a chorus of brass, a sax with a flute that answers. Once the band stops and people sing over one surdo, and the repique brings everybody back.
-- **Begin at once**: the published one "takes ages to start". A call, four bars, and the tune is given away.
-- **Cuíca**: there is none here. A synth in its place, alone in front for fourteen seconds, was "strange noises, too experimental". Leave it out, or far to a side for a bar.
+- **Begin at once**: the published one takes too long to start. A call, four bars, and the tune is given away.
+- **Cuíca**: there is none here. A synth in its place, alone in front for fourteen seconds, was the one thing that spoilt it. Leave it out, or far to a side for a bar.
 - **Mix**: all the drums to one bus, one row of `heard`, at 8; `genre="latin"`, -13. `short="TrumpetStac"` for brass in sixteenths.
