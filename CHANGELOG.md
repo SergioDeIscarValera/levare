@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.59.0 (2026-12-29)
+
+A ukulele by an agent with only the skill, beside a published one with no names on them, lost: "strident, very loud claps". The page that it had read asked for them. Made again with no claps, a softer hand, wood and bongos from the first bar, it was "perfect, from beginning to end".
+
+- **A page for the ukulele, and that whole piece in the examples, `window_down.py`**: the hand itself is the snare, nearly nothing on one and three and a stroke that falls away on two and four.
+- The page of music for a video no longer sends a ukulele to a bright mix with claps in front.
+- `levare style ukulele` is the published piece that won, with bass, flutes and bongos. The one that was there is `ukulele-swing`. There are 28.
+- `genre="ukulele"` is known: it is asked of the folk.
+- Where a page and `levare style` say different things, the skill says which goes first.
+
 ## 0.58.0 (2026-12-29)
 
 A tavern by an agent with only the skill, beside a published one with no names on them: "I have been at it for a while and I cannot tell which is the professional one".

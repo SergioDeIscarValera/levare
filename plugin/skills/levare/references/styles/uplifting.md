@@ -44,6 +44,7 @@ for bar, name in enumerate(CHORDS):
 - **The idea is a rhythm** more than a tune: four or five notes of a piano, a muted guitar or a marimba, that repeat with one note that never changes on top.
 - **Room for a voice**: between 300 Hz and 3 kHz nothing over a 5 while the verse goes; the bells, over it; the bass, under.
 - **To be cut**: sections of eight bars that begin and end clean, and an ending that rings, `ending`. Offer the versions of 60, 30 and 15 seconds: [mixing.md](../mixing.md), `cues`, or `song.form` with fewer bars.
-- **Real things** lift it over the thousand others: claps of three people, `body.sfz`, stomps, a ukulele, a whistle of `Surge` with `glide`, one player who is a little late.
+- **Real things** lift it over the thousand others: claps of three people, `body.sfz`, well behind, stomps, one player who is a little late.
+- **With a ukulele** it is another music, soft, dark and with no claps: its [page](ukulele.md) goes before this one.
 - **Mix**: `genre="pop"`, -14, bright and wide, kick 7, piano 7, strings 5.
 - **What spoils it**: a synthetic clap on every beat, a glockenspiel all along, four bars of the same with nothing added.
