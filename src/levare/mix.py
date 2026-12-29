@@ -58,7 +58,7 @@ class Duck:
 
 @dataclass
 class Master:
-    lufs: float | None = None  # -12, or as loud as `like`
+    lufs: float | None = None  # -14, or as loud as `like` up to -13
     ceiling: float = -1.0
     genre: str = "pop"
     match: float | None = None  # how much of the way: half to a genre, and all to `like`

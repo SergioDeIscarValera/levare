@@ -26,6 +26,7 @@ from levare.loudness import (
     loudness,
     moved,
     moves,
+    strikes,
     whistle,
     whistles,
 )  # fmt: skip
@@ -48,7 +49,9 @@ END = 4.5
 FAR = 80  # recordings of a hundred: what is off its genre more than so many of them is far
 STILL = 1.8  # dB: five of a hundred songs move less than this from one beat to the next
 CARPET = 15  # of a hundred recordings of its genre: who moves less than that has no holes
-NEARLY = 0.6  # of what a recording moves: from there on, one has holes where the other has none
+# Of what a published piece moves, and of how far its strokes stand out. Of nine pieces that a
+# person turned down beside one, eight have less of one or of the other, and of seven approved none.
+NEARLY = 2 / 3
 CUT = 1.5  # seconds: a piece that leaves in less sounds cut, as three songs of ten do
 SOON = 5.0  # seconds that a whole band needs, at least, when nobody left before the others
 BAND = 5  # parts: among fewer, each one that leaves is heard, and it is no crowd that stops
@@ -165,11 +168,19 @@ def measure(
     much, its = moves(audio), to.levels["moves"] if to.levels else 0.0
     over = moved(much, to.moves) if to.moves else moved(much)
     also = f"recordings of {to.name}" if to.moves else "songs"
-    also += f"; {to.name} has {its:.1f}, and more under a voice" if its else ""
+    also += f"; {to.name} has {its:.1f}{_others(to, 'moves')}" if its else ""
     also += fills(much) if fills and over < 50 else ""
     say(much > max(STILL, NEARLY * its) and (not to.moves or over >= CARPET), "moves",
         f"{much:.1f} dB from its quiet moments to its loud ones, more than {over:.0f} of a"
         f" hundred {also}", "warn")  # fmt: skip
+    if to.levels and "strikes" in to.levels:
+        stand, its = strikes(audio), to.levels["strikes"]
+        buried = stand < NEARLY * its
+        why = ". The drums are under who holds: they go in front, and strings, horns and keys down"
+        say(not buried, "strokes",
+            f"{stand:.1f} dB over what goes on around them, where the snare and the claps are;"
+            f" {to.name} has {its:.1f}{_others(to, 'strikes')}{why if buried else ''}",
+            "warn")  # fmt: skip
     power, sides = spread(audio)
     tilt, (gap, far) = slope(power), off(power, to, lowest)
     right, told = abs(tilt - to.slope) <= 1.5, f"{to.name} is {to.slope:.1f}"
@@ -231,8 +242,14 @@ def measure(
     also = f", at {places}{' and later' if len(clicks) > 5 else ''}" if clicks else ""
     if clicks and not takes:
         also += ". Something struck in a loud band begins so too: `levare run` tells them apart"
-    say(not clicks, "clicks", f"{len(clicks)} jumps in the wave{also}")
+    say(not clicks, "clicks", f"{len(clicks)} jumps in the wave{also}", "fail" if takes else "warn")
     return out
+
+
+def _others(to: Aim, what: str) -> str:
+    """And what more pieces of its style have, for one alone may be the odd one."""
+    some = (to.others or {}).get(what)
+    return f", and {len(some)} more of its style {min(some):.1f} to {max(some):.1f}" if some else ""
 
 
 def _runs(centres: Audio, gap: Audio, most: float) -> list[tuple[float, float, float]]:

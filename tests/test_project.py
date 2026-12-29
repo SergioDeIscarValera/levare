@@ -227,9 +227,9 @@ def test_a_style_brings_who_plays_it(tmp_path):
     (tmp_path / "sounds").mkdir()
     (tmp_path / "sounds" / "Funk Horn.sfz").write_text("<region> sample=*sine\n")
     for asked, *told in (
-        ("reggae", "reggae is a style.", 'master: Master(genre="reggae")'),
+        ("reggae", "reggae is a style.", 'master: Master(like="reggae"), at -14 LUFS'),
         ("funk", "funk is a style.", 'guitar: pick(TRACK, BEAT, CHORDS, "funk")',
-         'master: Master(genre="funk")', "", "And by that name:", "Funk Horn.sfz"),
+         'master: Master(like="funk"), at -14 LUFS', "", "And by that name:", "Funk Horn.sfz"),
     ):  # fmt: skip
         done = subprocess.run(
             [sys.executable, "-m", "levare.cli", "find", asked],

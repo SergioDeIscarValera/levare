@@ -48,20 +48,21 @@
 ## Mixing: say how much each part is heard
 `Channel(heard=9)`. The digits are what matters, not the decibels, and Levare finds the faders:
 
-| Part | Rock, pop, film | House, techno | Hip hop | Jazz, chamber |
-| --- | --- | --- | --- | --- |
-| Lead or solo | 9 | 7 | 7, and 5 under a voice | 9 |
-| Bass | 7 | 8 | 8 | 7 to 8 |
-| Kick | 7 | 9 | 9 | 5 |
-| Snare, clap | 6 | 7 | 8, 6 | 5 to 6 |
-| Hats, cymbals | 3 | 6, 4 | 5, 2 | 4 to 5 |
-| Second voice, answers | 4 to 6 | 6 to 7 | 6 | 8 |
-| Chords: keys, guitars, organ | 4 | 6 | 5 | 6 |
-| A loop off a record, its stabs | | | 7 | |
-| Brass, percussion, toms | 4 to 5 | 6 | 4 | 4 |
-| Pads, strings behind | 2 to 3 | 6 | 3 | 4 |
+| Part | Rock, pop, film | House, techno | Disco | Hip hop | Jazz, chamber |
+| --- | --- | --- | --- | --- | --- |
+| Lead or solo | 9 | 7 | 8 | 7, and 5 under a voice | 9 |
+| Bass | 7 | 8 | 8 | 8 | 7 to 8 |
+| Kick | 7 | 9 | 8 | 9 | 5 |
+| Snare, clap | 6 | 7 | 7, 8 | 8, 6 | 5 to 6 |
+| Hats, cymbals | 3 | 6, 4 | 6, 4 | 5, 2 | 4 to 5 |
+| Second voice, answers | 4 to 6 | 6 to 7 | 5 | 6 | 8 |
+| Chords: keys, guitars, organ | 4 | 6 | 4 to 6 | 5 | 6 |
+| A loop off a record, its stabs | | | | 7 | |
+| Brass, percussion, toms | 4 to 5 | 6 | 4 | 4 | 4 |
+| Pads, strings behind | 2 to 3 | 6 | 3 | 3 | 4 |
 
 - `levare run` ends with a table, `heard`: the digit of each part in each section, as it came out, and its fader. Read it as you would listen: who is in front, who is lost, who never lets the lead through. A bus with several parts has a row at the end, as if it were one: six horns in unison are a 9, and each of them a 4.
+- **What people dance to stands in front of who holds.** `strokes` in the run says by how many dB the snare and the claps stand over what goes on around them. In seven of nine pieces that somebody turned down beside a published one, it was less than two thirds of what that one had; in none of the seven approved. Do not turn the drums up alone: strings, horns, guitar and keys go one or two digits down in the chorus, that is where they bury them.
 - A sub alone in its octave needs little: 3 or 4 is a wall. Look at `bands` in the run, that says by how many decibels it is over a record of its genre.
 - Few things in front. When five parts ask for an 8 nobody gets it, and the run says by how much. Take a part out of that section before you turn it down.
 - `clear` counts what covers the lead, and no more, as a tune that is written down again from the mix: it says nothing of a lead of one note, of a chord or of a record: listeners have not found what it finds. Low where the lead has its 9, look at the register or the rhythm, and not at the level. Two hands of one piano share their octave by nature: leave it.
@@ -76,16 +77,16 @@
 | --- | --- | --- |
 | Classical, film, a piano or a harp alone | -18 to -16 | classical |
 | Ambient | -20 to -16 | ambient |
-| Trailer | -14 to -12 | rock |
+| Trailer | -16 to -13 | rock |
 | Jazz of a few players, folk, acoustic | -16 to -14 | jazz, folk |
 | Big band, swing with brass, funk of horns | -15 to -13 | bigband |
-| Pop, rock, metal, blues | -13 to -10 | pop, rock, metal, blues |
-| Funk, reggae, dub, latin | -14 to -12 | funk, reggae, latin |
+| Pop, rock, metal, blues, synthwave | -14 to -12 | pop, rock, metal, blues, electronic |
+| Funk, disco, reggae, dub, latin | -16 to -14 | funk, disco, reggae, latin |
 | House, techno, trap, drum and bass | -10 to -8 | electronic, hiphop, dnb |
 
 A style goes by its own name too, `genre="disco"` or `"techno"`, and `levare check` says whose recordings it was measured on.
 
-Streaming plays everything near -14, so louder only buys density. True peak at or under -1 dBTP (R). Keep peak to loudness over 8 dB, but in hard techno, which is a wall: 7 is what it sounds like.
+Streaming plays everything near -14, so louder only buys density, and pays for it with the strokes. The same mix had 10.4 dB from its loudness to its peaks at -11.5, and 12.8 at -14: turned down to stand beside a published piece, the first one was "flatter, weaker". The seven pieces that people approved are at -13 to -16. With nothing said, `Master()` goes to -14. True peak at or under -1 dBTP (R). Keep peak to loudness over 8 dB, but in hard techno, which is a wall: 7 is what it sounds like.
 
 ## A beat made of loops
 What a listener chose, of two that they liked, for "old school, boom bap, heavy": 93 BPM, G minor, two bars from the first second to the last.

@@ -501,7 +501,7 @@ def _produced(
     minutes, seconds = divmod(round(master.shape[1] / RATE), 60)
     spent = time.monotonic() - begun
     print(f"[done] {path}, {minutes}:{seconds:02d} long, in {spent:.0f} s")
-    if not desk.master.like and (piece := pieces.of(desk.master.genre)):
+    if piece := pieces.of(str(desk.master.like or desk.master.genre)):
         print(f"[next] beside {piece.name}, that is published: "
               f"levare check {path} --like {piece.styles[0]}")  # fmt: skip
     return all(f.level != "fail" for f in found)
