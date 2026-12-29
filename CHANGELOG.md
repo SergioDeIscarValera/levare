@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **A style is a genre by its own name**: `Master(genre="disco")`, `levare check --genre techno`, "Hip-Hop". There were sixteen names, and who made a disco had to know that it is among the funk. The big band page asked for the tone of a jazz trio, and its own pieces never did.
+
 ## 0.53.0 (2026-12-29)
 
 A funk made after a published one. Its base was approved at once, "very, very alike, nearly one to one", and the whole of it too: "ten out of ten, blind I could not tell them apart, and the second one even has more things in it". **What sounded sounds the same.**

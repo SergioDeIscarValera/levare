@@ -12,7 +12,7 @@ from levare.dsp import Audio, convolved, halves, spectra
 from levare.engine import RATE
 from levare.errors import LevareError
 from levare.files import ListenError, levels, taped
-from levare.genres import CURVES, MOVES, SLOPES, USUAL, Usual
+from levare.genres import CURVES, MOVES, SLOPES, USUAL, Usual, named
 from levare.loudness import moves
 from levare.tape import wound
 
@@ -74,6 +74,7 @@ def slope(power: Audio) -> float:
 
 def of_genre(genre: str) -> Aim:
     """Its slope to 4 kHz, steeper above, off below 60 Hz, if it is not known by its curve."""
+    genre = named(genre)
     if genre not in SLOPES:
         there = ", ".join(SLOPES)
         raise LevareError(f"no such genre: {genre!r}. There are {there}, or a file in `like`")

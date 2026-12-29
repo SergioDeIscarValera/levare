@@ -15,7 +15,7 @@ from typing import Any
 from zipfile import ZipFile
 
 from levare.errors import LevareError
-from levare.genres import SLOPES
+from levare.genres import SLOPES, named
 
 
 class Version(argparse.Action):
@@ -121,7 +121,7 @@ def _main() -> int:
     alone.add_argument("--switch", metavar="KEY", help="the keyswitch that is held, C1 or 24")
     check = act.add_parser("check", help="measure an audio file and draw it")
     check.add_argument("file", type=Path)
-    check.add_argument("--genre", default="pop", choices=SLOPES)
+    check.add_argument("--genre", default="pop", help="disco, techno, jazz: a wrong one says all")
     check.add_argument("--like", type=Path, metavar="FILE", help="against a file, not a genre")
     check.add_argument("--picture", type=Path)
     said = parser.parse_args()
@@ -462,7 +462,7 @@ def _who_plays(style: str) -> list[str]:
     if style in STYLES:
         out.append(f'guitar: pick(TRACK, BEAT, CHORDS, "{style}")')
     out += [f"by `levare.{module}`: {what}" for words, module, what in BANDS if style in words]
-    if style in SLOPES:
+    if named(style) in SLOPES:
         out.append(f'master: Master(genre="{style}")')
     return out
 

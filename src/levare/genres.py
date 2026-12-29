@@ -10,6 +10,34 @@ SLOPES = {
     "funk": -4.5, "reggae": -4.4, "latin": -4.5, "blues": -5.2, "metal": -4.3, "dnb": -4.5,
 }  # fmt: skip
 
+# Whose recordings each of these is among, or who sounds like it: a disco is asked of the funk.
+ALSO = {
+    "funk": "disco nudisco boogie afrobeat",
+    "electronic": "techno house trance dance dubstep breakbeat chiptune synthwave eighties idm",
+    "hiphop": "rap trap drill boombap lofi reggaeton dembow",
+    "latin": "salsa mambo son cumbia samba bossa bossanova tango",
+    "rnb": "soul motown",
+    "folk": "celtic country bluegrass klezmer flamenco tavern americana",
+    "rock": "punk indie surf trailer battle",
+    "metal": "thrash djent metalcore",
+    "classical": "quartet orchestral baroque",
+    "reggae": "dub dancehall ska",
+    "blues": "gospel",
+    "bigband": "swing",
+    "dnb": "jungle",
+    "pop": "uplifting synthpop",
+}
+OF = {name: name for name in SLOPES} | {
+    name: genre for genre, names in ALSO.items() for name in names.split()
+}
+
+
+def named(genre: str) -> str:
+    """The genre that is measured by that name, however it is written, or the name itself."""
+    plain = "".join(letter for letter in genre.lower() if letter.isalnum())
+    return OF.get({"rb": "rnb", "drumandbass": "dnb", "drumbass": "dnb"}.get(plain, plain), genre)
+
+
 # The rest are no lines: each is the middle of what each third of an octave has, from 39 Hz to
 # 16 kHz, in dB, in the same recordings that say below how near they are, and so is its slope. Up to
 # 125 Hz a funk, a latin, a blues and a metal are what the fullest quarter of them has.

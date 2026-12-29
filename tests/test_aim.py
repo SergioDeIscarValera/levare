@@ -10,7 +10,7 @@ from levare import aim, cli, ear, files, mix
 from levare.engine import RATE
 from levare.errors import LevareError
 from levare.fx import high_cut, shelf_high, toned, width
-from levare.genres import SLOPES
+from levare.genres import ALSO, SLOPES
 from levare.loudness import loudness
 from levare.mix import Bus, Channel, Desk, Master
 from levare.score import Song
@@ -179,3 +179,14 @@ def test_each_genre_says_how_near_its_own_recordings_are(genre):
     assert low - 0.2 < to.slope < high  # the jazz of that paper is a dark one
     assert len(tenths) == 11
     assert list(tenths) == sorted(tenths)
+
+
+def test_a_style_is_measured_among_the_recordings_it_is_in():
+    assert aim.of_genre("disco").name == aim.of_genre("funk").name
+    for said, measured in (("Hip-Hop", "hiphop"), ("R&B", "rnb"), ("Drum & Bass", "dnb")):
+        assert aim.of_genre(said).name == aim.of_genre(measured).name
+    assert set(ALSO) <= set(SLOPES)
+    names = [name for some in ALSO.values() for name in some.split()]
+    assert len(names) == len({*names, *SLOPES}) - len(SLOPES)  # and among those of one genre
+    with pytest.raises(LevareError, match="no such genre: 'polka'"):
+        aim.of_genre("polka")
