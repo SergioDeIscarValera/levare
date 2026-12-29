@@ -394,5 +394,5 @@ def against(theirs: Table, yours: Table) -> list[str]:
         "  it is most      " + said(np.argsort(-far)[:GAPS]),
         "  yours lacks     " + gaps(np.argsort(gap), -1),
         "  yours has over  " + gaps(np.argsort(-gap), 1),
-        f"  alike           {near:.2f}, more than {more:.0f} of a hundred pairs of songs",
+        f"  character alike {near:.2f}, more than {more:.0f} of a hundred pairs of songs",
     ]

@@ -58,7 +58,7 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 - Each chord has its root in the bass. `low="D3"` leaves the low end to a bass, and with it that care
 - `own={"G": "320033", "Cadd9": "x32033"}` gives it your grips for those chords
 - It returns who it was, their digits and the grips, `[("Am7", "5x555x"), ...]`
-- `shapes("C | G | Am | F")` gives the grips alone and their pitches, for `strum`: `for (at_, _), (tab, keys) in zip(changes(CHORDS), shapes(CHORDS)): guitar.strum(beat + at_, keys, 4, 80)`. `shapes(CHORDS, 4)` uses the four high strings, `fret=7` goes up the neck
+- `shapes("C | G | Am | F")` gives the grips alone and their pitches, for `strum`: `for (at_, _), (tab, keys) in zip(changes(CHORDS), shapes(CHORDS)): guitar.strum(beat + at_, keys, 4, 80)`. `shapes(CHORDS, 4)` uses the four high strings, `fret=7` goes up the neck and leaves out the open ones, and `shapes(CHORDS, 3, fret=5)` is a chop for funk or disco
 - `levare feel` names a chord on a guitar that no left hand can hold
 
 ## The band (`levare.band`)

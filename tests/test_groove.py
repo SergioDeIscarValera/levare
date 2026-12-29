@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from levare.engine import RATE
-from levare.groove import OTHER, against, alike, groove
+from levare.groove import OTHER, against, alike, groove, least
 
 EIGHTH = 0.2
 # Two bars in eighths: a thud, a skin and a click.
@@ -123,3 +123,15 @@ def test_who_knows_the_bar_is_believed():
     """Eight bars over eight chords look as much like threes as like fours."""
     assert groove(played(WALTZ), np.arange(16 * 8) * EIGHTH, bar=4).loop.shape[1] == 16
     assert groove(played(MARCH), np.arange(16 * 8) * EIGHTH, bar=3).loop.shape[1] == 12
+
+
+def test_eight_bars_are_enough_in_threes_and_in_fours():
+    assert (least(4), least(3), least(6), least()) == (64, 48, 48, 64)
+    six = played(WALTZ, bars=6)
+    assert groove(six, np.arange(48) * EIGHTH, bar=3) is not None
+    assert groove(six, np.arange(48) * EIGHTH) is None
+
+
+def test_another_metre_is_told_and_is_no_fault():
+    said = "\n".join(against(beaten(MARCH), beaten(WALTZ)))
+    assert "Theirs goes in fours and yours does not: if you chose that" in said

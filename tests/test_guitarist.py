@@ -48,6 +48,8 @@ def test_the_grips_of_a_song_book():
     assert keys == [42, 45, 50, 57, 62]
     assert all(said.startswith("xx") and len(keys) == 4 for said, keys in shapes(CHANGES, 4))
     assert min(min(keys) for _, keys in shapes("Am | F", fret=7)) >= 45
+    chops = shapes("Cmaj9 | Am9 | Dm9", 3, fret=5)
+    assert all(said.startswith("xxx") and "0" not in said for said, _ in chops)
 
 
 def test_every_stroke_can_be_held_and_no_string_doubles_another():

@@ -295,7 +295,8 @@ def tab(grip: Table) -> str:
 def shapes(chords: str, strings: int = 6, fret: int = -1) -> list[tuple[str, list[int]]]:
     """How a guitar holds those chords, as people do it and with the hand moving little: the grip,
     `x32010`, and its pitches from the bass up, for `strum`. With 4 `strings` it leaves the low end
-    to a bass. `fret` is where on the neck."""
+    to a bass, and with 3 it is a chop. `fret` is where on the neck, and it leaves out the open
+    strings."""
     ways, alone = [], []
     for _, name in changes(chords):
         some = grips(name)
@@ -303,7 +304,9 @@ def shapes(chords: str, strings: int = 6, fret: int = -1) -> list[tuple[str, lis
         some = some[(some >= 0).sum(1) >= min(4, strings)]
         cost = NAMELESS * unsaid(some, name) - looks(some, name) @ everybody()[2][1, :-2]
         ways.append(some)
-        alone.append(cost + (NEAR * np.abs(_first(some) - fret) if fret >= 0 else 0))
+        # An open string is as far from there as the nut: it rings, and what is chopped does not.
+        far = np.abs(_first(some) - fret) + fret * (some == 0).sum(1) if fret >= 0 else 0
+        alone.append(cost + NEAR * far)
     return [(tab(g), (OPEN + g)[g >= 0].tolist()) for g in held(ways, alone)]
 
 
