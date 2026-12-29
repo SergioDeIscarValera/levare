@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.53.0 (2026-12-29)
+
 A funk made after a published one. Its base was approved at once, "very, very alike, nearly one to one", and the whole of it too: "ten out of ten, blind I could not tell them apart, and the second one even has more things in it". **What sounded sounds the same.**
 
 - **The page for funk is written again**, from that piece: a bass that is the boss, a third beat where nobody plays, a tune that begins right there, and stairs that never stop until everybody does.
