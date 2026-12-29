@@ -11,7 +11,7 @@ An agent with the skill and nothing else made a disco, and a person heard it bes
 - **`levare style disco`**: what a published disco measures, to read before you write one. Its groove in digits, what is left between its strokes, its tone, how it grows, who plays. `levare style` lists the styles.
 - **`levare check mine.wav --like disco`** lays yours beside it with no file at hand, and so does `Master(like="disco")`. `levare run` ends by saying the command.
 - The skill makes the base first and alone, for every piece and not only for those that come with a recording.
-- **The disco page is written again.** Its own bass jumped octaves and left holes: the lows fell 26 dB between two strokes where a published one falls 9. Now the bass holds the floor over the drums, hands and a guitar never stop, and the example comes mixed: 0.71 alike in groove, from 0.45. No person has heard it yet.
+- **The disco page is written again.** Its own bass jumped octaves and left holes: the lows fell 29 dB between two strokes where a published one falls 9. Now the bass holds the floor over the drums, hands and a guitar never stop, and the example comes mixed: 0.71 alike in groove, from 0.45. No person has heard it yet.
 - **A style is a genre by its own name**: `Master(genre="disco")`, `levare check --genre techno`, "Hip-Hop". There were sixteen names, and who made a disco had to know that it is among the funk. The big band page asked for the tone of a jazz trio, and its own pieces never did.
 - **`play(loose=0.3)`** keeps a third of the time of the drummer. People stray some 12 ms from the beat, and a disco stands on it.
 - `harmony(..., up=2)` and `brass(..., up=2)` take the tune and its chords a tone higher, as `line` did.
