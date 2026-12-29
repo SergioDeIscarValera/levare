@@ -321,6 +321,10 @@ def _crowds(names: list[str], how: Balance) -> list[str]:
             + ", ".join(f"{who}{f' in {n}' * (len(full) > 1)}" for who, n in asks.most_common())
             + ": who doubles a line can ask for 4"
         )
+    out += (
+        ". A digit less for everybody is the same mix: take somebody out of there, or leave it if"
+        " the table `heard` has in front who you meant"
+    )
     return [out]
 
 

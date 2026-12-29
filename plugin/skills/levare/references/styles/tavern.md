@@ -41,9 +41,10 @@ for turn, start in enumerate((at["tune"], at["again"])):
 
 - **Fifths and drones**: root, fifth, octave, and few thirds. The chord moves a step, D, C, D, or to the fourth, and under it something stays on the root for the whole tune. The flat seventh, C in D, is the colour.
 - **The tune** has two halves of eight bars, each played twice, in the time of the dance: long, short, long, short. Steps, and a leap at the start. Everybody plays that same tune, an octave apart or a fourth under, and the variation is in the ornaments: `c` a cut at the start of a strong note, `m`, `r` on the long ones.
-- **The room plays too**: leave the fourth bar empty and let the table knock, always the same rhythm. After two times whoever listens does it. Then it can come late, or one alone, or not at all.
-- **Who plays**: recorder, fiddle, lute (`SpanishClassicalGuitar`, and `Harpsichord, English - Lute` over it for the double strings), `Button Accordion` for a hurdy-gurdy with a drone, bagpipe, `Frame Drum`, `Tambourine 1`, `Bass Drum 1` low. No kit, no electric bass.
-- **Form**: one alone asks, the band comes in part by part, a story in the minor with lute and tenor recorder, and the last round faster and a tone up: `up=2` in the `line`.
-- Strokes that fall alone, one knock, one foot, go in a section of their own or with a `ride`: a fader goes by where a part is loud.
-- **Mix**: tune 8, lute 6, drum 6, drone 3, mugs 7. A room of wood with a low roof, near. `genre="folk"`, -14.
+- **The room plays too**: leave a hole that comes back, a bar in four, in eight, or the end of a line, and let somebody in the room fill it: a table, a foot, a clap, a shout of the pipe. After two times whoever listens does it. Then it can come late, or one alone, or not at all. Which hole, and who answers, is yours to choose.
+- **Who plays**: recorder, fiddle, lute (`SpanishClassicalGuitar`, and `Harpsichord, English - Lute` over it for the double strings), `Button Accordion` or a viola with a drone for a hurdy-gurdy, `OboeSus` for a shawm, bagpipe, `Frame Drum`, `Tambourine 1`, `Bass Drum 1` low. No kit, no electric bass.
+- **Form**: one alone asks, the band comes in part by part, a story in the minor with lute and tenor recorder, and the last round faster: `song.hurry`.
+- Strokes that fall alone, one knock, one foot, and a lute alone at the end, go in a section of their own or with a `ride`: a fader goes by where a part is loud.
+- **Mix**: tune 8, lute 6, drum 6, drone 3, mugs 7. A room of wood with a low roof, near. `Master(-14, like="tavern")`.
+- **Beside `--like tavern`**, which is a round in 4/4, a dance in 6/8 is always another rhythm: there read `strokes`, `moves` and the tone, and not the groove. One in 6/8 could not be told from a published piece.
 - **What spoils it**: a leading note in every cadence, chords of pop, a reverb of cathedral on a dance, a drum loop of an epic film.

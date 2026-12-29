@@ -788,7 +788,7 @@ def _changed(file: Path) -> Path | None:
 def _check(said: argparse.Namespace) -> bool:
     from levare import aim, apart, character, ear, files
     from levare.aside import Task, alone, tasks
-    from levare.groove import against, groove
+    from levare.groove import against, groove, least
     from levare.loudness import moved, moves
     from levare.own import score
     from levare.pieces import beside
@@ -838,6 +838,9 @@ def _check(said: argparse.Namespace) -> bool:
         print(f"\nWhat compares their character is not here: {apart.BRING}.")
     if said.like and all(beats):
         print("\n".join(["", *against(*beats)]))
+    elif said.like:
+        print(f"\nIts groove was not compared: it takes {least(bar)} eighths, 8 bars of 4/4 or 6/8."
+              " Write the base twice over")  # fmt: skip
     if said.picture:
         from levare.picture import picture
 

@@ -64,10 +64,10 @@ def groove(
     """What comes back every two bars. `eighths` are the seconds where they fall and `bar` the beats
     that it has, for who knows them: eight bars of a base over eight chords were taken for threes.
     Whoever sings is taken out in one channel: `wide` is the recording as it was, for its sides.
-    None if it is too short to come back."""
+    None if it is too short to come back: `least` says how much that is."""
     at = _eighths(audio) if eighths is None else np.asarray(eighths, float)
     at = at[at < audio.shape[1] / RATE - 0.1]
-    if len(at) < LEAST * LOOPS[0]:
+    if len(at) < least(bar):
         return None
     looks = _looks(audio)
     begin = np.clip((at * RATE / HOP).round().astype(int), 0, looks.shape[1] - 1)
@@ -83,6 +83,11 @@ def groove(
     loop, again = three if threes else four
     sides = _looks(audio if wide is None else wide, _side)
     return Groove(30 / half, loop, again, _holes(looks, begin), *_grows(looks, sides))
+
+
+def least(bar: int = 0) -> int:
+    """The eighths that a piece in bars of so many beats has to have, for something to come back."""
+    return LEAST * LOOPS[bar > 0 and bar % 3 == 0]
 
 
 def _grows(looks: Table, sides: Table) -> tuple[Table, Table]:
@@ -189,11 +194,12 @@ def against(theirs: Groove, yours: Groove) -> list[str]:
     for name, rows in ROWS.items():
         for whose, loop in ((name, np.roll(theirs.loop, turn, 1)), ("", yours.loop)):
             out.append(_strokes(whose, loop[rows]))
-    said = f"  alike           {near:.2f}, more than {more:.0f} of a hundred pairs of songs"
+    said = f"  groove alike    {near:.2f}, more than {more:.0f} of a hundred pairs of songs"
     if near < OTHER:
         said += f": another rhythm, for a person hears it so under {OTHER}"
     if beats[0] != beats[1]:
-        said += f". Theirs goes in {'threes' if beats[0] == 3 else 'fours'} and yours does not"
+        said += f". Theirs goes in {'threes' if beats[0] == 3 else 'fours'} and yours does not:"
+        said += " if you chose that, this number says nothing, and `strokes` and `moves` still do"
     paces = f"{theirs.bpm:.0f} bpm ({yours.bpm:.0f})"
     back = f"an eighth is {theirs.again:.1f} dB ({yours.again:.1f}) from itself two bars later"
     return [
