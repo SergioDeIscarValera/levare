@@ -1,6 +1,6 @@
 # Ukulele, light and happy
 
-96 to 112, major, one soft hand, and small things around it. One of ours with claps on two and four, two hands that strummed everything and a bright master lost beside a published one: "strident, very loud claps". It got better where the claps went and wood and bongos came in. Made of that from its first bar it was "perfect, from beginning to end": [window_down.py](../../examples/window_down.py).
+96 to 112, major, one soft hand, and small things around it. One with claps on two and four, two hands that strummed everything and a bright master lost beside a published one: "strident, very loud claps". It got better where the claps went and wood and bongos came in. Made of that from its first bar it was "perfect, from beginning to end": [window_down.py](../../examples/window_down.py).
 
 ```python
 from levare import fx
@@ -51,10 +51,8 @@ for bar, name in enumerate(CHORDS):
     for i in range(16):
         if i % 4 != 1:
             shaker.note(beat + i / 4, 65 if i % 4 else 64, 0.2, 57 if i % 4 == 2 else 43)
-marimba.line(
-    at["tune"], "D5:.5 E5:.5 G5:.5 G5:.5 -:.5 D5:.5 B4:.5 D5:.5 | D5:.5 E5:.5 F#5:1 -:2", 86
-)
-flute.line(at["tune"], "B4:3.5 -:.5 | A4:3 F#4:.5 -:.5", 62)
+marimba.line(at["tune"], "G4:1 B4:.5 D5:1.5 -:1 | F#5:.5 E5:.5 D5:1 -:2", 86)
+flute.line(at["tune"], "D4:3.5 -:.5 | F#4:3.5 -:.5", 62)
 SKIN = [fx.low_cut(45), fx.shelf_low(110, 4), fx.bell(260, -4, 0.8), fx.high_cut(3000)]
 desk = Desk(
     {
@@ -77,7 +75,7 @@ desk = Desk(
 )
 ```
 
-- **The hand is the snare**: nearly nothing on 1 and 3, and on 2 and 4 a stroke that falls away in sixteenths. Nobody has to clap. If `strokes` says that the drums are under who holds, here it is no fault.
-- **Around it**, soft: bongos in sixteenths, wood with the tune, long notes of a flute under C5, an accordion that answers, a few bells.
-- **Form**: the hand and the bongos from the first bar, a chorus for the flute, eight bars with no bass, eight that bend with the accordion, and home one by one.
-- **What spoils it**: claps, a tambourine, a high whistle over the chorus, a shelf of highs on the strings. From 2.5 to 10 kHz the piece that lost had 5 to 10 dB more than the published one.
+- **The hand is the snare**: nearly nothing on 1 and 3, and on 2 and 4 a stroke that falls away in sixteenths. Nobody has to clap. If `strokes` warns, here it is no fault.
+- **Around it**, soft, yours to choose: bongos or a cajon, wood with the tune, a low flute, an accordion that answers. Another piece, with clarinet, harmonica and pizzicato bass, was preferred to a published one.
+- **Form**: the hand and the bongos from the first bar, a chorus for the flute, eight bars with no bass, eight that bend, and home one by one.
+- **What spoils it**: claps, a tambourine, a high whistle over the chorus, a shelf of highs on the strings. From 2.5 to 10 kHz the piece that lost had 5 to 10 dB more than the published one. `Master(like="ukulele")` is brighter than this.

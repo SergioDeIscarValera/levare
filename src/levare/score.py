@@ -87,9 +87,15 @@ SPARED = 0, 7, 2, 5, 6, 9, 11, 10  # semitones over the root, from who is missed
 
 
 def voiced(
-    name: str, near: list[int], low: int = 48, high: int = 76, wide: bool = False, most: int = 0
+    name: str,
+    near: list[int] | int,
+    low: int = 48,
+    high: int = 76,
+    wide: bool = False,
+    most: int = 0,
 ) -> list[int]:
-    """The inversion of the chord that moves least from the one before. `wide` spreads it: the
+    """The inversion of the chord that moves least from the one before, `near`: `[]` the first time,
+    or a pitch to be around. `wide` spreads it: the
     second, the third or both the second and the fourth from the top go an octave down where that
     parts notes that rub. Closed, a thirteenth is six notes of the scale side by side. With no more
     than `most` notes it leaves out who says least of it, where a bass has the root already."""
@@ -119,7 +125,7 @@ def voiced(
                     options.append(spread)
     if not options:
         raise ValueError(f"no way to spread {name} between {low} and {high}: give it an octave")
-    target = sorted(near) or [(low + high) // 2]
+    target = [near] if isinstance(near, int) else sorted(near) or [(low + high) // 2]
 
     def cost(notes: list[int]) -> float:
         middle = abs(sum(notes) / len(notes) - sum(target) / len(target))
@@ -228,7 +234,13 @@ class Track:
                 self.lines.append(at)
                 continue
             name, _, rest = word.partition(":")
-            beats = lasts(rest)
+            try:
+                beats = lasts(rest)
+            except (ValueError, ZeroDivisionError):
+                raise ValueError(
+                    f"{self.name}: no beats in {word!r}, beat {at - start:g} of its line: a note is"
+                    " D4:1.5, its marks after it, and a space before the next one"
+                ) from None
             if name != "-":
                 level = velocity + accent * rest.count("!") - 35 * rest.count("?")
                 long = beats * (1.02 if "~" in rest else gate)

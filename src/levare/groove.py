@@ -31,7 +31,8 @@ LEAST = 4  # loops, under which nothing is said to come back
 # Of fourteen pieces that a person judged beside a published one, the six that they approved are at
 # 0.61 or more, and the eight that they turned down at 0.50 or less. But the six were made after it,
 # and other published pieces of its style are at 0.19 to 0.58: it says who is like that one, and not
-# who is good.
+# who is good. Of two ukuleles with a rhythm of their own, one was approved at 0.41, and one was
+# preferred, blind, to a published piece, at 0.14.
 OTHER = 0.6
 # What is left between two strokes, in dB under the hardest of its loop. A person missed a strum or
 # a shaker in the versions whose holes were so much deeper than those of the other piece, and found
@@ -196,7 +197,8 @@ def against(theirs: Groove, yours: Groove) -> list[str]:
             out.append(_strokes(whose, loop[rows]))
     said = f"  groove alike    {near:.2f}, more than {more:.0f} of a hundred pairs of songs"
     if near < OTHER:
-        said += f": another rhythm, for a person hears it so under {OTHER}"
+        said += f": another rhythm. To pass for that one it takes {OTHER}; a piece of its own"
+        said += " may be right with less"
     if beats[0] != beats[1]:
         said += f". Theirs goes in {'threes' if beats[0] == 3 else 'fours'} and yours does not:"
         said += " if you chose that, this number says nothing, and `strokes` and `moves` still do"

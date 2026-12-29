@@ -405,6 +405,7 @@ def report(instrument: Instrument) -> str:
             off = f"sounds {NAMES[near % 12]}{near // 12 - 1} {over - 50:+d}"
         wrong = cents is not None and abs(cents - 1200 * far) > 25 and not struck
         flag = "  <-- OUT OF TUNE" if wrong else ""
+        flag += ", or a thing with no note: tuned=False" if wrong and far else ""
         name = f"{NAMES[key % 12]}{key // 12 - 1} ({key})"
         own = [added(found["even"], key, strength) for strength in STRENGTHS]
         loud = tuple(round(float(level), 1) for level in np.array(loud) + more + own)
