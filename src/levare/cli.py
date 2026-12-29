@@ -51,6 +51,9 @@ def _main() -> int:
     more = act.add_parser("sounds", help="list the sound libraries, or download some")
     more.add_argument("names", nargs="*", help="libraries or sets")
     play = act.add_parser("run", help="run a song file: play, mix, master, measure and export")
+    play.add_argument("--only", nargs="+", default=[], metavar="WHERE",
+                      help="after the file: a bar, first and last, or a section")  # fmt: skip
+    play.add_argument("--parts", nargs="+", default=[], metavar="NAME", help="only these: the base")
     play.add_argument("song", type=Path, help="or any script, with what Levare has: - to pipe it")
     play.add_argument("more", nargs=argparse.REMAINDER, help="what is for the script")
     read = act.add_parser("feel", help="read the score of a song file bar by bar, without playing")
@@ -158,7 +161,31 @@ def _sounds(said: argparse.Namespace) -> bool:
 
 
 def _run(said: argparse.Namespace) -> None:
+    # What comes after the file is for the script, and people say these there.
+    asks = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    asks.add_argument("--only", nargs="+", default=said.only)
+    asks.add_argument("--parts", nargs="+", default=said.parts)
+    known, said.more = asks.parse_known_args(said.more)
+    if known.only or known.parts:
+        _cut(known.only, known.parts)
     _left(said)
+
+
+def _cut(where: list[str], parts: list[str]) -> None:
+    """Whatever the file produces is some bars of it, in a folder inside its own."""
+    from levare import feel, session
+    from levare.excerpt import only
+
+    produce = session.produce
+
+    def some(song: Any, desk: Any, folder: Path | str, lead: Any = (), **more: Any) -> bool:
+        song, desk = only(song, desk, where, parts)
+        for whole in ("film", "loop", "cues"):
+            more.pop(whole, None)
+        heard = [part for part in feel.leads(lead) if part in song.tracks]
+        return produce(song, desk, Path(folder) / "only", heard, **more)
+
+    session.produce = some  # type: ignore[assignment]
 
 
 def _left(said: argparse.Namespace) -> dict[str, Any]:
@@ -679,6 +706,21 @@ def _find_near(said: argparse.Namespace) -> None:
     print(near.table(found[: said.many or 12]))
 
 
+def _synth(name: str) -> bool:
+    """Whether it is a synth patch: it says so, or it is one and no sampler is called that."""
+    from levare import engine
+
+    if name.startswith("surge:"):
+        return True
+    with suppress(LevareError):
+        engine.find(name, engine.SOUNDS, ".sfz")
+        return False
+    with suppress(LevareError):
+        engine.find(name, engine.PATCHES, ".fxp")
+        return True
+    return False
+
+
 def _show(said: argparse.Namespace) -> None:
     from levare import atlas, engine
     from levare.sfz import ALWAYS, inspect, ranges, sounding
@@ -688,21 +730,12 @@ def _show(said: argparse.Namespace) -> None:
     if code := _code(said.name):
         print(code)
         return
-    synth = said.name.startswith("surge:")
-    if not synth:
-        try:
-            path = engine.find(said.name, engine.SOUNDS, ".sfz")
-        except LevareError:  # a synth, if one of them has that name
-            with suppress(LevareError):
-                engine.find(said.name, engine.PATCHES, ".fxp")
-                synth = True
-            if not synth:
-                raise
-    if synth:
+    if _synth(said.name):
         path = engine.find(said.name.removeprefix("surge:"), engine.PATCHES, ".fxp")
         name = f"surge:{path.relative_to(engine.PATCHES)}"
         print(f"{name}\nkeys: all of them, and it has no switches\nplays: {voices(path)}")
     else:
+        path = engine.find(said.name, engine.SOUNDS, ".sfz")
         name = engine.instruments(engine.SOUNDS, ".sfz")[path]
         facts = inspect(path)
         print(path.relative_to(engine.SOUNDS), f"{facts['regions']} regions")
@@ -750,11 +783,12 @@ def _audition(said: argparse.Namespace) -> None:
         raise LevareError("--cc takes 100=115, and --switch a key: C1 or 24") from None
     failed = []
     for name in said.names:
-        surge = name.removeprefix("surge:")
-        if surge != name and (controls or switch is not None):
+        synth = _synth(name)
+        if synth and (controls or switch is not None):
             raise LevareError(f"{name} is a synth: --cc and --switch are for samplers")
         try:
-            print(report(Surge(surge) if surge != name else Sfz(name, switch, controls)))
+            print(report(Surge(name.removeprefix("surge:")) if synth
+                         else Sfz(name, switch, controls)))  # fmt: skip
         except LevareError as error:
             failed.append(f"{name}: {error}")
     if failed:

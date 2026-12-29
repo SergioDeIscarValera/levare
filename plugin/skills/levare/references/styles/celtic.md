@@ -59,7 +59,7 @@ flute.line(at["all"], TUNE, 98)
 whistle.line(at["all"], TUNE.replace("c", ""), 94, up=12)
 ```
 
-- **The strings are the air and not the motor.** Two or three high notes in a bar, let to ring, and one big strum over all of them every four bars, 10 dB over the rest. With a hand on every eighth the same base was sent back as "heavy going".
+- **The strings are the air and not the motor.** Two or three high notes in a bar, let to ring, and one big strum over all of them every four bars, 10 dB over the rest. With a hand on every eighth the same base was too crowded.
 - **The drum** is the loudest of all, and its weight is at 60 to 110 Hz: `Channel(5, fx=[fx.damp(1.4), fx.bell(54, 8, 0.9), fx.bell(112, 9, 1)])`. Under the turn it fills, for one bar of four.
 - **Each round somebody comes in**: harp, fiddle with a cello that holds D and A, the turn in G and D with an accordion, flute, two at once, then harp and flute nearly alone, four bars of drum, all of them, and `up=12` in a whistle over the top.
 - **They all say the same tune**, and each one has the ornaments where the other has none: `c`, `r`, `m`. The end of every four bars is empty, for the strum, and an eighth leads in.

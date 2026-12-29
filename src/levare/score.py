@@ -611,6 +611,11 @@ class Song:
     # What a `Round` answers in another way, because a part of it is heard again after its end, and
     # an `Apart`, whose sections wait for each other.
 
+    @property
+    def seen(self) -> "Song":
+        """The song that an effect is given, whose beats are the ones that were written for it."""
+        return self
+
     leads: ClassVar[float] = 1.0  # beats before a section when a fader goes towards it
 
     @property

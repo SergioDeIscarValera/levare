@@ -1,6 +1,6 @@
 # Disco, with synths
 
-108 to 124 BPM. Two chords, a dozen parts, and a synth whose sound moves inside each note: "all those little sounds, very galactic, very laser". The whole of a piece that a person called perfect is [bolt.py](../../examples/bolt.py): read its form. With an orchestra: [disco-strings.md](disco-strings.md).
+108 to 124 BPM. Two chords, a dozen parts, and a synth whose sound moves inside each note, and lasers. The whole of a piece that was approved is [bolt.py](../../examples/bolt.py): read its form. With an orchestra: [disco-strings.md](disco-strings.md).
 
 ```python
 from levare import fx
@@ -75,6 +75,6 @@ desk = Desk(
 ```
 
 - **What moves**: the filter climbs over each held note and shuts at once; the tune slides in from an octave under; brass opens over a bar.
-- **Everything at once** was "a little too much": with the lead singing, brass has only its short chords.
+- **Everything at once** is a little too much: with the lead singing, brass has only its short chords.
 - **Drums** in front, `strokes` over 10; the bass leaves the claps alone. Lay the groove beside `--like spacedisco`: bolt.py is 0.73 like that one, and 0.48 like `disco`, which has another beat. The tone is that of `disco`.
 - **What spoils it**: a jazz chord each bar, a sax, layers of sampled players, a master over -13.

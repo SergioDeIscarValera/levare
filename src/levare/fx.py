@@ -83,9 +83,9 @@ def run(audio: Audio, chain: list[Effect], song: Song) -> Audio:
         else:
             for effect in effects:
                 if ours(effect):
-                    audio = effect(audio, song)
+                    audio = effect(audio, song.seen)
                 else:
-                    out = again(effect, whole(audio), song)
+                    out = again(effect, whole(audio), song.seen)
                     audio = out if isinstance(audio, np.ndarray) else taped(out)
     return audio.astype(np.float32, copy=False) if isinstance(audio, np.ndarray) else audio
 
@@ -444,7 +444,7 @@ def tape(
 
     def effect(audio: Audio, song: Song) -> Audio:
         audio = wound(audio)
-        size, gap = audio.shape[1], song.seconds(beats) * RATE
+        size, gap = audio.shape[1], (song.seconds(beats) - song.seconds(0)) * RATE
         turning = feedback if isinstance(feedback, Sequence) else [(0, feedback)]
         times, much = zip(*song.timed(turning), strict=True)
         off = wow / 100 * RATE / 7.85  # samples that the head is early or late, for that much speed

@@ -4,9 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.63.0 (2026-12-29)
+
+- **`levare run song.py --only chorus --parts kick snare bass`** plays some bars and some parts of a song and nothing else: the base alone, or the place where something changed, in a third of the time and with no second file to write. Curves, echoes, throws and faders stay on the beats where they were written.
+- `levare audition` finds a synth by its name, as `levare show` does.
+- The check `shrill` says which cut takes a whistle out: a wide one hardly touches it.
+- The lowest note of the two electric basses is the one that they have.
+
 ## 0.62.0 (2026-12-29)
 
-A boom bap by an agent with only the skill, beside an instrumental of 2007 by one of the listener's own makers, half a minute of each with no names on them. That person knows the genre best of all: "incredible, very, very good", and would keep the whole of it among his favourite songs. He knew which one was ours by one thing, a voice in the other.
+A boom bap by an agent with only the skill, beside a published instrumental of 2007, half a minute of each with no names on them, was found as good as it. What told them apart was a voice in the other.
 
 - **A page for boom bap**: a record of your own, written, mixed and cut up with `chop`, under a break that goes round the same. It is the first page that writes one out.
 
@@ -20,12 +27,12 @@ And what that agent stumbled on:
 
 ## 0.61.0 (2026-12-29)
 
-A surf by an agent with only the skill, and no page of its own, beside a published one with no names on them: ours was "quite superior", "much more lively", and was taken for the professional one.
+A surf by an agent with only the skill, and no page of its own, beside a published one with no names on them: ours was preferred, for being livelier, and was taken for the published one.
 
 - What it was made of is in the table of styles: drums that mark all the time as near the front as the lead, long notes picked in sixteenths, toms that answer the guitar.
 - Drawbars for the small organ of a surf band.
 
-And a samba of carnival, made the same way: "the clear winner: a finished song by itself". With the ukulele and the surf they are three blind tests in a row that the skill won alone.
+And a samba of carnival, made the same way, was preferred as well. With the ukulele and the surf they are three blind tests in a row that the skill won alone.
 
 - **A page for the carnival samba**: three surdos, caixa, tamborins, bells and a repique that calls, tuned and written out. With what that person did not like: a synth in the place of a cuíca.
 - A short note that nobody recorded short is played by the long recording, where a brass with `short=` stopped the whole run.
@@ -35,7 +42,7 @@ And a samba of carnival, made the same way: "the clear winner: a finished song b
 
 ## 0.60.0 (2026-12-29)
 
-A second ukulele by an agent with only the skill, beside a published one with no names on them: "both are very good; I like ours more". It is the first one made so that the person preferred.
+A second ukulele by an agent with only the skill, beside a published one with no names on them, was preferred to it. It is the first one made so that was.
 
 - **A rhythm of its own is no fault.** The skill asked for `groove alike` over 0.6 of every base, and that ukulele is at 0.14 of the published one. Now it asks for it only when a piece has to pass for a recording, and `levare check` says so.
 - The page of the ukulele has another tune than the example, more players to choose from, and says that `like="ukulele"` is brighter.
@@ -45,7 +52,7 @@ A second ukulele by an agent with only the skill, beside a published one with no
 
 ## 0.59.0 (2026-12-29)
 
-A ukulele by an agent with only the skill, beside a published one with no names on them, lost: "strident, very loud claps". The page that it had read asked for them. Made again with no claps, a softer hand, wood and bongos from the first bar, it was "perfect, from beginning to end".
+A ukulele by an agent with only the skill, beside a published one with no names on them, lost, for its loud claps. The page that it had read asked for them. Made again with no claps, a softer hand, wood and bongos from the first bar, it was approved whole.
 
 - **A page for the ukulele, and that whole piece in the examples, `window_down.py`**: the hand itself is the snare, nearly nothing on one and three and a stroke that falls away on two and four.
 - The page of music for a video no longer sends a ukulele to a bright mix with claps in front.
@@ -55,7 +62,7 @@ A ukulele by an agent with only the skill, beside a published one with no names 
 
 ## 0.58.0 (2026-12-29)
 
-A tavern by an agent with only the skill, beside a published one with no names on them: "I have been at it for a while and I cannot tell which is the professional one".
+A tavern by an agent with only the skill, beside a published one with no names on them, was a tie: nobody could say which was which.
 
 - `levare check --like` calls its two measures `character alike` and `groove alike`: both were `alike`, and only one of them is the one to follow.
 - When there is no groove to compare it says why, eight bars of 6/8 are enough when the score is beside the file, and a piece in another metre than its model is told that it is no fault.
@@ -65,7 +72,7 @@ A tavern by an agent with only the skill, beside a published one with no names o
 
 ## 0.57.0 (2026-12-29)
 
-A fourth disco by an agent with only the skill, beside a published one with no names on them: "ours is up to the professional one already. What happens is that I am getting used to the sounds and the shapes of Levare."
+A fourth disco by an agent with only the skill, beside a published one with no names on them, was found as good as it, and was known all the same: by now the habits of Levare give it away.
 
 - **`levare habits` says what the last pieces made on this machine have in common**: their sounds, their tempos, their keys, and whether they end in another one. The four discos of four agents had the same kit, the same hands, guitar and electric piano, and the last tune a tone higher. The skill asks for it before the cast, and a run says it at its end when a piece has much of the ones before.
 - No style page asks for the last chorus a tone higher by habit: of 21 published pieces, two at most end in another key.
@@ -80,7 +87,7 @@ A fourth disco by an agent with only the skill, beside a published one with no n
 
 ## 0.56.0 (2026-12-29)
 
-A third disco by an agent with only the skill, beside a published one with no names on them, and the third that lost. The published one had "all those little sounds of its time, very galactic, very laser"; ours was "harmonic, composed, mechanical".
+A third disco by an agent with only the skill, beside a published one with no names on them, and the third that lost. The published one is full of synths that move inside each note; ours was well written, and mechanical.
 
 - **The skill says that a synth changes its colour while it holds a note**, and how: a filter that climbs, notes that slide in from an octave under, brass that opens over a bar, lasers. The person had asked for it beside three pieces, and it had been mended in each song and never written down.
 - **A new page for disco, with synths, and a whole piece in the examples, `bolt.py`**, that the person called perfect. The page that there was is now that of disco with strings.
@@ -100,7 +107,7 @@ A third disco by an agent with only the skill, beside a published one with no na
 
 ## 0.55.0 (2026-12-29)
 
-A second disco by an agent with only the skill, beside a published one with no names on them, and it lost as well: "I like the claps of the other, it moves more; ours is flatter, weaker". With its notes as they were, the drums in front, a softer master and a string machine behind the violins, it was approved: "now it is perfect". This brings that to the skill.
+A second disco by an agent with only the skill, beside a published one with no names on them, and it lost as well: the claps of the other stand out, and it moves more. With its notes as they were, the drums in front, a softer master and a string machine behind the violins, it was approved. This brings that to the skill.
 
 - **`levare check --like` and `levare run` say when the drums are buried**: `strokes`, by how many dB the snare and the claps stand over what goes on around them. It and `moves` warn under two thirds of the published piece: that finds eight of nine pieces that a person had turned down, and none of the seven approved.
 - **A master goes to -14 LUFS when nobody says, and follows a file up to -13.** It was -12 and -9. **A score with no `lufs` comes out 2 dB softer**, and with the peaks that the limiter used to take. The table of the skill asks for less too.
@@ -110,7 +117,7 @@ A second disco by an agent with only the skill, beside a published one with no n
 
 ## 0.54.0 (2026-12-29)
 
-An agent with the skill and nothing else made a disco, and a person heard it beside a published one with no names on them. They knew at once: ours was "simple", the other "livelier, and cleaner". Every check had been green. The last five pieces, all of them approved beside a published one, had been made with a recording at hand, and this one had none. **What sounded sounds the same.**
+An agent with the skill and nothing else made a disco, and a person heard it beside a published one with no names on them. Ours was known at once: simpler, less lively and less clean. Every check had been green. The last five pieces, all of them approved beside a published one, had been made with a recording at hand, and this one had none. **What sounded sounds the same.**
 
 - **`levare style disco`**: what a published disco measures, to read before you write one. Its groove in digits, what is left between its strokes, its tone, how it grows, who plays. `levare style` lists the styles.
 - **`levare check mine.wav --like disco`** lays yours beside it with no file at hand, and so does `Master(like="disco")`. `levare run` ends by saying the command.
@@ -123,7 +130,7 @@ An agent with the skill and nothing else made a disco, and a person heard it bes
 
 ## 0.53.0 (2026-12-29)
 
-A funk made after a published one. Its base was approved at once, "very, very alike, nearly one to one", and the whole of it too: "ten out of ten, blind I could not tell them apart, and the second one even has more things in it". **What sounded sounds the same.**
+A funk made after a published one. Its base was approved at once, and the whole of it too, as good as the other. **What sounded sounds the same.**
 
 - **The page for funk is written again**, from that piece: a bass that is the boss, a third beat where nobody plays, a tune that begins right there, and stairs that never stop until everybody does.
 - **A kit takes a drum from anywhere**: `Drums(song, "909", {"snare": (Surge("T9 Snare"), "C3")})`, and `layer` too. The last two pieces were played on drums that `levare find --like` had found, one track and one loop for each, written by hand.
@@ -131,25 +138,25 @@ A funk made after a published one. Its base was approved at once, "very, very al
 
 ## 0.52.0 (2026-12-28)
 
-A song of the eighties, made after a published one from its base up. The whole came back as "nearly: the professional one has occasional effects, and sounds more like stars, space", and with both in it: "now it has the touch". **What sounded sounds the same.**
+A song of the eighties, made after a published one from its base up. The whole of it lacked two things that the published one has, effects that come once in a while and a wide, bright space, and was approved with both in it. **What sounded sounds the same.**
 
 - **The page of the eighties is written again**, from the piece that was approved: a bass that gallops and weighs as much as all the drums, a riff that says one bar and shuts up in the next, a bright room, one far string, and what happens once in a while.
 - **`levare find WORDS --like FILE@SECOND` finds who sounds like one stroke of a recording.** It has each one play that very note, for as long as it lasts there, and lays both one over the other. The digits of `--like NOTE.wav`, that were learnt on long notes, had the right snare tenth and the right synth 98th: now both are second, a tenth of a dB from the first.
 - **`fx.backwards((4, 8))`** plays a stretch from its end to its beginning: the cymbal that grows into a chorus.
-- **`levare check --like` says where a piece is narrower than the other**, tenth by tenth. The width of the whole was ok, and the piece that lacked "space" was 7 dB narrower where it opens; the eight others with a verdict, 4 at most.
+- **`levare check --like` says where a piece is narrower than the other**, tenth by tenth. The width of the whole was ok, and the piece that lacked space was 7 dB narrower where it opens; the eight others with a verdict, 4 at most.
 - The first render of a piece with many synths that nobody has played before meets them all at once: 4.7 seconds in place of 12.5 with eight.
 
 ## 0.51.0 (2026-12-28)
 
-A jig made after a published one, from its base up: "the best piece that you have made so far", said who heard it. **What sounded sounds the same.**
+A jig made after a published one, from its base up, and approved whole. **What sounded sounds the same.**
 
 - **A page for Celtic music**, from the piece that was approved: a big frame drum, strings that are its air and not its motor, one strum every four bars, and one tune that everybody says with ornaments of their own.
 - **`levare hear` keeps the beat of a tune in pairs over a drum in threes.** It went from 144 to 108 and back six times in that jig. Where one tempo explains nearly as much as a path that jumps, it is one tempo: of 135 published pieces whose author wrote the tempo, those that are counted right from end to end go from 78 to 82 of a hundred, and real changes of tempo stay. `levare check --like` lays its groove on the same beats, and says the tempo of what swings, and not five sixths of it.
-- The skill says to read who fills the holes before a base is sent, for that number had said "heavy going" before the person did.
+- The skill says to read who fills the holes before a base is sent, for that number had said that a base was crowded before anybody heard it.
 
 ## 0.50.0 (2026-12-28)
 
-A battle for an orchestra, made after a published one with the ear of a person from its base up, was preferred to it: "very even, ours better even, it has more soul". This is how it was made. **What sounded sounds the same.**
+A battle for an orchestra, made after a published one with the ear of a person from its base up, was preferred to it. This is how it was made. **What sounded sounds the same.**
 
 - **A page for battle music**: an engine of low strings that never stops, two bars that fall and come running back, the big drums with their keys, a floor that moves by steps, and a tune that is the engine said very slowly by a brass that is kept for the end.
 - **`levare check --like` lays the shape of the two pieces side by side**, in tenths and in four heights: who comes in too soon, who is kept for the end, and how much each piece changes on its way. The reggae that was called flat changed half as much as the record.
@@ -157,7 +164,7 @@ A battle for an orchestra, made after a published one with the ear of a person f
 
 ## 0.49.0 (2026-12-28)
 
-The salsa that was thrown away is approved, beside the published one that it was made after: "now it is at its level". This is what was missing. **What sounded sounds the same.**
+The salsa that was thrown away is approved, beside the published one that it was made after. This is what was missing. **What sounded sounds the same.**
 
 - **A page for salsa**, from the piece that was approved: the hands that go round, the guitar and the small piano that never stop behind, the trumpets that come in, stop and leave it to the street. `levare.clave` stays for the one that is danced fast.
 - **`levare check --like` says what there is between two strokes**: where a piece falls to nothing and the other does not, somebody behind it never stops, a strum, a shaker, an organ. It was missed twice by the same person, in a reggae and in a salsa, and no number here could say it.
@@ -166,7 +173,7 @@ The salsa that was thrown away is approved, beside the published one that it was
 
 ## 0.48.0 (2026-12-28)
 
-A salsa made after a published one had its tone, its levels and its character, and was thrown away: "the rhythm is not even the same". Nothing here could see it. **What sounded sounds the same, but for a master that goes by `genre="funk"`, `"latin"`, `"blues"` or `"metal"`.**
+A salsa made after a published one had its tone, its levels and its character, and was thrown away, for its rhythm was another. Nothing here could see it. **What sounded sounds the same, but for a master that goes by `genre="funk"`, `"latin"`, `"blues"` or `"metal"`.**
 
 - **`levare check MINE --like THEIRS` compares the grooves.** It lays two bars of each one over the other, eighth by eighth, in four heights, and says how alike they are, how many pairs of songs are less so, and how much each one changes from one loop to the next. It agrees with the five verdicts there were: the three versions that a person turned down are under 0.6, and the two that they approved are over. A second for each piece.
 - The skill says to start there: the drums, the hands and the bass alone beside the recording, and the rest when they are right.
@@ -176,7 +183,7 @@ A salsa made after a published one had its tone, its levels and its character, a
 
 Ten duels against published records, heard by a person without knowing whose each was: two won, a metal and a big band, a tie, and seven lost. This is what they taught, and the reggae that lost was written again until it stood beside the other one. **What sounded sounds the same, but for a long note that `breathe` finds twice in a row, and a drummer who was asked for no ride.**
 
-- **`fx.damp(2.5)` makes a hit of a boom.** In two published reggaes a stroke of the drums falls 20 dB in 22 thousandths of a second, and in ours it took 122: "more of a hit", said who heard them. Each stroke dies so many times sooner, and its front stays as it was.
+- **`fx.damp(2.5)` makes a hit of a boom.** In two published reggaes a stroke of the drums falls 20 dB in 22 thousandths of a second, and in ours it took 122. Each stroke dies so many times sooner, and its front stays as it was.
 - **`fx.air(-35)` is the room under it.** Damped drums leave holes of nothing, and that was heard at once. It is a breath so many dB under the part, from its first stroke to its last.
 - **The page of reggae and dub is that of the piece that was approved**: three things at once on the drop, dry and 2 to 4 dB over guitar and keys, a shaker that never stops, one event every second bar from somebody else each time, and a guitar that sings where there was a harmonica. It says how to be fresh and not heavy.
 - **`bow(song, "violin", "cello")`**, after `breathe`: the last note before a rest dies away in place of being let go like a switch, and the first of a phrase comes in from under and grows. `blown=True` for winds, that come in at once. As it was counted in 2148 notes that people hold in recordings. It is there for who plays alone: a person who heard a quartet with it and without preferred it without.
@@ -193,7 +200,7 @@ Ten duels against published records, heard by a person without knowing whose eac
 
 ## 0.46.0 (2026-12-28)
 
-What three duels said. A person heard pieces made here beside published ones of the same style, with no names, and knew all three: a bossa hardly, a funk that was "simpler", a reggae that hurt. **What sounded sounds the same: this is about what is written.**
+What three duels said. A person heard pieces made here beside published ones of the same style, with no names, and knew all three: a bossa hardly, a funk that was simpler, a reggae that hurt. **What sounded sounds the same: this is about what is written.**
 
 - **`moves` knows its genre and says who fills the holes.** From the soft moments to the loud ones a salsa of ours had 4.8 dB, and the one beside it 11.7. 3800 recordings say now what is usual in each genre, `levare run` warns under the fifteenth of a hundred of them, and names the part that holds on where the others stop: nearly always the bass, and without it a funk would move 4.4 dB more.
 - **Two pages more, with a groove that runs: funk, and reggae and dub.** Theirs move 17 and 20 dB.
@@ -388,7 +395,7 @@ A piece had the tempo, the chords, the drums and the tone of its model, and was 
 
 ## 0.31.0 (2026-12-27)
 
-Two pieces had the tempo, the chords and the drums of a song, and whoever asked for them said: "these are very jazz, the original is dirty, rude, raw". Nothing here could hear that. **Nothing sounds another way.**
+Two pieces had the tempo, the chords and the drums of a song, and were smooth jazz where the song is dirty and raw. Nothing here could hear that. **Nothing sounds another way.**
 
 - **`levare hear` says what a recording is like**: the words that say most of it and least of it, raw, tender, hypnotic, cold, 64 of them, each as how many of a hundred songs are less so. Without whoever sings, and at one loudness for all.
 - **`levare check MINE --like THEIRS` says what yours lacks and what it has over**, in those words, and how alike the two are.

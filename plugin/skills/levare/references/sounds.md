@@ -18,7 +18,7 @@
 | Ukulele, hang | `Sfz("Ukulele")`, `Sfz("Hang-D")` | the hang has only its nine notes, in D minor: A3 D4 E4 F4 G4 A4 Bb4 C5 D5 |
 | Steel drum | `Sfz("jSteelDrum.sfz")` | of Trinidad, F#3 to F6 |
 | Drums | `Drums(song, "vintage" / "jazz" / "jazz-full" / "rock" / "brushes")` | mix kits: `{"kick": "rock"}`. The rock kick has the real low end. All of them play bongos, congas, claves, shaker, guiro, tambourine, clap |
-| Electric bass | `Sfz("05-darkblack_pluck")` from B1, `Sfz("03-babyblue_all")` from E1 | `01-darkblack_keysw` has staccato, ghost |
+| Electric bass | `Sfz("05-darkblack_pluck")` from B0, `Sfz("03-babyblue_all")` from E1 and lower | `01-darkblack_keysw` has staccato, ghost |
 | Upright bass | `Sfz("d_smolken_rubner_bass_pizz")`, `..._arco` | up to C4. The bowed one dies away in 3 s: for a drone, `Solo Cello - Plain`, `CelloEnsSusVib` or `ContrabassSusVB` |
 | Twang guitar | `Sfz("EGuitarFSBS-clean bridge 20260807")` | into `amp()` |
 | Clean and low guitar | `Sfz("emily_clean")` | goes down to A1, so it does the baritone lines |
@@ -106,7 +106,7 @@ bright quick held tail noise bell rough moves wide touch
 - `levare find WORDS` writes the same ten digits beside each name, and `levare audition` under what it says of one: there is no need to play them to know which is dark, short or wide.
 - `--sounds WORDS`: best first. bright dark, quick slow, held short plucked, ringing dry, noisy breathy pure, metallic glassy, rough smooth, moving still, wide narrow, expressive even, and warm, soft, lush, thin, aggressive, percussive. Any other word filters by name.
 - `--like NAME`: what sounds nearest to an instrument, for a double, or for a second choice when one is out of range. `--like note.wav`: nearest to one long note that somebody recorded. `levare find surge snare --like drums.flac@74.7`, or `@74.7-74.9`: a stroke of a recording, that each one plays to be laid over it. 5 s for 40, 20 s for 200.
-- `levare audition NAME` ends with who the ear takes it for: `sax 45%, trumpet 24%`. If the piece needs somebody to say "that is a sax", an instrument that is taken for another will not do, however it is called.
+- `levare audition NAME` ends with who the ear takes it for: `sax 45%, trumpet 24%`. If the piece needs a sax that everybody knows for one, an instrument that is taken for another will not do, however it is called.
 - A digit is a place among all: 9 is the tenth that has most of it. `touch` is how much a stronger hand changes it: a lead wants it, a pad does not.
 - `levare audition "Door Knock"` says which pieces of a kit or a thing strike late, or several times in one recording: its `Wood` is five knocks, and a stomp of `body.sfz` comes 0.1 s after the heel.
 - `levare feel SONG.py` ends with these digits for the parts of the piece. Pick parts that differ in `bright` and in `quick`: two that are alike in both, in the same octave, hide each other.
