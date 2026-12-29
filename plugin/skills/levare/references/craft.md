@@ -19,6 +19,7 @@
 - One lead at a time. A second line plays in the holes of the first or moves with it in thirds and sixths.
 - Below 150 Hz only kick and bass. Pads live over 200 Hz.
 - **Leave holes: what strikes is heard by what shuts up around it.** It is what people chose. Side by side with published pieces of the same style, the ones made here were named every time, and what gave them away was that nobody ever stopped: 4.8 dB from the soft moments to the loud ones in a salsa where the other had 11.7, 7.5 against 16.8 in a funk. **The bass is who fills them**: `gate=0.75` or rests written in, a whole beat of the bar without it, and the end of its note before the snare. Then cut the chord, let one bar in eight stop, and only then think of the desk: `ducks={"record": (Duck("kick", 3.5, 160), Duck("snare", 7, 350))}`. `levare run` says in `moves` how many recordings of the genre move less, and who is in the holes: aim at the middle of them or over it in what is danced. A drone, a wall of guitars or a techno do not move, and are right.
+- **A synth changes its colour while it holds a note.** One person asked for it beside three published pieces: "it sounds more like stars, space", "more galactic", "all those laser sounds". Sampled strings, a sax and horns in their place were "harmonic, composed, mechanical". Over each long note of a saw, `fx.sweep((b, 1500), (b + 3, 10000), (b + 3.2, 5000), resonance=0.6)`; `glide=75`, and into the note from an octave under it, `"G4:.12~ G5:2.88"`; brass that opens over a bar, and three short chords that answer it; a laser, which is a `bend` from 24 to -24 in half a beat into an echo, every eight bars or so. Two chords and a dozen parts are enough for it: with 28 nobody hears what moves.
 - Energy plan first, as the `arc` of the desk, in LU under the loudest section: a quiet one at -5 to -8, a verse at -1 to -3. It comes out as you write it.
 - Fills lead into sections; a crash marks the first beat of the next.
 - Four or five times in a piece something happens that never comes back the same: a crash backwards into a chorus, `fx.backwards`, a tom that falls, a run of bells far away, one beat of the snare thrown into an echo. Nobody follows them and everybody misses them: "occasional effects, that make it professional".
@@ -62,7 +63,7 @@
 | Pads, strings behind | 2 to 3 | 6 | 3 | 3 | 4 |
 
 - `levare run` ends with a table, `heard`: the digit of each part in each section, as it came out, and its fader. Read it as you would listen: who is in front, who is lost, who never lets the lead through. A bus with several parts has a row at the end, as if it were one: six horns in unison are a 9, and each of them a 4.
-- **What people dance to stands in front of who holds.** `strokes` in the run says by how many dB the snare and the claps stand over what goes on around them. In seven of nine pieces that somebody turned down beside a published one, it was less than two thirds of what that one had; in none of the seven approved. Do not turn the drums up alone: strings, horns, guitar and keys go one or two digits down in the chorus, that is where they bury them.
+- **What people dance to stands in front of who holds.** `strokes` in the run says by how many dB the snare and the claps stand over what goes on around them. In seven of ten pieces that somebody turned down beside a published one, it was less than two thirds of what that one had; in none of the seven approved. Do not turn the drums up alone: strings, horns, guitar and keys go one or two digits down in the chorus, that is where they bury them.
 - A sub alone in its octave needs little: 3 or 4 is a wall. Look at `bands` in the run, that says by how many decibels it is over a record of its genre.
 - Few things in front. When five parts ask for an 8 nobody gets it, and the run says by how much. Take a part out of that section before you turn it down.
 - `clear` counts what covers the lead, and no more, as a tune that is written down again from the mix: it says nothing of a lead of one note, of a chord or of a record: listeners have not found what it finds. Low where the lead has its 9, look at the register or the rhythm, and not at the level. Two hands of one piano share their octave by nature: leave it.
@@ -70,7 +71,7 @@
 - With `level` in place of `heard`, by hand: lead -4, bass -7, kick and snare -10, chords -13, pads -14, hats -19.
 - Low cut everything but kick and bass. Cut before you boost; boosts under 4 dB.
 - Two or three spaces for the whole piece, not one for each part. Pre-delay 5 to 10 ms small, 25 to 60 large. Low cut the reverb at 200.
-- Drum bus 2 to 3:1, attack 15 to 30 ms, 2 to 4 dB. Voice 3:1 fast.
+- Drum bus 2 to 3:1, attack 15 to 30 ms, 2 to 4 dB, for a rock band. None in what people dance to: with it and a little saturation the strokes of a disco fell from 12.5 dB to 7.9. Voice 3:1 fast.
 
 ## Mastering
 | Genre | LUFS | genre= |

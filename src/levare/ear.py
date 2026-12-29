@@ -49,7 +49,7 @@ END = 4.5
 FAR = 80  # recordings of a hundred: what is off its genre more than so many of them is far
 STILL = 1.8  # dB: five of a hundred songs move less than this from one beat to the next
 CARPET = 15  # of a hundred recordings of its genre: who moves less than that has no holes
-# Of what a published piece moves, and of how far its strokes stand out. Of nine pieces that a
+# Of what a published piece moves, and of how far its strokes stand out. Of ten pieces that a
 # person turned down beside one, eight have less of one or of the other, and of seven approved none.
 NEARLY = 2 / 3
 CUT = 1.5  # seconds: a piece that leaves in less sounds cut, as three songs of ten do
@@ -169,7 +169,7 @@ def measure(
     over = moved(much, to.moves) if to.moves else moved(much)
     also = f"recordings of {to.name}" if to.moves else "songs"
     also += f"; {to.name} has {its:.1f}{_others(to, 'moves')}" if its else ""
-    also += fills(much) if fills and over < 50 else ""
+    also += fills(much) if fills and over < 50 and much < (its or np.inf) else ""
     say(much > max(STILL, NEARLY * its) and (not to.moves or over >= CARPET), "moves",
         f"{much:.1f} dB from its quiet moments to its loud ones, more than {over:.0f} of a"
         f" hundred {also}", "warn")  # fmt: skip
@@ -177,6 +177,8 @@ def measure(
         stand, its = strikes(audio), to.levels["strikes"]
         buried = stand < NEARLY * its
         why = ". The drums are under who holds: they go in front, and strings, horns and keys down"
+        if stand >= min((to.others or {}).get("strikes", (np.inf,))):
+            why += ". Others of its style have no more: a hint"
         say(not buried, "strokes",
             f"{stand:.1f} dB over what goes on around them, where the snare and the claps are;"
             f" {to.name} has {its:.1f}{_others(to, 'strikes')}{why if buried else ''}",
