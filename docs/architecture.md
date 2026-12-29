@@ -269,7 +269,7 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 - **Two parts on one library can differ by its version.** The cache looks at the date of the SFZ and not at its samples.
 - **The genre curves are slopes, not targets.** `match` moves the tone at most 3 dB towards them.
 - **Only Linux, on x86_64 or ARM.** macOS and Windows use the container. Surge XT and sfizz exist for both: `install.py` and the path of the plugin in `engine.py` are what is missing.
-- **On ARM the synth is another version.** Its authors built none for Linux there before Surge XT 1.4.2, and on x86_64 it is 1.3.4. The patches are the same files.
+- **On ARM the synth is another version.** Its authors built none for Linux there before Surge XT 1.4.2, and on x86_64 it is 1.3.4. The patches are the same files, and each of them leaves as loud and as bright, by less than 1 dB, with the chances of its oscillators drawn otherwise. What is sampled is the same as on x86_64 but for its last bit.
 
 ## The voice
 
