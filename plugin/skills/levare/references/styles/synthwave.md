@@ -97,6 +97,6 @@ desk = Desk(
 - **Half of the riff is its silence.** A patch with an echo of its own fills it: turn that off.
 - **Space**: a room, bright and wide, on snare, hats and riff. The same piece without it lacked "stars, space".
 - **Once in a while**: a cymbal backwards into each new part, a tom that falls, a run of bells. "Occasional effects that make it professional".
-- **Form**: riff 16, chorus 8, drums alone 4, riff, a night with no drums, chorus twice, the last a tone higher, the riff alone.
+- **Form**: riff 16, chorus 8, drums alone 4, riff, a night with no drums, chorus twice, the riff alone.
 - **Synthwave**: slower, minor, i VI III VII. The snare in a big room shut at once, `fx.space("Large Wide Echo Hall", gate=0.25)`, bass in eighths.
 - **What spoils it**: everybody at once, jazz chords, a dry snare, stars that sound like a music box.

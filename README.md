@@ -163,6 +163,7 @@ Four complete pieces are in [the examples of the skill](plugin/skills/levare/exa
 | `levare hum FILE --song NAME.py` | writes down a tune that somebody hums, and a first arrangement of it |
 | `levare run SONG.py` | plays, mixes, masters, measures and exports |
 | `levare style disco` | what a published piece of a style measures, to read before you write yours and to lay yours beside it: `levare check FILE --like disco` |
+| `levare habits` | the sounds, the tempos and the keys that the last pieces made here have in common, so that the next one is not one more of them |
 | `levare check FILE --genre G --picture P.png` | measures any audio file, or against another one with `--like`, its groove too |
 
 ## How it works

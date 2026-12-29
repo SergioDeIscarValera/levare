@@ -94,8 +94,8 @@ def of(style: str) -> Piece | None:
 
 
 def beside(said: str) -> Piece:
-    """The same for who asked for one, that is not a file."""
-    if piece := of(said):
+    """The same for who asked for one, that is not a file: `disco-strings` is a disco."""
+    if piece := of(said) or of(said.replace("-", " ").partition(" ")[0]):
         return piece
     styles = ", ".join(piece.styles[0] for piece in pieces())
     raise ListenError(

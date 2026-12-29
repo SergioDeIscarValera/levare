@@ -53,17 +53,17 @@ laser.bend(*FALL)
 ROOM, SKY, HIGH = {"room": -10}, {"sky": -9, "far": -12}, fx.shelf_high(3000, 9)
 desk = Desk(
     {
-        "kick": Channel(heard=8, fx=[fx.width(0)]),
-        "snare": Channel(heard=7, fx=[fx.shelf_high(5000, 6)], sends=ROOM),
-        "clap": Channel(heard=8, fx=[fx.shelf_high(5000, 7), fx.double(14, 6)], sends=ROOM),
-        "hats": Channel(heard=6, fx=[fx.low_cut(500)], sends=ROOM),
-        "cymbals": Channel(heard=3, sends=ROOM),
-        "bass": Channel(heard=8, fx=[fx.shelf_low(110, 4), fx.width(0)]),
-        "clav": Channel(heard=4, pan=0.5, fx=[fx.low_cut(250), fx.wah(touch=True)], sends=ROOM),
-        "brass": Channel(heard=7, fx=[HIGH, fx.sweep(*SWELL), fx.width(1.6)], sends=SKY),
-        "stabs": Channel(heard=7, fx=[fx.low_cut(200), fx.width(1.5)], sends={"sky": -11}),
-        "lead": Channel(heard=8, fx=[HIGH, fx.sweep(*CLIMB, resonance=0.6)], sends=SKY),
-        "laser": Channel(heard=4, pan=-0.4, sends={"far": -5, "sky": -10}),
+        "kick": Channel(heard=7, fx=[fx.width(0)]),
+        "snare": Channel(heard=6, fx=[fx.shelf_high(5000, 6)], sends=ROOM),
+        "clap": Channel(heard=7, fx=[fx.shelf_high(5000, 7), fx.double(14, 6)], sends=ROOM),
+        "hats": Channel(heard=5, fx=[fx.low_cut(500)], sends=ROOM),
+        "cymbals": Channel(heard=2, sends=ROOM),
+        "bass": Channel(heard=7, fx=[fx.shelf_low(110, 4), fx.width(0)]),
+        "clav": Channel(heard=3, pan=0.5, fx=[fx.low_cut(250), fx.wah(touch=True)], sends=ROOM),
+        "brass": Channel(heard=6, fx=[HIGH, fx.sweep(*SWELL), fx.width(1.6)], sends=SKY),
+        "stabs": Channel(heard=6, fx=[fx.low_cut(200), fx.width(1.5)], sends={"sky": -11}),
+        "lead": Channel(heard=7, fx=[HIGH, fx.sweep(*CLIMB, resonance=0.6)], sends=SKY),
+        "laser": Channel(heard=3, pan=-0.4, sends={"far": -5, "sky": -10}),
     },
     {
         "room": [fx.space("Masonic Lodge", 10, 300, 14000, decay=0.6)],
