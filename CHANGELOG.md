@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.62.0 (2026-12-29)
+
 A boom bap by an agent with only the skill, beside an instrumental of 2007 by one of the listener's own makers, half a minute of each with no names on them. That person knows the genre best of all: "incredible, very, very good", and would keep the whole of it among his favourite songs. He knew which one was ours by one thing, a voice in the other.
 
 - **A page for boom bap**: a record of your own, written, mixed and cut up with `chop`, under a break that goes round the same. It is the first page that writes one out.
