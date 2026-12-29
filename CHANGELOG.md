@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.60.0 (2026-12-29)
+
 A second ukulele by an agent with only the skill, beside a published one with no names on them: "both are very good; I like ours more". It is the first one made so that the person preferred.
 
 - **A rhythm of its own is no fault.** The skill asked for `groove alike` over 0.6 of every base, and that ukulele is at 0.14 of the published one. Now it asks for it only when a piece has to pass for a recording, and `levare check` says so.
