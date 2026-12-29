@@ -39,12 +39,12 @@ OTHER = 0.6
 # heavy or crowded those where they were so much shallower.
 DEEPER, SHALLOWER = 5.0, 8.0
 # In the lows a bass may be let go sooner than theirs and be right: of those fourteen, only the
-# disco that was "less lively" fell more than 5 dB more there, 17.
+# disco that was less lively fell more than 5 dB more there, 17.
 EMPTIER = 10.0
 QUICK = 140  # bpm over which the beat may be twice what a foot taps: boom bap at 86 is read as 171
 TENTHS, STEP = 10, 2.0  # parts of a piece to say how it grows, and dB of a digit there
 AROUND = slice(5, 8)  # the bands where the ear hears a room: from 800 Hz up
-# dB that a tenth is narrower than theirs. The piece that lacked "stars, space" was 7 in one of its
+# dB that a tenth is narrower than theirs. The piece that lacked space was 7 in one of its
 # tenths, and as wide as theirs on the whole. The eight with other verdicts were 4 at most.
 NARROW = 5.0
 # How alike two published pieces are, each tenth of the 8515 pairs that there are in 131 of them.

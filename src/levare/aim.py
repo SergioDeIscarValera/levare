@@ -24,7 +24,7 @@ BASS = 120.0  # hertz: under this the sides are never raised
 EMPTY = -40.0  # dB under the middle: sides that are nothing, and that nothing is asked of
 LONG = 24  # letters of the name of a file, which is said many times
 # LUFS: a file is followed between these. Streaming plays everything near -14, and there a master
-# at -11.5 had lost 3 dB of its peaks for nothing: "flatter, weaker" than the piece beside it. The
+# at -11.5 had lost 3 dB of its peaks for nothing, and was flatter than the piece beside it. The
 # seven that a person approved beside a published one are at -13 to -16.
 QUIET, LOUD, UNSAID = -20.0, -13.0, -14.0
 

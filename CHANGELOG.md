@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.63.1 (2026-12-30)
+
+- Nothing works another way: comments in the code say what was learnt and nothing else.
+
 ## 0.63.0 (2026-12-29)
 
 - **`levare run song.py --only chorus --parts kick snare bass`** plays some bars and some parts of a song and nothing else: the base alone, or the place where something changed, in a third of the time and with no second file to write. Curves, echoes, throws and faders stay on the beats where they were written.
