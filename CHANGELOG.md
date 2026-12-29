@@ -7,8 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 A third disco by an agent with only the skill, beside a published one with no names on them, and the third that lost. The published one had "all those little sounds of its time, very galactic, very laser"; ours was "harmonic, composed, mechanical".
 
 - **The skill says that a synth changes its colour while it holds a note**, and how: a filter that climbs, notes that slide in from an octave under, brass that opens over a bar, lasers. The person had asked for it beside three pieces, and it had been mended in each song and never written down.
+- **A new page for disco, with synths, and a whole piece in the examples, `bolt.py`**, that the person called perfect. The page that there was is now that of disco with strings.
+- `levare style spacedisco`: the published piece that won, to be laid beside. There are 27.
 - The reference is in two files, the score and the desk: who read it had to come back four times.
-- `strokes` says when other published pieces of the style have no more than yours, and `moves` no longer asks for a shorter bass in a piece that moves as much as its model.
+- `strokes` and `moves` say when other published pieces of the style have no more than yours, and the run no longer asks for a shorter bass in a piece that moves as much as its model.
 - No compressor on the drums of what people dance to: with the one that the skill asked for, their strokes fell from 12.5 dB to 7.9.
 - `levare find --sounds` knows punchy, spacey and swirling.
 - `voiced(..., most=3)` is a chord as a guitar or a keyboard chops it over a bass: it leaves out the root and the fifth first, keeps what names the chord, and nobody rubs. A thirteenth was six notes side by side.
