@@ -72,13 +72,13 @@ def test_the_middle_stays_in_the_middle_and_so_does_the_bass(liked):
     assert more[aim.CENTRES > 300].min() > 3
 
 
-@pytest.mark.parametrize(("level", "lufs"), [(0.4, -9), (0.1, None), (0.001, -20)])
+@pytest.mark.parametrize(("level", "lufs"), [(0.4, -13), (0.1, None), (0.001, -20)])
 def test_a_file_is_followed_as_far_as_punch_goes(liked, level, lufs):
     path = liked(music(level=level))
     wanted = loudness(files.load(path)) if lufs is None else lufs
     assert mix.Master(like=path).loud == pytest.approx(wanted, abs=0.2)
     assert mix.Master(lufs=-14, like=path).loud == -14
-    assert mix.Master().loud == -12
+    assert mix.Master().loud == -14
 
 
 def test_what_a_codec_cut_away_is_not_asked_for(liked):

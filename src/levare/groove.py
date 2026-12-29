@@ -177,7 +177,10 @@ def against(theirs: Groove, yours: Groove) -> list[str]:
     near, turn = alike(theirs.loop, yours.loop)
     more = float(np.interp(near, ALIKE, np.linspace(0, 100, len(ALIKE))))
     beats = [len(each.loop[0]) // 4 for each in (theirs, yours)]
-    out = ["groove, two bars in eighths, theirs over yours: 9 the hardest, 1 less each 1.5 dB"]
+    out = [
+        "groove, two bars in eighths, theirs over yours: 9 the hardest, 1 less each 1.5 dB. Theirs"
+        " is turned to where both fit best, so read the strokes and not the count"
+    ]
     out.append(_count(max(beats)))
     for name, rows in ROWS.items():
         for whose, loop in ((name, np.roll(theirs.loop, turn, 1)), ("", yours.loop)):

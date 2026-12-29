@@ -21,7 +21,8 @@ from levare.groove import ROWS, TENTHS, Groove, alone
 type Table = Any
 
 DATA = Path(__file__).parent / "data" / "pieces.npz"
-LEVELS = ("lufs", "lra", "peak", "moves")
+LEVELS = ("lufs", "lra", "peak", "moves", "strikes")
+OTHERS = ("moves", "strikes")  # the levels that are kept of more pieces of its style
 BANDS = 8  # of a groove
 # How the facts of a piece lie in its row: the loop is the last one, for some go in threes.
 LONG = {
@@ -40,6 +41,8 @@ class Piece(NamedTuple):
     aim: Aim
     groove: Groove
     like: Table  # its character, as `character.listening` gives it
+    form: str = ""  # how it is counted, and a digit for each bar of what tells who comes and goes
+    others: tuple[str, ...] = ()  # more of its style, that only say how far it goes
 
 
 def row(aim: Aim, groove: Groove) -> Table:
@@ -61,14 +64,17 @@ def pieces() -> list[Piece]:
         cuts = np.cumsum(list(LONG.values()))
         *each, loop = np.split(its[~np.isnan(its)], cuts)
         at = dict(zip(LONG, each, strict=True))
-        levels = dict(zip(LEVELS, at["levels"].round(1).tolist(), strict=True))
-        aim = Aim(one["name"], at["curve"], float(at["slope"][0]), at["sides"], levels)
+        levels = dict(zip(LEVELS, at["levels"].astype(float).round(1).tolist(), strict=True))
+        names, *some = zip(*one.pop("others"), strict=True) if one["others"] else ((),)
+        others = dict(zip(OTHERS, some, strict=True)) if some else None
+        aim = Aim(one["name"], at["curve"], float(at["slope"][0]), at["sides"], levels,
+                  others=others)  # fmt: skip
         groove = Groove(
             float(at["bpm"][0]), loop.reshape(BANDS, -1), float(at["again"][0]), at["holes"],
             at["grows"].reshape(len(ROWS), TENTHS), at["wide"],
         )  # fmt: skip
         out.append(
-            Piece(**one | {"styles": tuple(one["styles"])}, aim=aim, groove=groove,
+            Piece(**one | {"styles": tuple(one["styles"]), "others": names}, aim=aim, groove=groove,
                   like=near / np.linalg.norm(near))
         )  # fmt: skip
     return out
@@ -97,6 +103,12 @@ def beside(said: str) -> Piece:
     )
 
 
+def _far(piece: Piece, what: str) -> str:
+    """From where to where more pieces of its style go, for this one may be the odd one."""
+    some = (piece.aim.others or {}).get(what)
+    return f"; {len(some)} more of its style, {min(some):.1f} to {max(some):.1f}" if some else ""
+
+
 def told(piece: Piece) -> list[str]:
     """All that is known of it, for who is about to write one."""
     from levare import character
@@ -112,8 +124,12 @@ def told(piece: Piece) -> list[str]:
         f"  who plays       {piece.who}",
         f"  character       {character.most(piece.like)}",
         f"  tone            {piece.aim.slope:.1f} dB/octave. In dB by hertz, {third}",
-        f"  moves           {level['moves']:.1f} dB from its quiet moments to its loud ones",
+        f"  moves           {level['moves']:.1f} dB from its quiet moments to its loud ones"
+        + _far(piece, "moves"),
+        f"  strokes         {level['strikes']:.1f} dB over what goes on around them, where the"
+        f" snare and the claps are{_far(piece, 'strikes')}",
         "",
+        *([f"form, a digit for each bar {piece.form}", ""] if piece.form else []),
         *alone(piece.groove),
         "",
         f'Lay yours beside it: levare check out/NAME.wav --like "{piece.styles[0]}"',

@@ -450,6 +450,7 @@ BANDS = (  # the styles that have a module of their own
 
 def _who_plays(style: str) -> list[str]:
     """The people here that play a style, and the master that knows it: a name for no instrument."""
+    from levare import pieces
     from levare.drums import grooves
     from levare.guitarist import STYLES
 
@@ -470,7 +471,8 @@ def _who_plays(style: str) -> list[str]:
         out.append(f'guitar: pick(TRACK, BEAT, CHORDS, "{style}")')
     out += [f"by `levare.{module}`: {what}" for words, module, what in BANDS if style in words]
     if named(style) in SLOPES:
-        out.append(f'master: Master(genre="{style}")')
+        how = f'like="{style}"), at -14 LUFS' if pieces.of(style) else f'genre="{style}")'
+        out.append(f"master: Master({how}")
     return out
 
 
@@ -762,6 +764,19 @@ def _style(said: argparse.Namespace) -> None:
         print(f"{', '.join(piece.styles)}: {piece.name}, by {piece.by}")
 
 
+def _changed(file: Path) -> Path | None:
+    """The song file that was written after this was made from it, if there is one."""
+    from levare.files import named
+
+    folder = file.resolve().parent
+    for song in (*folder.glob("*.py"), *folder.parent.glob("*.py")):
+        if song.stat().st_mtime > file.stat().st_mtime:
+            titles = re.findall(r'\bSong\(\s*"([^"]+)"', song.read_text(errors="replace"))
+            if file.stem in map(named, titles):
+                return song
+    return None
+
+
 def _check(said: argparse.Namespace) -> bool:
     from levare import aim, apart, character, ear, files
     from levare.aside import Task, alone, tasks
@@ -800,6 +815,8 @@ def _check(said: argparse.Namespace) -> bool:
         found, *beats = tasks([measured, *grooves(whole)])
     else:
         (found,) = tasks([measured])
+    if song := _changed(said.file):
+        print(f"[warn] file: {song} changed after this was made: run it, or these are old numbers")
     for finding in found:
         print(f"[{finding.level:4}] {finding.check}: {finding.said}")
     if likened:
