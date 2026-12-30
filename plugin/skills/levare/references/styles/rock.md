@@ -90,7 +90,7 @@ desk = Desk(
 
 ## What spoils it
 
-- **The guitars behind.** One lost to another with them at 3 in `heard` and the lead at 7. They get 5 or more.
+- **The guitars behind.** One lost to another with them at 3 in `heard` and the lead at 7. They need 5.
 - A tune from the first bar to the last.
 - `fx.high_gain`, of metal, turned down, or `fx.amp`, whose speaker lets the highs by.
 - An organ or a pad all through: it fills the holes.
