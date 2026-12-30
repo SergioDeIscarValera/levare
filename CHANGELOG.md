@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 - **It says which bars changed and by how much**: `Bars 1-8 (-2.3 LU), 33-36 (+0.5 LU) changed, and 24 of 36 are as they were`. Whoever asked for a change can be told what else moved, and it is nothing.
 - Another sound under the name of a part comes out as loud as the one that was there, and a part that is new finds its place among the rest.
 - **`strokes` is said of every piece with a snare or claps**, and not only of those with a published one beside them. A rock song had its snare 4 dB over its guitars in the chorus, and no check told it: of 144 published pieces, seven have it so far back.
-- `levare style` tells a style with no published piece as that, and not as a lost file, and the plan of a tango tells of a bar with two ways to walk.
+- `levare style` tells a style with no published piece as that, and not as a lost file, and the plan of a tango tells of a bar with two ways to walk. A piece with `genre="hiphop"` is no longer sent to compare itself with a boom bap.
 - A run leaves `mix.json` beside the piece. With no `--hold` it sounds the same as before, bit for bit.
 
 ## 0.67.0 (2026-12-30)

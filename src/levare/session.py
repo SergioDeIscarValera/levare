@@ -620,7 +620,9 @@ def _produced(
         if said := habits.again(mine):
             print(f"[habits] {said}")
         habits.keep(mine)
-    if piece := pieces.of(str(desk.master.like or desk.master.genre)):
+    piece = pieces.of(asked := str(desk.master.like or desk.master.genre))
+    # A genre may be wider than the style of its piece: a reggaeton is a hiphop, and no boom bap.
+    if piece and (desk.master.like or piece.styles[0] == asked):
         print(f"[next] beside {piece.name}, that is published: "
               f"levare check {path} --like {piece.styles[0]}")  # fmt: skip
     return all(f.level != "fail" for f in found)
