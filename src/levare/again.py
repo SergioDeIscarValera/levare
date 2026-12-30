@@ -25,7 +25,7 @@ from typing import Any
 
 import numpy as np
 
-from levare import engine
+from levare import engine, system
 from levare.aside import fit
 from levare.dsp import Audio
 from levare.kept import levare, read, write
@@ -264,11 +264,6 @@ def _known(book: Path) -> dict[str, Any]:
     return known
 
 
-def _memory(what: str) -> int:
-    found = re.search(rf"{what}:\s+(\d+) kB", Path("/proc/self/status").read_text())
-    return int(found[1]) << 10 if found else 0
-
-
 def at_once(effects: Iterable[Effect]) -> int:
     """How many of these can be done at once, in processes of their own: two if there is memory, as
     more only stand in each other's way. None if one of them was not yet seen to leave everything
@@ -307,11 +302,10 @@ def again(effect: Effect, audio: Audio, song: Song) -> Audio:
             return read(path)
     there = copy.copy(song)
     there.tracks = watched = _Watched(song)
-    with suppress(OSError):  # the most that it held is counted from here
-        Path("/proc/self/clear_refs").write_text("5")
-    before, begun = _memory("VmRSS"), time.monotonic()
+    system.count_again()
+    before, begun = system.held(), time.monotonic()
     made = np.asarray(effect(audio, there), np.float32)
-    took, room = time.monotonic() - begun, _memory("VmHWM") - before
+    took, room = time.monotonic() - begun, system.most_held() - before
     asked = watched.asked
     with suppress(UntoldError):
         same = _clock(there) == clock and _book(effect) == book

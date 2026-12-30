@@ -36,12 +36,12 @@ def test_a_tape_comes_back_by_its_file(tmp_path: Path, monkeypatch: pytest.Monke
         tape[..., :] = wave * int(name)
         return {"all": tape, "end": tape.between(90_000, 100_000)}
 
-    open_before = len(list(Path("/proc/self/fd").iterdir()))
+    open_before = len(list(Path("/dev/fd").iterdir()))
     for name, made in aside(work, "12"):
         assert np.array_equal(np.asarray(made["all"]), wave * int(name))
         assert np.array_equal(np.asarray(made["end"]), (wave * int(name))[:, 90_000:])
     del made
-    assert len(list(Path("/proc/self/fd").iterdir())) == open_before
+    assert len(list(Path("/dev/fd").iterdir())) == open_before
     assert not list(tmp_path.iterdir())
 
 

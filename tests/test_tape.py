@@ -186,9 +186,9 @@ def test_a_tape_closes_its_file(tmp_path):
     code = (
         "import os, numpy as np; from levare import engine; from levare.tape import Tape\n"
         f"engine.CACHE = __import__('pathlib').Path({str(tmp_path)!r})\n"
-        "tape = Tape((2, 10)); before = len(os.listdir('/proc/self/fd')); row = tape[1]; del tape\n"
-        "assert len(os.listdir('/proc/self/fd')) == before; row[:5]; del row\n"
-        "assert len(os.listdir('/proc/self/fd')) == before - 1"
+        "tape = Tape((2, 10)); before = len(os.listdir('/dev/fd')); row = tape[1]; del tape\n"
+        "assert len(os.listdir('/dev/fd')) == before; row[:5]; del row\n"
+        "assert len(os.listdir('/dev/fd')) == before - 1"
     )
     subprocess.run([sys.executable, "-W", "error", "-c", code], check=True)
     assert wound(np.zeros(3)).shape == (3,)
