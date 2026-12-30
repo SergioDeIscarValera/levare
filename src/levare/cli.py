@@ -16,6 +16,7 @@ from zipfile import ZipFile
 
 from levare.errors import LevareError
 from levare.genres import SLOPES, named
+from levare.sounds import AwayError
 
 
 class Version(argparse.Action):
@@ -46,8 +47,9 @@ def _main() -> int:
     act = parser.add_subparsers(dest="act", required=True)
     ready = act.add_parser("setup", help="install the players and the sounds, once")
     ready.add_argument(
-        "sets", nargs="*", default=["core", "extended", "ears"], help="core, extended, ears"
-    )
+        "sets", nargs="*", default=["core", "extended", "ears"],
+        help="first, core, extended, ears, or libraries by name",
+    )  # fmt: skip
     more = act.add_parser("sounds", help="list the sound libraries, or download some")
     more.add_argument("names", nargs="*", help="libraries or sets")
     play = act.add_parser("run", help="run a song file: play, mix, master, measure and export")
@@ -59,7 +61,8 @@ def _main() -> int:
     )
     play.add_argument(
         "--hold", action="store_true",
-        help="after a change: what did not change stays where the last run left it",
+        help="after a change: what did not change stays where the last run left it. After the file"
+        " it takes the folder of the piece as it was: --hold out",
     )  # fmt: skip
     play.add_argument("song", type=Path, help="or any script, with what Levare has: - to pipe it")
     play.add_argument("more", nargs=argparse.REMAINDER, help="what is for the script")
@@ -183,7 +186,29 @@ def _run(said: argparse.Namespace) -> None:
         from levare import session
 
         session.WHOLE, session.HOLD = known.whole, known.hold
-    _left(said)
+    try:
+        _left(said)
+    except AwayError as lost:
+        # At once, and not one more each time that it is run.
+        raise AwayError({*lost.names, *_named(said.song)}) from None
+
+
+def _named(song: Path) -> set[str]:
+    """The libraries that are not here, of the instruments that a song file names."""
+    from levare.drums import KITS
+    from levare.engine import SOUNDS, find
+
+    text, gone = song.read_text() if song.is_file() else "", set[str]()
+    asked = re.findall(r'(?:Drums\([^)"]*|:\s*)"([\w-]+)"', text)  # a kit, or a piece of another
+    kits = [KITS[kit][0].name for kit in asked if kit in KITS]
+    for name in (*re.findall(r'Sfz\(\s*"([^"]+)"', text), *kits):
+        try:
+            find(name, SOUNDS, ".sfz")
+        except AwayError as lost:
+            gone |= set(lost.names)
+        except LevareError:
+            continue  # it will say so itself when it gets there
+    return gone
 
 
 def _cut(where: list[str], parts: list[str]) -> None:
@@ -569,7 +594,7 @@ def _instead(word: str) -> str:
 
 def _find(said: argparse.Namespace) -> None:
     from levare.drums import GM
-    from levare.engine import PATCHES, SOUNDS, instruments
+    from levare.engine import PATCHES, SOUNDS, away, instruments
 
     if said.like and "@" in said.like:
         _find_near(said)
@@ -582,13 +607,14 @@ def _find(said: argparse.Namespace) -> None:
             if said.like
             else atlas.search(said.words, " ".join(said.sounds))
         )
-        print(atlas.table(some[: said.many or 20]))
+        print(atlas.table(some := some[: said.many or 20]))
+        _away([place.name for place in some])
         return
     words = [word.lower() for word in said.words]
     names = [
         f"{mark}{name}"
         for root, suffix, mark in ((SOUNDS, ".sfz", ""), (PATCHES, ".fxp", "surge:"))
-        for name in instruments(root, suffix).values()
+        for name in (*instruments(root, suffix).values(), *away(root).values())
     ]
     # At the start of a word if there is any there: a rim is no marimba, and a hat no what.
     begins = [re.compile(rf"(?<![a-z]){re.escape(word)}") for word in words]
@@ -642,11 +668,21 @@ def _find(said: argparse.Namespace) -> None:
         print(line)
     if said.many and len(found) > said.many:
         print(f"and {len(found) - said.many} more")
+    _away(found[: said.many])
     for word in filter(MADE_OF.get, words):
         print(f"What does a {word} here too: {_instead(word)}")
     if keyed:
         print("\n".join(["Some keys of these are that, and `levare show` says which:", *keyed]))
     return
+
+
+def _away(names: list[str]) -> None:
+    """Which of these are not here, and how to have them."""
+    from levare import sounds
+
+    gone = set(sounds.lacking())
+    if some := sorted({name.split("/")[0] for name in names} & gone):
+        print(f"What begins with {' or '.join(some)} is in {sounds.bring(some)}")
 
 
 def _code(name: str) -> str:
@@ -734,9 +770,13 @@ def _synth(name: str) -> bool:
 
     if name.startswith("surge:"):
         return True
-    with suppress(LevareError):
+    try:
         engine.find(name, engine.SOUNDS, ".sfz")
         return False
+    except AwayError:  # it is one all the same
+        return False
+    except LevareError:
+        pass
     with suppress(LevareError):
         engine.find(name, engine.PATCHES, ".fxp")
         return True

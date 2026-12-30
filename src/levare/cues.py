@@ -109,7 +109,7 @@ def apart(song: Song) -> Apart:
     starts = [song.seconds(beat) + RINGS * part for part, beat in enumerate(beats)]
     return Apart(
         song.title, song.bpm, song.key, song.beats_per_bar, song.tempo, song.sections,
-        song.tracks, song.sources, song.end, song, starts,
+        song.tracks, song.sources, song.end, song, starts, silences=song.silences,
     )  # fmt: skip
 
 

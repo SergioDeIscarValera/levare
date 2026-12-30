@@ -52,6 +52,7 @@ def studio(tmp_path, monkeypatch):
         (engine, "CACHE", tmp_path / "takes"),
         (engine, "CATALOGUE", tmp_path / "catalogue.json"),
         (engine, "SFIZZ", tmp_path / "player"),
+        (engine, "lacking", list),
         (session, "HOME", sounds),
     ):
         monkeypatch.setattr(module, name, value)

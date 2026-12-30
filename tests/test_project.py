@@ -1,7 +1,6 @@
 """What holds the project together: its licence, its commands and its documents."""
 
 import ast
-import hashlib
 import importlib
 import inspect
 import json
@@ -129,8 +128,15 @@ def test_a_reader_that_had_enough_gets_no_trace(asked, tmp_path):
     assert (done.returncode, done.stderr) == (141, "")
 
 
+def stocked(home):
+    """A place for the sounds where no library lacks, whatever they have in them."""
+    for name in json.loads(sounds.MANIFEST.read_text()):
+        (home / "sounds" / name).mkdir(parents=True)
+        (home / "sounds" / name / ".sha256").touch()
+
+
 def test_a_name_that_nothing_has_is_answered(tmp_path):
-    (tmp_path / "sounds").mkdir()
+    stocked(tmp_path)
     for name in ("sine", "Marimba", "xRimshots", "What Now"):
         (tmp_path / "sounds" / f"{name}.sfz").write_text("<region> sample=*sine\n")
     for asked, said, found in (
@@ -152,7 +158,7 @@ def test_a_name_that_nothing_has_is_answered(tmp_path):
 
 
 def test_a_name_that_nothing_has_brings_the_nearest(tmp_path):
-    (tmp_path / "sounds").mkdir()
+    stocked(tmp_path)
     for name in (
         "Horn Long",
         "Horn Short",
@@ -192,6 +198,7 @@ def test_a_word_too_many_does_not_hide_what_was_recorded(tmp_path, monkeypatch, 
             (folder / name).write_text("<region> sample=*sine\n")
     monkeypatch.setattr(engine, "SOUNDS", sounds)
     monkeypatch.setattr(engine, "PATCHES", patches)
+    monkeypatch.setattr(engine, "lacking", list)
     monkeypatch.setattr("sys.argv", ["levare", "find", "bass", "guitar"])
     cli.main()
     first, second = capsys.readouterr().out.splitlines()
@@ -200,7 +207,7 @@ def test_a_word_too_many_does_not_hide_what_was_recorded(tmp_path, monkeypatch, 
 
 
 def test_a_soloist_and_a_key_of_percussion_are_found_by_what_they_are(tmp_path):
-    (tmp_path / "sounds").mkdir()
+    stocked(tmp_path)
     for name in ("SViolinVib", "ViolinEnsTrem"):
         (tmp_path / "sounds" / f"{name}.sfz").write_text("<region> sample=*sine\n")
     (tmp_path / "sounds" / "Cymbal.sfz").write_text(
@@ -485,31 +492,14 @@ def test_the_container_sees_what_it_is_told_of_and_no_network(tmp_path):
     assert "--network bridge" in asked("setup", "salamander")
 
 
-def test_maps_come_from_their_commit_or_not_at_all(monkeypatch, tmp_path):
-    said = {"a b/One.sfz": b"<region>", "a b/One.wav": b"sound"}
-    tree = [
-        {"path": path, "sha": hashlib.sha1(b"blob %d\0" % len(text) + text).hexdigest()}  # noqa: S324
-        for path, text in said.items()
-    ]
-    asked = []
-
-    def download(url, target, say):
-        asked.append(url)
-        listed = json.dumps({"tree": tree}).encode()
-        target.write_bytes(listed if "/trees/" in url else said["a b/One.sfz"])
-
+def test_a_library_that_was_only_packed_again_is_not_brought_twice(monkeypatch, tmp_path):
     monkeypatch.setattr(sounds, "HOME", tmp_path)
-    monkeypatch.setattr(sounds, "download", download)
-    (tmp_path / "world" / "top").mkdir(parents=True)
-    maps = {"repository": "who/what", "commit": "c0"}
-    sounds.add_maps(tmp_path / "world", maps)
-    assert (tmp_path / "world" / "top" / "a b" / "One.sfz").read_bytes() == b"<region>"
-    assert asked[1:] == ["https://raw.githubusercontent.com/who/what/c0/a%20b/One.sfz"]
-    sounds.add_maps(tmp_path / "world", maps)
-    assert len(asked) == 2
-    said["a b/One.sfz"] = b"cut"
-    with pytest.raises(sounds.SoundError, match="not the one of its commit"):
-        sounds.add_maps(tmp_path / "world", maps | {"commit": "c1"})
+    monkeypatch.setattr(sounds, "fetch", lambda *_: pytest.fail("it was here"))
+    said = json.loads(sounds.MANIFEST.read_text())["world"]
+    (tmp_path / "world").mkdir()
+    (tmp_path / "world" / ".sha256").write_text(said["was"])
+    assert sounds.stale(["world"], tmp_path) == []
+    assert sounds.fetch_all(["world"]) == []
 
 
 def test_surge_gets_a_home_of_its_own_and_keeps_its_settings(tmp_path):

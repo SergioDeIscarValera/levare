@@ -48,7 +48,7 @@ from levare.dynamics import compressor, held
 from levare.engine import RATE
 from levare.errors import LevareError
 from levare.score import Points, Song, pitch
-from levare.sounds import HOME
+from levare.sounds import HOME, AwayError
 from levare.tape import BLOCK, Block, flowing, poured, sounds, taped, whole, wound
 
 type Effect = Callable[[Audio, Song], Audio]
@@ -939,6 +939,8 @@ def impulse(name: str) -> Audio:
     folders = [HOME / "impulses-echothief", HOME / "impulses-voxengo"]
     found = [p for f in folders for p in f.rglob("*.wav") if name.lower() in p.stem.lower()]
     found = [p for p in found if not p.name.startswith("._")]
+    if not found and (gone := [folder.name for folder in folders if not folder.exists()]):
+        raise AwayError(gone, repr(name))
     if len(found) != 1:
         raise ValueError(f"{name!r} names {len(found)} spaces: {[p.stem for p in found[:15]]}")
     audio, rate = soundfile.read(found[0], dtype="float32", always_2d=True)

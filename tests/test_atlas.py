@@ -93,6 +93,7 @@ def test_the_nearest_to_a_piano_are_struck_and_not_blown():
 
 def test_a_note_in_a_file_finds_what_sounds_like_it(tmp_path: Path, monkeypatch, capsys):
     soundfile.write(tmp_path / "note.wav", 0.2 * np.stack([PLAIN, PLAIN]).T, RATE)
+    monkeypatch.setattr("levare.sounds.lacking", list)
     monkeypatch.setattr("sys.argv", ["levare", "find", "--like", str(tmp_path / "note.wav")])
     assert main() == 0
     head, *rows = capsys.readouterr().out.splitlines()

@@ -26,7 +26,7 @@ from levare import tonewheel
 from levare.errors import LevareError
 from levare.score import NAMES, PEDAL, Events, Song, Track
 from levare.sfz import GONE, damped, inspect, plays, ranges, restruck, sounding
-from levare.sounds import HOME, ROOT, Say
+from levare.sounds import HOME, ROOT, AwayError, Say, lacking
 from levare.still import stopped
 from levare.wheel import bent, slid, turned
 
@@ -156,7 +156,7 @@ def instruments(root: Path, suffix: str) -> dict[Path, str]:
         tonewheel.put(root)
     paths = {
         Path(folder, name): os.path.relpath(os.path.join(folder, name), root)  # noqa: PTH118
-        for folder, _, names in os.walk(root)
+        for folder, _, names in _walked(root)
         for name in names
         if name.endswith(suffix)
     }
@@ -176,21 +176,56 @@ def instruments(root: Path, suffix: str) -> dict[Path, str]:
     return {p: n for p, n in whole.items() if plays(p)}
 
 
+def _walked(root: Path) -> Iterator[tuple[str, list[str], list[str]]]:
+    """All the folders but those of a library that is still being unpacked."""
+    for folder, inside, names in os.walk(root):
+        if folder == str(root):
+            inside[:] = [name for name in inside if name[0] != "."]
+        yield folder, inside, names
+
+
+@lru_cache(maxsize=4)
+def away(root: Path) -> dict[Path, str]:
+    """The instruments of the libraries that are not here, as `instruments` will say them."""
+    if root != SOUNDS or not (gone := set(lacking())):
+        return {}
+    names = (key.removeprefix("sounds/") for key in learnt())
+    return {root / name: name for name in names if name.split("/")[0] in gone}
+
+
 def find(name: str, root: Path, suffix: str) -> Path:
     if (root / name).is_file():
         return root / name
     wanted = name.lower().removesuffix(suffix)
-    paths = {p: n.lower().removesuffix(suffix) for p, n in instruments(root, suffix).items()}
+    # With those that are not here, so that a name says the same one on any computer.
+    known = instruments(root, suffix) | away(root)
+    paths = {p: n.lower().removesuffix(suffix) for p, n in known.items()}
     found = [p for p, said in paths.items() if wanted in said]
     # The one that ends in that name wins over the ones that hold it, and the factory over guests.
     found = [p for p in found if f"/{paths[p]}".endswith(f"/{wanted}")] or found
     found = [p for p in found if "factory" in paths[p]] or found
     if len(found) != 1:
+        if not found and suffix == ".fxp" and not root.exists():
+            raise RenderError("there is no Surge XT here: `levare setup`, see the README")
         if not found:
             raise RenderError(f"nothing is called {name!r}: `levare find` lists what there is")
         some = "\n  ".join(str(p.relative_to(root)) for p in sorted(found)[:20])
         raise RenderError(f"{name!r} names {len(found)} instruments\n  {some}")
+    if found[0] in away(root):
+        raise AwayError([known[found[0]].split("/")[0]], repr(name))
     return found[0]
+
+
+def at_hand(song: Song) -> None:
+    """Says at once all the libraries that a song plays with and are not here."""
+    gone: list[str] = []
+    for track in song.tracks.values():
+        try:
+            _ = cast(Instrument, track.instrument).path
+        except AwayError as lost:
+            gone += lost.names
+    if gone:
+        raise AwayError(gone)
 
 
 def _shifted(message: mido.Message, by: int) -> mido.Message:
