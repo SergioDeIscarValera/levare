@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.69.0 (2026-12-30)
+
 **A change asked in plain words, tried on three pieces.** A sadder player for the opening of a trailer and a bigger blow at its end, a saxophone that distracts in a café, a birthday cut to one minute without its whistle. All three came out, and these are the places where whoever made them had to work by hand:
 
 - **`--hold out`** holds the piece that is in that folder while the new one goes to another, so that each try begins from what somebody likes and not from the last try.
