@@ -22,11 +22,13 @@ levare setup
 
 ## What `levare setup` does
 
-It builds the sfizz sampler, downloads Surge XT and the sound libraries, and plays one note on each to prove they work. It says what is missing and stops before it touches anything. Run it again after a cut: what is ready stays.
+It builds the sfizz sampler, brings Surge XT and the sound libraries, and plays one note on each to prove they work. It says what is missing and stops before it touches anything. Run it again after a cut: what is ready stays.
 
-- `levare setup core` leaves out the saxes, the instruments of the world and the ears: 5 GB in place of 8. Leave as much again free while it installs.
-- `levare sounds ears` brings the networks that `levare hear`, `levare apart` and `levare check --like` use, 170 MB, to whoever installed Levare before 0.31.
-- `levare setup salamander` brings one library, the piano, to try it: 230 MB.
+**It does not have to end for you to begin.** Run it in the background and read what it says. After some 1.3 GB, three minutes on a fast line, it says `[setup] begin`: there is a drum kit, a bass, pianos, guitars, solo strings and all the synths, and a piece can be written and played. The rest, 7 GB more, comes meanwhile, and what is most used first.
+
+- `levare find` and `levare show` know all the instruments from the start, and say which are not here yet. So does a score that plays with one, all of them at once: `levare sounds soloists` brings that library before its turn, while `setup` goes on.
+- `levare setup first` ends there, with 1.3 GB, and each library that you name comes when you need it. `levare setup core` leaves out the saxes, the instruments of the world and the ears: 5.6 GB.
+- `levare sounds ears` brings the networks that `levare hear`, `levare apart` and `levare check --like` use, 170 MB.
 - Without the `[synths]` extra there is no Surge XT, and `Surge(...)` tracks are refused. The sampled instruments do not need it.
 - Outside a container, `LEVARE_HOME` moves the players and the sounds, by default in `~/.local/share/levare`. `LEVARE_WORKERS` is how many parts play at once, 5 by default.
 - Takes, and the loops of long notes, are kept in `~/.cache/levare`, up to 3 GB. It can be deleted at any time.

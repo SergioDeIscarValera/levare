@@ -1,7 +1,8 @@
 name: Install
 
 # The README, to the letter, on a computer with nothing on it: the sampler is built, the synth and
-# a library are downloaded, and a piece is played. Every month too, because addresses die alone.
+# the first libraries are downloaded, and a piece is played. Every month too, because addresses die
+# alone.
 
 on:
   pull_request:
@@ -38,5 +39,5 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv tool install ".[synths]"
-      - run: levare setup salamander
+      - run: levare setup first
       - run: levare run evals/from_nothing.py
