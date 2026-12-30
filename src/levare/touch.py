@@ -16,7 +16,7 @@ from typing import Any
 
 import numpy as np
 
-from levare.sfz import in_turns, placed, resolved, sections
+from levare.sfz import in_turns, placed, played, resolved, sections
 
 type Table = Any
 type Hand = Sequence[tuple[int, float]]  # dB to be added at some strengths
@@ -149,7 +149,7 @@ def evened(
     said = json.dumps([VERSION, str(path), path.stat().st_mtime_ns, [*hands.items()], [*rows]])
     made = folder.resolve() / f"{hashlib.sha256(said.encode()).hexdigest()[:24]}.sfz"
     if made.is_file():
-        return made
+        return played(made)
     text = "\n".join(placed(path)) + "\n"
     text = in_turns(text) if rows else text
     index = max([19, *map(int, CURVE.findall(text))]) + 1
@@ -193,4 +193,4 @@ def evened(
     fresh = made.with_suffix(f".{os.getpid()}")
     fresh.write_text("".join(out))
     fresh.replace(made)
-    return made
+    return played(made)

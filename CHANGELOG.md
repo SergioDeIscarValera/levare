@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.70.1 (2026-12-31)
+
+- The loops of long notes were kept for ever: 1.6 GB after two weeks of use, over the 3 that the setup says. Those of an instrument that nobody has played for a month go, and come back when somebody plays it.
+- The takes that are kept leave three quarters of the free disk alone, where they took 3 GB of whatever there was.
+- **A string that dies away is no held note.** `run` asked for the notes of a nylon guitar, of the rock guitars and of a few more to be played again, for they end in less than two seconds and were taken for a short recording of a horn.
+- `levare setup first` says `begin` too, and the guide how much disk it takes.
+- `levare find` puts what its digits are over them, and says which library is on its way already.
+- `voiced` takes its reach and what it is near as `"A3"` too, as everything else.
+- An ending that is cut short is told to strike its last chord louder, where letting it ring was not enough.
+
 ## 0.70.0 (2026-12-30)
 
 **A first song long before all the sounds are here.** `levare setup` brought 8 GB before a note could be played. Now it says `begin` after the first 1.3 GB, with a drum kit, a bass, pianos, guitars, solo strings and all the synths, and the rest comes meanwhile, what is most used first.

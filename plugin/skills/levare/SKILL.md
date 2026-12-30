@@ -11,7 +11,7 @@ You cannot hear. Say what you measured, never that it sounds good: the person is
 
 ## Before the first piece
 
-`levare sounds` lists the libraries that are here. If there is no such command, read [setup.md](references/setup.md): it takes 8 GB, so say so and ask before you start it. You can write after the first three minutes, while the rest comes. A library that is not here yet is no reason to choose another sound: `levare sounds NAME` brings it.
+`levare sounds` lists the libraries that are here. If there is no such command, read [setup.md](references/setup.md): it takes 8 GB, or 2 with `levare setup first`, so say so and ask before you start it. You can write after the first three minutes, while the rest comes. A library that is not here yet is no reason to choose another sound: `levare sounds NAME` brings it.
 
 ## Which way
 

@@ -3,6 +3,7 @@
 import hashlib
 import os
 import re
+import time
 from collections.abc import Iterator, Mapping
 from functools import lru_cache
 from pathlib import Path
@@ -108,7 +109,39 @@ def kept(text: str, folder: Path) -> Path:
         fresh = made.with_suffix(f".{os.getpid()}")
         fresh.write_text(text)
         fresh.replace(made)
+    return played(made)
+
+
+def played(made: Path) -> Path:
+    """The same one, and `forget` lets it be. It is said beside it, for takes know a file by its
+    date."""
+    made.with_suffix(".played").touch()
     return made
+
+
+def forget(folder: Path, days: float) -> None:
+    """Lets go of what Levare wrote for instruments that nobody has played for so many days, and of
+    the samples that only they had. It looks once a day."""
+    looked, now = folder / ".looked", time.time()
+    if not folder.is_dir() or (looked.exists() and now - looked.stat().st_mtime < 86_400):
+        return
+    looked.touch()
+    old, said = [], ""
+    for path in folder.glob("*.sfz"):
+        mark = path.with_suffix(".played")
+        if now - (mark if mark.exists() else path).stat().st_mtime > 86_400 * days:
+            old += [path, mark]
+        else:
+            said += path.read_text()
+    alive = set(re.findall(r"\w+(?=\.flac)", said))
+    # A sample of today may be of an instrument that is not written yet.
+    old += [
+        path
+        for path in folder.glob("*.flac")
+        if path.stem not in alive and now - path.stat().st_mtime > 86_400
+    ]
+    for path in old:
+        path.unlink(missing_ok=True)
 
 
 def damped(path: Path, seconds: float, folder: Path) -> Path:

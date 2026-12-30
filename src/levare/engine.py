@@ -6,6 +6,7 @@ import lzma
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,7 +26,7 @@ import mido
 from levare import tonewheel
 from levare.errors import LevareError
 from levare.score import NAMES, PEDAL, Events, Song, Track
-from levare.sfz import GONE, damped, inspect, plays, ranges, restruck, sounding
+from levare.sfz import GONE, damped, forget, inspect, plays, ranges, restruck, sounding
 from levare.sounds import HOME, ROOT, AwayError, Say, lacking
 from levare.still import stopped
 from levare.wheel import bent, slid, turned
@@ -45,6 +46,8 @@ PATCHES = ROOT / "surge" / "share" / "surge-xt"
 LEARNT = Path(__file__).parent / "data" / "facts.json.xz"  # of the library, by whoever made this
 CACHE = Path.home() / ".cache" / "levare" / "takes"
 CACHE_BYTES = 3 << 30
+SHARE = 4  # and of what the disk has free, no more than one part of these
+LOOPS = 30  # days that the loops of an instrument that nobody plays are kept
 RECENT = 600  # seconds that a take is let be since it was asked for: a piece may be reading it
 WORKERS = int(os.environ.get("LEVARE_WORKERS", min(5, os.cpu_count() or 1)))
 VERSIONS = {"Sfz": "2", "Surge": "3"}  # of how each player is asked
@@ -319,10 +322,12 @@ def _prune(needed: set[Path]) -> None:
     for take in (*CACHE.glob("*.wav"), *CACHE.glob("*.json")):
         with suppress(FileNotFoundError):  # another piece, that plays now, let go of it first
             found.append((take.stat(), take))
+    held = sum(said.st_blocks * 512 for said, _ in found)
+    most = min(CACHE_BYTES, (shutil.disk_usage(CACHE).free + held) // SHARE)
     total = 0
     for said, take in sorted(found, key=lambda one: one[0].st_mtime, reverse=True):
         total += said.st_blocks * 512
-        if total > CACHE_BYTES and take not in needed and now - said.st_mtime > RECENT:
+        if total > most and take not in needed and now - said.st_mtime > RECENT:
             take.unlink(missing_ok=True)
 
 
@@ -747,4 +752,5 @@ def render(
         end = song.seconds(song.stops)
         size = min(max(size, round((end + 6) * RATE)), round((end + 8) * RATE))
     _prune(set(paths.values()))
+    forget(CACHE.parent / "held", LOOPS)
     return Takes(paths, size)

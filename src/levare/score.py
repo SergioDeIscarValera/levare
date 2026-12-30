@@ -89,17 +89,19 @@ SPARED = 0, 7, 2, 5, 6, 9, 11, 10  # semitones over the root, from who is missed
 
 def voiced(
     name: str,
-    near: list[int] | int,
-    low: int = 48,
-    high: int = 76,
+    near: Sequence[int | str] | int | str,
+    low: int | str = 48,
+    high: int | str = 76,
     wide: bool = False,
     most: int = 0,
 ) -> list[int]:
     """The inversion of the chord that moves least from the one before, `near`: `[]` the first time,
-    or a pitch to be around. `wide` spreads it: the
+    or a pitch to be around. It stays from `low` to `high`, "C3" or 48. `wide` spreads it: the
     second, the third or both the second and the fourth from the top go an octave down where that
     parts notes that rub. Closed, a thirteenth is six notes of the scale side by side. With no more
     than `most` notes it leaves out who says least of it, where a bass has the root already."""
+    low, high = pitch(low), pitch(high)
+    around = [pitch(near)] if isinstance(near, int | str) else sorted(map(pitch, near))
     root, *over = chord(name.partition("/")[0])
     steps = {(note - root) % 12 for note in over} | {0}
     for least in SPARED if most else ():
@@ -126,13 +128,13 @@ def voiced(
                     options.append(spread)
     if not options:
         raise ValueError(f"no way to spread {name} between {low} and {high}: give it an octave")
-    target = [near] if isinstance(near, int) else sorted(near) or [(low + high) // 2]
+    target = around or [(low + high) // 2]
 
     def cost(notes: list[int]) -> float:
         middle = abs(sum(notes) / len(notes) - sum(target) / len(target))
         moves = sum(min(abs(n - t) for t in target) for n in notes)
         if most:  # few notes, and all of them heard
-            return middle + (moves if near else 0) + 4 * _rubs(notes)
+            return middle + (moves if around else 0) + 4 * _rubs(notes)
         return moves + middle + (_rubs(notes) if wide else 0)
 
     return min(options, key=cost)

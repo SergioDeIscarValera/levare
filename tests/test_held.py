@@ -1,12 +1,13 @@
 """Loops: where they are put, what they sound like, and the instrument that is made of them."""
 
+import os
 from pathlib import Path
 
 import numpy as np
 import pytest
 import soundfile
 
-from levare import held
+from levare import held, sfz
 
 RATE = 48_000
 
@@ -95,3 +96,32 @@ def test_what_has_loops_of_its_own_or_nothing_held_is_left_alone(tmp_path: Path)
         (tmp_path / f"{name}.sfz").write_text(text)
         for _ in range(2):
             assert held.endless(tmp_path / f"{name}.sfz", tmp_path / "held") is None
+
+
+def test_the_loops_that_nobody_plays_are_let_go(tmp_path: Path) -> None:
+    folder, day = tmp_path / "held", 86_400
+    soundfile.write(tmp_path / "a.wav", horn(), RATE)
+    made = []
+    for name in ("old", "new"):
+        (tmp_path / f"{name}.wav").write_bytes((tmp_path / "a.wav").read_bytes())
+        (tmp_path / f"{name}.sfz").write_text(f"<region> sample={name}.wav\n")
+        one = held.endless(tmp_path / f"{name}.sfz", folder)
+        assert one is not None
+        made.append(one)
+
+    def aged(days: float) -> None:
+        for path in folder.iterdir():
+            before = path.stat().st_mtime - days * day
+            os.utime(path, (before, before))
+
+    aged(20)
+    when = made[1].stat().st_mtime_ns
+    held.endless(tmp_path / "new.sfz", folder)
+    assert made[1].stat().st_mtime_ns == when  # its takes are known by it
+    sfz.forget(folder, 30)
+    assert [one.is_file() for one in made] == [True, True]
+    aged(20)
+    sfz.forget(folder, 30)
+    assert [one.is_file() for one in made] == [False, True]
+    (loop,) = folder.glob("*.flac")
+    assert loop.name in made[1].read_text()
