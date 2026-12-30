@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 import soundfile
 
-from levare import ear, engine, files, fx, held, session
+from levare import ear, engine, files, fx, held, session, sounds
 from levare.dsp import each
 from levare.dynamics import limiter
 from levare.engine import RATE, RenderError, Sfz
@@ -109,6 +109,20 @@ def test_a_part_left_with_nothing_to_play_is_told_and_goes(studio, tmp_path, cap
     song.tracks["tune"].notes.clear()
     with pytest.raises(LevareError, match="A Piece has no notes"):
         session.produce(song, desk, tmp_path / "out")
+
+
+def test_a_library_that_was_left_behind_is_told_with_what_renews_it(studio, tmp_path, monkeypatch):
+    song, _ = piece()
+    mark = session.HOME / "salamander" / ".sha256"
+    monkeypatch.setattr(sounds, "HOME", session.HOME)
+    lock = json.loads(sounds.LOCK.read_text())
+    for hash_, told, listed in ((None, 0, "no"), (lock["salamander"], 0, "here"), ("0", 1, "old")):
+        if hash_:
+            mark.write_text(hash_)
+        said = [found.said for found in session._stale(song)]
+        assert len(said) == told
+        assert all(one.endswith("a newer salamander: `levare setup salamander`") for one in said)
+        assert sounds.listing()[0].split()[:2] == [listed, "salamander"]
 
 
 def test_a_piece_comes_out_whole(studio, tmp_path, capsys):
