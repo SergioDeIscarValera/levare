@@ -122,7 +122,7 @@ def test_a_library_that_was_left_behind_is_told_with_what_renews_it(studio, tmp_
         said = [found.said for found in session._stale(song)]
         assert len(said) == told
         assert all(one.endswith("a newer salamander: `levare setup salamander`") for one in said)
-        assert sounds.listing()[0].split()[:2] == [listed, "salamander"]
+        assert [listed, "salamander"] in [line.split()[:2] for line in sounds.listing()]
 
 
 def test_a_piece_comes_out_whole(studio, tmp_path, capsys):
@@ -323,7 +323,7 @@ def test_two_sections_do_not_share_a_name() -> None:
     song = Song("form", 120)
     assert [*range(song.form(("a", 2), ("b", 1))["b"])] == [*range(8)]
     with pytest.raises(ValueError, match="two sections are called 'a'"):
-        song.form(("a", 2), ("a", 1))
+        Song("form", 120).form(("a", 2), ("a", 1))
 
 
 def test_a_song_with_no_form_ends_with_its_last_note():

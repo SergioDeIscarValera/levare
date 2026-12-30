@@ -115,6 +115,10 @@ def rounded(song: Song, desk: Desk, loop: str | Sequence[str]) -> tuple[Round, D
         [step for step in song.tempo if step[0] < end - 1e-6],
         song.sections[:after], kept, song.sources, end, first, min(more, end - first),
     )  # fmt: skip
+    here = [one for one in song.silences if one[0] < end - 1e-6]
+    # And once more in the turn that comes after.
+    again = [(end + at - first, beats) for at, beats in here if first <= at < first + more]
+    out.silences = here + again
     gone = names[after:]
     return out, replace(
         desk,

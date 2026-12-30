@@ -33,7 +33,8 @@ MARKS = ((102, "X"), (80, "x"), (50, "o"), (0, "g"))  # as `Drums.steps` reads t
 
 
 def place(song: Song, said: Sequence[str], most: int = MOST) -> tuple[int, int]:
-    """'9', '9 16' or the name of a section, as its first bar and its last."""
+    """'9', '9 16', the name of a section or of some that follow each other, as the first bar and
+    the last."""
     size = song.beats_per_bar
     whole = max(1, int(np.ceil(song.end / size)))
     if all(word.isdigit() for word in said):
@@ -41,15 +42,14 @@ def place(song: Song, said: Sequence[str], most: int = MOST) -> tuple[int, int]:
         last = int(said[1]) if len(said) > 1 else first + 3
     else:
         wanted, names = " ".join(said), [section for section, _ in song.sections]
-        if wanted not in names:
+        asked = [wanted] if wanted in names else list(said)
+        if not {*asked} <= {*names}:
             there = f"there are {', '.join(names)}" if names else "the song has none"
-            if len(said) > 1 and set(said) <= {*names}:
-                there = "one at a time, or the first bar and the last"
             raise LevareError(f"no section called {wanted}: {there}")
         starts = [start for _, start in song.sections] + [song.end]
-        index = names.index(wanted)
+        index, final = (some(map(names.index, asked)) for some in (min, max))
         first = int(starts[index] // size) + 1
-        last = min(first + most - 1, int(np.ceil(starts[index + 1] / size)))
+        last = min(first + most - 1, int(np.ceil(starts[final + 1] / size)))
     if not 1 <= first <= whole or last < first:
         raise LevareError(f"the song has {whole} bars: ask for some of them, first and last")
     return first, min(last, whole)

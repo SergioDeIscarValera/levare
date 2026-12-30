@@ -1,0 +1,120 @@
+"""A finished score, shorter, longer or in another key, and the rest of it as it was."""
+
+import pytest
+
+from levare import alter, engine, page
+from levare.engine import Sfz, Surge
+from levare.errors import LevareError
+from levare.score import PEDAL, Song
+
+
+def piece():
+    song = Song("t", 120, "C minor")
+    song.form(("verse", 2), ("solo", 4), ("bridge", 2))
+    tune = song.track("tune", Surge("Lead"))
+    for bar in range(8):
+        tune.note(4 * bar, 60 + bar, 1, 80 + bar, shift=bar)
+    return song
+
+
+def starts(song):
+    return [(note.start, note.pitch) for note in song.tracks["tune"].notes]
+
+
+def test_a_cut_sews_what_comes_after_to_what_came_before():
+    song = piece()
+    at = alter.cut(song, 12, 8)
+    assert at == {"verse": 0, "solo": 8, "bridge": 16}
+    assert song.end == 24
+    assert starts(song) == [(0, 60), (4, 61), (8, 62), (12, 65), (16, 66), (20, 67)]
+    # Each with the hand that played it.
+    assert [(n.velocity, n.shift) for n in song.tracks["tune"].notes][3] == (85, 5)
+
+
+def test_a_section_that_is_cut_whole_is_gone():
+    song = piece()
+    assert alter.cut(song, 8, 16) == {"verse": 0, "bridge": 8}
+    song = piece()
+    assert alter.cut(song, 0, 8) == {"solo": 0, "bridge": 16}
+
+
+def test_a_cut_leaves_the_foot_the_wheel_and_the_tempo_as_after_it():
+    song = piece()
+    tune = song.tracks["tune"]
+    tune.controls = [(0, PEDAL, 127), (10, PEDAL, 0), (14, PEDAL, 127), (30, PEDAL, 0)]
+    tune.bends = [(9, 2.0), (22, 0.0)]
+    song.tempo = [(10, 90), (24, 120)]
+    song.silences = [(4, 1), (13, 2), (22, 2)]
+    alter.cut(song, 12, 8)
+    assert sorted(tune.controls) == [
+        (0, PEDAL, 127), (10, PEDAL, 0), (12, PEDAL, 127), (22, PEDAL, 0)
+    ]  # fmt: skip
+    assert sorted(tune.bends) == [(9, 2.0), (14, 0.0)]
+    assert sorted(song.tempo) == [(10, 90), (16, 120)]
+    assert song.silences == [(4, 1), (14, 2)]
+
+
+def test_what_rings_over_a_cut_ends_at_the_seam_unless_it_lasted_longer():
+    song = piece()
+    tune = song.tracks["tune"]
+    tune.notes = []
+    tune.note(10, 60, 4, 80)
+    tune.note(11, 64, 12, 80)
+    alter.cut(song, 12, 8)
+    assert [(n.start, n.length) for n in tune.notes] == [(10, 2), (11, 4)]
+
+
+@pytest.mark.parametrize("some", [(0, 3), (0, 0), (28, 8)])
+def test_a_cut_takes_whole_bars_of_the_piece(some):
+    with pytest.raises(LevareError, match="whole bars"):
+        alter.cut(piece(), *some)
+
+
+def test_room_is_opened_before_a_section():
+    song = piece()
+    tune = song.tracks["tune"]
+    tune.controls = [(20, PEDAL, 127), (28, PEDAL, 0)]
+    song.tempo = [(24, 100)]
+    at = alter.widen(song, "bridge", ("sax", 2), ("bass", 1))
+    assert at == {"verse": 0, "solo": 8, "sax": 24, "bass": 32, "bridge": 36}
+    assert song.end == 44
+    assert starts(song)[5:] == [(20, 65), (36, 66), (40, 67)]
+    assert song.tempo == [(36, 100)]
+    assert sorted(tune.controls) == [
+        (20, PEDAL, 127), (24, PEDAL, 0), (36, PEDAL, 127), (40, PEDAL, 0)
+    ]  # fmt: skip
+    assert alter.widen(song, "", ("tail", 1))["tail"] == 44
+    with pytest.raises(LevareError, match="no section called chorus"):
+        alter.widen(song, "chorus", ("a", 1))
+    with pytest.raises(LevareError, match="a section called sax"):
+        alter.widen(song, "bridge", ("sax", 1))
+
+
+def test_a_form_is_laid_out_once():
+    with pytest.raises(ValueError, match=r"alter\.widen"):
+        piece().form(("more", 2))
+
+
+def test_another_key_moves_the_notes_and_not_the_drums(monkeypatch, tmp_path):
+    song = piece()
+    path = tmp_path / "bass.sfz"
+    path.write_text("<region> sample=*sine lokey=28 hikey=60\n")
+    monkeypatch.setattr(engine, "SOUNDS", tmp_path)
+    monkeypatch.setattr(alter, "facts", lambda kind: {"octave": 0})
+    song.track("bass", Sfz("bass")).note(0, 30, 1).note(4, 40, 1)
+    song.track("kick", Sfz("kick", tuned=False)).note(0, 36, 1)
+    assert alter.transpose(song, -3) == {"bass": 1}
+    assert song.key == "A minor"
+    assert starts(song)[0] == (0, 57)
+    # The first would be under the lowest string, and goes an octave up.
+    assert [n.pitch for n in song.tracks["bass"].notes] == [39, 37]
+    assert [n.pitch for n in song.tracks["kick"].notes] == [36]
+
+
+def test_some_sections_that_follow_each_other_are_asked_for_by_name():
+    song = piece()
+    assert page.place(song, ["solo"]) == (3, 6)
+    assert page.place(song, ["verse", "solo"]) == (1, 6)
+    assert page.place(song, ["solo", "bridge"]) == (3, 8)
+    with pytest.raises(LevareError, match="no section called"):
+        page.place(song, ["solo", "chorus"])

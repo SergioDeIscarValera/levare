@@ -22,9 +22,10 @@ from levare.aim import bands
 from levare.balance import MOST, STEP, Balance, Wish, wished
 from levare.dsp import Audio
 from levare.engine import RATE
-from levare.loudness import loudness
+from levare.loudness import energies
 from levare.score import Song
 from levare.tape import between
+from levare.taste import key
 
 if TYPE_CHECKING:
     from levare.mix import Channel, Desk, Master
@@ -34,6 +35,9 @@ SAME = 0.001  # of how loud a bar is, that it may be off and still be the same: 
 # LU, and dB on the whole of its tone, that a bar may be off and be taken for the same: what comes
 # and goes when each note is by another of its recordings. A soft part that changed goes over it.
 CLOSE, TONE = 0.4, 1.5
+KEYED = 3.0  # times those two, for a bar in another key, that has other recordings all along
+SLIPS = 1.0  # dB that a part may come out louder or softer of its own effects, before it is told
+SAME_PACE = 0.002  # of a tempo, that a section may be off for its steps and be at the same one
 DEEP = 30  # dB under the loudest third of an octave: what is lower says nothing of the tone
 
 
@@ -47,6 +51,7 @@ class Fader:
     level: float = 0.0
     rides: list[float] = field(default_factory=list)  # by section
     sounds: list[float | None] = field(default_factory=list)  # and how loud it was before both
+    bare: str = ""  # its kind without its filters
 
 
 @dataclass
@@ -57,12 +62,15 @@ class Press:
     tone: list[Any] = field(default_factory=list)
     peak: float = 1.0
     gain: float = 0.0
+    bare: str = ""  # its kind without its filters
 
 
 @dataclass
 class Left:
     sections: list[str]
     starts: list[float] = field(default_factory=list)  # seconds, and where the last one ends
+    beats: list[float] = field(default_factory=list)  # the same, in beats
+    key: str = ""
     channels: dict[str, Fader] = field(default_factory=dict)
     returns: dict[str, tuple[str, float]] = field(default_factory=dict)  # what it is, its level
     blows: dict[str, float] = field(default_factory=dict)  # of who pushes others down
@@ -134,6 +142,7 @@ class Left:
             self,
             sections=list(names),
             starts=[],
+            beats=[],
             channels={
                 name: replace(one, rides=picked(one.rides, np.nan), sounds=picked(one.sounds, None))
                 for name, one in self.channels.items()
@@ -143,20 +152,29 @@ class Left:
             rounds=[picked(miss, float(np.mean(miss))) for miss in self.rounds],
         )
 
-    def then(self, song: Song, beat: float) -> float | None:
-        """At which second of the file that it left was what is now on that beat. None if it is in
-        a section that was not there, or that was shorter."""
+    def then(self, song: Song, beat: float) -> tuple[float | None, float]:
+        """At which second of the file that it left was what is now on that beat, and how many
+        times as long it was. None if it is in a section that was not there, or was shorter."""
         now = song.seconds(beat)
         if not self.starts:
-            return now
-        name, start = next(
-            (one for one in reversed(song.sections) if one[1] <= beat + 1e-6), ("", 0.0)
-        )
+            return now, 1.0
+        edges = [*song.sections, ("", song.end)] if song.sections else [("", 0.0), ("", song.end)]
+        i = max((i for i, one in enumerate(edges[:-1]) if one[1] <= beat + 1e-6), default=0)
+        name, start = edges[i]
         if name not in (self.sections or [""]):
-            return None
+            return None, 1.0
         at = self.sections.index(name) if name else 0
-        found = self.starts[at] + now - song.seconds(start)
-        return found if found < self.starts[at + 1] - 0.01 else None
+        slower = 1.0
+        if self.beats and (long := self.beats[at + 1] - self.beats[at]) > 0:
+            was = (self.starts[at + 1] - self.starts[at]) / long
+            slower = (
+                was
+                * (edges[i + 1][1] - start)
+                / (song.seconds(edges[i + 1][1]) - song.seconds(start))
+            )
+            slower = 1.0 if abs(slower - 1) < SAME_PACE else slower
+        found = self.starts[at] + (now - song.seconds(start)) * slower
+        return (found if found < self.starts[at + 1] - 0.01 else None), slower
 
     def _stood(self, name: str, i: int, sounds: Sequence[float | None]) -> float | None:
         """How loud a part was in a section, by what it `sounds` like before its fader."""
@@ -198,6 +216,30 @@ class Left:
     def stays(self, name: str, wish: Wish | None) -> bool:
         return name in self.channels and self.channels[name].wish == wish
 
+    def as_loud(self, name: str, kind: str, bare: str) -> bool:
+        """Whether a part has the loudness that it had: it sounds the same, or through other
+        filters. Who takes the bottom out of a part wants it out, and not the rest of it louder."""
+        was = self.channels.get(name)
+        return was is not None and (was.kind == kind or was.bare == bare != "")
+
+    def slipped(self, now: "Left") -> str:
+        """The parts whose fader stood and that reach it louder, or softer: with fewer notes, or
+        others, a compressor and an amplifier find another top to go by."""
+        out = []
+        for name, one in now.channels.items():
+            old = self.channels.get(name)
+            if old is None or old.kind != one.kind or not (old.sounds and one.sounds):
+                continue
+            before = dict(zip(self.sections or [""], old.sounds, strict=True))
+            by = [
+                loud - then
+                for section, loud in zip(now.sections or [""], one.sounds, strict=True)
+                if loud is not None and (then := before.get(section)) is not None
+            ]
+            if by and abs(much := float(np.median(by))) >= SLIPS:
+                out.append(f"{name} {much:+.1f} dB")
+        return f"out of their own effects some come otherwise: {', '.join(out)}" if out else ""
+
     def told(self, song: Song, desk: "Desk") -> str:
         """Who is held and who is not, in a line."""
         kinds = {name: of_channel(song, name, one) for name, one in desk.channels.items()}
@@ -205,24 +247,55 @@ class Left:
         new = [name for name in kinds if name not in self.channels]
         gone = [name for name in self.channels if name not in kinds]
         both = [name for name in kinds if name in self.channels]
+        moved = [name for name in both if not self.stays(name, desk.channels[name].heard)]
+        filtered = [
+            name
+            for name in both
+            if name not in moved
+            and kinds[name] != self.channels[name].kind
+            and self.as_loud(name, kinds[name], of_channel(song, name, desk.channels[name], True))
+        ]
         other = [
             name
             for name in both
-            if kinds[name] != self.channels[name].kind
-            or not self.stays(name, desk.channels[name].heard)
+            if name in moved or (name not in filtered and kinds[name] != self.channels[name].kind)
         ]
         some = {
             "new": new, "gone": gone, "other sound or digit": other,
+            "other filters, and the fader where it was": filtered,
             "new sections": [name for name in names if name not in self.sections],
             "sections gone": [name for name in self.sections if name not in names],
         }  # fmt: skip
         said = "; ".join(f"{what}: {', '.join(names)}" for what, names in some.items() if names)
+        if self.press.kind != of_master(desk.master):
+            same = self.press.bare == of_master(desk.master, True) != ""
+            master = (
+                "other filters on the master, and its tone and its gain as they were"
+                if same
+                else ("another master, that finds its tone and its gain again")
+            )
+            said = "; ".join(filter(None, (said, master)))
         held = len(kinds) - len(new) - len(other)
         return f"{held} parts stand where they were" + (f"; {said}" if said else "")
 
 
 def _all(level: float, rides: Sequence[float]) -> list[float]:
     return [level + ride for ride in rides]
+
+
+def inside(folder: Path) -> list[Path]:
+    """The pieces that a folder holds, each in its own."""
+    return [note.parent for note in sorted(folder.glob(f"*/{NOTE}"))]
+
+
+def where(folder: Path, name: str) -> Path:
+    """The folder of the piece, for whoever says the one that holds it: the one of that name there,
+    or the only one that a run has left."""
+    if (folder / NOTE).is_file():
+        return folder
+    there = inside(folder)
+    same = [one for one in there if one.name == name] or there
+    return same[0] if len(same) == 1 else folder
 
 
 def read(folder: Path) -> Left | None:
@@ -245,18 +318,26 @@ def _kind(*what: Any) -> str:
         return repr([getattr(one, "__qualname__", type(one).__name__) for one in what])
 
 
-def of_channel(song: Song, name: str, channel: "Channel") -> str:
-    """What plays in a channel and through what, whatever it plays and wherever its fader is."""
+def of_channel(song: Song, name: str, channel: "Channel", bare: bool = False) -> str:
+    """What plays in a channel and through what, whatever it plays and wherever its fader is. When
+    `bare`, without its filters."""
     plays = song.tracks[name].instrument if name in song.tracks else None
-    return f"{plays!r} {channel.pan:g} {_kind(*channel.fx)}"
+    return f"{plays!r} {channel.pan:g} {_kind(*_through(channel.fx, bare))}"
+
+
+def _through(chain: Sequence[Any], bare: bool) -> list[Any]:
+    from levare.fx import Filter
+
+    return [effect for effect in chain if not (bare and isinstance(effect, Filter))]
 
 
 def of_chain(chain: Sequence[Any]) -> str:
     return _kind(*chain)
 
 
-def of_master(how: "Master") -> str:
-    return repr((how.lufs, how.ceiling, how.genre, how.match, how.drive, how.like, _kind(*how.fx)))
+def of_master(how: "Master", bare: bool = False) -> str:
+    chain = _kind(*_through(how.fx, bare))
+    return repr((how.lufs, how.ceiling, how.genre, how.match, how.drive, how.like, chain))
 
 
 def changed(song: Song, old: Path, new: Audio, left: Left | None = None) -> str:
@@ -268,17 +349,28 @@ def changed(song: Song, old: Path, new: Audio, left: Left | None = None) -> str:
     edges = [song.seconds(song.bar(bar)) for bar in range(1, last + 2)]
     runs: list[list[int]] = []
     before: dict[int, Audio | None] = {}
-    alike = 0
+    alike, paced = 0, False
+    keys = _keys_apart(left.key, song.key) if left else 0
+    # Who was not there is new wherever it plays, however little it adds to what is heard.
+    fresh = {
+        int((note.start + 0.02) // song.beats_per_bar) + 1
+        for name, track in song.tracks.items()
+        if left and left.channels and name not in left.channels
+        for note in track.notes
+    }
     for bar, (a, b) in enumerate(itertools.pairwise(edges), 1):
-        at = left.then(song, song.bar(bar)) if left else a
-        was, now = None if at is None else files.stretch(old, at, b - a), _part(new, a, b)
-        before[bar] = was
+        at, slower = left.then(song, song.bar(bar)) if left else (a, 1.0)
+        paced |= slower != 1
+        was = None if at is None else files.stretch(old, at, (b - a) * slower)
+        before[bar], now = was, _part(new, a, b)
         if (
             was is not None
+            and slower == 1
+            and not keys
             and np.sqrt(np.mean((now - was) ** 2)) <= SAME * np.sqrt(np.mean(was**2)) + 1e-5
         ):
             continue
-        if was is not None and _alike(was, now):
+        if was is not None and bar not in fresh and _alike(was, now, keys):
             alike += 1
             continue
         if runs and runs[-1][1] == bar - 1:
@@ -294,24 +386,49 @@ def changed(song: Song, old: Path, new: Audio, left: Left | None = None) -> str:
         if len(there) <= final - first:  # some of it was nowhere
             said.append(name)
             continue
-        by = loudness(_part(new, edges[first - 1], edges[final])) - loudness(np.hstack(there))
+        by = _level(_part(new, edges[first - 1], edges[final])) - _level(np.hstack(there))
         said.append(f"{name} ({by:+.1f} LU)" if np.isfinite(by) else name)
     same = last - alike - sum(final - first + 1 for first, final in runs)
     others = f"{alike} sound alike, and are not the same wave" if alike else ""
+    if paced or keys:  # and then no bar that sounds can be the same wave
+        which = " and ".join(["tempo"] * paced + ["key"] * bool(keys))
+        others = f"{alike} sound alike at the other {which}"
+        if runs:
+            return f"Bars {', '.join(said)} changed, and of {last}, {others}"
     if not runs:
         return f"No bar changed: of {last}, {others}"
     moved = f"Bars {', '.join(said)} changed, and {same} of {last} are as they were"
     return f"{moved}. The other {others}" if alike else moved
 
 
-def _alike(was: Audio, now: Audio) -> bool:
-    """Whether a bar is the same to who hears it, as loud and of the same tone. A sampler plays each
-    note by another of its recordings when what comes before is not the same."""
-    if not abs(loudness(now) - loudness(was)) <= CLOSE:
+def _level(audio: Audio) -> float:
+    """How loud all of it is, with its silences: a bar that stops halfway is not a loud one."""
+    with np.errstate(divide="ignore"):
+        return float(10 * np.log10(energies(audio).mean()) - 0.691)
+
+
+def _keys_apart(old: str, new: str) -> int:
+    """The semitones from one key to another, the shorter way. None if one of them is not said."""
+    if not (old and new):
+        return 0
+    return (key(new).tonic - key(old).tonic + 6) % 12 - 6
+
+
+def _alike(was: Audio, now: Audio, keys: int = 0) -> bool:
+    """Whether a bar is the same to who hears it, as loud and of the same tone, that goes up or
+    down with the key. A sampler plays each note by another of its recordings when what comes
+    before is not the same."""
+    wide = KEYED if keys else 1.0
+    if not abs(_level(now) - _level(was)) <= CLOSE * wide:
         return False
     one, other = (bands(some)[1] for some in (was, now))
+    if keys:  # a partial falls into the band beside: what several of them have is what is compared
+        places = np.arange(len(one))
+        one = np.interp(places - keys / 4, places, one)  # four semitones to a third of an octave
+        one, other = (np.convolve(np.pad(some, 2, "edge"), np.ones(5) / 5, "valid")
+                      for some in (one, other))  # fmt: skip
     heard = np.maximum(one, other) > max(one.max(), other.max()) - DEEP
-    return bool(np.sqrt(np.mean((one - other)[heard] ** 2)) <= TONE)
+    return bool(np.sqrt(np.mean((one - other)[heard] ** 2)) <= TONE * wide)
 
 
 def _part(audio: Audio, a: float, b: float) -> Audio:

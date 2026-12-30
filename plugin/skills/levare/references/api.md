@@ -19,7 +19,7 @@ Beats count from 0. Pitches are `"E4"` (C4 is 60) or numbers, and `pitch("E4")`,
 - `t.copy(start, end, to)` brings a passage back
 - `t.notes` holds what is written, to be read or changed: `note.start`, `length` in beats, `pitch`, `velocity`, `shift` in ms
 - `swing=2` moves what is written on the half beat, `.5`, and what is on thirds stays. `grid=0.5` moves the sixteenths, `.25` and `.75`, and leaves the eighths. Give the same to every part that plays with the drums, `Drums(song, "jazz", swing=2)` too. Without it they fall apart, and `levare feel` says so
-- Time that gives, once the form is there: `song.ritard(start, end, to=0.6)` ends a piece, `song.hold(beat, beats=1, times=2)` is a fermata, `song.sway(start, end, every=16, much=0.06)` is rubato, a phrase at a time. No drum loop under them. `song.hurry(start, end, to=1.3)` is a dance that runs away: a little more in each beat, and it stays there
+- Time that gives, once the form is there: `song.ritard(start, end, to=0.6)` ends a piece, with `end` on the last beat that is heard, for after it the tempo is the one before, `song.hold(beat, beats=1, times=2)` is a fermata, `song.sway(start, end, every=16, much=0.06)` is rubato, a phrase at a time. No drum loop under them. `song.hurry(start, end, to=1.3)` is a dance that runs away: a little more in each beat, and it stays there
 - `chord("F#m7b5", octave)` knows 36 kinds, from `5` to `13sus4`, `69`, `maj13` and `7#11`: a wrong one is answered with all of them. `voiced("Am9", near, low, high)`: near is the last voicing, `[]` the first time. With `wide=True` it parts the notes that rub: for chords of five notes or more, that closed are half a scale side by side. `most=3` or 4 is how a guitar or a keyboard chops in a band: it leaves out who says least, the root and the fifth first, and nobody rubs: `voiced("Am9", near, 57, 79, most=3)` is C G B
 
 Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.laws`, `levare.harmony`): [clay.md](clay.md).
@@ -62,10 +62,14 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 - `shapes("C | G | Am | F")` gives the grips alone and their pitches, for `strum`: `for (at_, _), (tab, keys) in zip(changes(CHORDS), shapes(CHORDS)): guitar.strum(beat + at_, keys, 4, 80)`. `shapes(CHORDS, 4)` uses the four high strings, `fret=7` goes up the neck and leaves out the open ones, and `shapes(CHORDS, 3, fret=5)` is a chop for funk or disco
 - `levare feel` names a chord on a guitar that no left hand can hold
 
+## A piece that is written, otherwise (`levare.alter`)
+After all the notes, `breathe` and `hands`, and before the desk. Each note goes with the hand that played it:
+- `at = cut(song, beat, beats)` takes whole bars out, `at = widen(song, "bridge", ("solo", 8))` opens empty ones before a section, `""` for the end, and `transpose(song, -3)` takes it to another key. [changes.md](changes.md) says when
+
 ## The band (`levare.band`)
 A hand on all the parts, once they are written and before `breathe`:
 - `push(song, at["chorus"], at["chorus"] + 16, by=0.5, but=["lead"])`: the band comes in half a beat before each of those beats and holds over it. What begins on the beat begins before, what it meets gives way; of a kit, the kick and the crashes. `but` are the ones that wait. `by=0.25` in funk. Two or three in a chorus, where the tune does it too, and not on every bar
-- `stop(song, at["chorus"] - 1, 1, but=["fiddle"])`: nobody plays for a beat, but one. The loudest thing before a chorus. A note that begins in its last beat and is held past it stays: it announces what comes
+- `stop(song, at["chorus"] - 1, 1, but=["fiddle"])`: nobody plays for a beat, but one. The loudest thing before a chorus. A note that begins in its last beat and is held past it stays: it announces what comes. A pedal and the rooms still ring: `stop(song, beat, beats, silence=True)` shuts them too, and the dust and the master. That one goes after `breathe` and `hands`
 - `loop(song, 0, 8, at["outro"])`: what is written in the first 8 beats goes round until there, the same to the last stroke, a take of `d.play` too. Write the loop, call it, and then what goes over it
 - `harmony([trumpet, second, (trombone, -12), low], at["mambo"], LINE, CHORDS, velocity=96)`: a section that moves as one. The first track has the line; each of the next, the nearest note of the chord a third or more under the one before; a pair plays the tune itself so many semitones away, and who comes after goes under that. For horns, two guitars, voices or strings. `up=2` takes the tune and its chords a tone higher, for the last chorus, in `brass` too and in `line`
 - `harmony(..., slide=[4, 12])`: into those beats of the line the whole section comes from a semitone under. The note before has to be there

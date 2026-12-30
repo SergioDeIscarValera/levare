@@ -24,6 +24,7 @@ from levare.tape import Tape, between, flowing, whole, wound
 
 REFERENCE = -20.0  # LUFS a channel at level 0 plays at, before the master
 BUS, RETURN = "bus ", "return-"  # before their names, that may be the ones of a part
+SHUTS, OPENS = 0.01, 0.005  # seconds that a silence takes to come and to go: no click
 LET_GO = 0.5  # seconds: what still rings at the end of a master with a length
 NEAR, ROUNDS = 0.5, 3  # LU that a section may be off its arc, and how many times it is put right
 
@@ -226,6 +227,18 @@ def _ducking(peaks: Audio, blow: float, duck: Duck, hop: int = 64) -> Curve:
     return lambda here: _gain(-duck.depth * level(np.arange(here.start, here.stop)))
 
 
+def _silences(song: Song) -> list[Curve]:
+    """What shuts all that sounds in the silences of a song, if it has any."""
+    if not song.silences:
+        return []
+    seconds, open_ = [0.0], [1.0]
+    for beat, beats in sorted(song.silences):
+        start, back = song.seconds(beat), song.seconds(beat + beats)
+        seconds += [start, start + SHUTS, back - OPENS, back]
+        open_ += [1.0, 0.0, 0.0, 1.0]
+    return [lambda here: np.interp(np.arange(here.start, here.stop) / RATE, seconds, open_)]
+
+
 def _ridden(audio: Audio, level: float, *curves: Curve) -> Audio:
     """The audio at a level, under every hand that moves it."""
 
@@ -284,9 +297,9 @@ def master(audio: Audio, how: Master, song: Song) -> Audio:
 
 def pressed(audio: Audio, how: Master, song: Song, was: Press | None = None) -> tuple[Audio, Press]:
     """The master and what it came to, or as one before it `was`."""
-    kind = of_master(how)
-    if was and was.kind != kind:
-        was = None
+    kind, bare = of_master(how), of_master(how, True)
+    if was and was.kind != kind and was.bare != bare:
+        was = None  # with other filters and no more it is the same one
     audio = run(audio, [low_cut(28, 1), *how.fx], song)
     to, loud = how.aim, how.loud
     match = (1.0 if how.like else 0.5) if how.match is None else how.match
@@ -322,7 +335,7 @@ def pressed(audio: Audio, how: Master, song: Song, was: Press | None = None) -> 
             break
         # What the limiter takes back has to be asked for again, and then some.
         gain += miss * 1.3
-    return out, Press(kind, tone.tolist(), peak, float(gain))
+    return out, Press(kind, tone.tolist(), peak, float(gain), bare)
 
 
 def _rounded(audio: Audio, gain: float, ceiling: float, knee: float = 0.65) -> Audio:
@@ -425,13 +438,15 @@ def mixdown(
     names, starts = [name for name, _ in song.sections], [at for _, at in song.sections] or [0.0]
     was = was.formed(names) if was else None
     kinds = {name: of_channel(song, name, channel) for name, channel in desk.channels.items()}
+    bares = {name: of_channel(song, name, one, True) for name, one in desk.channels.items()}
     rooms = {name: of_chain(chain) for name, chain in desk.returns.items()}
     # Who sounds as it did is as loud as it was, though now it plays more, or less.
     louds = {
         name: was.channels[name].loud for name, kind in kinds.items()
-        if was and name in was.channels and was.channels[name].kind == kind
+        if was and was.as_loud(name, kind, bares[name])
     }  # fmt: skip
-    left = Left(names, [song.seconds(at) for at in (*starts, song.end)])
+    ends = [*starts, song.end]
+    left = Left(names, [song.seconds(at) for at in ends], ends, song.key)
     wishes = {name: c.heard for name, c in desk.channels.items() if c.heard is not None}
     scenes = [_scenes([desk.scenes.get(n, 0.0) for n in names], song)] if desk.scenes else []
     later = bool(wishes or desk.arc)  # its faders come from what all of them sound like
@@ -484,7 +499,7 @@ def mixdown(
 
     def strip(name: str, audio: Audio, loud: float) -> _Strip:
         channel = desk.channels[name]
-        left.channels[name] = Fader(kinds[name], loud, channel.heard)
+        left.channels[name] = Fader(kinds[name], loud, channel.heard, bare=bares[name])
         if wishes:  # its level and what moves it come later, over what is solved
             faders = [(db(REFERENCE - loud), scenes)]
         else:
@@ -512,7 +527,10 @@ def mixdown(
             if name in ready:
                 ready[name].faders.append((1, push[name]))
 
+    silences = _silences(song)
+
     def handed(name: str, sound: Audio) -> Any:
+        sound = _ridden(sound, 1, *silences) if silences else sound
         return taker(name, sound) if taker else wound(sound)
 
     def plain(name: str) -> tuple[Any, float, Any]:
@@ -618,6 +636,7 @@ def mixdown(
         left.rounds.append(miss)
         total = wound(_ridden(total, 1, _scenes(miss, song)))
         made, left.press = pressed(total, desk.master, song, press)
+    made = wound(_ridden(made, 1, *silences)) if silences else made
     end = _last_sound(made)
     if desk.master.length:
         end = min(end, round(desk.master.length * RATE))
