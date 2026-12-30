@@ -19,11 +19,14 @@ SAMPLE = re.compile(r"\bsample=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
 FOLDER = re.compile(r"\bdefault_path=(.*?)(?=\s+\w+=|\s*<\w+>|$)")
 SHARE = re.compile(r"\d*\.?\d+")
 RELEASE = re.compile(r"\b(?:ampeg_release=\S+|loop_?mode=one_shot\b)")
+MASKED = re.compile(r"\b(?:note_selfmask|off_mode|off_time)=\S+")
 CC = re.compile(r"\b(?!label_|set_)\w*cc(\d+)=")
 STARTS = re.compile(r"\bset_(hd)?cc(\d+)=(\d*\.?\d+)")
 # What a library forgot to say of a sample. Without its turn this one plays with the first, and one
 # in four of the soft notes of the double bass, from G#3 up, is mute.
 LOST = {"pizz_a3_pd.wav": "seq_position=4"}
+GONE = 0.1  # seconds that a string rings on after somebody strikes it again
+OURS = 9000  # the first group that Levare writes, past those of any library
 ALWAYS = {7, 10, 64, 66}  # level, place and pedals, which the sampler answers for every instrument
 
 
@@ -174,7 +177,7 @@ def _own(said: dict[str, dict[str, str]], order: list[str]) -> dict[str, str]:
     return out
 
 
-def _middle(own: dict[str, str], *names: str, or_: int) -> int:
+def _middle(own: Mapping[str, str], *names: str, or_: int) -> int:
     """What a file says under these names: the middle, where a recording melts into the next."""
     known = [value for name in names if (value := key_of(own.get(name, ""))) is not None]
     return sum(known) // len(known) if known else or_
@@ -189,6 +192,59 @@ def in_turns(text: str) -> str:
         if one.header == "region" and one.turns and "rand=" in text:
             out.append(f"\nlorand=0 hirand=1 seq_length={one.turns} seq_position={one.turn}\n")
     return "".join(out)
+
+
+def restruck(path: Path, folder: Path) -> Path:
+    """The same instrument with one string for each key. A sampler under the pedal adds a voice for
+    each blow, and seven copies of one string cancel each other and beat: here the new blow takes
+    the place of the last one, as a hammer does. One that sees to it, but lets a soft blow ring
+    over a strong one, is told that too."""
+    text = "\n".join(placed(path)) + "\n"
+    once = f"note_selfmask=off\noff_mode=time\noff_time={GONE:g}"
+    if "note_polyphony" in text:
+        return kept(everywhere(MASKED.sub("", text), once), folder)
+    every = [*sections(text)]
+    layers = _layers(every)
+    if layers is None:
+        return path
+    out = []
+    for at, one in enumerate(every):
+        out.append(f"<{one.header}>{one.body}" if one.header else one.body)
+        if layers.get(at):
+            out.append(f"\ngroup={OURS + layers[at]}\n")
+    return kept(everywhere("".join(out), f"note_polyphony=1\n{once}"), folder)
+
+
+def _layers(every: list[Section]) -> dict[int, int] | None:
+    """Which of the recordings that one blow plays together each region is, from 0. The new blow has
+    to end the same one of the last. None when they are in groups of the library's own."""
+
+    def hands(one: Section) -> tuple[int, int]:
+        def said(name: str, or_: int) -> int:
+            return _middle(one.said, name, or_=or_)
+
+        return max(said("lovel", 0), said("xfin_lovel", 0)), min(
+            said("hivel", 127), said("xfout_hivel", 127)
+        )
+
+    out: dict[int, int] = {}
+    there: dict[int, list[tuple[int, int, int, int]]] = {}
+    for at, one in enumerate(every):
+        if one.header != "region" or one.said.get("trigger", "attack") != "attack":
+            continue
+        soft, strong = hands(one)
+        taken = {
+            layer
+            for key in range(one.low, one.high + 1)
+            for layer, low, high, turn in there.get(key, [])
+            if low <= strong and soft <= high and (turn == one.turn or not turn or not one.turn)
+        }
+        out[at] = next(layer for layer in range(len(taken) + 1) if layer not in taken)
+        if out[at] and one.said.get("group", "0") != "0":
+            return None
+        for key in range(one.low, one.high + 1):
+            there.setdefault(key, []).append((out[at], soft, strong, one.turn))
+    return out
 
 
 MANY = 40  # names that somebody can read

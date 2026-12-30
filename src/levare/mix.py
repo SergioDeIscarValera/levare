@@ -41,6 +41,8 @@ class Channel:
     # In place of a level: how much it is heard among the rest, 9 in front and 1 behind. One digit,
     # or one for some sections and "" for the others. In all the channels or in none.
     heard: Wish | None = None
+    # Rain, a street, the dust of a record: as loud in all of the piece, whatever the band does.
+    still: bool = False
 
 
 @dataclass
@@ -118,6 +120,8 @@ class Desk:
         for name, channel in self.channels.items():
             if not isinstance(channel.level, int | float):
                 return f"the digits of {name} go by their name: `Channel(heard={channel.level})`"
+            if channel.still and isinstance(channel.heard, dict):
+                return f"{name} is `still`, so it has one digit and not one for each section"
         if self.arc and (self.scenes or set(names) - set(self.arc)):
             return f"an `arc` goes alone, with no `scenes`, and names every section: {names}"
         wishes = {name for name, channel in self.channels.items() if channel.heard is not None}
@@ -489,9 +493,12 @@ def mixdown(
         for name, (audio, loud, stirs[name]) in each_of(stirred, order):
             ridden(name, audio, loud)
         balance = balanced(song, stirs, wishes) if wishes else None
+        if balance:
+            fixed = [name for name in balance.rides if desk.channels[name].still]
+            balance.rides |= {name: [0.0] * len(balance.rides[name]) for name in fixed}
         arc = [_scenes(arched(song, stirs, desk.arc, balance), song)] if desk.arc else []
         for name, part in ready.items():
-            rides = [*arc]
+            rides = [] if desk.channels[name].still else [*arc]
             if balance:
                 rides.append(_steps(balance.rides[name], song))
                 if desk.channels[name].ride:

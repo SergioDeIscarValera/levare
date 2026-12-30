@@ -229,6 +229,21 @@ def test_a_ride_goes_on_top_of_the_balance(song: Song, band: dict[str, Table]) -
         assert loudness(moved[:, cut]) - loudness(still[:, cut]) == pytest.approx(more, abs=0.2)
 
 
+def test_the_rain_stays_where_it_is(song: Song, band: dict[str, Table]) -> None:
+    def moves(still: bool) -> float:
+        channels = {name: Channel(heard=6) for name in band}
+        channels["pad"] = Channel(heard=2, still=still)
+        desk = Desk(channels, arc={"verse": -10, "chorus": 0})
+        pad = mixdown(song, desk, band).stems["pad"]
+        return loudness(pad[:, 9 * RATE : 15 * RATE]) - loudness(pad[:, RATE : 7 * RATE])
+
+    assert moves(still=False) > 7
+    assert abs(moves(still=True)) < 1
+    wrong = Desk({name: Channel(heard={"": 2}, still=True) for name in band})
+    with pytest.raises(ValueError, match="one digit and not one for each section"):
+        mixdown(song, wrong, band)
+
+
 def test_a_digit_for_all_or_for_nobody(song: Song, band: dict[str, Table]) -> None:
     desk = Desk({name: Channel(-9) for name in band} | {"lead": Channel(heard=9)})
     with pytest.raises(ValueError, match="every channel or in none"):

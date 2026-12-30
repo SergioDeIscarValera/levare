@@ -1,6 +1,7 @@
 """From a song file to a finished piece: render, mix, master, measure, export."""
 
 import io
+import itertools
 import json
 import sys
 import time
@@ -10,7 +11,7 @@ from dataclasses import replace
 from functools import partial
 from importlib import import_module
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, TextIO, cast
 
 import numpy as np
 
@@ -42,7 +43,7 @@ from levare.mix import Desk, Duck, mixdown
 from levare.mp3 import export_mp3
 from levare.picture import picture
 from levare.rounds import ALIKE, Round, Seam, rounded, seam
-from levare.score import NAMES, Song, Track
+from levare.score import NAMES, PEDAL, Song, Track
 from levare.sounds import HOME, MANIFEST
 from levare.tape import Tape, between, flowing
 
@@ -191,7 +192,8 @@ def _again(song: Song) -> list[ear.Finding]:
         played = [(on, key + shift, hard) for on, _, key, hard in song.played(track)]
         for other, its, notes in plays:
             same = its.path == kind.path and its.switch == kind.switch
-            if same and (kind.fingers == 1 or kind.player == its.player):
+            pedals = _pedals(track) and _pedals(song.tracks.get(other, track))
+            if same and not pedals and (kind.fingers == 1 or kind.player == its.player):
                 many = twins([(on, key) for on, key, _ in played], notes)
                 both += [f"{other} and {name} {many}"] * (many >= TWINS)
         plays.append((name, kind, [(on, key) for on, key, _ in played]))
@@ -207,6 +209,42 @@ def _again(song: Song) -> list[ear.Finding]:
         said += " each another: `Sfz(NAME, fingers=3, player=1)`, `player=2`"
         out.append(ear.Finding("warn", "twins", said))
     return out
+
+
+def _pedals(track: Track) -> bool:
+    return any(number == PEDAL and value >= 64 for _, number, value in track.controls)
+
+
+def _hands(song: Song) -> list[ear.Finding]:
+    """The tracks that are the hands of one player and sound as two pianos: a string that rings in
+    one under the pedal is struck in the other, and the two of them beat."""
+    some = [
+        (
+            name,
+            track,
+            [(on, off, key + track.instrument.transpose) for on, off, key in song.rings(track)],
+        )
+        for name, track in song.tracks.items()
+        if isinstance(track.instrument, Sfz) and track.instrument.tuned and _pedals(track)
+    ]
+    met, out = list[str](), []
+    for (one, first, rings), (two, second, others) in itertools.combinations(some, 2):
+        a, b = cast("Sfz", first.instrument), cast("Sfz", second.instrument)
+        if a.path != b.path or a.switch != b.switch:
+            continue
+        many = sum(
+            any(key == its and on < off and at < until for on, off, key in rings)
+            for at, until, its in others
+        )
+        if many >= TWINS and many > len(others) * AGAIN_OF:
+            met += [name for name in (one, two) if name not in met]
+            out.append(f"{one} and {two} {many}")
+    if not out:
+        return []
+    said = f"notes on a string that rings in another track of the same piano: {', '.join(out)}. Two"
+    said += " pianos on one chord cancel and beat, and it sounds dirty: once each has breathed,"
+    said += f' `song.hands("piano", {", ".join(json.dumps(name) for name in met)})` makes them one'
+    return [ear.Finding("warn", "hands", said)]
 
 
 def _lowest(song: Song) -> float:
@@ -271,7 +309,14 @@ def read(
     song, empty = _playing(song)
     desk = fitted(song, desk)
     found = [*empty, *ear.score_findings(song), *_watched(film, song)]
-    found += [*_too_long(song), *_unanswered(song), *_again(song), *_late(song), *_unheard(song)]
+    found += [
+        *_too_long(song),
+        *_unanswered(song),
+        *_again(song),
+        *_hands(song),
+        *_late(song),
+        *_unheard(song),
+    ]
     for name, track in _every(song):
         if isinstance(track.instrument, Sfz):
             shift = track.instrument.transpose + facts(track.instrument)["octave"]
@@ -364,7 +409,8 @@ def _begun(song: Song, clock: Song) -> tuple[dict[str, Job], list[ear.Finding], 
         if what == "filters":
             return import_module("scipy.signal")
         told = [
-            *_too_long(song), *_unanswered(song), *_again(song), *_late(song), *_unheard(song),
+            *_too_long(song), *_unanswered(song), *_again(song), *_hands(song), *_late(song),
+*_unheard(song),
         ]  # fmt: skip
         return asked(clock), told, to_credit(song)
 
