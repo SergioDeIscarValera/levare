@@ -399,7 +399,7 @@ def test_every_library_is_pinned_by_its_hash_and_says_its_licence():
 def test_the_words_of_the_character_are_written_down():
     with np.load(character.DATA) as kept:
         words = " ".join(kept["words"].tolist())
-    assert f"`{words}`" in (SKILL / "references" / "clay.md").read_text()
+    assert f"`{words}`" in (SKILL / "SKILL.md").read_text()
 
 
 def test_every_library_is_counted_and_credited_in_the_documents():

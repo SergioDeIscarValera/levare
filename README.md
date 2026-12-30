@@ -161,7 +161,7 @@ Five complete pieces are in [the examples of the skill](plugin/skills/levare/exa
 | `levare hear FILE` | writes down the character, who plays, tempo, key, chords, tune and form of a recording |
 | `levare apart FILE` | writes its drums, its bass, its voice and the rest as four files |
 | `levare hum FILE --song NAME.py` | writes down a tune that somebody hums, and a first arrangement of it |
-| `levare run SONG.py` | plays, mixes, masters, measures and exports |
+| `levare run SONG.py` | plays, mixes, masters, measures and exports; the second time it says only what is new, and `--whole` says it all |
 | `levare style disco` | what a published piece of a style measures, to read before you write yours and to lay yours beside it: `levare check FILE --like disco` |
 | `levare habits` | the sounds, the tempos and the keys that the last pieces made here have in common, so that the next one is not one more of them |
 | `levare check FILE --genre G --picture P.png` | measures any audio file, or against another one with `--like`, its groove too |

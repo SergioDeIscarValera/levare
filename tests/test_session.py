@@ -336,3 +336,28 @@ def test_a_song_with_no_form_ends_with_its_last_note():
     song.end = 16
     session._closed(song)
     assert song.end == 16
+
+
+def test_a_second_run_says_what_is_new_and_the_report_has_it_all(
+    studio, tmp_path, capsys, monkeypatch
+):
+    song, desk = piece()
+    out = tmp_path / "out"
+
+    def said() -> str:
+        session.produce(song, desk, out, lead="tune", stems=False)
+        return capsys.readouterr().out
+
+    first = said()
+    assert first == (out / "report.txt").read_text()
+    second = said()
+    assert "[ok  ] still: " in second
+    assert f"[news] the rest is as before, in {out / 'report.txt'}" in second
+    assert len(second) < len(first)
+    assert "[ok  ] loudness: -18" in (out / "report.txt").read_text()
+    monkeypatch.setattr(session, "WHOLE", True)
+    assert "[news]" not in said()
+    monkeypatch.setattr(session, "WHOLE", False)
+    long_ago = (out / "report.txt").stat().st_mtime - 9 * 3600
+    os.utime(out / "report.txt", (long_ago, long_ago))
+    assert "[news]" not in said()  # who comes back does not remember
