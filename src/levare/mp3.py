@@ -67,7 +67,8 @@ class _Turn:
             one.wait()
 
 
-def export_mp3(master: Path, title: str, ceiling: float) -> Path:
+def export_mp3(master: Path, title: str, ceiling: float) -> float:
+    """Leaves it beside the master, and says at which gain, in dB, all of it had to go."""
     out, left = master.with_suffix(".mp3"), TURNS
     with tempfile.TemporaryDirectory() as room:
         turns = [_Turn(master, title, 0.0, Path(room))]  # each after the one that asked for it
@@ -92,7 +93,8 @@ def export_mp3(master: Path, title: str, ceiling: float) -> Path:
                     del turns[0]
                     left -= 1
             move(turns[0].out, out)
+            gain = turns[0].gain
         finally:
             for turn in turns:
                 turn.stop()
-    return out
+    return gain

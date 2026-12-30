@@ -167,6 +167,21 @@ def strength(parts: Table, where: list[slice]) -> Table:
     return found / (found.max(1, keepdims=True) + 1e-20)
 
 
+def sounded(song: Song, parts: Mapping[str, Table]) -> dict[str, list[float | None]]:
+    """How loud each part is in each section while it sounds, in dB before its fader, and None
+    where it is not there."""
+    where, out = looks(song, next(iter(parts.values())).shape[1]), {}
+    for name, part in parts.items():
+        there, energy = playing(part[None], where)[0] > 0, part.sum(0)
+        some = [energy[here] for here in where]
+        loud = [one[one >= one.mean() / 10].mean() for one in some]
+        out[name] = [
+            float(10 * np.log10(one + 1e-20)) if on else None
+            for one, on in zip(loud, there, strict=True)
+        ]
+    return out
+
+
 def heard(song: Song, parts: Mapping[str, Table]) -> dict[str, list[int]]:
     """A digit for each part in each section, and -1 where it does not play."""
     stirred = np.stack(list(parts.values()))
@@ -195,7 +210,7 @@ def balanced(song: Song, parts: Mapping[str, Table], wishes: Mapping[str, Wish])
     where = looks(song, stirred.shape[2])
     there = playing(stirred, where)
     names = [name for name, _ in song.sections] or [""]
-    asked = np.array([[_wish(wish, name) for name in names] for wish in wishes.values()])
+    asked = np.array([[wished(wish, name) for name in names] for wish in wishes.values()])
     alone = np.array([[TOP - STEP * (9 - wish) for wish in row] for row in asked])
     best, over = np.zeros(there.shape), []
     lone = np.zeros(there.shape, bool)
@@ -234,7 +249,7 @@ def balanced(song: Song, parts: Mapping[str, Table], wishes: Mapping[str, Wish])
     )  # fmt: skip
 
 
-def _wish(wish: Wish, section: str) -> float:
+def wished(wish: Wish, section: str) -> float:
     if not isinstance(wish, dict):
         return wish
     return wish.get(section, wish.get("", 5))

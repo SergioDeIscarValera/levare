@@ -173,7 +173,7 @@ def _run(said: argparse.Namespace) -> None:
     asks.add_argument("--only", nargs="+", default=said.only)
     asks.add_argument("--parts", nargs="+", default=said.parts)
     asks.add_argument("--whole", action="store_true", default=said.whole)
-    asks.add_argument("--hold", action="store_true", default=said.hold)
+    asks.add_argument("--hold", nargs="?", type=Path, const=True, default=said.hold)
     known, said.more = asks.parse_known_args(said.more)
     if known.hold and (known.only or known.parts):
         raise LevareError("`--hold` is for all of the piece: some bars of it have their own mix")
