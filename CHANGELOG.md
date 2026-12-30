@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.70.1 (2026-12-31)
+
 - The loops of long notes were kept for ever: 1.6 GB after two weeks of use, over the 3 that the setup says. Those of an instrument that nobody has played for a month go, and come back when somebody plays it.
 - The takes that are kept leave three quarters of the free disk alone, where they took 3 GB of whatever there was.
 - **A string that dies away is no held note.** `run` asked for the notes of a nylon guitar, of the rock guitars and of a few more to be played again, for they end in less than two seconds and were taken for a short recording of a horn.
