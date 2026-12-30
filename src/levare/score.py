@@ -38,6 +38,7 @@ type Events = list[tuple[float, mido.Message]]  # each with its second
 type Points = Sequence[tuple[float, float]]  # of a curve: a beat, or a second, and its value
 
 VOLUME = 7  # the control that every player obeys, 100 if nobody touches it
+PEDAL = 64  # the one of the right foot of a pianist, down from 64
 USUAL, MOST = 2, 24  # semitones: where a wheel goes when nobody says, and where none goes past
 ON, STAYS = 0.25, 0.1  # semitones from a note that are that note, and seconds for it to be one
 ORNAMENTS = "tmcrgk"  # the letters of `levare.graces`
@@ -362,8 +363,8 @@ class Track:
         if len(beats) < 2 or any(b <= a for a, b in itertools.pairwise(beats)):
             raise ValueError(f"{self.name}: a pedal takes the beat it goes down, and later ones")
         for a, b in itertools.pairwise(beats):
-            self.controls += [(a, 64, 0), (a + min(0.15, (b - a) / 3), 64, 127)]
-        self.controls.append((beats[-1], 64, 0))
+            self.controls += [(a, PEDAL, 0), (a + min(0.15, (b - a) / 3), PEDAL, 127)]
+        self.controls.append((beats[-1], PEDAL, 0))
         return self
 
     @property
@@ -653,6 +654,55 @@ class Song:
                 same[-1][1] = max(same[-1][0] + 0.005, on - 0.002)
             same.append([on, off, note.velocity])
         return sorted((a, b, key, int(v)) for key, all_ in out.items() for a, b, v in all_)
+
+    def rings(self, track: Track) -> list[tuple[float, float, int]]:
+        """(on, off, pitch) in seconds of what is heard: under the pedal a note that is let go rings
+        until the foot comes up."""
+        late, down, feet = track.late / 1000, None, list[tuple[float, float]]()
+        for beat, number, value in sorted(track.controls, key=lambda one: one[0]):
+            if number == PEDAL and (value >= 64) != (down is not None):
+                now = self.seconds(beat) + late
+                if down is not None:
+                    feet.append((down, now))
+                down = now if down is None else None
+        if down is not None:
+            feet.append((down, math.inf))
+        downs, out = [a for a, _ in feet], []
+        for on, off, key, _ in self.played(track):
+            at = bisect.bisect_right(downs, off) - 1
+            out.append((on, max(off, feet[at][1]) if at >= 0 else off, key))
+        return out
+
+    def hands(self, name: str, *names: str) -> Track:
+        """The hands of one player on one instrument: tracks that were written, and that breathed,
+        each on its own, joined in one, `name`, in the place of the first. It keeps the instrument
+        and the pedal of the first. Two tracks are two pianos, and the same string of both beats."""
+        if missing := [one for one in names if one not in self.tracks]:
+            raise ValueError(f"no track called {', '.join(missing)}: {', '.join(self.tracks)}")
+        if len(names) < 2 or (name in self.tracks and name not in names):
+            raise ValueError(f"{name}: a name of its own, and the tracks that are its hands")
+        whole = [self.tracks[one] for one in names]
+        first = whole[0]
+        if bent := [one.name for one in whole if one.bends]:
+            raise ValueError(f"{', '.join(bent)}: a wheel would bend the notes of the other hand")
+        notes = []
+        for track in whole:
+            for note in track.notes:
+                a, b = track.swung(note.start), track.swung(note.start + note.length)
+                wait = note.shift + track.late - first.late
+                notes.append(replace(note, start=a, length=b - a, shift=wait))
+        notes.sort(key=lambda note: (note.start, note.pitch))
+        joined = replace(
+            first, name=name, swing=1.0, notes=notes, tied={},
+            lines=[beat for track in whole for beat in track.lines],
+            graced=any(track.graced for track in whole),
+        )  # fmt: skip
+        self.tracks = {
+            (name if one == names[0] else one): (joined if one == names[0] else track)
+            for one, track in self.tracks.items()
+            if one not in names[1:]
+        }
+        return joined
 
     def events(self, track: Track) -> Events:
         found = []

@@ -620,9 +620,55 @@ def _strings(there: tuple[int, ...], seconds: float) -> Audio:
     return out / np.sqrt((out**2).sum(1).mean())
 
 
+def agree(below: float = 1200.0) -> Effect:
+    """Two microphones far apart brought to one place, under `below` hertz. They hear the same
+    string at different times, and whatever adds them, a phone or `width` under 1, takes 6 to 16 dB
+    from some keys and nothing from the ones beside them: a piano sounds hollow and broken. Each
+    partial of the right one is turned until it goes with the left one, as loud as it was. First in
+    the channel of a piano, before `width`."""
+    size, hop, around = 4096, 1024, 4
+    window = scipy.signal.get_window("hann", size).astype(np.float32)
+    hertz = scipy.fft.rfftfreq(size, 1 / RATE)
+    much = np.clip(2 - hertz / below, 0, 1).astype(np.float32)
+
+    def turned(audio: Audio, first: int, last: int) -> Audio:
+        """The right one from one hop to another."""
+        a, b = first - 3 - around, last + around
+        some = cut(audio, a * hop, (b - 1) * hop + size)
+        rows = np.lib.stride_tricks.sliding_window_view(some, size, -1)[:, ::hop]
+        left, right = scipy.fft.rfft(rows * window)
+        both = left * right.conj()
+        long = np.cumsum(np.pad(both, ((1, 0), (0, 0))), axis=0)
+        near = long[2 * around + 1 :] - long[: -2 * around - 1]
+        near[:, 1:-1] += near[:, :-2] + near[:, 2:]
+        turn = np.exp(1j * np.angle(near) * much).astype(np.complex64)
+        runs = scipy.fft.irfft(right[around:-around] * turn, size) * (window / np.float32(1.5))
+        out = np.zeros((len(runs) + 3, hop), np.float32)
+        for i in range(4):
+            out[i : i + len(runs)] += runs[:, i * hop : (i + 1) * hop]
+        return out[3:-3].reshape(-1)
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        audio = wound(audio)
+
+        def work() -> Iterator[Block]:
+            for here, some in flowing(audio, 4 * BLOCK // hop * hop):
+                if some is None:
+                    yield here, None
+                    continue
+                first, last = here.start // hop, -(-here.stop // hop)
+                right = turned(audio, first, last)[: here.stop - here.start]
+                yield here, np.stack([some[0], right])
+
+        return poured(audio, work())
+
+    return effect
+
+
 def width(amount: float = 1.0, mono_below: float = 0.0) -> Effect:
     """How far apart its two sides are: 0 is one channel, 1 as it was, 2 twice as wide. Under
-    `mono_below` hertz it is one channel. What was recorded in one has no sides: `double` it."""
+    `mono_below` hertz it is one channel. What was recorded in one has no sides: `double` it. Under
+    1 it adds what two microphones heard, and a piano needs `agree` before it."""
 
     def effect(audio: Audio, song: Song) -> Audio:
         both = wound(halves(audio))
