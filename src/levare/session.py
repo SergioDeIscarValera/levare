@@ -44,7 +44,7 @@ from levare.mp3 import export_mp3
 from levare.picture import picture
 from levare.rounds import ALIKE, Round, Seam, rounded, seam
 from levare.score import NAMES, PEDAL, Song, Track
-from levare.sounds import HOME, MANIFEST
+from levare.sounds import HOME, MANIFEST, stale
 from levare.tape import Tape, between, flowing
 
 AGAIN = 24  # times that a part repeats one recording, for it to be told
@@ -74,6 +74,14 @@ def to_credit(song: Song) -> list[str]:
         for n in libraries(song)
         if "credit" in manifest.get(n, {})
     )
+
+
+def _stale(song: Song) -> list[ear.Finding]:
+    """The libraries that have changed since they were brought here."""
+    if not (names := stale(sorted(libraries(song)), HOME)):
+        return []
+    said = f"this Levare has a newer {' and '.join(names)}: `levare setup {' '.join(names)}`"
+    return [ear.Finding("warn", "sounds", said)]
 
 
 def _halved(stem: Any, here: slice, some: Audio) -> Audio:
@@ -310,6 +318,7 @@ def read(
     desk = fitted(song, desk)
     found = [*empty, *ear.score_findings(song), *_watched(film, song)]
     found += [
+        *_stale(song),
         *_too_long(song),
         *_unanswered(song),
         *_again(song),
@@ -409,8 +418,8 @@ def _begun(song: Song, clock: Song) -> tuple[dict[str, Job], list[ear.Finding], 
         if what == "filters":
             return import_module("scipy.signal")
         told = [
-            *_too_long(song), *_unanswered(song), *_again(song), *_hands(song), *_late(song),
-*_unheard(song),
+            *_stale(song), *_too_long(song), *_unanswered(song), *_again(song), *_hands(song),
+            *_late(song), *_unheard(song),
         ]  # fmt: skip
         return asked(clock), told, to_credit(song)
 

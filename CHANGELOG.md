@@ -4,11 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.66.0 (2026-12-30)
+
 **The grand piano is clean, and takes a third of the disk.** The recordings of the Salamander carry the noise of their room. `Sfz("salamander")` is now the same piano as the Accurate-Salamander project restored it. A song that has it changes a little: `levare setup` brings it.
 
 - **15 dB less noise between the partials** of a note, and 12 dB less rumble under 160 Hz. From 315 to 2500 Hz the tone is the same, within 0.2 dB.
 - **More even.** From one key to the next it was 1.5 dB off, and is 0.6. A key spoke from 3 to 9 ms before or after its neighbours, and now all of them do within 1.
 - 227 MB on the disk in place of 716. The noises of its hammers and its pedal are not in it.
+- **A run says which of its libraries is older than this Levare**, with the order that brings the new one, and `levare sounds` lists it as `old`. Until now only `levare setup` knew.
 - The `again` warning lets be what has eight strengths or more to a key: a hand that is never twice as hard already changes the recording.
 
 ## 0.65.0 (2026-12-30)

@@ -8,7 +8,7 @@ import stat
 import tempfile
 import time
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from threading import Lock
@@ -205,11 +205,19 @@ def fetch(name: str, entry: dict[str, Any], locked: str | None, say: Say = print
         shutil.rmtree(partial, ignore_errors=True)
 
 
+def stale(names: Iterable[str], home: Path) -> list[str]:
+    """Those that were brought by another Levare, and that this one has changed since."""
+    lock, marks = _json(LOCK), {name: home / name / ".sha256" for name in names}
+    return [n for n, mark in marks.items() if mark.exists() and mark.read_text() != lock.get(n)]
+
+
 def listing() -> list[str]:
+    manifest = _json(MANIFEST)
+    here = {name: "here" for name in manifest if (HOME / name / ".sha256").exists()}
+    here |= dict.fromkeys(stale(manifest, HOME), "old")
     return [
-        f"{'here' if (HOME / name / '.sha256').exists() else 'no':5}{name:24}"
-        f"{entry['what']} ({entry['licence']})"
-        for name, entry in _json(MANIFEST).items()
+        f"{here.get(name, 'no'):5}{name:24}{entry['what']} ({entry['licence']})"
+        for name, entry in manifest.items()
     ]
 
 
