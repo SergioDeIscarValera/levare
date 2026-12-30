@@ -77,7 +77,7 @@ def test_the_pedal_holds_what_is_let_go():
     assert song.rings(song.tracks["left"])[8] == pytest.approx((4, 8, 60))
 
 
-def test_two_tracks_of_one_piano_are_told_of_and_joined():
+def test_two_tracks_of_one_piano_are_told_of_and_joined(studio):
     song = two_hands("left", "right")
     (found,) = _hands(song)
     assert 'song.hands("piano", "left", "right")' in found.said
