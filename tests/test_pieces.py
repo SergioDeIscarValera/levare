@@ -71,7 +71,7 @@ def test_a_style_is_told_before_anybody_writes(monkeypatch, capsys) -> None:
     said = capsys.readouterr().out
     assert "who plays" in said
     assert "between strokes" in said
-    with pytest.raises(ListenError, match=r"no style of that name: disco, "):
+    with pytest.raises(ListenError, match=r"no published piece of the style polka, only of: d"):
         pieces.beside("polka")
 
 
@@ -130,5 +130,5 @@ def test_a_form_is_told_when_its_bars_are_known() -> None:
 
 
 def test_a_channel_is_no_piece() -> None:
-    with pytest.raises(ListenError, match="no file"):
+    with pytest.raises(ListenError, match="no published piece of the style nobody"):
         Desk({"a": Channel()}, master=Master(like="nobody")).wrong(Song("t", 120))
