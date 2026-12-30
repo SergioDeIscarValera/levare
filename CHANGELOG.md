@@ -4,7 +4,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
-**Less to read for the same piece.** The same request was given to two agents, one with this skill and one with none. The piece of the skill was preferred. It took 40 % more tokens, and part of them were read for nothing.
+**Less to read for the same piece.** Each run said all of it again, and pages were read that the piece had no use for. The sound is the same, bit for bit.
 
 - **The second run says only what is new**: what warns, the rows of digits that moved, and the names of what is still right. For a piece of thirty parts it is a quarter of the text. `report.txt` has it all, and `levare run --whole` says it.
 - **The page on clay is a third of what it was.** What a recording holds, how to make a piece like one and what somebody hums are now a page of their own, `recordings.md`, that nobody reads without a recording.
