@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.67.0 (2026-12-30)
+
 **Less to read for the same piece.** Each run said all of it again, and pages were read that the piece had no use for. The sound is the same, bit for bit.
 
 - **The second run says only what is new**: what warns, the rows of digits that moved, and the names of what is still right. For a piece of thirty parts it is a quarter of the text. `report.txt` has it all, and `levare run --whole` says it.
