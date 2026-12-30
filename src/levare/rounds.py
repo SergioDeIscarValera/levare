@@ -120,7 +120,7 @@ def rounded(song: Song, desk: Desk, loop: str | Sequence[str]) -> tuple[Round, D
         desk,
         scenes={name: move for name, move in desk.scenes.items() if name not in gone},
         arc={name: move for name, move in desk.arc.items() if name not in gone},
-        master=replace(desk.master, fade=None),
+        master=replace(desk.master, fade=None, length=None),
     )
 
 

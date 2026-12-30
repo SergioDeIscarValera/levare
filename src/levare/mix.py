@@ -12,7 +12,7 @@ from levare import aim
 from levare.again import at_once
 from levare.aim import BASS, BODY, CENTRES, EMPTY, Aim, bands, shaped, smoothed, spread
 from levare.aside import aside
-from levare.balance import Balance, Wish, balanced, excites, looks
+from levare.balance import Balance, Wish, balanced, excites, looks, sounded
 from levare.dsp import Audio, bent, each, halves, sounding, tops, traced
 from levare.dynamics import compressor, held, limiter
 from levare.engine import RATE
@@ -24,6 +24,7 @@ from levare.tape import Tape, between, flowing, whole, wound
 
 REFERENCE = -20.0  # LUFS a channel at level 0 plays at, before the master
 BUS, RETURN = "bus ", "return-"  # before their names, that may be the ones of a part
+LET_GO = 0.5  # seconds: what still rings at the end of a master with a length
 NEAR, ROUNDS = 0.5, 3  # LU that a section may be off its arc, and how many times it is put right
 
 type Curve = Callable[[slice], Audio]  # the gain over some of the samples
@@ -68,6 +69,7 @@ class Master:
     drive: float = 1.5
     fx: list[Effect] = field(default_factory=list)
     fade: tuple[float, float] | None = None  # beats
+    length: float | None = None  # seconds: it lasts that, and what still rings then is let go
     like: Path | str | None = None  # a file to sound like, instead of a genre
 
     @property
@@ -123,6 +125,12 @@ class Desk:
                 return f"the digits of {name} go by their name: `Channel(heard={channel.level})`"
             if channel.still and isinstance(channel.heard, dict):
                 return f"{name} is `still`, so it has one digit and not one for each section"
+        long, ends = self.master.length, song.seconds(song.end)
+        if long and ends > long + 0.01:
+            return (
+                f"the form ends at {ends:.2f} s and `length` is {long:g}: fewer bars, or"
+                f" {song.bpm * ends / long:.2f} bpm"
+            )
         if self.arc and (self.scenes or set(names) - set(self.arc)):
             return f"an `arc` goes alone, with no `scenes`, and names every section: {names}"
         wishes = {name for name, channel in self.channels.items() if channel.heard is not None}
@@ -386,11 +394,15 @@ def _held(moves: list[Move], arc: list[tuple[float, float]], was: Left) -> list[
         return moves
     if arc == was.arc:
         return [*was.moves]
-    more = _asked(arc) - _asked(was.arc)
-    return [
-        _moved(pair, sum(old) / 2 + float(by) - sum(pair) / 2)
-        for pair, old, by in zip(arc, was.moves, more, strict=True)
-    ]
+    here = [i for i, pair in enumerate(was.moves) if not np.isnan(pair[0])]
+    more = _asked([arc[i] for i in here]) - _asked([was.arc[i] for i in here])
+    out = {
+        i: _moved(arc[i], sum(was.moves[i]) / 2 + float(by) - sum(arc[i]) / 2)
+        for i, by in zip(here, more, strict=True)
+    }
+    # A section that was not there moves as it would alone, and as much more as the rest do.
+    by = float(np.mean([sum(_both(out[i])) - sum(_both(moves[i])) for i in here])) / 2
+    return [out[i] if i in out else _moved(move, by) for i, move in enumerate(moves)]
 
 
 def mixdown(
@@ -410,8 +422,8 @@ def mixdown(
     # What was rendered is read from the disk by slices, and what somebody holds is an array.
     take: Callable[[str], Audio] = getattr(takes, "tape", takes.__getitem__)
     taped = hasattr(takes, "tape")
-    names = [name for name, _ in song.sections]
-    was = was if was and was.sections == names else None
+    names, starts = [name for name, _ in song.sections], [at for _, at in song.sections] or [0.0]
+    was = was.formed(names) if was else None
     kinds = {name: of_channel(song, name, channel) for name, channel in desk.channels.items()}
     rooms = {name: of_chain(chain) for name, chain in desk.returns.items()}
     # Who sounds as it did is as loud as it was, though now it plays more, or less.
@@ -419,7 +431,7 @@ def mixdown(
         name: was.channels[name].loud for name, kind in kinds.items()
         if was and name in was.channels and was.channels[name].kind == kind
     }  # fmt: skip
-    left = Left(names)
+    left = Left(names, [song.seconds(at) for at in (*starts, song.end)])
     wishes = {name: c.heard for name, c in desk.channels.items() if c.heard is not None}
     scenes = [_scenes([desk.scenes.get(n, 0.0) for n in names], song)] if desk.scenes else []
     later = bool(wishes or desk.arc)  # its faders come from what all of them sound like
@@ -546,13 +558,15 @@ def mixdown(
         for name, (audio, loud, stirs[name]) in each_of(stirred, order):
             ridden(name, audio, loud)
         balance = balanced(song, stirs, wishes) if wishes else None
+        sounds = sounded(song, stirs)
         if balance and was:
-            balance = was.balance(balance, wishes)
+            balance = was.balance(balance, wishes, sounds)
         if balance:
             fixed = [name for name in balance.rides if desk.channels[name].still]
             balance.rides |= {name: [0.0] * len(balance.rides[name]) for name in fixed}
             for name, one in left.channels.items():
                 one.level, one.rides = balance.levels[name], balance.rides[name]
+                one.sounds = sounds[name]
         arc = []
         if desk.arc:
             left.arc = [_both(desk.arc[name]) for name in names]
@@ -605,13 +619,29 @@ def mixdown(
         total = wound(_ridden(total, 1, _scenes(miss, song)))
         made, left.press = pressed(total, desk.master, song, press)
     end = _last_sound(made)
+    if desk.master.length:
+        end = min(end, round(desk.master.length * RATE))
     made = between(made, 0, end)
+    if desk.master.length:
+        made = _lasting(made, round(desk.master.length * RATE))
     if taker:  # who takes the parts one by one does not want all of the master at once either
         return Mixed(made, {}, {}, taken, balance, left)
     kept = {name: whole(between(audio, 0, end)) for name, audio in taken.items()}
     stems = {name: kept[name] for name in desk.channels}
     returns = {name: kept[f"return-{name}"] for name in desk.returns}
     return Mixed(whole(made), stems, returns, {}, balance, left)
+
+
+def _lasting(audio: Audio, size: int) -> Audio:
+    """Just so many samples of it: what rings over the end is let go before, and what ends
+    before has silence after it."""
+    out = np.zeros((audio.shape[0], size), np.float32)
+    some = whole(audio)[:, :size]
+    out[:, : some.shape[1]] = some
+    if some.shape[1] == size:
+        down = np.cos(np.linspace(0, np.pi / 2, round(LET_GO * RATE), dtype=np.float32)) ** 2
+        out[:, size - len(down) :] *= down
+    return out
 
 
 def _last_sound(audio: Audio, floor: float = -66.0, rest: float = 0.4) -> int:

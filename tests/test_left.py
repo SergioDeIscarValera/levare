@@ -7,6 +7,7 @@ import pytest
 
 from levare import files, fx, left
 from levare.engine import RATE, Sfz
+from levare.loudness import loudness
 from levare.mix import Channel, Desk, Duck, Master, mixdown
 from levare.score import Song
 
@@ -101,6 +102,21 @@ def test_another_sound_or_digit_moves_that_one(tmp_path):
     assert now["tune"].level < before["tune"].level - 2
 
 
+def test_who_takes_the_place_of_another_is_as_loud_as_it_was(tmp_path):
+    first = mixdown(tune(*TAKES), DESK, TAKES)
+    was = again(first, tmp_path)
+    # In the second section another one plays the tune, by a player much softer and brighter.
+    takes = TAKES | {"tune": tone(700, 0.08, first=0.5, second=0), "new": tone(2100, 0.004, 0)}
+    song = tune(*takes)
+    for wish, by in ((8, 0), (6, -4)):
+        desk = replace(DESK, channels=DESK.channels | {"new": Channel(heard=wish)})
+        held = mixdown(song, desk, takes, was=was)
+        assert apart(first, held, 0) < -80
+        inside = slice(HALF + RATE, 2 * HALF - RATE)
+        one, two = first.stems["tune"][:, inside], held.stems["new"][:, inside]
+        assert loudness(two) - loudness(one) == pytest.approx(by, abs=0.5)
+
+
 def test_who_plays_more_is_not_turned_down_where_it_was(tmp_path):
     first = mixdown(tune(*TAKES), DESK, TAKES)
     more = TAKES | {"low": tone(80, 0.1, second=2, pulse=1)}
@@ -117,9 +133,41 @@ def test_an_arc_that_asks_for_more_gets_it(tmp_path):
     assert held.left.moves[1] == pytest.approx(first.left.moves[1])
 
 
-def test_another_form_holds_nothing(tmp_path):
+def test_another_form_keeps_the_sections_that_it_has(tmp_path):
+    first = mixdown(tune(*TAKES), DESK, TAKES)
+    was = again(first, tmp_path)
+    assert was.starts == [0, 8, 16]
+    # The first one is gone.
+    short = tune(*TAKES)
+    short.sections, short.end = [("two", 0)], 8
+    cut = {name: take[:, HALF:] for name, take in TAKES.items()}
+    desk = replace(DESK, arc={"two": 0})
+    free, held = (mixdown(short, desk, cut, was=some) for some in (None, was))
+    inside = slice(2 * RATE, HALF - RATE)
+    by = [
+        20 * np.log10(np.std(one.master[:, inside]) / np.std(first.master[:, HALF:][:, inside]))
+        for one in (held, free)
+    ]
+    assert abs(by[0]) < 0.05 < abs(by[1])
+    assert "sections gone: one" in was.told(short, desk)
+    # Another one comes in its place: louder by as much as was asked, and the old one stays.
+    new = tune(*TAKES)
+    new.sections = [("two", 0), ("three", 8)]
+    turned = {name: np.roll(take, HALF, 1) for name, take in TAKES.items()}
+    desk = replace(DESK, arc={"two": 0, "three": -6})
+    held = mixdown(new, desk, turned, was=was)
+    assert held.left.sections == ["two", "three"]
+    assert not np.isnan([one.rides for one in held.left.channels.values()]).any()
+    assert not np.isnan(held.left.moves).any()
+    level = [np.std(held.master[:, at * HALF :][:, inside]) for at in (0, 1)]
+    assert abs(20 * np.log10(level[0] / np.std(first.master[:, HALF:][:, inside]))) < 0.05
+    assert abs(20 * np.log10(level[1] / level[0]) + 6) < 1.5
+    assert mixdown(new, desk, turned, was=held.left).left == held.left
+
+
+def test_a_form_with_no_section_of_the_other_holds_nothing(tmp_path):
     was = again(mixdown(tune(*TAKES), DESK, TAKES), tmp_path)
-    was.sections = ["one", "three"]
+    was.sections = ["three", "four"]
     free = mixdown(tune(*TAKES), DESK, TAKES)
     assert np.array_equal(mixdown(tune(*TAKES), DESK, TAKES, was=was).master, free.master)
     (tmp_path / left.NOTE).write_text('{"sections": 3}')
@@ -135,3 +183,35 @@ def test_the_bars_that_changed(tmp_path):
     audio[:, HALF : HALF + 4 * RATE] *= 2
     said = left.changed(song, old, audio)
     assert said == "Bars 3 (+6.0 LU) changed, and 3 of 4 are as they were"
+    # Another recording of the same note is another wave, and nobody hears it.
+    audio[:, :HALF] *= -1
+    alike = "The other 2 sound alike, and are not the same wave"
+    said = left.changed(song, old, audio)
+    assert said == f"Bars 3 (+6.0 LU) changed, and 1 of 4 are as they were. {alike}"
+    said = left.changed(song, old, -tone(300, 0.05))
+    assert said == "No bar changed: of 4, 4 sound alike, and are not the same wave"
+    audio = tone(300, 0.05)
+    audio[:, HALF : HALF + 4 * RATE] *= 2
+    # The same bars, in a form that lost its first section.
+    was = left.Left(["one", "two"], [0, 8, 16])
+    short = tune("a")
+    short.sections, short.end = [("two", 0)], 8
+    files.save(old, audio, "PCM_24")
+    assert left.changed(short, old, audio[:, HALF:], was) == "All of it sounds as it did"
+    short.sections = [("three", 0)]
+    said = left.changed(short, old, audio[:, HALF:], was)
+    assert said == "Bars 1-2 changed, and 0 of 2 are as they were"
+
+
+def test_a_master_that_lasts_what_was_asked():
+    song, desk = tune(*TAKES), replace(DESK, master=replace(DESK.master, length=16))
+    free, made = (mixdown(song, one, TAKES).master for one in (DESK, desk))
+    assert made.shape[1] == 16 * RATE
+    assert np.array_equal(made[:, : 15 * RATE], free[:, : 15 * RATE])
+    assert abs(made[:, -1]).max() < 1e-6 < abs(made[:, -RATE // 4]).max()
+    longer = replace(desk, master=replace(desk.master, length=17.5))
+    made = mixdown(song, longer, TAKES).master
+    assert made.shape[1] == round(17.5 * RATE)
+    assert not made[:, 17 * RATE :].any()
+    wrong = replace(desk, master=replace(desk.master, length=15)).wrong(song)
+    assert wrong == "the form ends at 16.00 s and `length` is 15: fewer bars, or 64.00 bpm"

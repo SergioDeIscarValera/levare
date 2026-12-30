@@ -197,7 +197,7 @@ def test_the_mp3_stays_under_the_ceiling_of_its_master(tmp_path):
     plain = tmp_path / "plain.mp3"
     subprocess.run(["ffmpeg", "-v", "error", "-i", master, "-b:a", "320k", plain], check=True)
     assert files.levels(plain)["peak"] > -1
-    made = session.export_mp3(master, "Hot", -1)
+    softer, made = session.export_mp3(master, "Hot", -1), tmp_path / "hot.mp3"
     assert -1.5 < files.levels(made)["peak"] <= -1
     # Each turn begins before the one that asks for it ends, and it is as if it had waited.
     gain = 0.0
@@ -206,6 +206,7 @@ def test_the_mp3_stays_under_the_ceiling_of_its_master(tmp_path):
         command = ["ffmpeg", "-v", "error", "-y", "-i", master, "-af", f"volume={gain:.2f}dB"]
         subprocess.run([*command, "-metadata", "title=Hot", "-b:a", "320k", plain], check=True)
     assert made.read_bytes() == plain.read_bytes()
+    assert softer == pytest.approx(gain)
 
 
 def test_only_the_part_that_changed_is_played_again(studio):
@@ -379,3 +380,8 @@ def test_a_run_that_holds_says_what_moved(studio, tmp_path, capsys, monkeypatch)
         said = capsys.readouterr().out
         assert "hold: 2 parts stand where they were. All of it sounds as it did" in said
     assert (out / "a-piece.wav").read_bytes() == first
+    # What somebody likes stays in its folder, and each try begins from it in another one.
+    monkeypatch.setattr(session, "HOLD", out)
+    session.produce(*piece(), tmp_path / "try")
+    assert "All of it sounds as it did" in capsys.readouterr().out
+    assert (tmp_path / "try" / "a-piece.wav").read_bytes() == first
