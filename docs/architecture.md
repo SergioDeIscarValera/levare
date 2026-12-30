@@ -68,6 +68,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `tonewheel.py` | the electric organ, wheel by wheel |
 | `fx.py`, `dynamics.py` | the effects, all functions of `(audio, song)` |
 | `mix.py` | channels, sends, buses, ducks, scenes and the master |
+| `left.py` | where a mix left its faders, for the next one to hold them: a change moves only what it changes |
 | `aim.py`, `genres.py` | what a master goes towards and is measured against: a genre, or a file |
 | `files.py` | any audio file, as samples and as a meter reads it |
 | `mp3.py` | the master as an MP3 that stays under its ceiling |

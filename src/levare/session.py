@@ -15,7 +15,7 @@ from typing import Any, TextIO, cast
 
 import numpy as np
 
-from levare import atlas, balance, ear, feel, files, habits, own, pieces, square, tongue
+from levare import atlas, balance, ear, feel, files, habits, left, own, pieces, square, tongue
 from levare.aside import HANDS, aside
 from levare.cues import TOLD, Apart, Cue, Moved, apart, cut, listed, packed, table, written
 from levare.dsp import Audio, each, let_go, settled, spectra
@@ -49,6 +49,7 @@ from levare.sounds import HOME, MANIFEST, stale
 from levare.tape import Tape, between, flowing
 
 WHOLE = False  # whether a run says all of it each time
+HOLD = False  # whether what has not changed since the last run stays where it was
 FRESH = 2 * 3600  # seconds that what a run said is remembered by whoever reads the next one
 OK_OR_NOT = ("[ok  ]", "[warn]", "[fail]")
 AGAIN = 24  # times that a part repeats one recording, for it to be told
@@ -281,6 +282,16 @@ def _playing(song: Song) -> tuple[Song, list[ear.Finding]]:
     return replace(song, tracks=kept), [ear.Finding("warn", "notes", said)] if empty else []
 
 
+def _stayed(
+    was: left.Left, song: Song, desk: Desk, path: Path | None, master: Audio
+) -> ear.Finding:
+    """What a run that holds the last one left as it was."""
+    if was.sections != [name for name, _ in song.sections]:
+        return ear.Finding("warn", "hold", "the form is another, and nothing could be held")
+    there = left.changed(song, path, master) if path else ""
+    return ear.Finding("ok", "hold", ". ".join(filter(None, (was.told(song, desk), there))))
+
+
 def _sewn(joined: Seam) -> ear.Finding:
     """Whether the second turn sounds as the first one where one gives way to the other."""
     said = f"the turns differ by {joined.louder:+.1f} LU where they meet"
@@ -448,6 +459,9 @@ def _produced(
         song, desk = rounded(song, desk, loop)
     song, empty = _playing(song)
     desk = fitted(song, desk)
+    was = left.read(folder) if HOLD else None
+    if HOLD and not was:
+        raise LevareError(f"nothing to hold in {folder}: run it once as it was, and then change it")
     begun, clock = time.monotonic(), apart(song) if cues else song
     asks, lacks, named = _begun(song, clock)
     takes = render(clock, jobs=asks)
@@ -475,7 +489,7 @@ def _produced(
             "heard": np.concatenate(tune).T if lead else 0,
         }
 
-    mixed = mixdown(clock, desk, takes, taker)
+    mixed = mixdown(clock, desk, takes, taker, was)
     how, master = desk.master, settled(mixed.master)
     print(f"[mix] played in {played - begun:.0f} s, mixed in {time.monotonic() - played:.0f} s")
     joined = seam(song, master) if isinstance(song, Round) else None
@@ -490,7 +504,11 @@ def _produced(
         let_go(master)
     name = files.named(song.title)
     path = folder / f"{name}.wav"
+    if was:
+        empty.append(_stayed(was, clock, desk, path if placed is song else None, master))
     files.save(path, master, "PCM_24")
+    if mixed.left:
+        mixed.left.write(folder)
     stirs = {part: mixed.taken[part]["stirs"] for part in desk.channels}
     heard = {part: mixed.taken[part]["heard"] for part in desk.channels}
     tune = [note for part in feel.leads(lead) for note in song.tracks[part].notes]
