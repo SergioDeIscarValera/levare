@@ -232,10 +232,10 @@ def test_a_soloist_and_a_key_of_percussion_are_found_by_what_they_are(tmp_path):
 def test_a_search_says_how_each_one_sounds_as_the_atlas_does():
     first, *_, last = atlas.places()
     said = cli._digits([first.name, "nobody", last.name])
-    assert said[0] == f"{first.name}  {''.join(map(str, first.digits))}"
-    assert said[1] == "nobody"
-    assert said[2] == f"{last.name}  {''.join(map(str, last.digits))}"
-    assert " ".join(atlas.TRAITS) in said[3]
+    assert " ".join(atlas.TRAITS) in said[0]
+    assert said[1] == f"{first.name}  {''.join(map(str, first.digits))}"
+    assert said[2] == "nobody"
+    assert said[3] == f"{last.name}  {''.join(map(str, last.digits))}"
     assert cli._digits(["nobody"]) == ["nobody"]
 
 

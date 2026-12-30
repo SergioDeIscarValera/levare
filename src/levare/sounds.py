@@ -237,6 +237,19 @@ def _alone(name: str, say: Say) -> Iterator[None]:
         yield
 
 
+def coming(name: str) -> bool:
+    """Whether somebody is bringing it now."""
+    lock = HOME / f".{name}.lock"
+    if not lock.exists():
+        return False
+    with lock.open() as held:
+        try:
+            fcntl.flock(held, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+    return False
+
+
 def lacking() -> list[str]:
     """The libraries that are not here."""
     return [name for name in _json(MANIFEST) if not (HOME / name / ".sha256").exists()]

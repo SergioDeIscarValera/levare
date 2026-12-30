@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 from functools import partial
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -235,6 +236,22 @@ def test_a_full_cache_lets_go_of_the_old_takes_and_not_of_this_piece(studio, mon
     left = set(engine.CACHE.glob("*.wav")) - {engine.CACHE / "gone.wav"}
     assert left == set(takes.paths.values())
     assert all(np.abs(takes[name]).max() > 0.1 for name in takes)
+
+
+def test_a_disk_with_little_room_keeps_fewer_takes(studio, monkeypatch):
+    song, _ = piece()
+    engine.render(song, say=lambda _: None)
+    old = set(engine.CACHE.glob("*.wav"))
+    for take in old:
+        os.utime(take, (0, 0))
+    room = SimpleNamespace(free=0)
+    monkeypatch.setattr(engine.shutil, "disk_usage", lambda _: room)
+    room.free = 1 << 40
+    engine._prune(set())
+    assert all(take.exists() for take in old)
+    room.free = 0
+    engine._prune(set())
+    assert not all(take.exists() for take in old)
 
 
 def test_a_take_that_another_piece_has_just_asked_for_stays(studio, monkeypatch):

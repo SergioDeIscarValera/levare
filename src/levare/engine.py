@@ -6,6 +6,7 @@ import lzma
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -45,6 +46,7 @@ PATCHES = ROOT / "surge" / "share" / "surge-xt"
 LEARNT = Path(__file__).parent / "data" / "facts.json.xz"  # of the library, by whoever made this
 CACHE = Path.home() / ".cache" / "levare" / "takes"
 CACHE_BYTES = 3 << 30
+SHARE = 4  # and of what the disk has free, no more than one part of these
 LOOPS = 30  # days that the loops of an instrument that nobody plays are kept
 RECENT = 600  # seconds that a take is let be since it was asked for: a piece may be reading it
 WORKERS = int(os.environ.get("LEVARE_WORKERS", min(5, os.cpu_count() or 1)))
@@ -320,10 +322,12 @@ def _prune(needed: set[Path]) -> None:
     for take in (*CACHE.glob("*.wav"), *CACHE.glob("*.json")):
         with suppress(FileNotFoundError):  # another piece, that plays now, let go of it first
             found.append((take.stat(), take))
+    held = sum(said.st_blocks * 512 for said, _ in found)
+    most = min(CACHE_BYTES, (shutil.disk_usage(CACHE).free + held) // SHARE)
     total = 0
     for said, take in sorted(found, key=lambda one: one[0].st_mtime, reverse=True):
         total += said.st_blocks * 512
-        if total > CACHE_BYTES and take not in needed and now - said.st_mtime > RECENT:
+        if total > most and take not in needed and now - said.st_mtime > RECENT:
             take.unlink(missing_ok=True)
 
 
