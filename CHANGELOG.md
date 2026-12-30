@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 - **`levare run SONG.py --hold`** keeps the mix of the last run: faders, arc, ducks, returns and master. In that trailer, of 36 bars, the 24 between the two changes come out as they were, 97 dB or more under the music, and most of them to the sample. Without it they were 30 dB under.
 - **It says which bars changed and by how much**: `Bars 1-8 (-2.3 LU), 33-36 (+0.5 LU) changed, and 24 of 36 are as they were`. Whoever asked for a change can be told what else moved, and it is nothing.
 - Another sound under the name of a part comes out as loud as the one that was there, and a part that is new finds its place among the rest.
+- **`strokes` is said of every piece with a snare or claps**, and not only of those with a published one beside them. A rock song had its snare 4 dB over its guitars in the chorus, and no check told it: of 144 published pieces, seven have it so far back.
 - A run leaves `mix.json` beside the piece. With no `--hold` it sounds the same as before, bit for bit.
 
 ## 0.67.0 (2026-12-30)

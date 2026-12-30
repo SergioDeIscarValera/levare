@@ -527,6 +527,7 @@ def _produced(
                 feel.leads(lead),
             ),
             desk.dusty,
+            any(own.says(name, "snares?|claps?") for name in song.tracks),
         ),
         "rows": lambda: feel.strips(song, lead, bars),
         "bars": lambda: (ear.faint(bars, song), ear.compare_sections(bars, song)),
