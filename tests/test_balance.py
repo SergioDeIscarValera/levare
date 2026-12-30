@@ -279,3 +279,10 @@ def test_who_plays_in_the_silence_of_the_rest_is_as_loud_as_its_digit(song: Song
     assert abs(found.levels["knock"] - found.levels["band"]) < 6
     alone = balance.balanced(song, stirs, {"band": 8, "low": 6, "knock": 9})
     assert alone.levels["knock"] - found.levels["knock"] == pytest.approx(4, abs=0.5)
+
+
+def test_two_that_never_sound_at_once_take_no_fader_to_infinity() -> None:
+    parts = np.zeros((2, 40, 100), np.float32)
+    parts[0, :, :50] = parts[1, :, 50:] = 1e15
+    found, _ = balance.solved(parts, np.array([5.0, 9.0]))
+    assert np.isfinite(found).all()
