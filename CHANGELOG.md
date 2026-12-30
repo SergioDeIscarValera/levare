@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.64.0 (2026-12-30)
+
+Two pieces by an agent with only the skill, each beside a published one with no names on them. **What sounded sounds the same.**
+
+- **A page for eurobeat.** The half minute had no fault beside the published one. The whole drove from end to end with one short rest, and was approved once it fell three times and came back in layers.
+- **A page for city pop.** The chords, the bass and the kit held up. The alto sax of its chorus did not: it pinched at 3 kHz, in one channel, and the tenor took its place.
+- The skill says that the alto is for a section and not to lead alone.
+
 ## 0.63.2 (2026-12-30)
 
 - `levare run song.py --parts` stopped with `no such channels` where a part that was left out ducks under another, or pushes it down.
