@@ -4,6 +4,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.69.0 (2026-12-30)
+
+**A change asked in plain words, tried on three pieces.** A sadder player for the opening of a trailer and a bigger blow at its end, a saxophone that distracts in a café, a birthday cut to one minute without its whistle. All three came out, and these are the places where whoever made them had to work by hand:
+
+- **`--hold out`** holds the piece that is in that folder while the new one goes to another, so that each try begins from what somebody likes and not from the last try.
+- **A form may change under `--hold`**: sections that go, that come or that change places. Each one is held by its name, and the bars are compared with the ones that they were.
+- **Who takes the place of another is as loud as it was**, for some bars only too, and each digit less is 2 dB less. A viola in the place of a horn came in 4 LU under it.
+- **`Master(length=60)`**: the files last just that, in seconds. What still rings then goes in the last half second, and a form that is longer is told how many bpm would do.
+- The run tells apart the bars that changed from those that sound alike and are another wave, because a sampler took another recording of the same notes.
+- It says how much softer the MP3 is than the WAV, when the codec lifted its peaks over the ceiling: up to half a decibel, and nobody told it.
+- In the skill: a supersaw melts short notes that come back on the same key; a tango can walk with a bow; and two rounds, no more, for a character that a style pulls its own way.
+
 ## 0.68.0 (2026-12-30)
 
 **A change moves only what it changes.** A trailer was right but for two things: a cello in place of the horn of its opening, and a bigger blow at the end. With `heard` and `arc`, every fader comes from what the whole band sounds like, so those two moved all the others. Whoever made the change had to render the new parts apart and splice them over the first master.

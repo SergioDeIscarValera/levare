@@ -97,7 +97,9 @@ def only(
         scenes={name: move for name, move in desk.scenes.items() if name in names},
         arc={name: move for name, move in desk.arc.items() if name in names},
         master=replace(
-            desk.master, fade=(fade[0] - first, fade[1] - first) if fade and fades else None
+            desk.master,
+            fade=(fade[0] - first, fade[1] - first) if fade and fades else None,
+            length=None,
         ),
     )
 

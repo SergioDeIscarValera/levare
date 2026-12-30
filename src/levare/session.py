@@ -49,7 +49,8 @@ from levare.sounds import HOME, MANIFEST, stale
 from levare.tape import Tape, between, flowing
 
 WHOLE = False  # whether a run says all of it each time
-HOLD = False  # whether what has not changed since the last run stays where it was
+# Whether what has not changed since the last run stays where it was, or in which folder that is.
+HOLD: bool | Path = False
 FRESH = 2 * 3600  # seconds that what a run said is remembered by whoever reads the next one
 OK_OR_NOT = ("[ok  ]", "[warn]", "[fail]")
 AGAIN = 24  # times that a part repeats one recording, for it to be told
@@ -286,9 +287,10 @@ def _stayed(
     was: left.Left, song: Song, desk: Desk, path: Path | None, master: Audio
 ) -> ear.Finding:
     """What a run that holds the last one left as it was."""
-    if was.sections != [name for name, _ in song.sections]:
-        return ear.Finding("warn", "hold", "the form is another, and nothing could be held")
-    there = left.changed(song, path, master) if path else ""
+    if not was.formed([name for name, _ in song.sections]):
+        said = "no section has the name of one that was there, and nothing could be held"
+        return ear.Finding("warn", "hold", said)
+    there = left.changed(song, path, master, was) if path else ""
     return ear.Finding("ok", "hold", ". ".join(filter(None, (was.told(song, desk), there))))
 
 
@@ -459,9 +461,10 @@ def _produced(
         song, desk = rounded(song, desk, loop)
     song, empty = _playing(song)
     desk = fitted(song, desk)
-    was = left.read(folder) if HOLD else None
+    held = folder if HOLD is True else Path(HOLD or folder)
+    was = left.read(held) if HOLD else None
     if HOLD and not was:
-        raise LevareError(f"nothing to hold in {folder}: run it once as it was, and then change it")
+        raise LevareError(f"nothing to hold in {held}: run it once as it was, and then change it")
     begun, clock = time.monotonic(), apart(song) if cues else song
     asks, lacks, named = _begun(song, clock)
     takes = render(clock, jobs=asks)
@@ -505,7 +508,8 @@ def _produced(
     name = files.named(song.title)
     path = folder / f"{name}.wav"
     if was:
-        empty.append(_stayed(was, clock, desk, path if placed is song else None, master))
+        before = held / path.name if placed is song else None
+        empty.append(_stayed(was, clock, desk, before, master))
     files.save(path, master, "PCM_24")
     if mixed.left:
         mixed.left.write(folder)
@@ -582,6 +586,9 @@ def _produced(
     faint, levels = done["bars"]
     found = [*empty, *done["score"], *lacks, *faint]
     found += done["measure"]
+    if done["mp3"]:
+        said = f"all of it {-done['mp3']:.2f} dB under the WAV, for its peaks to stay under"
+        found.append(ear.Finding("ok", "mp3", f"{said} {how.ceiling:g} dBTP"))
     if not joined and not short:
         found += ear.goodbye(master, song)
     wrong = balance.complaints(clock, stirs, mixed.balance) + balance.jumps(clock, stirs)
