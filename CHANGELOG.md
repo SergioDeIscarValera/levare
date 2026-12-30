@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.68.0 (2026-12-30)
+
 **A change moves only what it changes.** A trailer was right but for two things: a cello in place of the horn of its opening, and a bigger blow at the end. With `heard` and `arc`, every fader comes from what the whole band sounds like, so those two moved all the others. Whoever made the change had to render the new parts apart and splice them over the first master.
 
 - **`levare run SONG.py --hold`** keeps the mix of the last run: faders, arc, ducks, returns and master. In that trailer, of 36 bars, the 24 between the two changes come out as they were, 97 dB or more under the music, and most of them to the sample. Without it they were 30 dB under.
