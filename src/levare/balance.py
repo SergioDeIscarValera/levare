@@ -36,6 +36,7 @@ FRONT = 0.28  # the share of what gets a 9
 UP, DOWN = 10.0, 25.0  # decibels that a sound loses, from one band to the next, as it covers them
 ROUNDS = 200
 NEAR = 0.05  # digits: near enough
+LARGEST = 370.0  # dB: an energy that still is a number
 TOP, STEP = -4.0, 2.0  # LU of a 9 when it plays alone, and how much less each digit under it is
 RISE, FALL = 0.1, 0.75  # seconds: how the loudness of all of it comes to the ear, and leaves it
 RIDES = 3.0  # dB that a fader moves by itself from one section to another
@@ -123,6 +124,7 @@ def solved(parts: Table, wishes: Table) -> tuple[Table, float]:
     """The decibels that give each part its digit, more or less all the same amount, and that
     amount. What goes for all of them together is left at none."""
     level, over = np.zeros(len(parts)), 0.0
+    most = LARGEST - 10 * np.log10(parts.max((1, 2)) + 1e-20)
     for _ in range(ROUNDS):
         miss = wishes - digits(shares(parts, 10 ** (level / 10))[0])
         over = -float(miss.mean())
@@ -131,6 +133,9 @@ def solved(parts: Table, wishes: Table) -> tuple[Table, float]:
             break
         # Two digits are a factor of two in the share, and the share grows at most as the energy.
         level += miss * (10 * np.log10(2) / 2)
+        # Two that never sound at once are alone at any level, and get to no other digit however far
+        # they go from each other. Past here their energy is no number any more.
+        level = np.minimum(level, most)
     return level - level.mean(), over
 
 

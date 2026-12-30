@@ -502,6 +502,8 @@ class Song:
     tracks: dict[str, Track] = field(default_factory=dict)
     sources: set[str] = field(default_factory=set)  # libraries used besides the instruments
     end: float = 0.0  # the beat the music ends on, before its tail
+    # (beat, beats) where nothing at all is heard, not even a tail.
+    silences: list[tuple[float, float]] = field(default_factory=list, kw_only=True)
     # The clock as it was worked out last: from which tempo, where each step begins, and the
     # seconds before it. It is asked for every note, and in a rubato it has hundreds of steps.
     _clock: tuple[Any, ...] = field(default=(None,), init=False, repr=False, compare=False)
@@ -523,6 +525,11 @@ class Song:
 
     def form(self, *sections: tuple[str, int]) -> dict[str, int]:
         """Lays the sections out by their bars and returns the first beat of each."""
+        if self.sections:
+            raise ValueError(
+                "the form is laid out: `alter.widen` opens room for a section more, `alter.cut`"
+                " takes bars out"
+            )
         at, first = 0, dict[str, int]()
         for name, bars in sections:
             if name in first:
@@ -544,7 +551,8 @@ class Song:
 
     def ritard(self, start: float, end: float, to: float = 0.6) -> None:
         """Slows down to `to` of the tempo, the way a runner comes to a stop, which is how players
-        end a piece. After `end` the tempo is the one before."""
+        end a piece. After `end` the tempo is the one before: to stay slow, `end` is the last beat
+        that is heard."""
         # Friberg and Sundberg, 1999: the speed falls with the cube root of the way that is left.
         self._bent(start, end, lambda x: (1 + (to**3 - 1) * x) ** (1 / 3))
 

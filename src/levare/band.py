@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from levare.clay import changes
 from levare.drums import Drums, kit
 from levare.errors import LevareError
-from levare.score import Note, Song, Track, chord
+from levare.score import PEDAL, Note, Song, Track, chord
 
 NEAR = 0.02  # beats: what is this close begins at the same time
 LOWER = 65  # F4: over it a trombone is no longer under anybody
@@ -69,12 +69,27 @@ def loop(song: Song, start: float, beats: float, until: float, but: Sequence[str
             at += beats
 
 
-def stop(song: Song, beat: float, beats: float, but: Sequence[str] = ()) -> None:
+def stop(
+    song: Song, beat: float, beats: float, but: Sequence[str] = (), silence: bool = False
+) -> None:
     """Nobody plays from a beat on, for so many: what was sounding ends there, and what would have
     begun is not played, but for one that leans over the end: begun in the last beat and held past
-    it, it belongs to what comes. `but` are the ones that go on, and are left alone in front."""
+    it, it belongs to what comes. `but` are the ones that go on, and are left alone in front.
+
+    The rooms and a pedal still ring. With `silence` nothing at all is heard: the feet come up, and
+    the tails, the noise of a record and the master shut until the beat where all of them are back.
+    Write it after `breathe` and `hands`, that would phrase the notes around the hole."""
     end = beat + beats
+    if silence:
+        if but:
+            raise LevareError("in a silence nobody goes on: `but` or `silence`, one of the two")
+        song.silences.append((beat, beats))
+        for track in song.tracks.values():
+            _foot_up(track, beat, end)
     for track in _others(song, but):
+        for note in track.notes if silence else ():
+            if end - 1 <= note.start < end - NEAR < note.start + note.length - 2 * NEAR:
+                note.start, note.length = end, note.start + note.length - end  # what leans waits
         track.notes = [
             n for n in track.notes
             if not beat - NEAR <= n.start < end - NEAR
@@ -83,6 +98,19 @@ def stop(song: Song, beat: float, beats: float, but: Sequence[str] = ()) -> None
         for note in track.notes:
             if note.start < beat < note.start + note.length:
                 note.length = beat - note.start
+
+
+def _foot_up(track: Track, beat: float, end: float) -> None:
+    """Its pedal is up from one beat to the other, and then as it would have been."""
+    feet = sorted(one for one in track.controls if one[1] == PEDAL and one[0] < end + NEAR)
+    if not feet:
+        return
+    track.controls = [
+        one for one in track.controls if one[1] != PEDAL or not beat - NEAR < one[0] < end - NEAR
+    ]
+    track.controls.append((beat, PEDAL, 0))
+    if feet[-1][0] < end - NEAR:  # nobody moves it there
+        track.controls.append((end, PEDAL, feet[-1][2]))
 
 
 def harmony(

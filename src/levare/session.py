@@ -26,6 +26,7 @@ from levare.engine import (
     Job,
     Sfz,
     asked,
+    at_hand,
     facts,
     outlasting,
     parts,
@@ -284,14 +285,15 @@ def _playing(song: Song) -> tuple[Song, list[ear.Finding]]:
 
 
 def _stayed(
-    was: left.Left, song: Song, desk: Desk, path: Path | None, master: Audio
+    was: left.Left, now: left.Left, song: Song, desk: Desk, path: Path | None, master: Audio
 ) -> ear.Finding:
     """What a run that holds the last one left as it was."""
     if not was.formed([name for name, _ in song.sections]):
         said = "no section has the name of one that was there, and nothing could be held"
         return ear.Finding("warn", "hold", said)
     there = left.changed(song, path, master, was) if path else ""
-    return ear.Finding("ok", "hold", ". ".join(filter(None, (was.told(song, desk), there))))
+    said = "; ".join(filter(None, (was.told(song, desk), was.slipped(now))))
+    return ear.Finding("ok", "hold", ". ".join(filter(None, (said, there))))
 
 
 def _sewn(joined: Seam) -> ear.Finding:
@@ -460,11 +462,14 @@ def _produced(
     if loop:
         song, desk = rounded(song, desk, loop)
     song, empty = _playing(song)
+    at_hand(song)
     desk = fitted(song, desk)
     held = folder if HOLD is True else Path(HOLD or folder)
-    was = left.read(held) if HOLD else None
+    was = left.read(held := left.where(held, folder.name)) if HOLD else None
     if HOLD and not was:
-        raise LevareError(f"nothing to hold in {held}: run it once as it was, and then change it")
+        some = " or ".join(f"`--hold {one}`" for one in left.inside(held))
+        said = f"say which piece: {some}" if some else "run it once as it was, and then change it"
+        raise LevareError(f"nothing to hold in {held}: {said}")
     begun, clock = time.monotonic(), apart(song) if cues else song
     asks, lacks, named = _begun(song, clock)
     takes = render(clock, jobs=asks)
@@ -507,9 +512,9 @@ def _produced(
         let_go(master)
     name = files.named(song.title)
     path = folder / f"{name}.wav"
-    if was:
+    if was and mixed.left:
         before = held / path.name if placed is song else None
-        empty.append(_stayed(was, clock, desk, before, master))
+        empty.append(_stayed(was, mixed.left, clock, desk, before, master))
     files.save(path, master, "PCM_24")
     if mixed.left:
         mixed.left.write(folder)

@@ -90,7 +90,7 @@ levare setup        # builds the sampler and downloads the sounds: 8 GB, no sudo
 ```
 
 > [!TIP]
-> Only want to try it? `levare setup salamander` brings one grand piano, 230 MB. `levare setup core` leaves out the sax, the instruments of the world and what `levare hear` takes a recording apart with, and needs 5 GB.
+> No need to wait for all of it. After the first 1.3 GB it says `begin`, and a piece can be written and played while the rest comes. A score that names a sound that is not here yet says which command brings it. Only want to try it? `levare setup first` stops there.
 
 Then give the skill to Claude Code:
 

@@ -77,9 +77,10 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `picture.py`, `sheet.py` | the picture, and the sheet it is drawn on |
 | `rounds.py` | a piece that goes round for ever, and where one turn is sewn to the next |
 | `excerpt.py` | some bars and some parts of a song, played as if they were all of it |
+| `alter.py` | a finished score made shorter, longer or in another key, with each hand as it played |
 | `cues.py` | short pieces that share a song: each waits for the one before, and is cut where nothing is left of it |
 | `session.py` | `produce`: all of it, in order |
-| `sounds.py`, `install.py`, `data/` | the pinned downloads, and `levare setup` |
+| `sounds.py`, `install.py`, `data/` | the pinned downloads, in the order of what is most used, and `levare setup` |
 
 ## Decisions
 

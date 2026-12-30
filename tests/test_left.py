@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
+import soundfile
 
 from levare import files, fx, left
 from levare.engine import RATE, Sfz
@@ -215,3 +216,102 @@ def test_a_master_that_lasts_what_was_asked():
     assert not made[:, 17 * RATE :].any()
     wrong = replace(desk, master=replace(desk.master, length=15)).wrong(song)
     assert wrong == "the form ends at 16.00 s and `length` is 15: fewer bars, or 64.00 bpm"
+
+
+def test_the_folder_that_holds_the_piece_is_as_good_as_its_own(tmp_path):
+    for name in ("one", "two"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "one" / left.NOTE).touch()
+    assert left.where(tmp_path, "other") == tmp_path / "one"
+    assert left.where(tmp_path / "one", "one") == tmp_path / "one"
+    (tmp_path / "two" / left.NOTE).touch()
+    assert left.where(tmp_path, "two") == tmp_path / "two"
+    assert left.where(tmp_path, "other") == tmp_path  # and it says that there is nothing there
+
+
+@pytest.mark.parametrize("where", ["master", "low"])
+def test_a_filter_takes_out_what_was_asked_and_gives_nothing_back(tmp_path, where):
+    first = mixdown(tune(*TAKES), DESK, TAKES)
+    was, less = again(first, tmp_path), fx.shelf_low(100, -6)
+    if where == "master":
+        desk = replace(DESK, master=replace(DESK.master, fx=[less]))
+    else:
+        low = replace(DESK.channels["low"], fx=[less])
+        desk = replace(DESK, channels=DESK.channels | {"low": low})
+    now = mixdown(tune(*TAKES), desk, TAKES, was=was)
+    assert (now.left.press.gain, now.left.press.tone) == (was.press.gain, was.press.tone)
+    for name, fader in was.channels.items():
+        here = now.left.channels[name]
+        assert (here.loud, here.level, here.rides) == (fader.loud, fader.level, fader.rides)
+    said = was.told(tune(*TAKES), desk)
+    assert "3 parts stand where they were" in said
+    assert "other filters" in said
+
+
+def test_a_master_that_is_another_says_so(tmp_path):
+    was = again(mixdown(tune(*TAKES), DESK, TAKES), tmp_path)
+    assert "master" not in was.told(tune(*TAKES), DESK)
+    desk = replace(DESK, master=replace(DESK.master, fx=[fx.saturate(6)]))
+    assert "another master" in was.told(tune(*TAKES), desk)
+
+
+def test_the_bars_of_another_tempo_are_laid_side_by_side(tmp_path):
+    def piece(bpm):
+        song = Song("pace", bpm)
+        song.form(("one", 2), ("two", 2))
+        at = np.arange(round(song.seconds(song.end) * RATE)) / RATE
+        bar = at * bpm // 240  # each has a note and a level of its own
+        wave = np.sin(2 * np.pi * 220 * (1 + bar) * at) / (2 + bar)
+        return song, np.stack([wave, wave]).astype(np.float32)
+
+    (old, before), (song, now) = piece(92), piece(96)
+    path = tmp_path / "old.wav"
+    soundfile.write(path, before.T, RATE, "FLOAT")
+    was = left.Left(["one", "two"], [old.seconds(b) for b in (0, 8, 16)], [0, 8, 16])
+    said = left.changed(song, path, now, was)
+    assert said == "No bar changed: of 4, 4 sound alike at the other tempo"
+    now[:, round(song.seconds(12) * RATE) :] = 0
+    assert left.changed(song, path, now, was).startswith("Bars 4")
+
+
+def test_a_bar_that_stops_halfway_is_quieter(tmp_path):
+    song, path = tune("a"), tmp_path / "a.wav"
+    wave = tone(300, 0.1)
+    soundfile.write(path, wave.T, RATE, "FLOAT")
+    wave[:, 2 * RATE : 4 * RATE] = 0
+    assert left.changed(song, path, wave) == "Bars 1 (-3.0 LU) changed, and 3 of 4 are as they were"
+
+
+def test_a_bar_with_somebody_new_is_told_however_soft(tmp_path):
+    first = tune("a")
+    wave, path = tone(300, 0.1), tmp_path / "a.wav"
+    soundfile.write(path, wave.T, RATE, "FLOAT")
+    was = left.Left(["one", "two"], channels={"a": left.Fader("", 0)})
+    song = tune("a")
+    song.track("b", Sfz("b")).line(8, "C4:4")
+    now = wave.copy()
+    now[:, 8 * RATE : 16 * RATE] += tone(301, 0.002)[:, 8 * RATE : 16 * RATE]
+    assert "Bars 3 (" in left.changed(song, path, now, was)
+    assert "No bar changed" in left.changed(first, path, now, was)
+
+
+def test_a_piece_in_another_key_is_the_same_one(tmp_path):
+    def band(up):
+        return sum(tone(hz * 2 ** (up / 12), 0.02) for hz in (110, 165, 220, 262, 330, 440, 523))
+
+    song, path = tune("a"), tmp_path / "a.wav"
+    soundfile.write(path, band(0).T, RATE, "FLOAT")
+    was = left.Left(["one", "two"], [0, 8, 16], [0, 8, 16], "A minor")
+    song.key, now = "F# minor", band(-3)
+    assert left.changed(song, path, now, was) == (
+        "No bar changed: of 4, 4 sound alike at the other key"
+    )
+
+
+def test_a_part_that_comes_out_softer_of_its_own_effects_is_told():
+    was = left.Left(["one", "two"], channels={"a": left.Fader("k", 0, sounds=[-20.0, -10.0])})
+    now = left.Left(["two"], channels={"a": left.Fader("k", 0, sounds=[-11.5])})
+    assert was.slipped(now).endswith("a -1.5 dB")
+    assert not was.slipped(was)
+    now.channels["a"].kind = "another"
+    assert not was.slipped(now)

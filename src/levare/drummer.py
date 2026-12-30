@@ -12,7 +12,7 @@ import mido
 import numpy as np
 
 from levare.errors import LevareError
-from levare.sounds import HOME
+from levare.sounds import HOME, AwayError
 
 type Table = Any
 
@@ -68,7 +68,7 @@ def root() -> Path:
     try:
         return next((HOME / "grooves").rglob("info.csv")).parent
     except StopIteration:
-        raise LevareError("no drummers here: levare sounds grooves brings them") from None
+        raise AwayError(["grooves"], "the drummer") from None
 
 
 @lru_cache(maxsize=32)

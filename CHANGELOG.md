@@ -4,6 +4,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.70.0 (2026-12-30)
+
+**A first song long before all the sounds are here.** `levare setup` brought 8 GB before a note could be played. Now it says `begin` after the first 1.3 GB, with a drum kit, a bass, pianos, guitars, solo strings and all the synths, and the rest comes meanwhile, what is most used first.
+
+- **What is not here yet is known by its name.** `levare find` and `levare show` know all the instruments from the start. A score that plays with some that lack says all of them at once, with the command that brings them: `levare sounds soloists`, before its turn, while `setup` goes on. A name says the same instrument on any computer, whatever is there, and is never taken for another.
+- `levare setup first` stops there, for who wants to try it.
+- **The whole of it is 8 GB, where it had grown to 12.** The orchestra and the instruments of the world came straight from their repositories, that GitHub packs on the spot and sends at a megabyte a second: 6.6 GB, fifty minutes. They are now in a release of Levare, the same recordings to the bit in 2.7 GB. Who has them already downloads nothing.
+- A download that is cut, or that nobody answers, is asked for three times more and goes on from where it was. One slow server among twenty ended the whole of `levare setup`.
+
+**Ten changes asked in plain words, ten done, and none at the first render.** Drums with more punch, half a solo, a minor third down for an accordion, twice as long, less bass for a car. These are the tools that lacked:
+
+- **`levare.alter`**: `cut` takes bars out of a finished score, `widen` opens room for new ones and `transpose` takes it to another key. Each note goes with the hand that played it, where writing the form again gave another performance.
+- **`stop(..., silence=True)`**: nothing at all is heard, neither the pedal nor the rooms nor the dust of a record. A stop cut the notes, and the rest rang on.
+- **Under `--hold` a filter gives nothing back.** Bass taken out on the master made it find its tone and its gain again, and taken out of a part its fader lifted the rest of it. Now -4 dB under 100 Hz is that, and 0.1 dB in all the other bands.
+- **Bars are laid side by side at another tempo and in another key.** After 92 to 96 bpm it said that no bar was as it was. Now it says that one changed and 53 sound alike, and that one was the silence that had been asked for.
+- `hold` tells the parts that come out louder or softer of their own effects, because a cut took their loudest note; the bars where somebody new plays, however soft; and a bar that stops halfway as quieter, and not louder.
+- `--hold out` finds the piece in `out/its-name`, and says which there are if there are several.
+- A page of the skill for changes, [changes.md](plugin/skills/levare/references/changes.md), with what people say and the line that does it: it stands in for the two long ones.
+- `levare see NAME.py verse chorus` takes several sections. A form that is laid out twice is refused.
+- Parts that never sound at once sent the balance to infinity, and the render stopped with an error of numbers. It stops at what still can be counted, and the pieces that came out before come out the same.
+
 ## 0.69.0 (2026-12-30)
 
 **A change asked in plain words, tried on three pieces.** A sadder player for the opening of a trailer and a bigger blow at its end, a saxophone that distracts in a café, a birthday cut to one minute without its whistle. All three came out, and these are the places where whoever made them had to work by hand:

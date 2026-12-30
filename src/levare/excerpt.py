@@ -84,6 +84,11 @@ def only(
         sections, {}, song.sources, last - first, there,
     )  # fmt: skip
     out.tracks = {name: replace(track, song=out) for name, track in kept.items()}
+    out.silences = [
+        (max(at, first) - first, min(at + beats, last) - max(at, first))
+        for at, beats in song.silences
+        if at < last - NEAR and at + beats > first + NEAR
+    ]
     # whoever is not there keeps a channel, that a duck may name: the session leaves both out
     channels = {
         name: replace(channel, ride=_shifted(channel.ride, first, last))

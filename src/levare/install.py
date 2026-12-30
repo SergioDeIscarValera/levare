@@ -19,7 +19,7 @@ import numpy as np
 
 from levare import sounds
 from levare.aside import fit
-from levare.engine import CACHE, SFIZZ, SURGE, Instrument, RenderError, Sfz, Surge, render
+from levare.engine import CACHE, SFIZZ, SURGE, Instrument, Sfz, Surge, render
 from levare.errors import LevareError
 from levare.score import Song
 from levare.sounds import ROOT, Say
@@ -162,7 +162,11 @@ def proof(instrument: Instrument) -> str:
     return f"plays, peak {20 * np.log10(peak):.0f} dBFS"
 
 
-def setup(sets: list[str], say: Say = print) -> int:
+def _said(what: str) -> None:
+    print(what, flush=True)  # whoever waits for a line of it may read a file
+
+
+def setup(sets: list[str], say: Say = _said) -> int:
     if platform.system() != "Linux" or platform.machine() not in MACHINES:
         raise SetupError(
             f"only Linux on {' or '.join(MACHINES)} is supported for now: anywhere else, the"
@@ -171,26 +175,33 @@ def setup(sets: list[str], say: Say = print) -> int:
     if lacking := missing():
         raise SetupError(f"install these first, with the system's package manager: {lacking}")
     synths = find_spec("pedalboard") is not None
-    # One builds while the other downloads. The sounds are the longest and wait for both: a computer
-    # that cannot build says so before it brings all of them.
-    with ThreadPoolExecutor(2) as pool:
+    every = sounds.chosen([*sets, PROOF])
+    # What is enough to begin with comes while the sampler is built, and the rest when a note has
+    # sounded: a computer that cannot play says so before it brings all of them.
+    first = [name for name in every if name == PROOF or name in sounds.chosen(["first"])]
+    with ThreadPoolExecutor(3) as pool:
         going = []
         if not sampler_is_ready():
             going.append(pool.submit(install_sfizz, lambda said: say(f"[setup] sfizz: {said}")))
         if synths and not SURGE.exists():
             going.append(pool.submit(install_surge, lambda said: say(f"[setup] Surge XT: {said}")))
+        coming = pool.submit(sounds.fetch_all, first)
     for work in going:
         work.result()
-    failed = sounds.fetch_all([*sets, PROOF])
+    failed = coming.result()
     checks: dict[str, Instrument] = {"sfizz": Sfz(PROOF)} | (
         {"Surge XT": Surge("Init Saw")} if synths else {}
     )
     for name, instrument in checks.items():
         try:
             say(f"[setup] {name}: {proof(instrument)}")
-        except RenderError as error:
+        except LevareError as error:
             failed.append(name)
             say(f"[setup] {name}: FAILED {error}")
+    if rest := [name for name in every if name not in first]:
+        if not failed:
+            say("[setup] begin: a piece can be written and played now, while the rest comes")
+        failed += sounds.fetch_all(rest)
     if not synths:
         say("[setup] no synths: they need the `synths` extra, see the README")
     say(f"[setup] FAILED: {', '.join(failed)}" if failed else f"[setup] ready, in {ROOT}")
