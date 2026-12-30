@@ -24,8 +24,8 @@ import mido
 
 from levare import tonewheel
 from levare.errors import LevareError
-from levare.score import NAMES, Events, Song, Track
-from levare.sfz import damped, inspect, plays, ranges, sounding
+from levare.score import NAMES, PEDAL, Events, Song, Track
+from levare.sfz import GONE, damped, inspect, plays, ranges, restruck, sounding
 from levare.sounds import HOME, ROOT, Say
 from levare.still import stopped
 from levare.wheel import bent, slid, turned
@@ -522,7 +522,21 @@ def _file(song: Song, track: Track, wide: int, raw: bool) -> Path:
         from levare.fingers import fingered
 
         path = fingered(path, kind.fingers, folder, kind.player)
+    if kind.tuned and _again_ringing(song, track):
+        path = restruck(path, folder)
     return path
+
+
+def _again_ringing(song: Song, track: Track) -> bool:
+    """Whether the pedal holds a string that is struck again."""
+    if all(number != PEDAL or value < 64 for _, number, value in track.controls):
+        return False
+    until: dict[int, float] = {}
+    for on, off, key in song.rings(track):
+        if on < until.get(key, -1.0) - GONE / 10:
+            return True
+        until[key] = off
+    return False
 
 
 def _events(song: Song, track: Track, known: dict[str, Any]) -> Events:

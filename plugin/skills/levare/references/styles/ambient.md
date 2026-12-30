@@ -30,7 +30,7 @@ rain.note(0, "C4", 128, 60)
 - **No chord changes**, or one every 20 or 30 seconds: the bass moves under what goes on. A fourth and a ninth in place of thirds.
 - **Attack is what wakes people up**: `swell`, a pad that takes seconds, a felt piano at 50 to 65, `high_cut(4000)`. Nothing over 80 of velocity.
 - **It moves inside**: a `sweep` of minutes, `chorus`, `tape`, a filter that opens once in the whole piece. A drone that stays the same for a minute is a fault of the fridge.
-- **The space is an instrument**: `fx.space("Large Wide Echo Hall", decay=2)`, sends of -6 to -3, and a low cut at 200 on it. A place behind it all, rain, a stream, a night, 20 dB under.
+- **The space is an instrument**: `fx.space("Large Wide Echo Hall", decay=2)`, sends of -6 to -3, and a low cut at 200 on it. A place behind it all, rain, a stream, a night, 20 dB under: `Channel(heard=2, still=True)`, or it swells with the band.
 - **Form**: who comes in at the start is not who is there at the end. One thing arrives past the middle, a low note, a voice, a choir, and goes.
 - **Mix and master**: `genre="ambient"`, -20 to -16 LUFS, wide, nothing under 40 Hz that lasts. `feel` and `goodbye` complain of the stillness: leave them.
 - **What spoils it**: a tune of eight bars, a hat, a loop of four chords, a loud high note.

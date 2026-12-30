@@ -365,7 +365,7 @@ def test_a_band_that_plays_on_to_the_last_bar_says_no_goodbye():
 def test_what_leans_to_a_side_says_who():
     left, middle = np.stack([tone(300)[0], tone(300)[0] / 3]), tone(500, level=0.1)
     said = ear._leaning(6.0, {"harp": left, "bass": middle, "nobody": 0 * middle})
-    assert said == ": harp +9.5, and `pan` mends it"
+    assert said == ": harp by 9.5 dB. A `pan` with more in it turns them, and 1 is all to the right"
     assert not ear._leaning(-6.0, {"harp": left})
 
 

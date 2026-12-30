@@ -124,8 +124,14 @@ def _leaning(lean: float, stems: Mapping[str, Any]) -> str:
         left, right = np.sum(sides, 0) if sides else (0.0, 0.0)
         more[name] = ((left - right) * np.sign(lean), _over(left, right))
     most = max((much for much, _ in more.values()), default=0)
-    whose = [f"{name} {own:+.1f}" for name, (much, own) in more.items() if 0 < most / 3 <= much]
-    return f": {', '.join(whose)}, and `pan` mends it" if whose else ""
+    whose = [name for name, (much, _) in more.items() if 0 < most / 3 <= much]
+    told = [f"{name} by {abs(more[name][1]):.1f} dB" for name in whose]
+    way = "more" if lean > 0 else "less"
+    return (
+        f": {', '.join(told)}. A `pan` with {way} in it turns them, and 1 is all to the right"
+        if whose
+        else ""
+    )
 
 
 def measure(
@@ -216,8 +222,12 @@ def measure(
     if to.sides is not None:
         some = {name: float(gap[(low < CENTRES) & (high > CENTRES)].mean())
                 for name, (low, high) in ENDS.items()}  # fmt: skip
-        if off_ := [f"its {end} {much:+.0f} dB" for end, much in some.items() if abs(much) > END]:
-            near, place = False, f", and {' and '.join(off_)} from it"
+        if off_ := [
+            f"{abs(much):.0f} dB {'over' if much > 0 else 'under'} it in the {end}"
+            for end, much in some.items()
+            if abs(much) > END
+        ]:
+            near, place = False, f", and yours is {' and '.join(off_)}"
     say(near, "bands", f"{far:.1f} dB from {to.name} on the whole{place}{also}", "warn")
     if to.sides is not None:
         pairs = {name: [float(np.median(its[part])) for its in (sides, to.sides)]
@@ -391,7 +401,10 @@ def faint(audio: Audio, song: Song) -> list[Finding]:
         if lost:
             most = max(lost.values())
             said = f"{name}, bars {ranged(list(lost))}: {most:.0f} LU under the rest of it."
-            said += " Faders and `arc` go by the loud bars: in a section of their own they come up"
+            said += (
+                " Faders and `arc` go by the loud bars: in a section of their own they come up, and"
+            )
+            said += " with them whoever is there and is not `still`"
             out.append(Finding("warn", "faint", said))
     return out
 

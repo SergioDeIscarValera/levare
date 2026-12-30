@@ -4,6 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.65.0 (2026-12-30)
+
+**A piano with its pedal sounds clean.** A piece for piano alone sounded dirty on two different pianos, and most of it was done here. What has no pedal sounds the same, bit for bit.
+
+- **A key is one string.** Under the pedal the sampler added a voice for each blow, up to seven copies of a string that cancelled each other: a chord struck again went from 4 dB less to 7 dB more, by chance. Now the new blow takes the place of the last one, as a hammer does. One chord that came back varied by 3.8 dB, and varies by 0.7.
+- **`song.hands("piano", "left", "right")`** joins the hands of a player in one track once each has breathed. Two tracks are two pianos on the same strings, and the skill used to teach just that. The run says so when it finds them.
+- **`fx.agree()`** brings two microphones far apart to one place. Over a piano they take up to 12 dB from each other between 100 and 300 Hz as soon as something adds them, a phone or a `width` under 1.
+- **A page for a piano alone**, counted in a dozen published pieces: a wheel of sixteenths that never stops, a slow tune on top of it, chords that share their notes, a tempo that breathes.
+- The skill says that a page of style is a place to leave from and not a mould.
+- **`Channel(heard=3, still=True)`** is for rain, a street or a crowd: as loud in all of the piece, whatever the band does. The `arc` and the balance moved it with everybody, 4 dB in one piece, and a hand had to undo it.
+- `centre` says to which side to turn the `pan`, and by how many dB each part leans.
+- `check --like` says which of the two has less in the lows or the highs.
+- `levare show fx` says what `width`, the cuts and the shelves do.
+
 ## 0.64.0 (2026-12-30)
 
 Two pieces by an agent with only the skill, each beside a published one with no names on them. **What sounded sounds the same.**
