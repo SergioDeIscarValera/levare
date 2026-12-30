@@ -101,10 +101,12 @@ def _butterworth(hz: float, order: int, kept: str) -> Effect:
 
 
 def low_cut(hz: float, order: int = 2) -> Effect:
+    """What is under `hz` goes away, 12 dB an octave, or 6 for each `order`."""
     return _butterworth(hz, order, "high")
 
 
 def high_cut(hz: float, order: int = 2) -> Effect:
+    """What is over `hz` goes away, 12 dB an octave, or 6 for each `order`."""
     return _butterworth(hz, order, "low")
 
 
@@ -118,10 +120,12 @@ def bell(hz: float, gain: float, q: float = 1.0) -> Effect:
 
 
 def shelf_low(hz: float, gain: float) -> Effect:
+    """All that is under `hz`, `gain` dB up or down."""
     return Filter(lambda: shelf(hz, gain, 1))
 
 
 def shelf_high(hz: float, gain: float) -> Effect:
+    """All that is over `hz`, `gain` dB up or down."""
     return Filter(lambda: shelf(hz, gain, -1))
 
 
@@ -617,6 +621,9 @@ def _strings(there: tuple[int, ...], seconds: float) -> Audio:
 
 
 def width(amount: float = 1.0, mono_below: float = 0.0) -> Effect:
+    """How far apart its two sides are: 0 is one channel, 1 as it was, 2 twice as wide. Under
+    `mono_below` hertz it is one channel. What was recorded in one has no sides: `double` it."""
+
     def effect(audio: Audio, song: Song) -> Audio:
         both = wound(halves(audio))
         mid, side = both[0], each(both[1], lambda _, some: some * amount)

@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+What a piano piece by an agent with only the skill left to mend. **What sounded sounds the same.**
+
+- **`Channel(heard=3, still=True)`** is for rain, a street or a crowd: as loud in all of the piece, whatever the band does. The `arc` and the balance moved it with everybody, 4 dB in that piece, and a hand had to undo it.
+- `centre` says to which side to turn the `pan`, and by how many dB each part leans.
+- `check --like` says which of the two has less in the lows or the highs.
+- `levare show fx` says what `width`, the cuts and the shelves do.
+
 ## 0.64.0 (2026-12-30)
 
 Two pieces by an agent with only the skill, each beside a published one with no names on them. **What sounded sounds the same.**
