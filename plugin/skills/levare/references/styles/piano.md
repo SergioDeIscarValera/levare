@@ -28,7 +28,7 @@ WHEEL = {
     "Db": "F4 Ab4 Db5",
     "Ab": "Eb4 Ab4 C5",
 }
-PIANO = Sfz("salamander", controls=((21, 0), (22, 0)))  # no hammer nor pedal coming up
+PIANO = Sfz("salamander")
 left, tune, wheel = (song.track(name, PIANO) for name in ("left", "tune", "wheel"))
 tune.line(
     0, "F5:3 | Db5:2 Eb5:1 | Ab5:2 F5:1 | Eb5:3 | F5:2 Eb5:1 | Db5:3 | Bb4:1 Db5:1 F5:1 | Eb5:3", 66

@@ -66,7 +66,7 @@ The numbers of `src/levare/breath.py`, how players lean on a line, come from the
 
 | Library | What | Licence | Credit |
 | --- | --- | --- | --- |
-| `salamander` | Grand piano, 16 velocity layers | CC-BY-3.0 | Salamander Grand Piano by Alexander Holm |
+| `salamander` | Grand piano, 16 velocity layers | CC-BY-3.0 | Salamander Grand Piano by Alexander Holm, restored by the Accurate-Salamander project of Chisato Yamauchi |
 | `virtuosity-drums` | Jazz and pop drum kit, six microphones | CC0-1.0 |  |
 | `muldjordkit` | Rock and metal drum kit | CC-BY-4.0 | Drum samples provided by DrumGizmo.org |
 | `black-and-blue-basses` | Electric basses, finger and pick | CC0-1.0 |  |
@@ -100,6 +100,8 @@ The numbers of `src/levare/breath.py`, how players lean on a line, come from the
 | `steel-drum` | Steel drum of Trinidad | Unlicense |  |
 | `ukulele` | Ukulele | CC0-1.0 |  |
 | `hang` | Hang, or handpan, tuned in D minor | CC0-1.0 |  |
+
+The piano is the Salamander of Alexander Holm as the [Accurate-Salamander project](https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/) of Chisato Yamauchi restored it, key by key. [`tools/learn/piano.py`](tools/learn/piano.py) leaves its strings alone, in 16 bits, and it is in a [release of Levare](https://github.com/SergioDeIscarValera/levare/releases/tag/piano-1) under their licence.
 
 The choir was put together here, by [`tools/learn/choir.py`](tools/learn/choir.py), out of twenty people of [VocalSet](https://zenodo.org/records/1442513) who sang alone, and is in a [release of Levare](https://github.com/SergioDeIscarValera/levare/releases/tag/choir-1) under their licence. The metal guitars were put together the same way, by [`tools/learn/heavy.py`](tools/learn/heavy.py), out of two instruments that Carbonthief [gave to the public domain](https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Power_Chords_Std_DI/). The things that sound were chosen, by [`tools/learn/things.py`](tools/learn/things.py), among the recordings that their authors gave to the public domain in Freesound and that people listened to one by one for [FSD50K](https://zenodo.org/records/4060432), by Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font and Xavier Serra. Their `LICENCE.txt` names who recorded each one. The kit with brushes was chosen and mixed, by [`tools/learn/brushes.py`](tools/learn/brushes.py), out of [Swirly Drums](https://github.com/sfzinstruments/karoryfer.swirly-drums), by Karoryfer Samples, and the banjo was tuned, by [`tools/learn/banjo.py`](tools/learn/banjo.py), from [ganjo](https://github.com/sfzinstruments/ganjo), by itsclipping. Both are in the public domain. The drum machines were made from nothing, by [`tools/learn/machines.py`](tools/learn/machines.py), out of what is published of their circuits: no sample of any machine is in them, and who made those machines has nothing to do with these. Their cymbals and the strokes of the eighties are of [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), in the public domain too, through the few bits that those machines had.
 

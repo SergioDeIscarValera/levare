@@ -26,7 +26,7 @@ It builds the sfizz sampler, downloads Surge XT and the sound libraries, and pla
 
 - `levare setup core` leaves out the saxes, the instruments of the world and the ears: 5 GB in place of 8. Leave as much again free while it installs.
 - `levare sounds ears` brings the networks that `levare hear`, `levare apart` and `levare check --like` use, 170 MB, to whoever installed Levare before 0.31.
-- `levare setup salamander` brings one library, the piano, to try it: under 1 GB.
+- `levare setup salamander` brings one library, the piano, to try it: 230 MB.
 - Without the `[synths]` extra there is no Surge XT, and `Surge(...)` tracks are refused. The sampled instruments do not need it.
 - Outside a container, `LEVARE_HOME` moves the players and the sounds, by default in `~/.local/share/levare`. `LEVARE_WORKERS` is how many parts play at once, 5 by default.
 - Takes, and the loops of long notes, are kept in `~/.cache/levare`, up to 3 GB. It can be deleted at any time.
