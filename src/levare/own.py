@@ -45,7 +45,7 @@ BASSES = r"(?:contra|double)?bass(?:es|line)?|sub|808|upright"
 DEEP = 48  # C3: who plays most notes over it is no bass, whatever its name
 
 
-def _says(name: str, words: str) -> bool:
+def says(name: str, words: str) -> bool:
     return bool(re.search(rf"(?<![a-z0-9])(?:{words})(?![a-z])", name.lower()))
 
 
@@ -55,14 +55,14 @@ def _group(track: Track, part: str) -> str:
     if _record(track):
         return "rest"
     kit = (
-        not kind.tuned or _says(Path(kind.name).name, STRUCK)
+        not kind.tuned or says(Path(kind.name).name, STRUCK)
         if isinstance(kind, Sfz)
-        else _says(kind.name, KIT)
+        else says(kind.name, KIT)
     )
-    if kit or track.piece or _says(part, KIT):
+    if kit or track.piece or says(part, KIT):
         return "drums"
     low = np.median([note.pitch for note in track.notes]) + kind.transpose <= DEEP
-    return "bass" if low and _says(f"{part} {kind.name}", BASSES) else "rest"
+    return "bass" if low and says(f"{part} {kind.name}", BASSES) else "rest"
 
 
 def _record(track: Track) -> Path | None:

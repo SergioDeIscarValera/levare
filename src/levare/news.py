@@ -7,7 +7,7 @@ ENDS = re.compile(r"\s+-?\d+\.\d LU$")  # the fader of a row, that moves a tenth
 OK = re.compile(r"\[ok  \] ([^:]+): ")
 SECTIONS = re.compile(r"\S+ \d+(?:  |$)")  # the names over the digits: `verse 5  chorus 13`
 HEARD = "heard "
-EACH_TIME = ("[warn]", "[fail]", "[done]")
+EACH_TIME = ("[warn]", "[fail]", "[done]", "[ok  ] hold")
 
 
 def _tables(lines: list[str]) -> dict[int, int]:
@@ -31,7 +31,7 @@ def news(before: str, now: str) -> str:
     fine = {found[1] for line in old if (found := OK.match(line))}
     tables, out, still, same = _tables(new), list[int](), list[str](), 0
     for at, line in enumerate(new):
-        if (found := OK.match(line)) and found[1] in fine:
+        if (found := OK.match(line)) and found[1] in fine and not line.startswith(EACH_TIME):
             still.append(found[1])
         elif at in tables:
             if (ENDS.sub("", line), new[tables[at]]) in rows:

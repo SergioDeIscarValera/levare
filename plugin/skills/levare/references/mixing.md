@@ -26,6 +26,12 @@ The cuts fall 12 dB an octave, 24 with `order=4`.
 ## Produce (`levare.session`)
 `produce(song, desk, folder, lead="name" or ("name", ...))` with `film=film` puts it on the film too: [film.md](film.md). It leaves in the folder the WAV (24 bit), the MP3, the PNG, a MIDI file with all the parts, for a sequencer, `stems/` in FLAC, one for each part and called as it is, spaces too, with a note of whose they are so that `hear` can use them, `midi/` with each part alone in real time, `credits.txt`, and `report.txt` with all that the run said. The files are called as the title, in small letters and without its accents: `Song("Última moneda")` leaves `ultima-moneda.wav`.
 
+`levare run NAME.py --hold` keeps the mix of the last run in that folder, which it left in `mix.json`: the faders, the arc, the push of each duck, the returns and the master. It is for a change in a piece that somebody likes already:
+- Another instrument in the place of one: keep the name of the part and change its sound. It comes out as loud as the one that was there. For some bars only, give it a track of its own and take the notes from the other
+- A part that is new finds its place among the rest, by its digit. More players on a blow make it bigger, and nobody goes down to let them in
+- `[ok  ] hold: ... Bars 1-8 (-2.3 LU), 33-36 (+0.5 LU) changed`: these are to be the bars that were asked for. If what took the place of another came out quieter than you want, `ride=[(0, 2)]` in its channel
+- A digit or an arc that you change does move, and that one only. With another form nothing can be held. When the mix is what they do not like, run without it
+
 `loop="chorus"`, or `loop=("verse", "chorus")` for sections that follow each other, makes music that goes round for ever: for a game, a page, a stream. What comes after the last of them is left out, and the run says from which second to go back to which, in seconds and in samples, with a check of the `seam`:
 - `NAME.mp3` and `NAME.wav` have the introduction, the loop and its first bars again. Play it from the start and go back when it says: in a browser, `source.loopStart` and `source.loopEnd`. The jump is not on a bar line, and is right a moment early or late, so what a codec adds at the start does no harm
 - `NAME-loop.wav` and `NAME-loop.ogg` are one turn alone, bar 1 at 0, for a player that only repeats a whole file. An MP3 cannot do that: it adds silence at its ends

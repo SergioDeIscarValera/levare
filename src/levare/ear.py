@@ -57,6 +57,7 @@ CARPET = 15  # of a hundred recordings of its genre: who moves less than that ha
 # Of what a published piece moves, and of how far its strokes stand out. Of ten pieces that a
 # person turned down beside one, eight have less of one or of the other, and of eight approved one.
 NEARLY = 2 / 3
+BURIED = 4.5  # dB that the strokes stand out: seven of 144 published pieces have less
 HINT = ". Others of its style have no more: a hint"
 CUT = 1.5  # seconds: a piece that leaves in less sounds cut, as three songs of ten do
 SOON = 5.0  # seconds that a whole band needs, at least, when nobody left before the others
@@ -149,12 +150,13 @@ def measure(
     stems: Mapping[str, Any] | None = None,
     fills: Callable[[float], str] | None = None,
     pops: bool = False,
+    struck: bool = False,
 ) -> list[Finding]:
     """Against a genre, pop when nobody says, or against another file. `audio` is what the file
     holds, for who has it at hand. Nothing is missed under the `lowest` note, in hertz, `who` says
     which parts live between two frequencies, `fills` why it moves no more than so much, in `takes`
     is each of them as it was played, and in `stems` as its effects left it. With `pops` some effect
-    has the dust of a record, and its jumps are no fault."""
+    has the dust of a record, and its jumps are no fault. What is `struck` has a snare or claps."""
     audio = taped(path) if audio is None else audio
     to = to or of_genre("pop")
     out = []
@@ -193,16 +195,20 @@ def measure(
     say(stirs, "moves",
         f"{much:.1f} dB from its quiet moments to its loud ones, more than {over:.0f} of a"
         f" hundred {also}", "warn")  # fmt: skip
-    if to.levels and "strikes" in to.levels:
-        stand, its = strikes(audio), to.levels["strikes"]
-        buried = stand < NEARLY * its
+    its = to.levels.get("strikes", 0.0) if to.levels else 0.0
+    if its or struck:
+        stand = strikes(audio)
+        buried = stand < (NEARLY * its or BURIED)
         why = ". The drums are under who holds: they go in front, and strings, horns and keys down"
         if who:
             why += f". Between two strokes {who(2000, 5000, True)} sounds most there"
-        why += HINT if stand >= _least(to, "strikes") else ""
+        why += HINT if its and stand >= _least(to, "strikes") else ""
+        other = f"{to.name} has {its:.1f}{_others(to, 'strikes')}" if its else (
+            f"half of the published ones have from 8 to 14, and few less than {BURIED}"
+        )  # fmt: skip
         say(not buried, "strokes",
             f"{stand:.1f} dB over what goes on around them, where the snare and the claps are;"
-            f" {to.name} has {its:.1f}{_others(to, 'strikes')}{why if buried else ''}",
+            f" {other}{why if buried else ''}",
             "warn")  # fmt: skip
     power, sides = spread(audio)
     tilt, (gap, far) = slope(power), off(power, to, lowest)

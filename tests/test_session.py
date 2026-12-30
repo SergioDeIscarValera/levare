@@ -131,7 +131,7 @@ def test_a_piece_comes_out_whole(studio, tmp_path, capsys):
     session.produce(song, desk, out, lead="tune")
     assert {p.name for p in out.iterdir()} == {
         *("a-piece.wav", "a-piece.mp3", "a-piece.png", "a-piece.mid"),
-        *("stems", "midi", "credits.txt", "report.txt"),
+        *("stems", "midi", "credits.txt", "report.txt", "mix.json"),
     }
     assert {p.name for p in (out / "stems").iterdir()} == {"tune.flac", "low.flac", "whose.json"}
     assert {p.name for p in (out / "midi").iterdir()} == {"tune.mid", "low.mid"}
@@ -361,3 +361,21 @@ def test_a_second_run_says_what_is_new_and_the_report_has_it_all(
     long_ago = (out / "report.txt").stat().st_mtime - 9 * 3600
     os.utime(out / "report.txt", (long_ago, long_ago))
     assert "[news]" not in said()  # who comes back does not remember
+
+
+def test_a_run_that_holds_says_what_moved(studio, tmp_path, capsys, monkeypatch):
+    song, desk = piece()
+    out = tmp_path / "out"
+    monkeypatch.setattr(session, "HOLD", True)
+    with pytest.raises(LevareError, match="nothing to hold in"):
+        session.produce(song, desk, out)
+    monkeypatch.setattr(session, "HOLD", False)
+    session.produce(song, desk, out)
+    first = (out / "a-piece.wav").read_bytes()
+    capsys.readouterr()
+    monkeypatch.setattr(session, "HOLD", True)
+    for _ in range(2):  # and the second time too, though it is no news
+        session.produce(*piece(), out)
+        said = capsys.readouterr().out
+        assert "hold: 2 parts stand where they were. All of it sounds as it did" in said
+    assert (out / "a-piece.wav").read_bytes() == first

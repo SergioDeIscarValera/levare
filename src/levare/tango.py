@@ -87,10 +87,11 @@ def walk(song: Song, beat: float, plan: str, gain: float = 0, also: Sequence[Tra
 
     bars = [bar.split() for bar in plan.strip(" |").split("|")]
     for index, said in enumerate(bars):
-        if not said or said[-1] not in {*WAYS, "-"} or (len(said) == 1 and said[0] != "-"):
+        ways = [word for word in said if word in {*WAYS, "-"}]
+        if len(ways) != 1 or said[-1] not in ways or said == ways != ["-"]:
             raise LevareError(
                 f"bar {index + 1} of the plan is {' '.join(said)!r}: it takes its chords and then"
-                f" how the band walks, {' '.join(WAYS)} or -"
+                f" one way to walk, {' '.join(WAYS)} or -"
             )
         if said[-1] == "-":
             continue

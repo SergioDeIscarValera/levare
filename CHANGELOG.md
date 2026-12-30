@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.68.0 (2026-12-30)
+
+**A change moves only what it changes.** A trailer was right but for two things: a cello in place of the horn of its opening, and a bigger blow at the end. With `heard` and `arc`, every fader comes from what the whole band sounds like, so those two moved all the others. Whoever made the change had to render the new parts apart and splice them over the first master.
+
+- **`levare run SONG.py --hold`** keeps the mix of the last run: faders, arc, ducks, returns and master. In that trailer, of 36 bars, the 24 between the two changes come out as they were, 97 dB or more under the music, and most of them to the sample. Without it they were 30 dB under.
+- **It says which bars changed and by how much**: `Bars 1-8 (-2.3 LU), 33-36 (+0.5 LU) changed, and 24 of 36 are as they were`. Whoever asked for a change can be told what else moved, and it is nothing.
+- Another sound under the name of a part comes out as loud as the one that was there, and a part that is new finds its place among the rest.
+- **`strokes` is said of every piece with a snare or claps**, and not only of those with a published one beside them. A rock song had its snare 4 dB over its guitars in the chorus, and no check told it: of 144 published pieces, seven have it so far back.
+- `levare style` tells a style with no published piece as that, and not as a lost file, and the plan of a tango tells of a bar with two ways to walk. A piece with `genre="hiphop"` is no longer sent to compare itself with a boom bap.
+- A run leaves `mix.json` beside the piece. With no `--hold` it sounds the same as before, bit for bit.
+
 ## 0.67.0 (2026-12-30)
 
 **Less to read for the same piece.** Each run said all of it again, and pages were read that the piece had no use for. The sound is the same, bit for bit.

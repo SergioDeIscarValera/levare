@@ -46,8 +46,8 @@ def test_who_sings_has_a_bass_that_walks_and_chords_after_the_beat():
 
 
 def test_the_plan_says_what_it_does_not_know():
-    for wrong in ("Em", "Em x", "m", "Em m | | Em m"):
-        with pytest.raises(LevareError, match="how the band walks"):
+    for wrong in ("Em", "Em x", "m", "Em m | | Em m", "Em m B7 y"):
+        with pytest.raises(LevareError, match="one way to walk"):
             band(wrong)
 
 

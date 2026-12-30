@@ -328,6 +328,14 @@ def heard(tmp_path):
     return listen
 
 
+def test_a_snare_under_a_wall_is_told_with_no_piece_beside_it(heard):
+    claps, wall = noise(level=0.3), noise(level=0.05, seed=2)
+    claps[:, np.arange(claps.shape[1]) % (RATE // 2) > RATE // 20] = 0
+    assert heard(claps + wall, struck=True)["strokes"] == "ok"
+    assert heard(claps + 8 * wall, struck=True)["strokes"] == "warn"
+    assert "strokes" not in heard(claps + wall)
+
+
 def band(parts, stays):
     """Sixteen bars at 120, where all play up to the one before the last or leave one by one."""
     song = Song("t", 120)

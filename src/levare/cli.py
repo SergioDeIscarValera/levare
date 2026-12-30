@@ -57,6 +57,10 @@ def _main() -> int:
     play.add_argument(
         "--whole", action="store_true", help="say all again, and not only what is new"
     )
+    play.add_argument(
+        "--hold", action="store_true",
+        help="after a change: what did not change stays where the last run left it",
+    )  # fmt: skip
     play.add_argument("song", type=Path, help="or any script, with what Levare has: - to pipe it")
     play.add_argument("more", nargs=argparse.REMAINDER, help="what is for the script")
     read = act.add_parser("feel", help="read the score of a song file bar by bar, without playing")
@@ -169,13 +173,16 @@ def _run(said: argparse.Namespace) -> None:
     asks.add_argument("--only", nargs="+", default=said.only)
     asks.add_argument("--parts", nargs="+", default=said.parts)
     asks.add_argument("--whole", action="store_true", default=said.whole)
+    asks.add_argument("--hold", action="store_true", default=said.hold)
     known, said.more = asks.parse_known_args(said.more)
+    if known.hold and (known.only or known.parts):
+        raise LevareError("`--hold` is for all of the piece: some bars of it have their own mix")
     if known.only or known.parts:
         _cut(known.only, known.parts)
-    if known.whole:
+    if known.whole or known.hold:
         from levare import session
 
-        session.WHOLE = True
+        session.WHOLE, session.HOLD = known.whole, known.hold
     _left(said)
 
 
