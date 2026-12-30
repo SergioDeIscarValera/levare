@@ -31,4 +31,4 @@ It builds the sfizz sampler, brings Surge XT and the sound libraries, and plays 
 - `levare sounds ears` brings the networks that `levare hear`, `levare apart` and `levare check --like` use, 170 MB.
 - Without the `[synths]` extra there is no Surge XT, and `Surge(...)` tracks are refused. The sampled instruments do not need it.
 - Outside a container, `LEVARE_HOME` moves the players and the sounds, by default in `~/.local/share/levare`. `LEVARE_WORKERS` is how many parts play at once, 5 by default.
-- Takes, and the loops of long notes, are kept in `~/.cache/levare`, up to 3 GB. It can be deleted at any time.
+- Takes are kept in `~/.cache/levare`, up to 3 GB, and the loops of long notes of what was played in the last month. It can be deleted at any time.

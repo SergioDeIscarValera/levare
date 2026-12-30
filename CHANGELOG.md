@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- The loops of long notes were kept for ever: 1.6 GB after two weeks of use, over the 3 that the setup says. Those of an instrument that nobody has played for a month go, and come back when somebody plays it.
+
 ## 0.70.0 (2026-12-30)
 
 **A first song long before all the sounds are here.** `levare setup` brought 8 GB before a note could be played. Now it says `begin` after the first 1.3 GB, with a drum kit, a bass, pianos, guitars, solo strings and all the synths, and the rest comes meanwhile, what is most used first.

@@ -25,7 +25,7 @@ import mido
 from levare import tonewheel
 from levare.errors import LevareError
 from levare.score import NAMES, PEDAL, Events, Song, Track
-from levare.sfz import GONE, damped, inspect, plays, ranges, restruck, sounding
+from levare.sfz import GONE, damped, forget, inspect, plays, ranges, restruck, sounding
 from levare.sounds import HOME, ROOT, AwayError, Say, lacking
 from levare.still import stopped
 from levare.wheel import bent, slid, turned
@@ -45,6 +45,7 @@ PATCHES = ROOT / "surge" / "share" / "surge-xt"
 LEARNT = Path(__file__).parent / "data" / "facts.json.xz"  # of the library, by whoever made this
 CACHE = Path.home() / ".cache" / "levare" / "takes"
 CACHE_BYTES = 3 << 30
+LOOPS = 30  # days that the loops of an instrument that nobody plays are kept
 RECENT = 600  # seconds that a take is let be since it was asked for: a piece may be reading it
 WORKERS = int(os.environ.get("LEVARE_WORKERS", min(5, os.cpu_count() or 1)))
 VERSIONS = {"Sfz": "2", "Surge": "3"}  # of how each player is asked
@@ -747,4 +748,5 @@ def render(
         end = song.seconds(song.stops)
         size = min(max(size, round((end + 6) * RATE)), round((end + 8) * RATE))
     _prune(set(paths.values()))
+    forget(CACHE.parent / "held", LOOPS)
     return Takes(paths, size)
