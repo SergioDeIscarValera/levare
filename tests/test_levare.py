@@ -52,6 +52,8 @@ def test_a_mark_without_a_length_is_told_where_it_goes():
 def test_the_first_voicing_has_nothing_near_or_a_pitch():
     assert voiced("Am", 57) == voiced("Am", [57])
     assert voiced("Am", []) == voiced("Am", 62)
+    assert voiced("Am", "A3", "G3", "C6") == voiced("Am", 57, 55, 84)
+    assert voiced("Am", ["A3", "C4"]) == voiced("Am", [57, 60])
 
 
 def test_a_small_voicing_keeps_what_names_the_chord():
@@ -594,6 +596,13 @@ def test_what_is_held_is_told_from_what_dies_away(monkeypatch):
     found = audition.holds(engine.Sfz("any"), [40, 50, 60])
     assert found["still"] == [True, False, True]
     assert found["lasts"] == pytest.approx([5, 3.4, 10], abs=0.2)
+    # A string that is gone in less than two seconds is no short note of a horn.
+    string = wave * np.clip(t / 0.05, 0, 1) * 10 ** (-(18 * np.minimum(t, 1.7)) / 20)
+    string *= np.clip((2 - t) / 0.3, 0, 1)
+    short = wave * np.clip(t / 0.3, 0, 1) * np.clip((2 - t) / 0.3, 0, 1)
+    played = np.concatenate([string, short])
+    monkeypatch.setattr(audition, "render", lambda *_, **__: {"solo": np.stack([played, played])})
+    assert audition.holds(engine.Sfz("any"), [40, 50])["still"] == [False, True]
 
 
 def test_a_drum_is_not_out_of_tune_and_a_flute_is(monkeypatch):

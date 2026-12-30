@@ -158,7 +158,14 @@ def holds(instrument: Instrument, keys: list[int]) -> dict[str, list[Any]]:
         # What dies away begins at its loudest and has lost half of its decibels halfway.
         half = level[: end // 2]
         late, early = level[max(0, end - 100) : max(1, end - 60)].mean(), np.median(half)
-        still.append(bool(end > 150 and early > half.max() / 2.2 and late > early / 2.8))
+        # A string that dies within three seconds has no time to look like one, and tells it by
+        # where it is loudest and by going down all the way.
+        third = end // 3
+        falls = level[: 2 * third].argmax() < 15 and level[third] > 1.4 * level[2 * third]
+        still.append(bool(
+            end > 150 and early > half.max() / 2.2 and late > early / 2.8
+            and not (end < 300 and falls)
+        ))  # fmt: skip
     return {"lasts": lasts, "still": still}
 
 

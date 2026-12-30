@@ -582,7 +582,7 @@ def _digits(names: list[str]) -> list[str]:
     known = {name: "".join(map(str, digits[at :: len(every)])) for at, name in enumerate(every)}
     out = [f"{name}  {known[name]}" if name in known else name for name in names]
     if any(name in known for name in names):
-        out.append(f"The digits, 0 to 9: {HEARD}. `--sounds dark slow` sorts them")
+        out.insert(0, f"The digits, 0 to 9: {HEARD}. `--sounds dark slow` sorts them")
     return out
 
 
@@ -683,6 +683,8 @@ def _away(names: list[str]) -> None:
     gone = set(sounds.lacking())
     if some := sorted({name.split("/")[0] for name in names} & gone):
         print(f"What begins with {' or '.join(some)} is in {sounds.bring(some)}")
+        if coming := [name for name in some if sounds.coming(name)]:
+            print(f"On its way already: {', '.join(coming)}")
 
 
 def _code(name: str) -> str:

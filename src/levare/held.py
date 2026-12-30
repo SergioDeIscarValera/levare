@@ -13,7 +13,7 @@ import scipy
 import soundfile
 
 from levare.aside import aside
-from levare.sfz import SAMPLE, placed
+from levare.sfz import SAMPLE, placed, played
 
 type Table = Any
 
@@ -132,7 +132,7 @@ def endless(path: Path, folder: Path) -> Path | None:
     name = hashlib.sha256(said.encode()).hexdigest()[:24]
     made, none = folder / f"{name}.sfz", folder / f"{name}.none"
     if made.is_file():
-        return made
+        return played(made)
     if none.is_file():
         return None
     folder.mkdir(parents=True, exist_ok=True)
@@ -155,4 +155,4 @@ def endless(path: Path, folder: Path) -> Path | None:
     fresh = made.with_suffix(f".{os.getpid()}")
     fresh.write_text("\n".join(text) + "\n")
     fresh.replace(made)
-    return made
+    return played(made)

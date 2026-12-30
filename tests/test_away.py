@@ -128,9 +128,12 @@ def test_the_rest_comes_once_a_note_has_sounded(monkeypatch):
     done.clear()
     install.setup(["accordion"], said.append)
     assert done == [["salamander"], "note", ["accordion"]]
+    said.clear()
+    install.setup(["first"], said.append)
+    assert "[setup] begin: a piece can be written and played now" in said
 
 
-def test_two_that_bring_the_same_library_bring_it_once(bare, monkeypatch):
+def test_two_that_bring_the_same_library_bring_it_once(bare, monkeypatch, capsys):
     began, go, brought = threading.Event(), threading.Event(), []
 
     def fetch(name, entry, locked, say):
@@ -146,8 +149,12 @@ def test_two_that_bring_the_same_library_bring_it_once(bare, monkeypatch):
     other = threading.Thread(target=sounds.fetch_all, args=(["banjo"],))
     one.start()
     assert began.wait(5)
+    assert sounds.coming("banjo")
+    cli._away(["banjo/Banjo.sfz"])
+    assert "On its way already: banjo" in capsys.readouterr().out
     other.start()
     go.set()
     one.join(5)
     other.join(5)
     assert brought == ["banjo"]
+    assert not sounds.coming("banjo")

@@ -198,9 +198,11 @@ def setup(sets: list[str], say: Say = _said) -> int:
         except LevareError as error:
             failed.append(name)
             say(f"[setup] {name}: FAILED {error}")
-    if rest := [name for name in every if name not in first]:
-        if not failed:
-            say("[setup] begin: a piece can be written and played now, while the rest comes")
+    rest = [name for name in every if name not in first]
+    if not failed:
+        said = "a piece can be written and played now" + ", while the rest comes" * bool(rest)
+        say(f"[setup] begin: {said}")
+    if rest:
         failed += sounds.fetch_all(rest)
     if not synths:
         say("[setup] no synths: they need the `synths` extra, see the README")

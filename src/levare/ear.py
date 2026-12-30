@@ -269,7 +269,10 @@ def measure(
     else:
         long = leaves(audio)
         said = f"gone {long:.1f} s after it was last full, sooner than {100 - left(long):.0f} of a"
-        cut = ": cut short. If nobody asked for that, let the last chord ring, or fade"
+        cut = (
+            ": cut short. If nobody asked for that, strike the last chord as loud as what came"
+            " before and let it ring, or fade"
+        )
         say(long >= CUT, "ending", f"{said} hundred songs{cut if long < CUT else ''}", "warn")
     clicks = _blamed(_clicks(audio), takes or {}, stems or {})
     places = ", ".join(f"{_clock(at)}{whose}" for at, whose in clicks[:5])
