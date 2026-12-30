@@ -27,6 +27,7 @@ LOUDER = 18.0  # dB that one is evened to the one it stands in for, at most
 SHARPER = 80.0  # cents, over which it is not a string out of tune but a pitch heard wrong
 LATER = 0.06  # seconds
 SOON = 0.6  # seconds: the same recording again so soon is heard as the same
+STRENGTHS = 8  # recordings by strength from which a hand, never twice as hard, changes them itself
 ONCE = 0.03  # seconds: two that begin so near are heard as one
 OWN = ("seq_length", "seq_position", "lorand", "hirand")
 
@@ -77,6 +78,8 @@ def repeated(notes: list[tuple[float, int, int]], path: Path) -> int:
         return 0
     layers = [(one.low, one.high, int(one.said.get("lovel", 0)), int(one.said.get("hivel", 127)))
               for one in _regions(path) if _struck(one)]  # fmt: skip
+    if len({(soft, hard) for *_, soft, hard in layers}) >= STRENGTHS:
+        return 0
 
     @cache
     def played(key: int, strength: int) -> tuple[int, ...]:

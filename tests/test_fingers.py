@@ -74,6 +74,20 @@ def test_the_same_recording_again_is_counted_while_it_is_remembered(guitar):
     assert fingers.repeated(notes, guitar) == 2
 
 
+def test_a_piano_of_many_strengths_does_not_give_itself_away(guitar):
+    notes = [(0.2 * step, 60, 90) for step in range(5)]
+    for many, told in ((4, 4), (16, 0)):
+        wide = 128 // many
+        guitar.write_text(
+            "".join(
+                f"<region> key=60 sample=60.wav lovel={soft} hivel={soft + wide - 1}\n"
+                for soft in range(0, 128, wide)
+            )
+        )
+        fingers.alone.cache_clear()
+        assert fingers.repeated(notes, guitar) == told
+
+
 def test_what_has_takes_of_its_own_is_left_alone(guitar, tmp_path):
     guitar.write_text(guitar.read_text().replace("key=60", "key=60 seq_length=2 seq_position=1", 1))
     assert not fingers.alone(guitar)

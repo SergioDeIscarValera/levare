@@ -4,7 +4,7 @@
 
 | Need | Name | Notes |
 | --- | --- | --- |
-| Grand piano | `Sfz("salamander")` | 16 strengths; the best sound here |
+| Grand piano | `Sfz("salamander")` | 16 strengths, only its strings: no hammer nor pedal; the best sound here |
 | Upright piano | `Sfz("Upright Piano, Knight")` | two strengths, darker and nearer than the grand. For a felt piano: soft hands, the `pedal`, and `fx.toned` if there is a recording to follow. `Sfz("Upright Piano, Yamaha")` is bright |
 | Rhodes | `Sfz("jRhodes3d-st.sfz")` | add `tremolo` and light `saturate` |
 | Other electric pianos | `Sfz("CP80.sfz")`, `Sfz("Wurlitzer EP200")`, `Sfz("Pianet T.sfz")` | the electric grand of the ballads of the eighties, into `chorus`; the one of soul, that barks when it is hit, into `saturate`; and a soft one |
