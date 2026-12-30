@@ -110,6 +110,13 @@ def test_an_old_file_is_told(monkeypatch, tmp_path: Path, capsys) -> None:
         os.utime(song, (when, when))
         cli.main()
         assert ("it.py changed after" in capsys.readouterr().out) is told
+    was, now = mine.stat().st_mtime - 60, mine.stat().st_mtime + 60
+    kept = tmp_path / "kept.py"
+    kept.write_bytes(song.read_bytes())  # put away once it was played, as it was
+    os.utime(song, (was, was))
+    os.utime(kept, (now, now))
+    cli.main()
+    assert "changed after" not in capsys.readouterr().out
 
 
 def test_a_form_is_told_when_its_bars_are_known() -> None:

@@ -1,5 +1,6 @@
 """Listens with numbers and a picture: what can be wrong in a piece without anybody hearing it."""
 
+from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,6 +35,8 @@ from levare.score import NAMES, Song, Track, ranged
 from levare.tape import flowing
 
 FLAM = 0.035  # seconds: from here on two notes are not one
+AT_ONCE = 0.05  # beats: a key struck again so soon is the same stroke, written twice
+TWICE = 4  # strokes in a row of which nothing is written once: a line over itself
 RUB = 0.7  # seconds that two notes a semitone apart may sound together before it is said
 ALONE = 8.0  # times what the wave around it does: a jump of a part, where the mix has one
 OF_EFFECTS = "in no part as it was played"
@@ -530,6 +533,24 @@ def _flams(song: Song) -> list[str]:
     return out
 
 
+def _twice(song: Song, tonal: dict[str, Track]) -> list[str]:
+    """The parts where a whole line was written over itself. One key twice in a chord is nothing:
+    a ukulele has two strings for it."""
+    out = []
+    for name, track in tonal.items():
+        strokes = defaultdict(list)
+        for note in track.notes:
+            strokes[round(note.start / AT_ONCE)].append(note.pitch)
+        run = 0
+        for at, keys in sorted(strokes.items()):
+            run = run + 1 if len(keys) >= 2 * len(set(keys)) else 0
+            if run == TWICE:
+                bar = int(at * AT_ONCE // song.beats_per_bar) + 1
+                out.append(f"{name} strikes each key twice at once by bar {bar}")
+                break
+    return out
+
+
 def _crooked(song: Song) -> list[str]:
     """The parts whose own bar lines are not where the bars of the piece are: some note before them
     is longer or shorter than was thought, and all that follows it is out of its place."""
@@ -594,6 +615,9 @@ def score_findings(song: Song) -> list[Finding]:
     out += [Finding("warn", "flam", said) for said in _flams(song)]
     out += [Finding("warn", "hands", said) for said in unheld(song)]
     out += [Finding("warn", "bars", said) for said in _crooked(song)]
+    if twice := _twice(song, tonal):
+        said = "One cuts the other short: a line was written again, or `harmony` wrote it, that has"
+        out.append(Finding("warn", "twice", f"{'; '.join(twice)}. {said} the tune in its first"))
     if stiff := _stiff(song):
         out.append(
             Finding("warn", "touch", f"few strengths, where a hand has many: {', '.join(stiff)}")

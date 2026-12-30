@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.67.0 (2026-12-30)
+
+**Less to read for the same piece.** Each run said all of it again, and pages were read that the piece had no use for. The sound is the same, bit for bit.
+
+- **The second run says only what is new**: what warns, the rows of digits that moved, and the names of what is still right. For a piece of thirty parts it is a quarter of the text. `report.txt` has it all, and `levare run --whole` says it.
+- **The page on clay is a third of what it was.** What a recording holds, how to make a piece like one and what somebody hums are now a page of their own, `recordings.md`, that nobody reads without a recording.
+- **`twice`** warns of a line that was written over itself. `harmony` writes the tune in its first track, and whoever had already written it there got sixteenths in place of held trumpets for six versions, with no word of it.
+- `levare find bass guitar` found only synths, and says now under which word the recorded ones are.
+- `habits` says that a tempo is within 2 of those of other pieces, and not that it is the same.
+- `levare check` no longer takes a copy that was put away for the score that changed.
+
 ## 0.66.0 (2026-12-30)
 
 **The grand piano is clean, and takes a third of the disk.** The recordings of the Salamander carry the noise of their room. `Sfz("salamander")` is now the same piano as the Accurate-Salamander project restored it. A song that has it changes a little: `levare setup` brings it.

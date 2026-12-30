@@ -141,7 +141,7 @@ def again(piece: Piece) -> str:
         said = []
     more = []
     if (same := sum(abs(one.bpm - piece.bpm) <= NEAR for one in last)) >= OFTEN:
-        more.append(f"{piece.bpm:.0f} bpm is that of {same}")
+        more.append(f"{piece.bpm:.0f} bpm is, within {NEAR}, that of {same}")
     if piece.lift and (same := sum(one.lift == piece.lift for one in last)) >= OFTEN:
         more.append(f"{same} went {piece.lift:+d} semitones at the end as well")
     if said:

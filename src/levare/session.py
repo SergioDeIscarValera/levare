@@ -41,12 +41,16 @@ from levare.hear import followed
 from levare.midi import whole
 from levare.mix import Desk, Duck, mixdown
 from levare.mp3 import export_mp3
+from levare.news import news
 from levare.picture import picture
 from levare.rounds import ALIKE, Round, Seam, rounded, seam
 from levare.score import NAMES, PEDAL, Song, Track
 from levare.sounds import HOME, MANIFEST, stale
 from levare.tape import Tape, between, flowing
 
+WHOLE = False  # whether a run says all of it each time
+FRESH = 2 * 3600  # seconds that what a run said is remembered by whoever reads the next one
+OK_OR_NOT = ("[ok  ]", "[warn]", "[fail]")
 AGAIN = 24  # times that a part repeats one recording, for it to be told
 AGAIN_OF = 0.15  # and of its notes
 TWINS = 8  # notes
@@ -378,14 +382,19 @@ def produce(
         raise LevareError("a film ends, and a loop does not: one of the two")
     if cues and (loop or film):
         raise LevareError("`cues` makes a piece of each section: it goes with no loop and no film")
-    folder, told = Path(folder), _Told(sys.stdout)
+    folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
+    report = folder / "report.txt"
+    fresh = not WHOLE and report.is_file() and time.time() - report.stat().st_mtime < FRESH
+    told = _Told(sys.stdout, report.read_text() if fresh else "")
     _closed(song)
     try:
         with redirect_stdout(told):
             return _produced(song, desk, folder, lead, stems, film, loop, cues)
     finally:
-        (folder / "report.txt").write_text(told.kept.getvalue())
+        report.write_text(told.kept.getvalue())
+        if told.held:
+            print(f"{news(told.before, told.held)}\n[news] the rest is as before, in {report}")
 
 
 def _closed(song: Song) -> None:
@@ -397,13 +406,17 @@ def _closed(song: Song) -> None:
 
 class _Told(io.TextIOBase):
     """What is said, on its way to the screen: whoever comes back later does not have to play all of
-    it again to read it."""
+    it again to read it. Once the piece is mixed, and if it is known what was said of it before,
+    the rest is held: only what is new in it has to be read."""
 
-    def __init__(self, screen: TextIO) -> None:
-        self.screen, self.kept = screen, io.StringIO()
+    def __init__(self, screen: TextIO, before: str = "") -> None:
+        self.screen, self.kept, self.before, self.held = screen, io.StringIO(), before, ""
 
     def write(self, text: str) -> int:
         self.kept.write(text)
+        if self.held or (self.before and text.startswith(OK_OR_NOT)):
+            self.held += text
+            return len(text)
         return self.screen.write(text)
 
     def flush(self) -> None:

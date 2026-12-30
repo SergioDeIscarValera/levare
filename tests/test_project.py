@@ -184,6 +184,21 @@ def test_a_name_that_nothing_has_brings_the_nearest(tmp_path):
         assert (done.returncode, done.stderr, done.stdout.splitlines()) == (0, "", found)
 
 
+def test_a_word_too_many_does_not_hide_what_was_recorded(tmp_path, monkeypatch, capsys):
+    sounds, patches = tmp_path / "sounds", tmp_path / "patches"
+    for folder, names in ((sounds, ("Bass.sfz", "Bass Pick.sfz")), (patches, ("Bass Guitar.fxp",))):
+        folder.mkdir()
+        for name in names:
+            (folder / name).write_text("<region> sample=*sine\n")
+    monkeypatch.setattr(engine, "SOUNDS", sounds)
+    monkeypatch.setattr(engine, "PATCHES", patches)
+    monkeypatch.setattr("sys.argv", ["levare", "find", "bass", "guitar"])
+    cli.main()
+    first, second = capsys.readouterr().out.splitlines()
+    assert first == "These are synths. Of recorded instruments, `levare find bass` has 2."
+    assert second == "surge:Bass Guitar.fxp"
+
+
 def test_a_soloist_and_a_key_of_percussion_are_found_by_what_they_are(tmp_path):
     (tmp_path / "sounds").mkdir()
     for name in ("SViolinVib", "ViolinEnsTrem"):
@@ -384,7 +399,7 @@ def test_every_library_is_pinned_by_its_hash_and_says_its_licence():
 def test_the_words_of_the_character_are_written_down():
     with np.load(character.DATA) as kept:
         words = " ".join(kept["words"].tolist())
-    assert f"`{words}`" in (SKILL / "references" / "clay.md").read_text()
+    assert f"`{words}`" in (SKILL / "SKILL.md").read_text()
 
 
 def test_every_library_is_counted_and_credited_in_the_documents():

@@ -81,7 +81,7 @@ def test_what_comes_back() -> None:
     assert "guitar  in 3" in said
     said = habits.again(ONE)
     assert "3 of its 3 sounds come back: bass (in 3), guitar (in 3), piano (in 3)" in said
-    assert "115 bpm is that of 3" in said
+    assert "115 bpm is, within 2, that of 3" in said
     assert "3 went +2 semitones at the end as well" in said
 
 
