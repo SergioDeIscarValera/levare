@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 - **What is not here yet is known by its name.** `levare find` and `levare show` know all the instruments from the start. A score that plays with some that lack says all of them at once, with the command that brings them: `levare sounds soloists`, before its turn, while `setup` goes on. A name says the same instrument on any computer, whatever is there, and is never taken for another.
 - `levare setup first` stops there, for who wants to try it.
 - **The whole of it is 8 GB, where it had grown to 12.** The orchestra and the instruments of the world came straight from their repositories, that GitHub packs on the spot and sends at a megabyte a second: 6.6 GB, fifty minutes. They are now in a release of Levare, the same recordings to the bit in 2.7 GB. Who has them already downloads nothing.
+- A download that is cut, or that nobody answers, is asked for three times more and goes on from where it was. One slow server among twenty ended the whole of `levare setup`.
 
 **Ten changes asked in plain words, ten done, and none at the first render.** Drums with more punch, half a solo, a minor third down for an accordion, twice as long, less bass for a car. These are the tools that lacked:
 

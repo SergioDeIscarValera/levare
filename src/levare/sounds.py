@@ -22,6 +22,7 @@ MANIFEST = DATA / "manifest.json"
 LOCK = DATA / "lock.json"
 ROOT = Path(os.environ.get("LEVARE_HOME", Path.home() / ".local/share/levare"))
 HOME = ROOT / "sounds"
+WAITS = 2, 10, 30  # seconds before asking again to who did not answer
 HANDS = min(8, os.cpu_count() or 1)  # files that are packed at once: each takes its room
 FLAC_RATE = 655_350  # the most samples in a second that a FLAC may say
 # The pieces of a WAV that say where each turn of a wavetable begins, that a sampler looks for.
@@ -89,21 +90,40 @@ def un7z(archive: Path, root: Path) -> None:
 
 
 def download(url: str, target: Path, say: Say) -> str:
+    """Brings a file and returns its hash. If the line falls it goes on from where it was."""
+    import http.client
+    import urllib.error
     import urllib.request
 
-    digest = hashlib.sha256()
-    # The addresses are the ones of the manifest, and a test holds them to https.
-    request = urllib.request.Request(url, headers={"User-Agent": "curl/8"})  # noqa: S310
-    with urllib.request.urlopen(request, timeout=60) as reply, target.open("wb") as out:  # noqa: S310
-        done, told = 0, time.monotonic()
-        while block := reply.read(1 << 20):
-            out.write(block)
-            digest.update(block)
-            done += len(block)
-            if time.monotonic() - told > 15:
-                say(f"{done >> 20} MB")
-                told = time.monotonic()
-    return digest.hexdigest()
+    digest, done, told, waits = hashlib.sha256(), 0, time.monotonic(), iter(WAITS)
+    with target.open("wb") as out:
+        while True:
+            headers = {"User-Agent": "curl/8"} | ({"Range": f"bytes={done}-"} if done else {})
+            # The addresses are the ones of the manifest, and a test holds them to https.
+            request = urllib.request.Request(url, headers=headers)  # noqa: S310
+            try:
+                with urllib.request.urlopen(request, timeout=60) as reply:  # noqa: S310
+                    if done and reply.status != http.client.PARTIAL_CONTENT:
+                        out.seek(0)  # it sends all of it again
+                        out.truncate()
+                        digest, done = hashlib.sha256(), 0
+                    whole = done + int(reply.headers.get("Content-Length") or 0)
+                    while block := reply.read(1 << 20):
+                        out.write(block)
+                        digest.update(block)
+                        done += len(block)
+                        if time.monotonic() - told > 15:
+                            say(f"{done >> 20} MB")
+                            told = time.monotonic()
+                if done < whole:
+                    raise ConnectionError(f"cut at {done >> 20} MB of {whole >> 20}")
+                return digest.hexdigest()
+            except (OSError, http.client.HTTPException) as error:
+                refused = isinstance(error, urllib.error.HTTPError) and error.code < 500
+                if refused or (wait := next(waits, None)) is None:
+                    raise
+                say(f"{error}. Again in {wait} s")
+                time.sleep(wait)
 
 
 def dress(folder: Path, entry: dict[str, Any]) -> None:
