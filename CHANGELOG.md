@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+**A rock guitar has an amplifier of its own.** The one there was is of metal, and whoever wrote a rock had to turn it down by guess, into a speaker that a program had worked out and that let all the highs by.
+
+- **`fx.crunch(gain, mid, bright, tight)`**: two valves one after the other and a real speaker. It takes whole chords, from a guitar that only breaks up, at 8, to a lead that sings, at 32. `heavy.guitars` goes through it with `g.channels(gain=24, amp=fx.crunch)`.
+- **`fx.speaker(ribbon)`**: four of twelve inches behind a valve amplifier, as a dynamic and a ribbon microphone heard them, measured with 70 notes that were recorded straight and before it at once. It gives back what those microphones took down within 0.3 dB up to 3 kHz.
+- **A page of rock**, with a riff, a chorus and the band written out, and a published piece to lay one beside: `levare style rock`, `levare check --like rock`. In the published ones the riff is the tune and the guitars are in front, where ours had them at 3 of 9 under a lead that never stopped.
+
 ## 0.70.1 (2026-12-31)
 
 - The loops of long notes were kept for ever: 1.6 GB after two weeks of use, over the 3 that the setup says. Those of an instrument that nobody has played for a month go, and come back when somebody plays it.

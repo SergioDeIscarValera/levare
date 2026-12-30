@@ -45,6 +45,10 @@ def test_each_guitar_has_its_side_and_its_speaker() -> None:
     channels = guitars(song).channels(heard=8)
     assert set(channels) == set(song.tracks)
     assert {c.pan for c in channels.values()} == {-0.9, 0.9}
+    asked = []
+    rock = guitars(song).channels(gain=24, amp=lambda gain, bright: asked.append((gain, bright)))
+    assert set(rock) == set(song.tracks)
+    assert {*asked} == {(24, 0.0), (24, 2.0)}
 
 
 def test_an_instrument_that_plays_chords_is_not_moved_an_octave(tmp_path, monkeypatch) -> None:

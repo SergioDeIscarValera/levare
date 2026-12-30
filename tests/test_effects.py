@@ -124,6 +124,36 @@ def lines(audio, *hertz):
     return [20 * np.log10(seen[round(hz) - 2 : round(hz) + 3].max() + 1e-9) for hz in hertz]
 
 
+def test_a_real_speaker_is_hollow_in_the_middle_and_shut_over_it():
+    heard = {hz: gain(fx.speaker(), hz) for hz in (40, 160, 800, 3000, 8000)}
+    assert heard[3000] - heard[800] > 12
+    assert heard[160] - heard[800] > 8
+    assert heard[3000] - heard[8000] > 20
+    assert heard[160] - heard[40] > 15
+    ribbon = {hz: gain(fx.speaker(3), hz) for hz in (3000, 8000)}
+    assert ribbon[3000] - ribbon[8000] > heard[3000] - heard[8000]
+
+
+def test_a_rock_amplifier_breaks_up_and_folds_nothing_back():
+    def spectrum(hz, hot):
+        some = fx.crunch(hot)(tone(hz), SONG)[0, RATE // 2 : RATE // 2 + RATE]
+        return np.abs(np.fft.rfft(some * np.hanning(RATE))) ** 2
+
+    hz, each = 1975, np.arange(RATE // 2 + 1)
+    own = np.abs(each - hz * np.round(each / hz)) < 6
+    for hot in (8, 24, 32):
+        power = spectrum(hz, hot)
+        assert 10 * np.log10(power[~own & (each > 60)].sum() / power[own].sum()) < -38, hot
+    # The harder it is driven, the more there is over the note.
+    over = [(power := spectrum(300, hot))[500:].sum() / power[290:311].sum() for hot in (2, 14, 28)]
+    assert over[0] < over[1] / 2 < over[2] / 3
+    loud, soft = tone(200, level=0.5), tone(200, level=0.05)
+    both = np.concatenate([loud, soft], axis=1).astype(np.float32)
+    out = fx.crunch()(both, SONG)
+    left = np.std(out[:, RATE // 2 : RATE]) / np.std(out[:, 5 * RATE // 2 : 3 * RATE])
+    assert 20 * np.log10(left) < 10  # of the 20 dB that went in: it holds a note up
+
+
 def test_a_sampler_leaves_the_images_that_no_filter_took_out():
     pace = 26_040 * 2 ** (-5 / 12)
     here, image = lines(fx.sampler()(tone(1000), SONG), 1000, pace - 1000)

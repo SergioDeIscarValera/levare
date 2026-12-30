@@ -53,6 +53,8 @@ from levare.tape import BLOCK, Block, flowing, poured, sounds, taped, whole, wou
 
 type Effect = Callable[[Audio, Song], Audio]
 
+SPEAKER = Path(__file__).parent / "data" / "speaker.npz"  # by `tools/learn/speaker.py`
+
 
 class Filter:
     """An effect that is a filter and nothing else, by its second-order sections. They are worked
@@ -352,6 +354,58 @@ def cabinet(name: str = "Direct Cabinet N1") -> Effect:
         return convolved(audio, impulse(name))
 
     return effect
+
+
+@lru_cache(maxsize=8)
+def _heard_by(ribbon: float) -> Audio:
+    """What a sound that lasts a sample becomes before that speaker: of all the filters with its
+    curve the one that keeps nobody waiting, as a cone with a microphone at a hand from it does."""
+    with np.load(SPEAKER) as kept:
+        hz, *curves = (kept[name].astype(float) for name in ("hz", "dynamic", "ribbon"))
+    size = 1 << 14
+    each = np.maximum(scipy.fft.rfftfreq(size, 1 / RATE), 1)
+    under = 24 * np.minimum(0, np.log2(each / hz[0]))  # a closed box: 24 dB an octave
+    out = np.zeros(2048)
+    for curve, much in zip(curves, (1, ribbon), strict=True):
+        log = (np.interp(np.log2(each), np.log2(hz), curve) + under) * np.log(10) / 20
+        turned = scipy.fft.irfft(log, size)
+        turned[1 : size // 2] *= 2
+        turned[size // 2 + 1 :] = 0
+        out += much * scipy.fft.irfft(np.exp(scipy.fft.rfft(turned)), size)[: len(out)]
+    out[-256:] *= np.linspace(1, 0, 256)
+    return np.stack([out, out]).astype(np.float32) / np.float32(np.sqrt((out**2).sum()))
+
+
+def speaker(ribbon: float = 0.35) -> Effect:
+    """A real guitar speaker, out of a valve amplifier with its knobs in the middle: four of twelve
+    inches in a closed box, a dynamic microphone at the cone and so much of a ribbon one behind.
+    Full at 100 to 300 Hz, hollow at 800, forward at 3000, and nothing over 6000. A `cabinet` was
+    worked out by a program and lets the highs by."""
+
+    def effect(audio: Audio, song: Song) -> Audio:
+        return convolved(audio, _heard_by(ribbon))
+
+    return effect
+
+
+def crunch(gain: float = 24.0, mid: float = 0.0, bright: float = 0.0, tight: float = 140) -> Effect:
+    """The amplifier of a rock guitar: two valves, the second on what the first one leaves, and a
+    real `speaker`. It takes whole chords. `gain`: 8 only breaks up, 24 is a rhythm, 32 a lead that
+    sings. `mid`: 5 is a rock of the seventies, in front, and -4 a modern one, hollow, that leaves
+    room. `tight` is where its lows begin to go before the valves: 300 for quick strokes. It wants
+    a clean guitar with no amplifier."""
+    chain = [
+        low_cut(tight, order=1),
+        shelf_high(1500, 6),
+        saturate(0.6 * gain, bias=0.15),
+        low_cut(60, order=1),
+        high_cut(9000, order=1),
+        saturate(0.4 * gain + 3, bias=-0.3),
+        speaker(),
+        bell(650, mid + 4, 0.7),
+        shelf_high(1800, bright - 3),
+    ]
+    return lambda audio, song: run(audio, chain, song)
 
 
 def amp(drive: float = 8.0, bright: float = 2.0, cab: str = "Direct Cabinet N1") -> Effect:
