@@ -98,9 +98,9 @@ def beside(said: str) -> Piece:
     if piece := of(said) or of(said.replace("-", " ").partition(" ")[0]):
         return piece
     styles = ", ".join(piece.styles[0] for piece in pieces())
-    raise ListenError(
-        f"no file {Path(said).absolute()} to sound like, and no style of that name: {styles}"
-    )
+    if Path(said).suffix or "/" in said:
+        raise ListenError(f"no file {Path(said).absolute()} to sound like. Or a style: {styles}")
+    raise ListenError(f"no published piece of the style {said}, only of: {styles}")
 
 
 def _far(piece: Piece, what: str) -> str:
