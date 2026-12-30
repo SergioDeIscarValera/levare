@@ -616,6 +616,13 @@ def _find(said: argparse.Namespace) -> None:
                 f"nothing is called {asked}. Ask by sound: levare find WORD --sounds dark slow"
             )
         print(f"nothing is called all of that: {asked}. The nearest:")
+    if found and len(words) > 1 and all(name.startswith("surge:") for name in found):
+        # One word too many, and what was recorded does not show.
+        played = {word: sum(bool(one.search(apart[name])) and not name.startswith("surge:")
+                            for name in names) for word, one in zip(words, begins, strict=True)
+                 if word != "surge"}  # fmt: skip
+        if more := [f"`levare find {word}` has {many}" for word, many in played.items() if many]:
+            print(f"These are synths. Of recorded instruments, {' and '.join(more)}.")
     for line in _digits(found[: said.many]):
         print(line)
     if said.many and len(found) > said.many:
@@ -813,13 +820,18 @@ def _habits(_: argparse.Namespace) -> None:
 
 
 def _changed(file: Path) -> Path | None:
-    """The song file that was written after this was made from it, if there is one."""
+    """The song file that was written after this was made from it, if there is one. A copy that was
+    put away of the one that it was made from is no change."""
     from levare.files import named
 
-    folder = file.resolve().parent
-    for song in (*folder.glob("*.py"), *folder.parent.glob("*.py")):
-        if song.stat().st_mtime > file.stat().st_mtime:
-            titles = re.findall(r'\bSong\(\s*"([^"]+)"', song.read_text(errors="replace"))
+    folder, made, old = file.resolve().parent, file.stat().st_mtime, {b""}
+    songs = [*folder.glob("*.py"), *folder.parent.glob("*.py")]
+    for song in sorted(songs, key=lambda one: one.stat().st_mtime):
+        text = song.read_bytes()
+        if song.stat().st_mtime <= made:
+            old.add(text)
+        elif text not in old:
+            titles = re.findall(r'\bSong\(\s*"([^"]+)"', text.decode(errors="replace"))
             if file.stem in map(named, titles):
                 return song
     return None

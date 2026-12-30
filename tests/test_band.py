@@ -2,6 +2,7 @@
 
 import pytest
 
+from levare import ear
 from levare.band import brass, catch, harmony, loop, push, stop
 from levare.drums import Drums
 from levare.engine import Sfz
@@ -192,3 +193,21 @@ def test_a_lip_that_shakes_a_note_leaves_it_where_it_was() -> None:
     assert horn.bends[-1][0] < 4
     with pytest.raises(ValueError, match="a beat or more begins on 9"):
         horn.shake(9)
+
+
+def test_a_line_that_is_written_again_over_itself_is_told(studio) -> None:
+    song, player = Song("horns", 100), Sfz("sine.sfz")
+    high, low = song.track("trumpet", player), song.track("horn", player)
+    line, chords = "E4:1 G4 A4 B4 | G4:2 E4:2", "Em:4 Em:4"
+
+    def told() -> list[str]:
+        return [found.said for found in ear.score_findings(song) if found.check == "twice"]
+
+    harmony([high, low], 0, line, chords)
+    assert not told()
+    high.notes.append(high.notes[2])  # two strings of one note, as a ukulele has
+    assert not told()
+    high.line(8, line)
+    harmony([high, low], 8, line, chords)
+    (said,) = told()
+    assert said.startswith("trumpet strikes each key twice at once by bar 3.")
