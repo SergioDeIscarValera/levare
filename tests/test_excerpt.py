@@ -108,7 +108,7 @@ def test_a_run_may_be_of_some_bars(tmp_path, monkeypatch, after):
     more = ["--mine", *wants] if after else ["--mine"]
     said = argparse.Namespace(
         song=tmp_path / "song.py", more=more, only=[] if after else ["chorus"],
-        parts=[] if after else ["low"],
+        parts=[] if after else ["low"], whole=False,
     )  # fmt: skip
     cli._run(said)
     ((song, _, folder, lead), more_) = asked[0]
