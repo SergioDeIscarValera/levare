@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.70.0 (2026-12-30)
+
 **A first song long before all the sounds are here.** `levare setup` brought 8 GB before a note could be played. Now it says `begin` after the first 1.3 GB, with a drum kit, a bass, pianos, guitars, solo strings and all the synths, and the rest comes meanwhile, what is most used first.
 
 - **What is not here yet is known by its name.** `levare find` and `levare show` know all the instruments from the start. A score that plays with some that lack says all of them at once, with the command that brings them: `levare sounds soloists`, before its turn, while `setup` goes on. A name says the same instrument on any computer, whatever is there, and is never taken for another.
