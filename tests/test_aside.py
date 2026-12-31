@@ -62,15 +62,20 @@ class OddError(Exception):
 
 
 def test_an_error_that_cannot_travel_leaves_its_words() -> None:
+    # Only one of them fails: of two that do, what is told is the one that came first.
     def odd(name: str) -> str:
-        raise OddError("a hole", name)
+        if name == "one":
+            raise OddError("a hole", name)
+        return name
 
     with pytest.raises(RuntimeError, match="OddError: a hole in one") as told:
         list(aside(odd, ["one", "two"]))
     assert "in odd" in "".join(told.value.__notes__)
 
     def leaves(name: str) -> str:
-        raise SystemExit(f"no {name}: write it first")
+        if name == "one":
+            raise SystemExit(f"no {name}: write it first")
+        return name
 
     with pytest.raises(SystemExit, match="no one: write it first"):
         list(aside(leaves, ["one", "two"]))
