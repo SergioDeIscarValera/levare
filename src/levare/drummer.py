@@ -40,6 +40,7 @@ GHOST = 0.35  # of the strongest: softer than this, a hit that nobody wrote does
 FAST, FILL, LOOSE = 6.0, 8.0, 10.0
 METRES = {3: ("3-4", "6-8")}  # bars of so many quarters: the pattern says which
 WILD = 40.0  # milliseconds: nothing lands further than this from where it is written
+SLOW = 0.75  # beats: what changes no faster than this is the pace of a drummer and not his feel
 
 
 @dataclass(frozen=True)
@@ -157,6 +158,22 @@ def _grid(lanes: dict[str, str], long: int) -> tuple[Table, Table]:
     return asked, np.array([hand in said for hand in HANDS])
 
 
+def steady(beat: Table, piece: Table, late: Table, hard: Table) -> Table:
+    """What a drummer runs ahead or lags for some beats, a band goes along with. Here nobody does,
+    and a stroke that all of them give would sound twice: so that goes, and what stays is where
+    each hand has its place, and how it falls from one stroke to the next. A hand that is there for
+    a moment, as the toms of a fill, has no place of its own but that of them all."""
+    hard = np.maximum(hard, 1)
+    place = np.full(len(late), np.average(late, weights=hard) if len(late) else 0.0)
+    for hand in np.unique(piece):
+        here = piece == hand
+        if np.ptp(beat[here]) > np.ptp(beat) / 2:
+            place[here] = np.average(late[here], weights=hard[here])
+    near = np.exp(-0.5 * ((beat[:, None] - beat[None]) / SLOW) ** 2) * hard
+    drift: Table = near @ (late - place) / near.sum(1)
+    return late - drift
+
+
 def seek(
     lanes: dict[str, str],
     bars: int,
@@ -201,7 +218,8 @@ def seek(
     _, index, start = sorted(found)[take % len(found)]
     one = gridded(step, beats)[index]
     here = (one.at >= start) & (one.at < start + many)
-    rows = zip(one.at[here], one.piece[here], one.velocity[here], one.late[here], strict=True)
+    late = steady(one.at[here] * step, one.piece[here], one.late[here], one.velocity[here])
+    rows = zip(one.at[here], one.piece[here], one.velocity[here], late, strict=True)
     hits = tuple(
         # A hand that is all over the place is not feel.
         Hit(int(t - start) * step, PIECES[p], float(v), float(WILD * np.tanh(ms / WILD)))
