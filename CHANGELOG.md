@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 - **`fx.speaker(ribbon)`**: four of twelve inches behind a valve amplifier, as a dynamic and a ribbon microphone heard them, measured with 70 notes that were recorded straight and before it at once. It gives back what those microphones took down within 0.3 dB up to 3 kHz.
 - **A page of rock**, with a riff, a chorus and the band written out, and a published piece to lay one beside: `levare style rock`, `levare check --like rock`. In the published ones the riff is the tune and the guitars are in front, where ours had them at 3 of 9 under a lead that never stopped.
 
+## 0.71.0 (2026-12-31)
+
+**On a Mac without a container.** `levare setup` builds the sampler and brings the synth there as it does on Linux, for Apple's processors and for Intel's. With three cores of an Apple processor it went from nothing to a piece in a minute and a half. Every month a Mac with nothing on it does what the README says, plays the same scores twice to the bit, and passes all the tests.
+
 ## 0.70.1 (2026-12-31)
 
 - The loops of long notes were kept for ever: 1.6 GB after two weeks of use, over the 3 that the setup says. Those of an instrument that nobody has played for a month go, and come back when somebody plays it.

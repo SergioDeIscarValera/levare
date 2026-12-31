@@ -60,6 +60,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `surge.py` | the process that hosts the Surge XT plugin |
 | `wheel.py` | how far the pitch wheel of each instrument goes, so that a bend is as many semitones as written |
 | `still.py` | an hour of the day that is always that of the score, so that a synth repeats itself |
+| `system.py` | how much memory is left and how much was held, asked of Linux and of a Mac |
 | `audition.py` | what an instrument does when it plays alone |
 | `atlas.py`, `data/atlas.npz` | how each instrument sounds, in ten digits, and the search by them |
 | `near.py` | who sounds like one stroke of a recording, once each one has played it |
@@ -279,8 +280,8 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 - **Surge has no way to load a patch from outside**, so `surge.py` writes the state a host would have saved. A new version of Surge may change that format: `named_can_play` will say so.
 - **Two parts on one library can differ by its version.** The cache looks at the date of the SFZ and not at its samples.
 - **The genre curves are slopes, not targets.** `match` moves the tone at most 3 dB towards them.
-- **Only Linux, on x86_64 or ARM.** macOS and Windows use the container. Surge XT and sfizz exist for both: `install.py` and the path of the plugin in `engine.py` are what is missing.
-- **On ARM the synth is another version.** Its authors built none for Linux there before Surge XT 1.4.2, and on x86_64 it is 1.3.4. The patches are the same files, and each of them leaves as loud and as bright, by less than 1 dB, with the chances of its oscillators drawn otherwise. What is sampled is the same as on x86_64 but for its last bit.
+- **Linux and macOS, on Intel or ARM.** Windows uses the container: there a process cannot be born from another with all that it knows, which is how each part is mixed. What the two ask of their system in different words is in `system.py`, the clock that stands still in `still.py`, and the plugin in `install.py`.
+- **On Linux on ARM the synth is another version.** Its authors built none for Linux there before Surge XT 1.4.2, and everywhere else it is 1.3.4. The patches are the same files, and each of them leaves as loud and as bright, by less than 1 dB, with the chances of its oscillators drawn otherwise. On a Mac it is the same version and they are drawn otherwise too: a pad was as loud to 0.01 dB, and another wave. What is sampled is the same everywhere but for its last bit.
 
 ## The voice
 

@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from importlib.util import find_spec
 from pathlib import Path
@@ -23,6 +24,7 @@ from levare.engine import CACHE, SFIZZ, SURGE, Instrument, Sfz, Surge, render
 from levare.errors import LevareError
 from levare.score import Song
 from levare.sounds import ROOT, Say
+from levare.system import MAC
 
 # The sampler and what it is made of. Its own build would clone each part whole, with the tests of
 # the tests: 800 MB, and by the name of a tag, which can move. This is 35 MB, and by its commit.
@@ -51,24 +53,36 @@ SFIZZ_OPTIONS = {
 }
 # What the sampler is made from. It is kept beside it, so that an update that changes it is noticed.
 RECIPE = hashlib.sha256(repr((PARTS, SFIZZ_OPTIONS, PATCH.read_text())).encode()).hexdigest()
-MACHINES = ("x86_64", "aarch64")
 SURGE_XT = "https://github.com/surge-synthesizer"
 WHOLE = (
     f"{SURGE_XT}/releases-xt/releases/download/1.3.4/surge-xt-linux-x86_64-1.3.4.tar.gz",
     "fdd578eea384f5ec1b40cd26936b213dc75438a18a787b21227f941d2a680ecd",
 )
-# For ARM its authors have built it since 1.4.2 and not before. The patches are the same for all.
+# The same patches with no plugin, for who takes the plugin from elsewhere.
+CONTENT = (
+    f"{SURGE_XT}/releases-xt/releases/download/1.3.4/surge-xt-portable-content-1.3.4.tar.gz",
+    "7ed24822eab69f73101d8558222979b1bceb4882a780292bb7087309b7b101bd",
+)
+FOR_A_MAC = (  # of either processor
+    f"{SURGE_XT}/releases-xt/releases/download/1.3.4/surge-xt-macos-1.3.4-pluginsonly.zip",
+    "37d8d809693adc86587b7bc75a2384fc4e905f259aa9b9a21777749d36fbf8aa",
+)
+# For ARM its authors have built it since 1.4.2 and not before.
 FOR_ARM = (
     f"{SURGE_XT}/surge/releases/download/v1.4.2/surge-xt-linux-aarch64-1.4.2-pluginsonly.tar.gz",
     "07c2ae707364c2560ba8726bd3007e761486f45ffb9e81256ddf94f4261a1603",
 )
-# The plugin and the patches, and where each goes. The rest is the program with a window, and what
-# it alone looks at. The plugin comes last: when it is there, all is.
+# The plugin and the patches: the folder that each is in, and where it goes. The rest is the program
+# with a window, and what it alone looks at. The plugin comes last: when it is there, all is.
 PLUGIN, PATCHES = "lib/vst3/Surge XT.vst3/", "share/surge-xt/patches_"
+_PATCHES = (CONTENT, {"Surge Synth Team/SurgeXTData/patches_": PATCHES})
+_ON_A_MAC = [_PATCHES, (FOR_A_MAC, {"Surge XT.vst3/": PLUGIN})]
 type Archive = tuple[str, str]  # its address and its hash
-SURGE_NEEDS: dict[str, list[tuple[Archive, tuple[str, ...], str]]] = {
-    "x86_64": [(WHOLE, (PLUGIN, PATCHES), ".")],
-    "aarch64": [(WHOLE, (PATCHES,), "."), (FOR_ARM, ("Surge XT.vst3/",), "lib/vst3")],
+SURGE_NEEDS: dict[str, list[tuple[Archive, dict[str, str]]]] = {
+    "Linux x86_64": [(WHOLE, {PLUGIN: PLUGIN, PATCHES: PATCHES})],
+    "Linux aarch64": [_PATCHES, (FOR_ARM, {"Surge XT.vst3/": PLUGIN})],
+    "Darwin arm64": _ON_A_MAC,
+    "Darwin x86_64": _ON_A_MAC,
 }
 PROOF = "salamander"  # always there, to play the note that proves the sampler works
 
@@ -139,13 +153,36 @@ def sampler_is_ready() -> bool:
 def install_surge(say: Say) -> None:
     say("downloading")
     with _workshop() as work:
-        archive = Path(work) / "surge.tar.gz"
-        for (url, sha), needs, where in SURGE_NEEDS[platform.machine()]:
+        archive = Path(work) / "surge"
+        for (url, sha), needs in SURGE_NEEDS[_machine()]:
             if (found := sounds.download(url, archive, say)) != sha:
                 raise SetupError(f"Surge XT: expected sha256 {sha}, got {found}")
-            with tarfile.open(archive) as bundle:
-                needed = [m for m in bundle if m.name.removeprefix("./").startswith(needs)]
-                bundle.extractall(ROOT / "surge" / where, needed, filter="data")
+            _unpack(archive, needs, ROOT / "surge")
+
+
+def _machine() -> str:
+    return f"{platform.system()} {platform.machine()}"
+
+
+def _unpack(archive: Path, needs: dict[str, str], where: Path) -> None:
+    """Takes out of an archive the folders that are needed, and puts each in its place."""
+
+    def place(name: str) -> str | None:
+        name = name.removeprefix("./")
+        return next(
+            (to + name.removeprefix(own) for own, to in needs.items() if name.startswith(own)), None
+        )
+
+    if zipfile.is_zipfile(archive):
+        with zipfile.ZipFile(archive) as zipped:
+            for one in zipped.infolist():
+                if to := place(one.filename):
+                    one.filename = to
+                    zipped.extract(one, where)
+        return
+    with tarfile.open(archive) as bundle:
+        needed = [some.replace(name=to) for some in bundle if (to := place(some.name))]
+        bundle.extractall(where, needed, filter="data")
 
 
 def _workshop() -> tempfile.TemporaryDirectory[str]:
@@ -167,13 +204,14 @@ def _said(what: str) -> None:
 
 
 def setup(sets: list[str], say: Say = _said) -> int:
-    if platform.system() != "Linux" or platform.machine() not in MACHINES:
+    if _machine() not in SURGE_NEEDS:
         raise SetupError(
-            f"only Linux on {' or '.join(MACHINES)} is supported for now: anywhere else, the"
-            " container of the README"
+            f"{_machine()} is not one of {', '.join(SURGE_NEEDS)}: anywhere else, the container of"
+            " the README"
         )
     if lacking := missing():
-        raise SetupError(f"install these first, with the system's package manager: {lacking}")
+        how = "`brew install ffmpeg` and `xcode-select --install`" if MAC else "its package manager"
+        raise SetupError(f"install these first, with {how}: {lacking}")
     synths = find_spec("pedalboard") is not None
     every = sounds.chosen([*sets, PROOF])
     # What is enough to begin with comes while the sampler is built, and the rest when a note has

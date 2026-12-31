@@ -36,12 +36,12 @@ def test_a_tape_comes_back_by_its_file(tmp_path: Path, monkeypatch: pytest.Monke
         tape[..., :] = wave * int(name)
         return {"all": tape, "end": tape.between(90_000, 100_000)}
 
-    open_before = len(list(Path("/proc/self/fd").iterdir()))
+    open_before = len(list(Path("/dev/fd").iterdir()))
     for name, made in aside(work, "12"):
         assert np.array_equal(np.asarray(made["all"]), wave * int(name))
         assert np.array_equal(np.asarray(made["end"]), (wave * int(name))[:, 90_000:])
     del made
-    assert len(list(Path("/proc/self/fd").iterdir())) == open_before
+    assert len(list(Path("/dev/fd").iterdir())) == open_before
     assert not list(tmp_path.iterdir())
 
 
@@ -62,15 +62,20 @@ class OddError(Exception):
 
 
 def test_an_error_that_cannot_travel_leaves_its_words() -> None:
+    # Only one of them fails: of two that do, what is told is the one that came first.
     def odd(name: str) -> str:
-        raise OddError("a hole", name)
+        if name == "one":
+            raise OddError("a hole", name)
+        return name
 
     with pytest.raises(RuntimeError, match="OddError: a hole in one") as told:
         list(aside(odd, ["one", "two"]))
     assert "in odd" in "".join(told.value.__notes__)
 
     def leaves(name: str) -> str:
-        raise SystemExit(f"no {name}: write it first")
+        if name == "one":
+            raise SystemExit(f"no {name}: write it first")
+        return name
 
     with pytest.raises(SystemExit, match="no one: write it first"):
         list(aside(leaves, ["one", "two"]))
