@@ -732,10 +732,6 @@ class Song:
             found.append((max(0, self.seconds(beat) + late), 1, say("pitchwheel", pitch=wheel)))
         return [(at, message) for at, _, message in sorted(found, key=lambda e: e[:2])]
 
-    def alone(self, track: Track) -> bytes:
-        """A part for another program, that has to turn its wheel as far as this one."""
-        return self.midi(track, track.reach if track.wide != USUAL else ())
-
     def midi(
         self,
         track: Track,

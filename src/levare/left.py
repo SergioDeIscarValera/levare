@@ -222,23 +222,44 @@ class Left:
         was = self.channels.get(name)
         return was is not None and (was.kind == kind or was.bare == bare != "")
 
-    def slipped(self, now: "Left") -> str:
-        """The parts whose fader stood and that reach it louder, or softer: with fewer notes, or
-        others, a compressor and an amplifier find another top to go by."""
-        out = []
+    def _slip(self, name: str, now: "Left") -> float:
+        """How much louder a part that sounds the same comes out of its own effects, in dB. With
+        fewer notes, or others, a compressor and an amplifier find another top to go by."""
+        old, one = self.channels.get(name), now.channels[name]
+        if old is None or old.kind != one.kind or not (old.sounds and one.sounds):
+            return 0.0
+        before = dict(zip(self.sections or [""], old.sounds, strict=True))
+        by = [
+            loud - then
+            for section, loud in zip(now.sections or [""], one.sounds, strict=True)
+            if loud is not None and (then := before.get(section)) is not None
+        ]
+        much = float(np.median(by)) if by else 0.0
+        return much if abs(much) >= SLIPS else 0.0
+
+    def put_back(self, now: "Left") -> None:
+        """In a piece that was made shorter or longer, who came out louder or softer for that goes
+        back to where it was heard. In one of the same form it may be what was asked for."""
+        if self.beats == now.beats:
+            return
         for name, one in now.channels.items():
-            old = self.channels.get(name)
-            if old is None or old.kind != one.kind or not (old.sounds and one.sounds):
-                continue
-            before = dict(zip(self.sections or [""], old.sounds, strict=True))
-            by = [
-                loud - then
-                for section, loud in zip(now.sections or [""], one.sounds, strict=True)
-                if loud is not None and (then := before.get(section)) is not None
-            ]
-            if by and abs(much := float(np.median(by))) >= SLIPS:
-                out.append(f"{name} {much:+.1f} dB")
-        return f"out of their own effects some come otherwise: {', '.join(out)}" if out else ""
+            if self.stays(name, one.wish):
+                one.level -= self._slip(name, now)
+
+    def slipped(self, now: "Left") -> str:
+        """The parts whose fader stood and that reach it louder, or softer, and the ones that were
+        put back for it."""
+        still, back = list[str](), list[str]()
+        for name, one in now.channels.items():
+            if much := self._slip(name, now):
+                moved = one.level - self.channels[name].level
+                some = back if abs(moved + much) < 0.1 else still
+                some.append(f"{name} {moved if some is back else much:+.1f} dB")
+        said = {
+            "out of their own effects some come otherwise": still,
+            "as loud as they were, for what they lost": back,
+        }
+        return "; ".join(f"{what}: {', '.join(names)}" for what, names in said.items() if names)
 
     def told(self, song: Song, desk: "Desk") -> str:
         """Who is held and who is not, in a line."""
@@ -370,7 +391,7 @@ def changed(song: Song, old: Path, new: Audio, left: Left | None = None) -> str:
             and np.sqrt(np.mean((now - was) ** 2)) <= SAME * np.sqrt(np.mean(was**2)) + 1e-5
         ):
             continue
-        if was is not None and bar not in fresh and _alike(was, now, keys):
+        if was is not None and bar not in fresh and _alike(was, now, keys, slower):
             alike += 1
             continue
         if runs and runs[-1][1] == bar - 1:
@@ -389,16 +410,20 @@ def changed(song: Song, old: Path, new: Audio, left: Left | None = None) -> str:
         by = _level(_part(new, edges[first - 1], edges[final])) - _level(np.hstack(there))
         said.append(f"{name} ({by:+.1f} LU)" if np.isfinite(by) else name)
     same = last - alike - sum(final - first + 1 for first, final in runs)
-    others = f"{alike} sound alike, and are not the same wave" if alike else ""
-    if paced or keys:  # and then no bar that sounds can be the same wave
+    rest = f"the other {same + alike} of {last}" if runs else f"all {last}"
+    if not same + alike:
+        rest = ""
+    elif paced or keys:  # and then no bar that sounds can be the same wave
         which = " and ".join(["tempo"] * paced + ["key"] * bool(keys))
-        others = f"{alike} sound alike at the other {which}"
-        if runs:
-            return f"Bars {', '.join(said)} changed, and of {last}, {others}"
-    if not runs:
-        return f"No bar changed: of {last}, {others}"
-    moved = f"Bars {', '.join(said)} changed, and {same} of {last} are as they were"
-    return f"{moved}. The other {others}" if alike else moved
+        rest += f" sound as they did, at the other {which}"
+    elif not alike:
+        rest += " are as they were, to the sample"
+    elif not same:
+        rest += " sound as they did, and no wave is the same"
+    else:
+        rest += f" sound as they did, {same} of them to the sample"
+    moved = f"Bars {', '.join(said)} changed" if runs else "No bar changed"
+    return ", and ".join(filter(None, (moved, rest)))
 
 
 def _level(audio: Audio) -> float:
@@ -414,12 +439,13 @@ def _keys_apart(old: str, new: str) -> int:
     return (key(new).tonic - key(old).tonic + 6) % 12 - 6
 
 
-def _alike(was: Audio, now: Audio, keys: int = 0) -> bool:
+def _alike(was: Audio, now: Audio, keys: int = 0, slower: float = 1) -> bool:
     """Whether a bar is the same to who hears it, as loud and of the same tone, that goes up or
     down with the key. A sampler plays each note by another of its recordings when what comes
-    before is not the same."""
+    before is not the same. A bar that was `slower` had the same strokes in more time, and what
+    is denser is louder."""
     wide = KEYED if keys else 1.0
-    if not abs(_level(now) - _level(was)) <= CLOSE * wide:
+    if not abs(_level(now) - _level(was) - 10 * np.log10(slower)) <= CLOSE * wide:
         return False
     one, other = (bands(some)[1] for some in (was, now))
     if keys:  # a partial falls into the band beside: what several of them have is what is compared
