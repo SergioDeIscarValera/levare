@@ -1,10 +1,13 @@
 """A finished score, shorter, longer or in another key, and the rest of it as it was."""
 
+from dataclasses import replace
+
 import pytest
 
 from levare import alter, engine, page
 from levare.engine import Sfz, Surge
 from levare.errors import LevareError
+from levare.mix import Channel, Desk
 from levare.score import PEDAL, VOLUME, Song
 
 
@@ -171,3 +174,13 @@ def test_what_a_part_plays_for_some_bars_is_given_to_another():
         alter.give(song, "tune", "viola", 0, 12)
     with pytest.raises(LevareError, match="no track called horn: there are tune, viola"):
         alter.give(song, "tune", "horn", 12, 16)
+
+
+def test_an_arc_may_name_what_a_cut_took_out():
+    song = piece()
+    desk = Desk({"tune": Channel(0)}, arc={"verse": 0, "solo": 3, "bridge": -2})
+    alter.cut(song, 8, 16)
+    assert song.gone == {"solo"}
+    assert desk.wrong(song) == ""
+    other = replace(desk, arc=desk.arc | {"chorus": 0})
+    assert other.wrong(song) == "no such sections: chorus. There are ['verse', 'bridge']"

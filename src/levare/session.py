@@ -17,6 +17,7 @@ from typing import Any, TextIO, cast
 import numpy as np
 
 from levare import (
+    alter,
     atlas,
     balance,
     breath,
@@ -119,20 +120,21 @@ def _halved(stem: Any, here: slice, some: Audio) -> Audio:
 
 
 RINGS = 0.003  # of the full scale, -50 dB: what is under it had died away by itself
+EMPTY = 0.5  # seconds that a piece may be over before its length is
 SEEN = 0.07  # seconds: further from a cut than this, what begins is not with it
 
 
 def _lasts(song: Song, desk: Desk) -> list[ear.Finding]:
-    """Where the notes end in a piece that is to last so many seconds, and how fast it would go to
-    end with them."""
+    """Where the notes end in a piece that is to last so many seconds, and what ends it with them
+    if they leave it empty before."""
     long = desk.master.length
     if not long:
         return []
-    ends, beat = song.seconds(song.end), song.seconds(song.end) - song.seconds(song.end - 1)
+    ends = song.seconds(song.end)
     last = song.seconds(max((n.start for t in song.tracks.values() for n in t.notes), default=0.0))
     said = f"the last note begins at {last:.1f} s of {long:g}, and the form ends at {ends:.1f}"
-    if long - ends > beat:
-        said += f". At {song.bpm * ends / long:.1f} bpm it would end with them"
+    if long - max(last + alter.RINGS, ends) > EMPTY:
+        said += f". `fit(song, {long:g})`, of `levare.alter`, ends them with it"
     return [ear.Finding("ok", "length", said)]
 
 

@@ -54,6 +54,7 @@ class Fader:
     rides: list[float] = field(default_factory=list)  # by section
     sounds: list[float | None] = field(default_factory=list)  # and how loud it was before both
     bare: str = ""  # its kind without its filters
+    toned: list[float | None] = field(default_factory=list)  # what the master's tone adds to it
 
 
 @dataclass
@@ -86,11 +87,17 @@ class Left:
         (folder / NOTE).write_text(json.dumps(asdict(self), indent=1) + "\n")
 
     def balance(
-        self, new: Balance, wishes: Mapping[str, Wish], sounds: Mapping[str, list[float | None]]
+        self,
+        new: Balance,
+        wishes: Mapping[str, Wish],
+        sounds: Mapping[str, list[float | None]],
+        toned: Mapping[str, list[float | None]] | None = None,
     ) -> Balance:
         """The faders as they were, and who is new, or wants another digit, where it is to stand
         among them: as loud as who went silent there, or as far over the rest as it would be with
-        nobody held. `sounds` says how loud each one is now, before its fader."""
+        nobody held. `sounds` says how loud each one is now, before its fader, and `toned` what
+        the tone of the master adds to it."""
+        tones = toned if toned and any(one.toned for one in self.channels.values()) else {}
         stay = [name for name in new.levels if self.stays(name, wishes[name])]
         if not stay:
             return new
@@ -114,7 +121,8 @@ class Left:
                 for i in here:
                     loud = self._replaced(name, i, wishes[name], free[i])
                     if loud is not None:
-                        at[i] = min(loud - (sounds[name][i] or 0.0), MOST)
+                        more = (tones[name][i] or 0.0) if tones else 0.0
+                        at[i] = min(loud - (sounds[name][i] or 0.0) - more, MOST)
                 levels[name] = float(at[here].mean()) if here else float(at.mean())
                 # Where it rests, what rings of it goes by the fader that was there.
                 rest = self._all(name, many) if name in self.channels else [np.nan] * many
@@ -156,7 +164,12 @@ class Left:
             starts=[],
             beats=[],
             channels={
-                name: replace(one, rides=picked(one.rides, np.nan), sounds=picked(one.sounds, None))
+                name: replace(
+                    one,
+                    rides=picked(one.rides, np.nan),
+                    sounds=picked(one.sounds, None),
+                    toned=picked(one.toned, None),
+                )
                 for name, one in self.channels.items()
             },
             arc=picked(self.arc, (np.nan, np.nan)),
@@ -194,12 +207,14 @@ class Left:
         return (found if found < self.starts[at + 1] - 0.01 else None), slower
 
     def _stood(self, name: str, i: int, sounds: Sequence[float | None]) -> float | None:
-        """How loud a part was in a section, by what it `sounds` like before its fader."""
+        """How loud a part was in a section, by what it `sounds` like before its fader, and out of
+        the tone of the master."""
         one = self.channels[name]
         loud = sounds[i] if sounds else None
         if one.wish is None or loud is None:
             return None
-        return loud + one.level + (one.rides[i] if one.rides else 0.0)
+        more = (one.toned[i] or 0.0) if one.toned else 0.0
+        return loud + more + one.level + (one.rides[i] if one.rides else 0.0)
 
     def _silent(self, i: int, sounds: Mapping[str, list[float | None]]) -> dict[str, float]:
         """Who played in a section and no longer does, and how loud it was there."""

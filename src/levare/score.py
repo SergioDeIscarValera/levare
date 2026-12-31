@@ -508,6 +508,7 @@ class Song:
     silences: list[tuple[float, float]] = field(default_factory=list, kw_only=True)
     # (beat, beats) that were opened there since it was written, or taken out when they are under 0.
     sewn: list[tuple[float, float]] = field(default_factory=list, kw_only=True)
+    gone: set[str] = field(default_factory=set, kw_only=True)  # the sections that a cut took out
     # The clock as it was worked out last: from which tempo, where each step begins, and the
     # seconds before it. It is asked for every note, and in a rubato it has hundreds of steps.
     _clock: tuple[Any, ...] = field(default=(None,), init=False, repr=False, compare=False)

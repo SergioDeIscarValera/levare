@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import soundfile
 
-from levare import files, fx, left, mix
+from levare import aim, files, fx, left, mix
 from levare.alter import cut
 from levare.engine import RATE, Sfz
 from levare.loudness import loudness
@@ -118,18 +118,40 @@ def test_another_digit_in_a_section_leaves_the_fader_of_who_rests(tmp_path):
 
 
 def test_who_takes_the_place_of_another_is_as_loud_as_it_was(tmp_path):
-    first = mixdown(tune(*TAKES), DESK, TAKES)
+    plain = replace(DESK, master=Master(lufs=-16, genre="folk", match=0))
+    first = mixdown(tune(*TAKES), plain, TAKES)
     was = again(first, tmp_path)
     # In the second section another one plays the tune, by a player much softer and brighter.
     takes = TAKES | {"tune": tone(700, 0.08, first=0.5, second=0), "new": tone(2100, 0.004, 0)}
     song = tune(*takes)
     for wish, by in ((8, 0), (6, -4)):
-        desk = replace(DESK, channels=DESK.channels | {"new": Channel(heard=wish)})
+        desk = replace(plain, channels=DESK.channels | {"new": Channel(heard=wish)})
         held = mixdown(song, desk, takes, was=was)
         assert apart(first, held, 0) < -80
         inside = slice(HALF + RATE, 2 * HALF - RATE)
         one, two = first.stems["tune"][:, inside], held.stems["new"][:, inside]
         assert loudness(two) - loudness(one) == pytest.approx(by, abs=0.5)
+
+
+def test_who_takes_the_place_of_another_is_as_loud_out_of_the_master(tmp_path):
+    first = mixdown(tune(*TAKES), DESK, TAKES)
+    was = again(first, tmp_path)
+    # The tone of this master gives to what is high.
+    was.press.tone = np.where(aim.CENTRES > 1200, 4.0, 0.0).tolist()
+    takes = TAKES | {"tune": tone(700, 0.08, first=0.5, second=0), "new": tone(2100, 0.08, 0)}
+    desk = replace(DESK, channels=DESK.channels | {"new": Channel(heard=8)})
+    for one in was.channels.values():
+        one.toned = [0.0, 0.0]
+    held = mixdown(tune(*takes), desk, takes, was=was)
+    inside = slice(HALF + RATE, 2 * HALF - RATE)
+    one, two = first.stems["tune"][:, inside], held.stems["new"][:, inside]
+    assert loudness(two) - loudness(one) == pytest.approx(-4, abs=0.5)
+    # What an older version left says nothing of it, and then nothing is counted.
+    for one in was.channels.values():
+        one.toned = []
+    held = mixdown(tune(*takes), desk, takes, was=was)
+    one, two = first.stems["tune"][:, inside], held.stems["new"][:, inside]
+    assert loudness(two) - loudness(one) == pytest.approx(0, abs=0.5)
 
 
 def test_who_plays_more_is_not_turned_down_where_it_was(tmp_path):
