@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.76.0 (2026-12-31)
+
+**What nobody asked to change stays closer to what it was.** Three pieces were changed once more by an agent with the skill alone, and none came out right at the first render: they took 2, 6 and 7. In two of them the notes that nobody had touched came out by other recordings, or with another strength, and the agent went after them. That is mended here, with a tempo for the third one.
+
 - **`fit(song, 60)` ends a piece with its film**: after the cuts, by a tempo that nobody tells from the old one, with time for the last note to ring. If it would take more than a twentieth, it says how many bars to cut or to open. It is known before anything is played.
 - **`hold:` knows where each bar was before a `cut` or a `widen`**: a section that lost its first bars was laid over them, and told as changed.
 - **With `--hold`, a note that was there is the same recording as before**, whatever is taken out or written around it. A sampler goes round its recordings note by note, so one stroke less in the first bar gave another take to all the rest: nobody hears it, and whoever compared found no bar alike. In a jazz made twice as long, what is left of difference in the bass of the last minute is 38 dB under it, where it was as loud as the bass itself. Nothing has to be written in tracks apart.
