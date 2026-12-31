@@ -238,7 +238,7 @@ def test_the_bars_that_changed(tmp_path):
         "Bars 3 (+6.0 LU) changed, and the other 3 of 4 sound as they did, 1 of them to the sample"
     )
     said = left.changed(song, old, -tone(300, 0.05))
-    assert said == "No bar changed, and all 4 sound as they did, and no wave is the same"
+    assert said == "No bar changed, and all 4 sound as they did"
     audio = tone(300, 0.05)
     audio[:, HALF : HALF + 4 * RATE] *= 2
     # The same bars, in a form that lost its first section.
@@ -263,7 +263,7 @@ def test_the_bar_before_a_change_is_not_one_that_changed(tmp_path):
         assert left.changed(song, old, now).startswith(said)
 
 
-def test_a_section_that_lost_its_first_bar_is_laid_over_what_is_left_of_it(tmp_path):
+def test_a_section_that_lost_its_first_bar_is_laid_over_what_is_mixof_it(tmp_path):
     song, old = tune("a"), tmp_path / "a.wav"
     audio = tone(300, 0.05)
     audio[:, HALF : HALF + 4 * RATE] *= 2  # the third bar, that goes
@@ -433,7 +433,48 @@ def test_a_part_that_comes_out_softer_of_its_own_effects_is_told():
     assert not was.slipped(now)
 
 
-def test_a_part_that_a_cut_left_softer_goes_back_to_where_it_was():
+def test_who_steps_back_further_lost_nothing():
+    def one(depth, *sounds):
+        mix = left.Left(["one", "two"], beats=[0, 8, 16 - depth], pushed={"a": f"{depth}"})
+        mix.channels = {
+            "a": left.Fader("k", 0, wish=5, level=-3.0, sounds=[*sounds]),
+            "b": left.Fader("k", 0, wish=5, level=-3.0, sounds=[-20.0, -20.0]),
+        }
+        return mix
+
+    was, now = one(3, -20.0, -10.0), one(6, -21.5, -11.5)
+    was.put_back(now)
+    assert now.channels["a"].level == -3
+    assert not was.slipped(now)
+    assert was.moved(now) == "out of the desk, in dB: a -1.5; the other 1 as loud as they were"
+    # What an older version left does not say who stepped back.
+    was.pushed = None
+    was.put_back(now)
+    assert now.channels["a"].level == -1.5
+    assert not was.moved(now)
+
+
+def test_who_moved_in_the_desk_is_told_once():
+    def one(kick, snare, *cymbals):
+        some = {"kick": [kick] * 3, "snare": [snare] * 3, "cymbals": [*cymbals]}
+        return left.Left(["one", "two", "three"], channels={
+            name: left.Fader("k", 0, level=-3.0, sounds=sounds) for name, sounds in some.items()
+        })  # fmt: skip
+
+    was, now = one(-20.0, -20.0, None, -30.0, -30.0), one(-16.0, -16.0, -20.0, -30.0, -27.0)
+    assert (
+        was.moved(now) == "out of the desk, in dB: kick, snare +4.0; cymbals +1.5 (+3.0 in three)"
+    )
+    assert not was.moved(was)
+    # A piece that lost a section, and a part that nobody had.
+    now = left.Left(["three"], channels={
+        "kick": left.Fader("k", 0, level=-3.0, sounds=[-20.0]),
+        "horn": left.Fader("k", 0, level=-3.0, sounds=[-20.0]),
+    })  # fmt: skip
+    assert not was.moved(now)
+
+
+def test_a_part_that_a_cut_mixsofter_goes_back_to_where_it_was():
     def one(beats, *sounds):
         return left.Left(["one", "two"], beats=beats, channels={
             "a": left.Fader("k", 0, wish=5, level=-3.0, sounds=[*sounds]),

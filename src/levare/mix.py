@@ -18,7 +18,7 @@ from levare.dsp import Audio, bent, each, halves, sounding, tops, traced
 from levare.dynamics import compressor, held, limiter
 from levare.engine import RATE
 from levare.fx import Effect, db, low_cut, ours, run
-from levare.left import Fader, Left, Press, of_chain, of_channel, of_master
+from levare.left import Fader, Left, Press, of_chain, of_channel, of_master, pushes_of
 from levare.loudness import loudness
 from levare.score import Song
 from levare.tape import Tape, between, flowing, whole, wound
@@ -457,6 +457,7 @@ def mixdown(
     }  # fmt: skip
     ends = [*starts, song.end]
     left = Left(names, [song.seconds(at) for at in ends], ends, song.key)
+    left.pushed = pushes_of(desk)
     wishes = {name: c.heard for name, c in desk.channels.items() if c.heard is not None}
     scenes = [_scenes([desk.scenes.get(n, 0.0) for n in names], song)] if desk.scenes else []
     later = bool(wishes or desk.arc)  # its faders come from what all of them sound like
