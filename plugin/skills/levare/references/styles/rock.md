@@ -95,6 +95,6 @@ desk = Desk(
 ## What spoils it
 
 - **The guitars behind.** One lost to another with them at 3 and the lead at 7.
-- A tune from the first bar to the last.
+- A tune in every bar.
 - `fx.high_gain`, of metal, turned down, or `fx.amp`, whose speaker lets the highs by.
 - An organ or a pad all through: it fills the holes.
