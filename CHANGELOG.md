@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+**Seven more changes, asked in everyday words, made again by an agent with the skill alone.** Two came out right at the first render. What made the other five take two to five is mended here.
+
+- **`hold:` names who changed**, from the stems of the piece that is held: `Bars that changed: 23 (+3.5 LU) by violin +2.5 LU; 55-56 (-2.6 LU) by bow -5.2 LU, bass out`. A part with another sound is told in every bar where it plays, though it is under the rest. Before, somebody had to compare the stems one by one.
+- **With `--hold`, a section that goes up in the `arc` goes up, and no other moves.** When it was the loudest one already, all the others went down in its place and it stayed as it was.
+- **A new section no longer moves a fader in the last beat of the one before it**, when that one is held.
+- **`length:` says where the last note falls** in a piece that has a length in seconds, and at which bpm it would end with it. And an ending that is cut by that length says that it was so.
+- **A bass that walks has a note of the chord where each chord comes in.** One in sixteen was a stranger to it.
+- `breathe` and `bow` take `only=(from, to)`, in beats, for what is written later in a piece that breathes already.
+- The page of changes has a bigger last blow, a sadder instrument, and what to look at after another key or another instrument.
+
 ## 0.74.0 (2026-12-31)
 
 **A change comes out right the first time more often.** Three pieces were changed again by an agent with the skill alone, for what somebody asked in their own words. Two were right at the first render, where they had taken 3 and 4, in a third of the time and with a fifth fewer tokens, and what the third one had to mend by hand is mended here.

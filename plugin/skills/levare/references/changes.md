@@ -4,7 +4,7 @@ They like the piece and want one thing otherwise. This page is enough: the score
 
 1. Copy the score to `NAME-2.py`, let it leave in another folder, `out-2`, and change it there.
 2. `levare run NAME-2.py --hold out`, the folder of the one that they like. What you did not touch stays where it was, to the sample: faders, arc, returns, master. Each try begins from what they like, and not from the last try. Without `--hold` everybody finds a new place.
-3. Read `hold:` in what it says. `Bars 33-36 (+0.5 LU) changed` are to be the bars that they spoke of, or all where you changed all. The others `sound as they did`, some of them to the sample and some by another recording of the same note.
+3. Read `hold:` in what it says. `Bars 33-36 (+0.5 LU) changed` are to be the bars that they spoke of, or all where you changed all. It names who made them so: `guitar in`, `horn out`, `violin +2.5 LU`. The others `sound as they did`, some of them to the sample and some by another recording of the same note.
 4. Tell them what changed, at which second, and that the rest is as it was. Once it does what they asked, stop: a second change that nobody asked for spoils the first.
 
 ## What they say, and what to write
@@ -15,13 +15,14 @@ They like the piece and want one thing otherwise. This page is enough: the score
 | It hurts, too bright | `fx.shelf_high(5000, -3)` on the part that hurts, or on the master |
 | That one is too loud, or I cannot hear it | its `heard`, a digit for 2 dB. For some bars only, `ride=[(beat, dB), ...]` in its channel |
 | Take the whistle out | its notes, its track and its channel, and its name in `ducks` and in every `but` |
-| Another instrument | keep the name of the part and change its sound, or a track of its own with the notes of the other for some bars: with the same digit it is as loud as the one that was there |
+| Another instrument | keep the name of the part and change its sound, or a track of its own with the notes of the other for some bars: with the same digit it is as loud as the one that was there. Look again at what was written for the other: its `breathe`, its strengths, its filters. Sadder is a solo cello, a viola or an oboe with the same notes, softer and joined: no table tells how sad it is |
+| A bigger last blow, a bigger chorus | its section 3 up in the `arc`: that one moves and no other. For a blow, a second great drum with it too, `player=1`, at 6 and with a long room. More of the same band is a wall and no blow |
 | The drums hit harder | the kick, the snare and the toms two digits up, and who holds through the bar a digit or two down: guitars, pads, and the tune where it is distorted. The kit alone goes up into a master that is held, and comes back: three decibels of it were not heard in a rock. `strokes` says how far they got. A `vintage` snare has no body to hit with: `{"snare": "aluminium"}` has it |
 | Faster, slower | the bpm of `Song` |
-| Higher, lower, in A minor | `transpose(song, -3)`: drums stay, and what falls out of an instrument goes an octave back |
+| Higher, lower, in A minor | `transpose(song, -3)`: drums stay, and what falls out of an instrument goes an octave back. If `hold:` names somebody in a few bars, another recording or its own filters did it, and `ride` in its channel evens them |
 | Shorter, half the solo, a verse less | `at = cut(song, at["solo"] + 8, 16)`: from which beat, how many beats, in whole bars |
-| Longer | `at = widen(song, "bridge", ("sax solo", 8), ("answer", 4))` opens empty bars before a section. Write something new there out of the same motif: another who sings, another half of the harmony, fewer players. The same again is not longer, it is twice |
-| Exactly one minute | `Master(length=60)`, and `cut` until it says that the form fits |
+| Longer | `at = widen(song, "bridge", ("sax solo", 8), ("answer", 4))` opens empty bars before a section. Write something new there out of the same motif: another who sings, another half of the harmony, fewer players. The same again is not longer, it is twice. What you write there breathes alone: `breathe(song, "sax", only=(at["sax solo"], at["answer"]))` |
+| Exactly one minute | `Master(length=60)`, and `cut`, the last bars first, until the form fits. `length:` says where the last note falls and at which bpm it would end with the video: two or three more or less nobody tells |
 | It takes long to start | who keeps the time, from the second bar and as in the verse, with less in it, and a fill into the first section |
 | Everything stops before the chorus | `stop(song, at["chorus"] - 2, 2, silence=True)`: nothing at all is heard, pedal, rooms and dust too. Nor what was rising into the chorus, a reversed chord, a sweep: let it end where the silence begins |
 | A guitar that answers | a track of its own in the rests of who sings. If `heard` says that it has its digit it is there: do not lift it twice |

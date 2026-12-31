@@ -6,7 +6,7 @@ import json
 import sys
 import time
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import redirect_stdout
 from dataclasses import replace
 from functools import partial
@@ -54,7 +54,7 @@ from levare.film import Film, dressed, nearest
 from levare.fingers import SOON, alone, repeated, twins
 from levare.hear import followed
 from levare.midi import whole
-from levare.mix import Desk, Duck, mixdown
+from levare.mix import LET_GO, Desk, Duck, mixdown
 from levare.mp3 import export_mp3
 from levare.news import news
 from levare.picture import picture
@@ -115,7 +115,35 @@ def _halved(stem: Any, here: slice, some: Audio) -> Audio:
     return some
 
 
+RINGS = 0.003  # of the full scale, -50 dB: what is under it had died away by itself
 SEEN = 0.07  # seconds: further from a cut than this, what begins is not with it
+
+
+def _lasts(song: Song, desk: Desk) -> list[ear.Finding]:
+    """Where the notes end in a piece that is to last so many seconds, and how fast it would go to
+    end with them."""
+    long = desk.master.length
+    if not long:
+        return []
+    ends, beat = song.seconds(song.end), song.seconds(song.end) - song.seconds(song.end - 1)
+    last = song.seconds(max((n.start for t in song.tracks.values() for n in t.notes), default=0.0))
+    said = f"the last note begins at {last:.1f} s of {long:g}, and the form ends at {ends:.1f}"
+    if long - ends > beat:
+        said += f". At {song.bpm * ends / long:.1f} bpm it would end with them"
+    return [ear.Finding("ok", "length", said)]
+
+
+def _near_the_end(master: Audio) -> tuple[int, int]:
+    """The quarter of a second before a master with a length begins to let go."""
+    end = master.shape[1] - round(LET_GO * RATE)
+    return max(0, end - RATE // 4), end
+
+
+def _let_go(ending: ear.Finding) -> ear.Finding:
+    """An ending that is cut short by the length that the piece was given."""
+    said = ending.said.partition(": cut short")[0]
+    also = "a bar less, or a little quicker, gives the last chord its time"
+    return replace(ending, said=f"{said}: `length` lets go of it there, and {also}")
 
 
 def _watched(film: Film | None, song: Song) -> list[ear.Finding]:
@@ -326,13 +354,19 @@ def _playing(song: Song) -> tuple[Song, list[ear.Finding]]:
 
 
 def _stayed(
-    was: left.Left, now: left.Left, song: Song, desk: Desk, path: Path | None, master: Audio
+    was: left.Left,
+    now: left.Left,
+    song: Song,
+    desk: Desk,
+    path: Path | None,
+    master: Audio,
+    stems: Mapping[str, Audio],
 ) -> ear.Finding:
     """What a run that holds the last one left as it was."""
     if not was.formed([name for name, _ in song.sections]):
         said = "no section has the name of one that was there, and nothing could be held"
         return ear.Finding("warn", "hold", said)
-    there = left.changed(song, path, master, was) if path else ""
+    there = left.changed(song, path, master, was, stems) if path else ""
     said = "; ".join(filter(None, (was.told(song, desk), was.slipped(now))))
     return ear.Finding("ok", "hold", ". ".join(filter(None, (said, there))))
 
@@ -376,7 +410,7 @@ def read(
         song, desk = rounded(song, desk, loop)
     song, empty = _playing(song)
     desk = fitted(song, desk)
-    found = [*empty, *ear.score_findings(song), *_watched(film, song)]
+    found = [*empty, *ear.score_findings(song), *_watched(film, song), *_lasts(song, desk)]
     found += [
         *_stale(song),
         *_too_long(song),
@@ -558,7 +592,8 @@ def _produced(
     path = folder / f"{name}.wav"
     if was and mixed.left:
         before = held / path.name if placed is song else None
-        empty.append(_stayed(was, mixed.left, clock, desk, before, master))
+        alone = {part: some["stem"] for part, some in mixed.taken.items() if stems}
+        empty.append(_stayed(was, mixed.left, clock, desk, before, master, alone))
     files.save(path, master, "PCM_24")
     if mixed.left:
         mixed.left.write(folder)
@@ -633,8 +668,10 @@ def _produced(
         loud = {part: float(some.mean()) for part, some in stirs.items()}
         own.sign(folder / "stems", song, desk, loud, [path, path.with_suffix(".mp3")])
     faint, levels = done["bars"]
-    found = [*empty, *done["score"], *lacks, *faint]
+    found = [*empty, *done["score"], *_lasts(song, desk), *lacks, *faint]
     found += done["measure"]
+    if how.length and np.abs(between(master, *_near_the_end(master))).max() > RINGS:
+        found = [_let_go(f) if f.check == "ending" and f.level == "warn" else f for f in found]
     if done["mp3"]:
         said = f"all of it {-done['mp3']:.2f} dB under the WAV, for its peaks to stay under"
         found.append(ear.Finding("ok", "mp3", f"{said} {how.ceiling:g} dBTP"))

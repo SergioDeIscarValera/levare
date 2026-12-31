@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import soundfile
 
-from levare import files, fx, left
+from levare import files, fx, left, mix
 from levare.engine import RATE, Sfz
 from levare.loudness import loudness
 from levare.mix import Channel, Desk, Duck, Master, mixdown
@@ -134,6 +134,17 @@ def test_an_arc_that_asks_for_more_gets_it(tmp_path):
     assert held.left.moves[1] == pytest.approx(first.left.moves[1])
 
 
+def test_an_arc_that_lifts_its_loudest_section_leaves_the_others(tmp_path):
+    first = mixdown(tune(*TAKES), DESK, TAKES)
+    was = again(first, tmp_path)
+    held = mixdown(tune(*TAKES), replace(DESK, arc={"one": -6, "two": 3}), TAKES, was=was)
+    assert held.left.moves[0] == pytest.approx(first.left.moves[0])
+    assert held.left.moves[1][0] - first.left.moves[1][0] == pytest.approx(3)
+    # Written again with other numbers and the same shape, it is the same arc.
+    held = mixdown(tune(*TAKES), replace(DESK, arc={"one": -3, "two": 3}), TAKES, was=was)
+    assert held.left.moves == [pytest.approx(pair) for pair in first.left.moves]
+
+
 def test_another_form_keeps_the_sections_that_it_has(tmp_path):
     first = mixdown(tune(*TAKES), DESK, TAKES)
     was = again(first, tmp_path)
@@ -205,6 +216,28 @@ def test_the_bars_that_changed(tmp_path):
     assert said == "Bars 1-2 changed"
 
 
+def test_another_sound_is_told_where_it_plays_though_it_is_under_the_rest(tmp_path):
+    song, old = tune("a", "b"), tmp_path / "a.wav"
+    files.save(old, tone(300, 0.05), "PCM_24")
+    was = left.Left(["one", "two"], [0, 8, 16], [0, 8, 16])
+    was.channels = {name: left.Fader(f"{song.tracks[name].instrument!r} 0 x", 0) for name in "ab"}
+    now = -tone(300, 0.05)
+    assert left.changed(song, old, now, was).startswith("No bar changed")
+    was.channels["b"].kind = "another 0 x"
+    assert left.changed(song, old, now, was).startswith("Bars 1 changed")
+
+
+def test_a_new_section_moves_no_fader_in_the_one_before():
+    song = tune(*TAKES)
+    song.sections = [("two", 0), ("new", 8)]
+    last = slice(HALF - RATE, HALF - RATE // 10)
+    free, held = (mix._steps([0.0, 12.0], song, there)(last) for there in ((), ["one", "two"]))
+    assert free[-1] > 2
+    assert np.allclose(held, 1)
+    there = mix._steps([0.0, 12.0], song, ["one", "two"])(slice(HALF, HALF + 9))
+    assert there[0] == pytest.approx(4, rel=0.01)
+
+
 def test_a_master_that_lasts_what_was_asked():
     song, desk = tune(*TAKES), replace(DESK, master=replace(DESK.master, length=16))
     free, made = (mixdown(song, one, TAKES).master for one in (DESK, desk))
@@ -217,6 +250,30 @@ def test_a_master_that_lasts_what_was_asked():
     assert not made[:, 17 * RATE :].any()
     wrong = replace(desk, master=replace(desk.master, length=15)).wrong(song)
     assert wrong == "the form ends at 16.00 s and `length` is 15: fewer bars, or 64.00 bpm"
+
+
+def test_who_changed_is_named_by_the_stems(tmp_path):
+    song, old = tune("a", "b"), tmp_path / "a.wav"
+    (tmp_path / "stems").mkdir()
+    one, two = tone(300, 0.05), tone(700, 0.05)
+    files.save(old, one + two, "PCM_24")
+    for name, wave in {"a": one, "b": two, "gone": two}.items():
+        files.save(tmp_path / "stems" / f"{name}.flac", wave / 2)
+    louder = two.copy()
+    louder[:, HALF:] *= 2
+    now = {
+        name: np.rint(wave / 2 * 32767).astype(np.int16)
+        for name, wave in (("a", one), ("b", louder))
+    }
+    said = left.changed(song, old, one + louder, None, now)
+    assert said.startswith("Bars 3-4 (")
+    assert "changed (b +6.0 LU, gone out), and the other 2 of 4 are as they were" in said
+    more = one.copy()
+    now["a"][:, : 4 * RATE] *= 2
+    more[:, : 4 * RATE] *= 2
+    said = left.changed(song, old, more + louder, None, now)
+    assert said.startswith("Bars that changed: 1 (+3.7 LU) by a +6.0 LU, gone out; 3-4 (")
+    assert ") by b +6.0 LU, gone out, and the other 1" in said
 
 
 def test_the_folder_that_holds_the_piece_is_as_good_as_its_own(tmp_path):
@@ -292,7 +349,7 @@ def test_a_bar_with_somebody_new_is_told_however_soft(tmp_path):
     song.track("b", Sfz("b")).line(8, "C4:4")
     now = wave.copy()
     now[:, 8 * RATE : 16 * RATE] += tone(301, 0.002)[:, 8 * RATE : 16 * RATE]
-    assert "Bars 3 (" in left.changed(song, path, now, was)
+    assert "Bars 3 changed" in left.changed(song, path, now, was)
     assert "No bar changed" in left.changed(first, path, now, was)
 
 
