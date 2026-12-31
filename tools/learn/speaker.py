@@ -126,7 +126,7 @@ def main(folder: Path) -> None:
     hz = LOWEST * 2 ** (np.arange(STEPS) / 24)
     near = 12 * np.abs(np.log2(np.maximum(each, 1) / hz[:, None]))
     weigh = np.maximum(0, 1 - np.minimum(near, np.abs(each - hz[:, None]) * LOOK / 96_000))
-    out = {"hz": hz.astype(np.float32)}
+    out: dict[str, Any] = {"hz": hz.astype(np.float32)}
     for mic, both in shared.items():
         power = weigh @ (np.abs(both) ** 2 / straight) / (weigh @ straight)
         curve = 10 * np.log10(power)
