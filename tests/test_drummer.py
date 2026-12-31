@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from levare import drummer, midi
-from levare.drums import GM, KITS, Drums, grooves, kit
+from levare.drums import GM, KITS, PARTS, Drums, grooves, kit
 from levare.engine import Surge
 from levare.errors import LevareError
 from levare.score import Song
@@ -291,6 +291,21 @@ def test_a_kit_without_a_clap_borrows_it():
     assert Drums(song, "jazz", {"clap": "808"}).kits["clap"] == KITS["808"]
     with pytest.raises(LevareError, match="no clap of jazz"):
         drums.layer("clap", "jazz")
+
+
+def test_a_snare_and_some_people_go_into_any_kit():
+    song = Song("t", 132)
+    drums = Drums(song, "rock", {"snare": "aluminium", "clap": "people"})
+    drums.steps(0, kick="X...", snare="..X.", rimshot="...X", sidestick="X...", clap="..X.")
+    assert drums.snare.instrument == PARTS["aluminium"][0]
+    assert drums.clap.instrument == PARTS["people"][0]
+    assert drums.kick.instrument == KITS["rock"][0]
+    assert kit(drums.snare) == {38: "snare", 40: "rimshot", 37: "sidestick"}
+    assert len(drums.layer("snare", "deep").notes) == 3
+    with pytest.raises(LevareError, match=r'maple is a snare and no kit: .*{"snare": "maple"}'):
+        Drums(song, "maple")
+    with pytest.raises(LevareError, match="people has no snare: it has clap"):
+        Drums(song, "rock", {"snare": "people"})
 
 
 def test_what_only_one_kit_has():

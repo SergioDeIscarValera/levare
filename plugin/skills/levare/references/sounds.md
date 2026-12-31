@@ -17,7 +17,7 @@
 | Banjo | `Sfz("Banjo.sfz")` | a guitar banjo, D2 to F5, dark and short: as it is, an ear says piano. The skin and the pick: `[fx.low_cut(280, order=4), fx.bell(420, -4, 0.8), fx.bell(1200, 5, 1), fx.bell(3500, 10, 0.7), fx.shelf_high(6000, 9)]`, and `Strumstick.sfz`, `release=0.12`, on the same notes with that same `fx`. Rolls over three strings, thumb on the beat, and no strums |
 | Ukulele, hang | `Sfz("Ukulele")`, `Sfz("Hang-D")` | the hang has only its nine notes, in D minor: A3 D4 E4 F4 G4 A4 Bb4 C5 D5 |
 | Steel drum | `Sfz("jSteelDrum.sfz")` | of Trinidad, F#3 to F6 |
-| Drums | `Drums(song, "vintage" / "jazz" / "jazz-full" / "rock" / "brushes")` | mix kits: `{"kick": "rock"}`. The rock kick has the real low end. All of them play bongos, congas, claves, shaker, guiro, tambourine, clap |
+| Drums | `Drums(song, "vintage" / "jazz" / "jazz-full" / "rock" / "brushes")` | mix kits: `{"kick": "rock"}`, and [other snares and claps](#what-each-kit-is-made-of): `{"snare": "aluminium", "clap": "people"}`. The rock kick has the real low end. All of them play bongos, congas, claves, shaker, guiro, tambourine, clap |
 | Electric bass | `Sfz("05-darkblack_pluck")` from B0, `Sfz("03-babyblue_all")` from E1 and lower | `01-darkblack_keysw` has staccato, ghost |
 | Upright bass | `Sfz("d_smolken_rubner_bass_pizz")`, `..._arco` | up to C4. The bowed one dies away in 3 s: for a drone, `Solo Cello - Plain`, `CelloEnsSusVib` or `ContrabassSusVB` |
 | Twang guitar | `Sfz("EGuitarFSBS-clean bridge 20260807")` | into `crunch(8)` or `amp()` |
@@ -93,7 +93,17 @@ One stroke of each, at 112. A kit takes any part from another, and `drums.layer(
 | `rock` | 75 Hz, the only one with something under 60, short | body at 216 Hz and no crack: 2 % over 1.5 kHz, gone in 0.1 s |
 | `jazz` | 84 Hz, round, all of it from 60 to 120, long | between both, short |
 
-For a snare that hits, the vintage one with the rock one under it, `d.layer("snare", "rock", gain=0.6)`, in its track `snare_rock` and a digit or two under; for a kick that does, the rock one with the vintage one over it.
+Four snares and some people who clap go into any kit, `{"snare": "aluminium", "clap": "people"}`, each with its side stick:
+
+| Part | What it is |
+| --- | --- |
+| `aluminium` | 14 by 8 inches: body at 200 Hz and the wires over it, with rimshots. The one of a rock |
+| `maple` | 14 by 6.5, body at 350 Hz, open; `snare_tight` is the same one with a cloth on it |
+| `piccolo` | 12 by 5, of steel: high and with much wire |
+| `deep` | 16 by 7: the lowest and the widest |
+| `people` | claps of three persons and of some more, across the room |
+
+For a snare that hits, `aluminium`, with a shelf of 5 dB from 2.5 kHz. In front of a band the vintage one, that is all from 1 to 4 kHz, is nearer to a clap than to a drum, with the rock one under it too. For a kick that does, the rock one with the vintage one over it.
 
 ## By how it sounds
 

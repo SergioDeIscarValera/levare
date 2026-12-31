@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+**A snare that is a drum.** The one that the page of rock asked for is all from 1 to 4 kHz, with little body: in front of a band it is nearer to a clap than to a drum.
+
+- **Four snares that go into any kit**: `Drums(song, "rock", {"snare": "aluminium"})`, or `maple`, `piccolo` and `deep`, each with its side stick, and the first with rimshots. They are of Frankensnare, by Karoryfer Samples, in the public domain, with its three microphones in one file and brought to the same moment: 30 MB, that `levare setup snares` brings. Beside those of seven published rocks, the aluminium one has their body and dies away as they do.
+- **Some people who clap**: `{"clap": "people"}`, or `Sfz("People Clap.sfz", tuned=False)`. No two claps are the same.
+- **The drummer goes with the band.** A person who plays with nobody runs ahead for a bar and lags in the next, and over guitars that do not, a stroke that all of them give sounded twice, above all in the fills. `drums.play` takes away what changes slower than a beat, and keeps where each hand falls and how it strays from one stroke to the next. In a rock, the strong strokes of drums and guitars that were more than 20 ms apart went from 27 to 6, of 274. A piece that has a drummer is not the same to the bit as before.
+
 ## 0.72.1 (2026-12-31)
 
 - **`run` and `feel` broke in 0.72.0 on any piece whose lead goes through a filter**, as `fx.low_cut`: what looks for a guitar that holds still asked each effect for its name, and a filter has none.

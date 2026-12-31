@@ -25,7 +25,7 @@ import soundfile
 
 from levare import midi
 from levare.aside import HANDS
-from levare.drums import KITS
+from levare.drums import ALL
 from levare.dsp import Audio, cut
 from levare.engine import RECORDS, Sfz
 from levare.mix import Desk
@@ -77,7 +77,7 @@ def _mixed(track: Track) -> bool:
     if not folder:
         return False
     plays = set(json.loads((folder / RECORDS).read_text()))
-    return bool(plays & {sound.name.partition("/")[0] for sound, _ in KITS.values()})
+    return bool(plays & {sound.name.partition("/")[0] for sound, _ in ALL.values()})
 
 
 def _mark(path: Path) -> str:

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from levare.drums import KITS
+from levare.drums import ALL
 from levare.engine import RATE, Sfz, facts, render
 from levare.loudness import loudness
 from levare.score import Song
@@ -55,7 +55,9 @@ def off(kind: Sfz, keys: list[int], raw: bool) -> tuple[float, int]:
 def main() -> int:
     failed = 0
     parts = [(kind, facts(kind)["keys"], facts(kind)["octave"]) for kind in named()]
-    parts += [(kit, [keys[name] for name in PIECES], 0) for kit, keys in KITS.values()]
+    parts += [
+        (kit, [keys[name] for name in PIECES if name in keys], 0) for kit, keys in ALL.values()
+    ]
     for kind, keys, octave in parts:
         before, _ = off(kind, keys, True)
         now, mute = off(kind, [key - octave for key in keys], False)

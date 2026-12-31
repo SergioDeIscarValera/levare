@@ -19,7 +19,7 @@ import soundfile
 
 from levare.atlas import DATA, HELD, TRAITS, WHOLE, traits
 from levare.audition import hand
-from levare.drums import KITS
+from levare.drums import ALL
 from levare.engine import PATCHES, RATE, SOUNDS, SURGE, Sfz, _sfizz, instruments
 from levare.sfz import sounding
 from levare.sounds import ROOT
@@ -73,7 +73,7 @@ def sampled(name: str, folder: Path) -> Any:
     # As a piece plays it, with its strengths evened. A kit is not: its keys are pieces.
     middle = [key for key in every if 28 <= key <= 96] or every
     four = sorted({middle[int(q * (len(middle) - 1))] for q in (0.05, 0.35, 0.65, 0.95)})
-    kit = name.split("/")[0] in {sound.name.split("/")[0] for sound, _ in KITS.values()}
+    kit = path in {sound.path for sound, _ in ALL.values()}
     path = evened(path, {None: [] if kit else hand(Sfz(name), four)}, folder)
     _sfizz(path, written(keys), out)
     return heard(out, keys), (every[0], every[-1])
