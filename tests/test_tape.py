@@ -90,7 +90,7 @@ def test_a_flow_is_heard_once_and_its_silences_too(part):
 def test_a_take_is_read_where_the_player_left_it(tmp_path, part):
     path, skip = tmp_path / "take.wav", 700
     soundfile.write(path, part.T, RATE, subtype="FLOAT")
-    subprocess.run(["cp", "--sparse=always", path, tmp_path / "holes.wav"], check=True)
+    engine._hollow(path, tmp_path / "holes.wav")
     wanted = np.concatenate([part[:, skip:], np.zeros((2, 5000), np.float32)], axis=1)
     for name in ("take.wav", "holes.wav"):
         take = Take(tmp_path / name, skip, wanted.shape[1])
@@ -186,9 +186,9 @@ def test_a_tape_closes_its_file(tmp_path):
     code = (
         "import os, numpy as np; from levare import engine; from levare.tape import Tape\n"
         f"engine.CACHE = __import__('pathlib').Path({str(tmp_path)!r})\n"
-        "tape = Tape((2, 10)); before = len(os.listdir('/proc/self/fd')); row = tape[1]; del tape\n"
-        "assert len(os.listdir('/proc/self/fd')) == before; row[:5]; del row\n"
-        "assert len(os.listdir('/proc/self/fd')) == before - 1"
+        "tape = Tape((2, 10)); before = len(os.listdir('/dev/fd')); row = tape[1]; del tape\n"
+        "assert len(os.listdir('/dev/fd')) == before; row[:5]; del row\n"
+        "assert len(os.listdir('/dev/fd')) == before - 1"
     )
     subprocess.run([sys.executable, "-W", "error", "-c", code], check=True)
     assert wound(np.zeros(3)).shape == (3,)

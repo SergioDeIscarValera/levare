@@ -22,8 +22,8 @@ def test_the_hour_is_that_of_the_score_and_time_goes_on(tmp_path):
 
 def test_without_a_compiler_it_plays_as_well(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path))
-    monkeypatch.delenv("LD_PRELOAD", raising=False)
+    monkeypatch.delenv(still.FIRST, raising=False)
     still.clock.cache_clear()
     around = still.stopped(tmp_path / "none", b"one")
     still.clock.cache_clear()
-    assert "LD_PRELOAD" not in around
+    assert still.FIRST not in around
