@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -443,33 +444,42 @@ def test_who_brings_the_sampler_needs_nothing_to_build_it(monkeypatch, tmp_path)
     assert not install.missing()
 
 
-@pytest.mark.parametrize("machine", install.MACHINES)
+@pytest.mark.parametrize("machine", install.SURGE_NEEDS)
 def test_each_machine_gets_a_synth_and_its_patches(machine, monkeypatch, tmp_path):
+    patch = "patches_factory/a"
     held = {
-        install.WHOLE[0]: [
-            "./lib/vst3/Surge XT.vst3/x86",
-            "./share/surge-xt/patches_factory/a",
-        ],
-        install.FOR_ARM[0]: ["./Surge XT.vst3/arm", "./Surge XT.clap"],
+        install.WHOLE: ["./lib/vst3/Surge XT.vst3/x86", f"./share/surge-xt/{patch}"],
+        install.CONTENT: [f"./Surge Synth Team/SurgeXTData/{patch}", "./README.txt"],
+        install.FOR_ARM: ["./Surge XT.vst3/arm", "./Surge XT.clap"],
+        install.FOR_A_MAC: ["Surge XT.vst3/mac", "Surge XT Effects.vst3/mac"],
     }
 
     def download(url, target, say):
+        (sha, names) = next((sha, names) for (at, sha), names in held.items() if at == url)
+        if url.endswith(".zip"):
+            with zipfile.ZipFile(target, "w") as bundle:
+                for name in names:
+                    bundle.writestr(name, "")
+            return sha
         with tarfile.open(target, "w:gz") as bundle:
-            for name in [*held[url], "./bin/surge"]:
+            for name in [*names, "./bin/surge"]:
                 bundle.addfile(tarfile.TarInfo(name))
-        return dict([install.WHOLE, install.FOR_ARM])[url]
+        return sha
 
     monkeypatch.setattr(install, "ROOT", tmp_path)
     monkeypatch.setattr(install, "CACHE", tmp_path / "cache" / "takes")
-    monkeypatch.setattr(install.platform, "machine", lambda: machine)
+    monkeypatch.setattr(install, "_machine", lambda: machine)
     monkeypatch.setattr(sounds, "download", download)
     install.install_surge(lambda said: None)
     found = {str(p.relative_to(tmp_path / "surge")) for p in tmp_path.rglob("*") if p.is_file()}
-    plugin = {"x86_64": "x86", "aarch64": "arm"}[machine]
-    assert found == {
-        f"lib/vst3/Surge XT.vst3/{plugin}",
-        "share/surge-xt/patches_factory/a",
-    }
+    plugin = {"Linux x86_64": "x86", "Linux aarch64": "arm"}.get(machine, "mac")
+    assert found == {f"lib/vst3/Surge XT.vst3/{plugin}", f"share/surge-xt/{patch}"}
+
+
+def test_a_machine_that_nobody_tried_is_sent_to_the_container(monkeypatch, capsys):
+    monkeypatch.setattr(install, "_machine", lambda: "Windows AMD64")
+    assert install.main(["core"]) == 1
+    assert "Windows AMD64 is not one of Linux x86_64" in capsys.readouterr().err
 
 
 def test_the_container_sees_what_it_is_told_of_and_no_network(tmp_path):

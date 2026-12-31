@@ -28,8 +28,8 @@ def clip(tmp_path_factory: pytest.TempPathFactory) -> Path:
     out = tmp_path_factory.mktemp("film") / "clip.mp4"
     longs = np.diff([0, *AT, 10])
     parts = [
-        f"color={colour}:s=192x108:r=25:d={long:.2f},"
-        f"drawbox=x='20+60*t':y={20 + 10 * n}:w=30:h=30:color=white:t=fill[v{n}]"
+        f"color={colour}:s=192x108:r=25:d={long:.2f}[c{n}];color=white:s=30x30:r=25:d={long:.2f}"
+        f"[b{n}];[c{n}][b{n}]overlay=x='20+60*t':y={20 + 10 * n}[v{n}]"
         for n, (colour, long) in enumerate(zip(COLOURS, longs, strict=True))
     ]
     joined = "".join(f"[v{n}]" for n in range(5)) + "concat=n=5:v=1[v]"

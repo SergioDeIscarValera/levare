@@ -2,7 +2,7 @@
 
 No administrator rights, no account, no graphics card. There are two ways, and `levare` is the same in both.
 
-## In a container: Windows, macOS, or a Linux that lacks something
+## In a container: Windows, or a system that lacks something
 
 With Docker or Podman there, put the script [`levare`](https://raw.githubusercontent.com/SergioDeIscarValera/levare/main/container/levare) in a folder of the PATH and make it executable. On Windows put [`levare.cmd`](https://raw.githubusercontent.com/SergioDeIscarValera/levare/main/container/levare.cmd) beside it, for its own consoles. Then `levare setup`.
 
@@ -11,9 +11,9 @@ With Docker or Podman there, put the script [`levare`](https://raw.githubusercon
 - The sounds and the takes are in the volume `levare`. `docker volume rm levare` deletes all of it.
 - `docker pull ghcr.io/sergiodeiscarvalera/levare` brings a new version. `LEVARE_IMAGE` names another, as `ghcr.io/sergiodeiscarvalera/levare:v0.54.0`.
 
-## On Linux, on x86_64 or ARM
+## On Linux or macOS, on Intel or ARM
 
-With [uv](https://docs.astral.sh/uv/), git, a C++ compiler and ffmpeg.
+With [uv](https://docs.astral.sh/uv/), git, a C++ compiler and ffmpeg. On a Mac: `xcode-select --install` and `brew install uv ffmpeg`, and on Intel `uv tool install --python 3.13`, the last one that the host of the synth is built for there.
 
 ```bash
 uv tool install "levare[synths] @ git+https://github.com/SergioDeIscarValera/levare"

@@ -119,7 +119,8 @@ def sample(seconds: float, rate: int) -> int:
 
 if __name__ == "__main__":
     asked = json.load(sys.stdin)
-    os.environ["HOME"] = str(private_home(Path(asked["home"])))
+    home = str(private_home(Path(asked["home"])))
+    os.environ |= {"HOME": home, "CFFIXED_USER_HOME": home}  # the second is how a Mac asks
     synth = load(sys.argv[1])
     for each in asked.get("jobs", [asked]):
         play(synth, each, int(sys.argv[2]))

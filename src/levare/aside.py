@@ -10,7 +10,6 @@ is the file itself, that has no name.
 import io
 import os
 import pickle
-import re
 import selectors
 import signal
 import socket
@@ -21,9 +20,9 @@ import traceback
 import warnings
 from collections.abc import Callable, Container, Iterable, Iterator, Sequence
 from itertools import filterfalse
-from pathlib import Path
 from typing import Any, NamedTuple
 
+from levare import system
 from levare.errors import LevareError
 from levare.tape import File, keep_the_room
 
@@ -35,16 +34,7 @@ _inside = False  # one of them does not start others, unless it is alone
 
 def fit(each: int, most: int) -> int:
     """How many can work at once if each takes so many bytes: `most`, if there is room for them."""
-    free = re.findall(r"MemAvailable:\s+(\d+) kB", Path("/proc/meminfo").read_text())
-    room = [int(kilobytes) << 10 for kilobytes in free]
-    # What a container may take, or whoever started this for it, or "max".
-    name = Path("/proc/self/cgroup").read_text().rpartition("::")[2].strip().lstrip("/")
-    mine = Path("/sys/fs/cgroup", name)
-    for group in (mine, *mine.parents[:-3]):
-        given = group / "memory.max"
-        if given.exists() and (told := given.read_text().strip()).isdecimal():
-            room.append(int(told))
-    return max(1, min(most, min(room, default=0) // each))
+    return max(1, min(most, system.free() // each))
 
 
 def one_by_one() -> bool:
