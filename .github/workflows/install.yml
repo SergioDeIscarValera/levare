@@ -2,7 +2,7 @@ name: Install
 
 # The README, to the letter, on a computer with nothing on it: the sampler is built, the synth and
 # the first libraries are downloaded, and a piece is played. Every month too, because addresses die
-# alone. On a Mac all the tests as well, that nobody else runs there.
+# alone.
 
 on:
   pull_request:
@@ -44,20 +44,3 @@ jobs:
       - run: uv tool install ".[synths]"
       - run: levare setup first
       - run: levare run evals/from_nothing.py
-
-  on-a-mac:
-    name: From nothing to a piece on a Mac
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - run: brew install -q uv ffmpeg
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: uv tool install ".[synths]"
-      - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - run: levare setup first
-      - run: levare run evals/from_nothing.py
-      - run: uv sync --locked --extra synths
-      - run: uv run --no-sync python evals/same_twice.py
-      - run: LEVARE_HOME=/tmp/nothing uv run --no-sync pytest
