@@ -36,6 +36,7 @@ SAME = 0.001  # of how loud a bar is, that it may be off and still be the same: 
 # and goes when each note is by another of its recordings. A soft part that changed goes over it.
 CLOSE, TONE = 0.4, 1.5
 KEYED = 3.0  # times those two, for a bar in another key, that has other recordings all along
+MOVED = 0.3  # dB that a part may come out of the desk louder or softer, before it is told
 SLIPS = 1.0  # dB that a part may come out louder or softer of its own effects, before it is told
 EARLY = 0.12  # seconds before a bar that what is new in it may already be heard
 SAME_PACE = 0.002  # of a tempo, that a section may be off for its steps and be at the same one
@@ -84,6 +85,7 @@ class Left:
     press: Press = field(default_factory=Press)
     turns: dict[str, str] = field(default_factory=dict)  # which recording each note was
     stands: dict[str, float] = field(default_factory=dict)  # the snare over the rest, in dB
+    pushed: dict[str, str] | None = None  # who steps back for whom, and how far
 
     def write(self, folder: Path) -> None:
         (folder / NOTE).write_text(json.dumps(asdict(self), indent=1) + "\n")
@@ -258,9 +260,12 @@ class Left:
 
     def _slip(self, name: str, now: "Left") -> float:
         """How much louder a part that sounds the same comes out of its own effects, in dB. With
-        fewer notes, or others, a compressor and an amplifier find another top to go by."""
+        fewer notes, or others, a compressor and an amplifier find another top to go by. Who was
+        told to step back further did not lose anything."""
         old, one = self.channels.get(name), now.channels[name]
         if old is None or old.kind != one.kind or not (old.sounds and one.sounds):
+            return 0.0
+        if self.ducked(name, now.pushed):
             return 0.0
         before = dict(zip(self.sections or [""], old.sounds, strict=True))
         by = [
@@ -270,6 +275,61 @@ class Left:
         ]
         much = float(np.median(by)) if by else 0.0
         return much if abs(much) >= SLIPS else 0.0
+
+    def ducked(self, name: str, pushed: Mapping[str, str] | None) -> bool:
+        """Whether a part steps back otherwise than it did, if that is known."""
+        both = self.pushed is not None and pushed is not None
+        return both and (self.pushed or {}).get(name) != (pushed or {}).get(name)
+
+    def moves_by(self, now: "Left") -> dict[str, dict[str, float]]:
+        """How much louder each part that was there leaves the desk, in dB, in each section that was
+        there."""
+        here, there = now.sections or [""], self.sections or [""]
+        out = dict[str, dict[str, float]]()
+        for name in now.channels:
+            if name not in self.channels:
+                continue
+            by = {
+                section: loud - then
+                for i, section in enumerate(here)
+                if section in there
+                and (loud := now._out(name, i)) is not None
+                and (then := self._out(name, there.index(section))) is not None
+            }
+            if by:
+                out[name] = by
+        return out
+
+    def moved(self, now: "Left") -> str:
+        """The parts that come out of the desk louder or softer than they did, and how many do not:
+        whoever asked for harder drums wants to know what else that moved."""
+        some, still = dict[str, tuple[float, list[str]]](), 0
+        for name, by in self.moves_by(now).items():
+            much = float(np.median(list(by.values())))
+            far = max(by, key=lambda section: abs(by[section]))
+            said = [f"{much:+.1f}"] if abs(much) >= MOVED else []
+            if abs(by[far] - much) >= SLIPS:
+                said.append(f"({by[far]:+.1f} in {far})")
+            if said:
+                top = max(abs(much), abs(by[far]))
+                was, names = some.get(" ".join(said), (0.0, list[str]()))
+                some[" ".join(said)] = max(was, top), [*names, name]
+            else:
+                still += 1
+        if not some:
+            return ""
+        each = [
+            f"{', '.join(names)} {said}"
+            for said, (_, names) in sorted(some.items(), key=lambda one: -one[1][0])
+        ]
+        rest = f"; the other {still} as loud as they were" if still else ""
+        return f"out of the desk, in dB: {'; '.join(each)}{rest}"
+
+    def _out(self, name: str, i: int) -> float | None:
+        """How loud a part leaves the desk in a section, before the arc and the master."""
+        one = self.channels[name]
+        loud = one.sounds[i] if one.sounds else None
+        return None if loud is None else loud + one.level + (one.rides[i] if one.rides else 0.0)
 
     def put_back(self, now: "Left") -> None:
         """In a piece that was made shorter or longer, who came out louder or softer for that goes
@@ -318,6 +378,7 @@ class Left:
         some = {
             "new": new, "gone": gone, "other sound or digit": other,
             "other filters, and the fader where it was": filtered,
+            "step back otherwise": [name for name in both if self.ducked(name, pushes_of(desk))],
             "new sections": [name for name in names if name not in self.sections],
             "sections gone": [name for name in self.sections if name not in names],
         }  # fmt: skip
@@ -332,6 +393,11 @@ class Left:
             said = "; ".join(filter(None, (said, master)))
         held = len(kinds) - len(new) - len(other)
         return f"{held} parts stand where they were" + (f"; {said}" if said else "")
+
+
+def pushes_of(desk: "Desk") -> dict[str, str]:
+    """Who steps back in a desk, for whom and how far."""
+    return {name: repr(some) for name, some in desk.pushed.items()}
 
 
 def _all(level: float, rides: Sequence[float]) -> list[float]:
@@ -401,10 +467,11 @@ def changed(
     new: Audio,
     left: Left | None = None,
     stems: Mapping[str, Audio] | None = None,
+    moved: Mapping[str, float] | None = None,
 ) -> str:
     """Which bars of the piece are not as they were in the file that it had, how much louder or
     quieter they came out, and by whom, if its `stems` are there. What was `left` with that file
-    says where each section was in it."""
+    says where each section was in it, and who `moved` as much all along is not told in each bar."""
     if not old.is_file():
         return ""
     last = max(1, int(np.ceil(song.end / song.beats_per_bar)))
@@ -465,7 +532,8 @@ def changed(
             whose.append("")
             continue
         by = _level(_part(new, edges[first - 1], edges[final])) - _level(np.hstack(there))
-        who = _who(stems, old, [(edges[bar - 1], edges[bar], *lay[bar]) for bar in there_are])
+        places = [(edges[bar - 1], edges[bar], *lay[bar]) for bar in there_are]
+        who = _who(stems, old, places, moved or {})
         loud = f"{by:+.1f} LU" if np.isfinite(by) and abs(by) >= 0.05 else ""
         said.append(f"{name} ({loud})" if loud else name)
         whose.append(who)
@@ -479,23 +547,27 @@ def changed(
     elif not alike:
         rest += " are as they were, to the sample"
     elif not same:
-        rest += " sound as they did, and no wave is the same"
+        rest += " sound as they did"
     else:
         rest += f" sound as they did, {same} of them to the sample"
     if len(set(whose)) > 1:  # who is the same in all of them is said once
         each = [f"{one} by {who}" if who else one for one, who in zip(said, whose, strict=True)]
-        moved = f"Bars that changed: {'; '.join(each)}"
+        those = f"Bars that changed: {'; '.join(each)}"
     else:
-        moved = f"Bars {', '.join(said)} changed" if runs else "No bar changed"
-        moved += f" ({whose[0]})" if any(whose) else ""
-    return ", and ".join(filter(None, (moved, rest)))
+        those = f"Bars {', '.join(said)} changed" if runs else "No bar changed"
+        those += f" ({whose[0]})" if any(whose) else ""
+    return ", and ".join(filter(None, (those, rest)))
 
 
 def _who(
-    stems: Mapping[str, Audio] | None, old: Path, places: list[tuple[float, float, float, float]]
+    stems: Mapping[str, Audio] | None,
+    old: Path,
+    places: list[tuple[float, float, float, float]],
+    moved: Mapping[str, float],
 ) -> str:
-    """The parts that made some bars other than they were, the ones that count most first. Each
-    place is where a bar begins and ends, where it did, and how many times as long it was."""
+    """The parts that made some bars other than they were, the ones that count most first, but for
+    what they `moved` in all of the piece. Each place is where a bar begins and ends, where it did,
+    and how many times as long it was."""
     folder = old.parent / "stems"
     if not stems or not folder.is_dir():
         return ""
@@ -512,16 +584,16 @@ def _who(
             if name in stems:
                 now[name] += _power(_part(stems[name], a, b) / 32767)
     top = max([*was.values(), *now.values()], default=0.0) * 10 ** (-UNDER / 10)
-    moved = []
+    told = []
     for name in was:
         one, other = was[name], now[name]
         if max(one, other) <= top:
             continue
         by = 10 * np.log10(max(other, 1e-12) / max(one, 1e-12))
-        if abs(by) >= SLIPS:
+        if abs(by - moved.get(name, 0.0)) >= SLIPS:
             how = "in" if one <= top / 100 else "out" if other <= top / 100 else f"{by:+.1f} LU"
-            moved.append((abs(other - one), f"{name} {how}"))
-    names = [said for _, said in sorted(moved, reverse=True)]
+            told.append((abs(other - one), f"{name} {how}"))
+    names = [said for _, said in sorted(told, reverse=True)]
     return ", ".join(names[:3] + [f"and {len(names) - 3} more"] * (len(names) > 3))
 
 

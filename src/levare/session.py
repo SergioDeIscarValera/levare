@@ -387,8 +387,9 @@ def _stayed(
     if not was.formed([name for name, _ in song.sections]):
         said = "no section has the name of one that was there, and nothing could be held"
         return ear.Finding("warn", "hold", said)
-    there = left.changed(song, path, master, was, stems) if path else ""
-    said = "; ".join(filter(None, (was.told(song, desk), was.slipped(now))))
+    moved = {name: float(np.median([*by.values()])) for name, by in was.moves_by(now).items()}
+    there = left.changed(song, path, master, was, stems, moved) if path else ""
+    said = "; ".join(filter(None, (was.told(song, desk), was.slipped(now), was.moved(now))))
     return ear.Finding("ok", "hold", ". ".join(filter(None, (said, there))))
 
 
