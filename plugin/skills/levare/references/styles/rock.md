@@ -4,6 +4,7 @@
 
 ```python
 from levare import fx
+from levare.breath import breathe
 from levare.drums import Drums
 from levare.engine import Sfz
 from levare.guitarist import shapes
@@ -35,7 +36,9 @@ for track, how in ((left, "D.dud.du"), (right, "D...D.du")):
 for bar, root in enumerate(("E1", "G1", "D2", "A1")):
     for eighth in range(8):
         bass.note(at["chorus"] + 4 * bar + eighth / 2, root, 0.45, 104 if eighth % 4 == 0 else 92)
-lead.line(at["chorus"] + 8, "-:.5 F#4:.5 A4:1 D5:1.5 C#5:.5 | E5:3! -:1", 104)
+lead.line(at["chorus"] + 8, "-:.5 F#3:.5 A3:1 D4:1.5 C#4:.5 | E4:3! -:1", 104)
+lead.scoop(at["chorus"] + 12, by=-2, over=0.3)
+breathe(song, "lead", shakes=0.9)
 
 drums.play(0, 4, kick="x.x...x...x...x." * 4, snare="....X.......X..." * 4, style="rock")
 drums.play(16, 4, kick="x.....x.x.x....." * 4, snare="....X.......X..." * 4,
@@ -82,19 +85,18 @@ desk = Desk(
 
 ## What it is made of
 
-- **The riff** has two bars, few notes, and holes where the snare falls. It leans on an open string, E, A or D, and goes a third or a semitone off it. It hardly changes.
-- **Who comes in** is the form. One guitar, then the other side. Eight bars of drums and bass alone. The drums do not leave.
-- **Two guitars** are two instruments, amplifiers and hands, hard to each side: fifths in the riff, whole chords in the chorus. In a bus they count as one part, `guitars, all 2`: 7, each at 5.
-- **The bass** has the roots with the kick, nearly as loud.
-- **The drums** are at 8 or 9 from first to last, a digit less under a lead: `strokes` from 7 up.
+- **The riff** has two bars, few notes, and holes where the snare falls. It leans on an open string, E, A or D, and hardly changes.
+- **Hard or merry.** Fifths with no third over E, G, A and D are hard. I V vi IV in whole major chords, thirds in parallel and a tune over E5 are a pop song.
+- **Who comes in** is the form: one guitar, then the other side.
+- **Two guitars** are two instruments, amplifiers and hands, hard to each side. In a bus they are one part: 7, each at 5.
+- **A lead** is a visitor, around the fourth octave: it bends into its long notes and shakes them, and is no louder than the guitars.
+- **The drums** are at 8 or 9, a digit less under a lead: `strokes` from 7 up.
 
 ## The amplifier
 
-`fx.crunch(gain, mid, bright, tight)`. `gain`: 8 to 14 for a rock and roll, 20 to 28 a rhythm, 28 to 32 a lead. `mid`: 3 to 6 is the seventies, 0 to -4 is modern. Whole chords blur over 26, and fifths do not. `heavy.guitars` play muted by the palm too: `g.channels(heard=7, gain=24, amp=fx.crunch)`.
+`fx.crunch(gain, mid, bright, tight)`. `gain`: 8 to 14 for a rock and roll, 20 to 28 a rhythm, 28 to 32 a lead. `mid`: 3 to 6 is the seventies, 0 to -4 is modern. Whole chords blur over 26. `heavy.guitars` play muted by the palm too: `g.channels(heard=7, gain=24, amp=fx.crunch)`.
 
 ## What spoils it
 
-- **The guitars behind.** One lost to another with them at 3 and the lead at 7.
-- A tune in every bar.
+- **The guitars behind**: one lost to another with them at 3 and the lead at 7.
 - `fx.high_gain`, of metal, turned down, or `fx.amp`, whose speaker lets the highs by.
-- An organ or a pad all through: it fills the holes.

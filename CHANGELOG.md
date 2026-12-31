@@ -10,7 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 - **`fx.crunch(gain, mid, bright, tight)`**: two valves one after the other and a real speaker. It takes whole chords, from a guitar that only breaks up, at 8, to a lead that sings, at 32. `heavy.guitars` goes through it with `g.channels(gain=24, amp=fx.crunch)`.
 - **`fx.speaker(ribbon)`**: four of twelve inches behind a valve amplifier, as a dynamic and a ribbon microphone heard them, measured with 70 notes that were recorded straight and before it at once. It gives back what those microphones took down within 0.3 dB up to 3 kHz.
-- **A page of rock**, with a riff, a chorus and the band written out, and a published piece to lay one beside: `levare style rock`, `levare check --like rock`. In the published ones the riff is the tune and the guitars are in front, where ours had them at 3 of 9 under a lead that never stopped.
+- **A guitar that holds as still as a key is told.** A run counts the long notes of a tune through an amplifier that nobody bends nor shakes, and says how to. `breathe(shakes=...)` now shakes a note that was bent into as well, once it is there.
+- **A page of rock**, with a riff, a chorus and the band written out, and a published piece to lay one beside: `levare style rock`, `levare check --like rock`. In the published ones the riff is the tune and the guitars are in front, where ours had them at 3 of 9 under a lead that never stopped. It says what makes one hard and what merry: the thirds, the chords, and how high the lead sings.
 
 **Every key is in tune.** The recordings of a library are made on different days, and some of them are a quarter of a semitone off: the short notes of a clarinet were 30 hundredths under its long ones in the same phrase, a xylophone was 16 high from end to end, the low reeds of an accordion 25 low. Now each recording of each instrument is brought to 4 hundredths of its note, as its loudness already was.
 

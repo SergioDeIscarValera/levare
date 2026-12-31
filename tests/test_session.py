@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 import soundfile
 
-from levare import ear, engine, files, fx, held, session, sounds
+from levare import breath, ear, engine, files, fx, held, session, sounds
 from levare.dsp import each
 from levare.dynamics import limiter
 from levare.engine import RATE, RenderError, Sfz
@@ -334,6 +334,22 @@ def test_a_part_that_nobody_plays_pushes_nobody_down() -> None:
     song.track("a", engine.Sfz("x")).note(0, 60, 1)
     desk = Desk({"a": Channel(), "kick": Channel()}, ducks={"a": Duck("kick")})
     assert session.fitted(song, desk) == Desk({"a": Channel()})
+
+
+def test_a_guitar_that_holds_as_still_as_a_key_is_told() -> None:
+    song = Song("still", 120)
+    lead = song.track("lead", Sfz("x")).line(0, "E4:2 G4:2 A4:2 B4:2 | " * 2 + "E4:.5 G4:.5", 90)
+    song.track("chords", Sfz("x")).strums(0, [["E2", "B2"]] * 4, "D...", 90)
+    clean, loud = Desk({n: Channel() for n in song.tracks}), partial(Channel, fx=[fx.crunch(28)])
+    desk = Desk({name: loud() for name in song.tracks})
+    both = ("lead", "chords")
+    assert session._stiff(song, clean, both) == []
+    (told,) = session._stiff(song, desk, both)
+    assert told.said.startswith("8 long notes of lead hold")
+    lead.scoop(0, 2, by=-2)
+    assert session._stiff(song, desk, both)[0].said.startswith("6 long")
+    breath.breathe(song, "lead", shakes=0.9)
+    assert session._stiff(song, desk, both) == []
 
 
 def test_two_sections_do_not_share_a_name() -> None:

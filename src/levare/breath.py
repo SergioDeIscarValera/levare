@@ -272,13 +272,15 @@ def _joined(
 
 
 def _shaken(song: Song, track: Track, note: Note, then: float, end: bool, much: float) -> None:
-    """Vibrato: it waits, it opens, and it is over before the next note."""
+    """Vibrato: it waits, it opens, and it is over before the next note. One that is bent into
+    trembles once it is there, and one that is bent away is let be."""
     until = min(note.start + note.length, then)
-    begin, stop = song.seconds(note.start), song.seconds(until)
-    long = stop - begin
-    if long < SHAKE or (long < LONG and not end):
-        return
-    if any(note.start <= beat < until for beat, _ in track.bends):
+    here, away = max(
+        ((beat, bent) for beat, bent in track.bends if note.start <= beat < until),
+        default=(note.start, 0.0),
+    )
+    long = song.seconds(until) - song.seconds(here)
+    if away or long < SHAKE or (long < LONG and not end):
         return
     wait = max(0.15, 0.3 * long)
     times = np.arange(0, long - wait, 0.01)
@@ -286,6 +288,6 @@ def _shaken(song: Song, track: Track, note: Note, then: float, end: bool, much: 
         return
     open_ = np.minimum(times / min(0.6, long - wait), 1)
     shake = much * DEPTH * open_ * np.sin(2 * np.pi * RATE * times)
-    beats = note.start + (until - note.start) * (wait + times) / long
+    beats = here + (until - here) * (wait + times) / long
     track.bends += [(float(b), float(s)) for b, s in zip(beats, shake, strict=True)]
     track.bends.append((float(min(until + 0.02, then - 0.001)), 0.0))

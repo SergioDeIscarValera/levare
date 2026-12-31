@@ -5,6 +5,7 @@ import itertools
 import json
 import sys
 import time
+from collections import Counter
 from collections.abc import Callable, Sequence
 from contextlib import redirect_stdout
 from dataclasses import replace
@@ -15,7 +16,20 @@ from typing import Any, TextIO, cast
 
 import numpy as np
 
-from levare import atlas, balance, ear, feel, files, habits, left, own, pieces, square, tongue
+from levare import (
+    atlas,
+    balance,
+    breath,
+    ear,
+    feel,
+    files,
+    habits,
+    left,
+    own,
+    pieces,
+    square,
+    tongue,
+)
 from levare.aside import HANDS, aside
 from levare.cues import TOLD, Apart, Cue, Moved, apart, cut, listed, packed, table, written
 from levare.dsp import Audio, each, let_go, settled, spectra
@@ -57,6 +71,8 @@ OK_OR_NOT = ("[ok  ]", "[warn]", "[fail]")
 AGAIN = 24  # times that a part repeats one recording, for it to be told
 AGAIN_OF = 0.15  # and of its notes
 TWINS = 8  # notes
+STILL = 4  # long notes
+AMPS = ("crunch", "high_gain")  # through which a note does not die away
 MACHINES = "machines"  # the library of what never had hands
 
 
@@ -226,6 +242,31 @@ def _again(song: Song) -> list[ear.Finding]:
     return out
 
 
+def _stiff(song: Song, desk: Desk, lead: str | Sequence[str]) -> list[ear.Finding]:
+    """The tunes of a guitar through its amplifier whose long notes hold as still as a key does."""
+    out = []
+    for name in feel.leads(lead):
+        track, channel = song.tracks[name], desk.channels[name]
+        chain = [*channel.fx, *(desk.buses[channel.bus].fx if channel.bus in desk.buses else [])]
+        if not any(effect.__qualname__.split(".")[0] in AMPS for effect in chain):
+            continue
+        together = Counter(round(note.start, 2) for note in track.notes)
+        held = [
+            (note.start, note.start + note.length)
+            for note in track.notes
+            if together[round(note.start, 2)] == 1
+            and song.seconds(note.start + note.length) - song.seconds(note.start) >= breath.LONG
+        ]
+        moved = [beat for beat, bent in track.bends if bent]
+        still = sum(not any(on <= beat < off for beat in moved) for on, off in held)
+        if still >= STILL and still > len(held) / 2:
+            said = f"{still} long notes of {name} hold as still as a key. A guitarist bends into"
+            said += f' some, `song.tracks["{name}"].scoop(BEAT, by=-2, over=0.3)`, and shakes the'
+            said += f' rest, `breathe(song, "{name}", shakes=0.9)`'
+            out.append(ear.Finding("warn", "still", said))
+    return out
+
+
 def _pedals(track: Track) -> bool:
     return any(number == PEDAL and value >= 64 for _, number, value in track.controls)
 
@@ -342,6 +383,7 @@ def read(
         *_unanswered(song),
         *_again(song),
         *_hands(song),
+        *_stiff(song, desk, lead),
         *_late(song),
         *_unheard(song),
     ]
@@ -438,7 +480,9 @@ class _Told(io.TextIOBase):
         self.screen.flush()
 
 
-def _begun(song: Song, clock: Song) -> tuple[dict[str, Job], list[ear.Finding], list[str]]:
+def _begun(
+    song: Song, clock: Song, desk: Desk, lead: str | Sequence[str]
+) -> tuple[dict[str, Job], list[ear.Finding], list[str]]:
     """What is to be played, what the instruments lack for it and who has to be named. Meanwhile
     this process loads the filters, which takes as long, and those who mix are born with them."""
 
@@ -447,7 +491,7 @@ def _begun(song: Song, clock: Song) -> tuple[dict[str, Job], list[ear.Finding], 
             return import_module("scipy.signal")
         told = [
             *_stale(song), *_too_long(song), *_unanswered(song), *_again(song), *_hands(song),
-            *_late(song), *_unheard(song),
+            *_stiff(song, desk, lead), *_late(song), *_unheard(song),
         ]  # fmt: skip
         return asked(clock), told, to_credit(song)
 
@@ -471,7 +515,7 @@ def _produced(
         said = f"say which piece: {some}" if some else "run it once as it was, and then change it"
         raise LevareError(f"nothing to hold in {held}: {said}")
     begun, clock = time.monotonic(), apart(song) if cues else song
-    asks, lacks, named = _begun(song, clock)
+    asks, lacks, named = _begun(song, clock, desk, lead)
     takes = render(clock, jobs=asks)
     played = time.monotonic()
 
