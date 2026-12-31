@@ -37,7 +37,10 @@ def test_a_bass_walks_a_note_on_each_beat_and_tells_the_chords():
         assert all(28 <= note.pitch <= 55 for note in notes)
     first = np.array([arrivals(line, BLUES) for line in lines])
     assert (first == 0).mean() > 0.55
-    assert np.isin(first, (0, 3, 4, 7, 10)).mean() > 0.85
+    # Whatever comes in, the bass has a note of it there.
+    said = [name for _, name in changes(BLUES)]
+    new = [i for i, name in enumerate(said) if name != ["", *said][i]]
+    assert all(line[i] in CHORDS[root(said[i])[1]] for line in first for i in new)
 
 
 def test_it_goes_somewhere():

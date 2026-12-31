@@ -7,6 +7,8 @@ the melodies of POP909 as they were played for "song". Those of `bow` come from
 `tools/learn/bow.py`: 2148 notes held by strings and winds in the clips of OpenMIC-2018.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -82,7 +84,12 @@ def _on(curve: Curve, x: float) -> float:
 
 
 def breathe(
-    song: Song, *names: str, style: str = "song", much: float = 1.0, shakes: bool | float = False
+    song: Song,
+    *names: str,
+    style: str = "song",
+    much: float = 1.0,
+    shakes: bool | float = False,
+    only: tuple[float, float] | None = None,
 ) -> None:
     """Plays the lines of those tracks as people do: the strength of each note, how it joins the
     next and, in jazz, how late it falls. What is written stays: no accent gets
@@ -91,20 +98,43 @@ def breathe(
     `much` 0 is as written, 1 as wide as a player, 2 a ham. `shakes` adds vibrato to long notes:
     for one voice at a time, in a synth or a sample that holds still. True is that of a singer, 40
     cents each way, and 0.4 is less than half of it. Once for each track, when all of its notes are
-    in it."""
+    in it. `only` is from which beat to which one, for what was written afterwards in a piece that
+    breathes already."""
     if style not in STYLES:
         raise LevareError(f"no style called {style}: there are {', '.join(STYLES)}")
     for track in _named(song, names):
-        _breathe(song, track, STYLES[style], much, float(shakes))
+        with _alone(track, only):
+            if track.notes:
+                _breathe(song, track, STYLES[style], much, float(shakes))
 
 
-def bow(song: Song, *names: str, much: float = 1.0, blown: bool = False) -> None:
+def bow(
+    song: Song,
+    *names: str,
+    much: float = 1.0,
+    blown: bool = False,
+    only: tuple[float, float] | None = None,
+) -> None:
     """What the right arm does inside the held notes of those tracks: the first of a phrase comes
     in from under and grows, and the last one dies away in place of being let go. `blown` is for
     winds and brass: they come in at once, and die the same. Once for each track, after `breathe`:
-    it is written on the volume of the player, so a note whose volume moves already is left."""
+    it is written on the volume of the player, so a note whose volume moves already is left. `only`
+    is as in `breathe`."""
     for track in _named(song, names):
-        _bow(song, track, much, blown)
+        with _alone(track, only):
+            _bow(song, track, much, blown)
+
+
+@contextmanager
+def _alone(track: Track, only: tuple[float, float] | None) -> Iterator[None]:
+    """The track with its notes from one beat to another, and no other, for a while."""
+    every = track.notes
+    if only:
+        track.notes = [note for note in every if only[0] <= note.start + 1e-6 < only[1]]
+    try:
+        yield
+    finally:
+        track.notes = every
 
 
 def _named(song: Song, names: tuple[str, ...]) -> list[Track]:

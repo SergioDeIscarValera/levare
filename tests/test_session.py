@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+from dataclasses import replace
 from functools import partial
 from types import SimpleNamespace
 
@@ -419,3 +420,17 @@ def test_a_run_that_holds_says_what_moved(studio, tmp_path, capsys, monkeypatch)
     session.produce(*piece(), tmp_path / "try")
     assert "All of it sounds as it did" in capsys.readouterr().out
     assert (tmp_path / "try" / "a-piece.wav").read_bytes() == first
+
+
+def test_a_piece_of_a_given_length_says_where_its_notes_end():
+    song, desk = piece()
+    assert session._lasts(song, desk) == []
+    ends = song.seconds(song.end)
+    tight = replace(desk, master=replace(desk.master, length=ends))
+    (said,) = session._lasts(song, tight)
+    assert said.said.endswith(f"and the form ends at {ends:.1f}")
+    loose = replace(desk, master=replace(desk.master, length=ends * 1.25))
+    (said,) = session._lasts(song, loose)
+    assert said.said.endswith(f"At {song.bpm / 1.25:.1f} bpm it would end with them")
+    cut = ear.Finding("warn", "ending", "gone 0.8 s after it was last full: cut short. Or fade")
+    assert "`length` lets go of it there" in session._let_go(cut).said
