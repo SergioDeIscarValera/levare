@@ -88,7 +88,7 @@ desk = Desk(
 - **Who comes in** is the form: one guitar, then the other side.
 - **Two guitars** are two instruments, amplifiers and hands, hard to each side. Each at 5, their row in the table says 7.
 - **A lead** is a visitor, around the fourth octave: it bends into its long notes and shakes them, and is no louder than the guitars.
-- **The drums** are at 8 or 9, a digit less under a lead: `strokes` from 7 up.
+- **The drums** are at 8 or 9, a digit less under a lead: `strokes` from 7 up, `drums:` 3 or more.
 
 ## The amplifier
 

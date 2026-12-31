@@ -16,6 +16,7 @@ from levare.taste import key
 NEAR = 0.02  # beats: what is this close begins at the same time
 RINGS = 1.4  # seconds that a last note has to die away
 RESTS = {PEDAL: 0, VOLUME: 100}  # where a foot and a volume are when nobody moves them
+REST = 0.4  # beats: a shorter hole between two notes is a breath, and no rest
 TELLS = 0.05  # of a tempo: further than that, whoever likes the piece hears that it is another one
 
 
@@ -114,10 +115,11 @@ def widen(song: Song, before: str, *sections: tuple[str, int]) -> dict[str, floa
     return dict(song.sections)
 
 
-def give(song: Song, old: str, new: str, start: float, end: float) -> int:
+def give(song: Song, old: str, new: str, start: float, end: float, joined: bool = False) -> int:
     """What a part plays from one beat to another is for another track, "" for nobody: a viola in
     place of the horn at the beginning, and the horn of the end as it was. Each note goes as it was
-    played, with its strength and its breath. Returns how many."""
+    played, with its strength and its breath. `joined`, for a bow in place of a wind: a note lasts
+    until the next one, but where there is a rest. Returns how many."""
     if wrong := [name for name in (old, new) if name and name not in song.tracks]:
         raise LevareError(f"no track called {wrong[0]}: there are {', '.join(song.tracks)}")
     here, there = song.tracks[old], song.tracks[new] if new else Track("", None)
@@ -130,6 +132,12 @@ def give(song: Song, old: str, new: str, start: float, end: float) -> int:
         plays = ranged(sorted({int(note.start // song.beats_per_bar) + 1 for note in here.notes}))
         raise LevareError(f"{old} plays nothing there: its bars are {plays}")
     here.notes = [note for note in here.notes if not goes(note.start)]
+    if joined:
+        for note in given:
+            stop = note.start + note.length
+            following = [other.start for other in given if other.start > note.start + NEAR]
+            if following and 0 < min(following) - stop < REST:
+                note.length = min(following) - note.start
     there.notes += given
     # The old one keeps its foot and its wheel, that what rang before goes by.
     moved = [one for one in sorted(here.controls) if goes(one[0])]

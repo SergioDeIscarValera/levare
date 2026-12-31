@@ -252,6 +252,17 @@ def test_the_bars_that_changed(tmp_path):
     assert said == "Bars 1-2 changed"
 
 
+def test_the_bar_before_a_change_is_not_one_that_changed(tmp_path):
+    song, old = tune("a"), tmp_path / "a.wav"
+    audio = tone(300, 0.05)
+    files.save(old, audio, "PCM_24")
+    # What is new is asked for a tenth of a second before its bar.
+    for early, said in ((0.1, "Bars 3 "), (1.0, "Bars 2-3 ")):
+        now = audio.copy()
+        now[:, HALF - round(early * RATE) : HALF + 4 * RATE] *= 4
+        assert left.changed(song, old, now).startswith(said)
+
+
 def test_a_section_that_lost_its_first_bar_is_laid_over_what_is_left_of_it(tmp_path):
     song, old = tune("a"), tmp_path / "a.wav"
     audio = tone(300, 0.05)

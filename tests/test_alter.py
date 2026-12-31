@@ -184,3 +184,15 @@ def test_an_arc_may_name_what_a_cut_took_out():
     assert desk.wrong(song) == ""
     other = replace(desk, arc=desk.arc | {"chorus": 0})
     assert other.wrong(song) == "no such sections: chorus. There are ['verse', 'bridge']"
+
+
+def test_a_bow_joins_what_a_wind_breathed():
+    song = Song("t", 120)
+    song.end = 16
+    horn = song.track("horn", Surge("Lead"))
+    song.track("viola", Surge("Lead"))
+    for start, length in ((0, 0.8), (1, 1.7), (3, 1), (6, 0.9), (7, 1)):
+        horn.note(start, 60 + start, length)
+    alter.give(song, "horn", "viola", 0, 16, joined=True)
+    # The rest after the third one is written, and stays.
+    assert [note.length for note in song.tracks["viola"].notes] == [1, 2, 1, 1, 1]
