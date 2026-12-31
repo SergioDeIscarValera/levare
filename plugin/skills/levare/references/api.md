@@ -81,7 +81,7 @@ A hand on all the parts, once they are written and before `breathe`:
 Two guitarists that play the same, one on each side, over a real palm mute:
 - `g = guitars(song, low="D2")`: tuned down to a D. `E2` is the usual one and `B1` a guitar of seven strings
 - `hits = g.riff(at["riff"], "x6 Eb/2 x4 F/2 Eb/2 | x6 Eb/2 Bb/3 x1 A/4", bass=bass)`: bars of sixteen sixteenths. `x6` is six muted ones on the open string and `e2` two muted eighths, `x2@G` two on G, `F/3` a chord that rings for three, `F^/3` an octave up, `-/2` a rest, `%` the bar before again. The bass does the same an octave under. It returns the beats where the hand comes down: `for b in hits: drums.hit("kick", b)`
-- `Desk({**g.channels(heard=7), "lead": ...}, {"room": ...})`: hard to each side, each through an `fx.high_gain` of its own. `gain=45`
+- `Desk({**g.channels(heard=7), "lead": ...}, {"room": ...})`: hard to each side, each through an `fx.high_gain` of its own. `gain=45`. For a rock, `g.channels(heard=7, gain=24, amp=fx.crunch)`
 
 ## Tango (`levare.tango`)
 - `walk(song, beat, "Em y | F#m7b5 s | B7 m | Em C7 3 | B7 -", gain=0, also=[bandoneon])`: the band that is the beat, on the tracks "piano", "bass" and "bow": one that you made before keeps its instrument, a bass with a bow say. The chords of each bar and how it walks: `m` marcato, `s` sincopa, `y` yumba, `3` three, three and two, `2` in two under who sings, `-` nobody. It returns the beat where it ends

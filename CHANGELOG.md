@@ -4,6 +4,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.72.0 (2026-12-31)
+
+**A rock guitar has an amplifier of its own.** The one there was is of metal, and whoever wrote a rock had to turn it down by guess, into a speaker that a program had worked out and that let all the highs by.
+
+- **`fx.crunch(gain, mid, bright, tight)`**: two valves one after the other and a real speaker. It takes whole chords, from a guitar that only breaks up, at 8, to a lead that sings, at 32. `heavy.guitars` goes through it with `g.channels(gain=24, amp=fx.crunch)`.
+- **`fx.speaker(ribbon)`**: four of twelve inches behind a valve amplifier, as a dynamic and a ribbon microphone heard them, measured with 70 notes that were recorded straight and before it at once. It gives back what those microphones took down within 0.3 dB up to 3 kHz.
+- **A guitar that holds as still as a key is told.** A run counts the long notes of a tune through an amplifier that nobody bends nor shakes, and says how to. `breathe(shakes=...)` now shakes a note that was bent into as well, once it is there.
+- **A page of rock**, with a riff, a chorus and the band written out, and a published piece to lay one beside: `levare style rock`, `levare check --like rock`. In the published ones the riff is the tune and the guitars are in front, where ours had them at 3 of 9 under a lead that never stopped. It says what makes one hard and what merry: the thirds, the chords, and how high the lead sings.
+
+**Every key is in tune.** The recordings of a library are made on different days, and some of them are a quarter of a semitone off: the short notes of a clarinet were 30 hundredths under its long ones in the same phrase, a xylophone was 16 high from end to end, the low reeds of an accordion 25 low. Now each recording of each instrument is brought to 4 hundredths of its note, as its loudness already was.
+
+- 119 of the 307 instruments with a scale had a key that is put right by ten hundredths or more, and 94 are not touched at all: the good piano, the vibraphones and whatever was in tune already.
+- It is learnt for the whole library, and for an instrument of your own the first time that it plays. A bell, or whatever has no clear note, is let be, and so is a track with `tuned=False`.
+- `levare audition` says how far it was.
+
 ## 0.71.0 (2026-12-31)
 
 **On a Mac without a container.** `levare setup` builds the sampler and brings the synth there as it does on Linux, for Apple's processors and for Intel's. With three cores of an Apple processor it went from nothing to a piece in a minute and a half. Every month a Mac with nothing on it does what the README says, plays the same scores twice to the bit, and passes all the tests.

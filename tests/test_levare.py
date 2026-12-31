@@ -548,6 +548,7 @@ def test_what_an_audition_learns_does_not_depend_on_who_asked_first(tmp_path, mo
             "hand": [],
             "even": [],
             "late": [],
+            "tune": [],
         }
 
     monkeypatch.setattr(audition, "learn", learn)
@@ -573,6 +574,7 @@ def test_the_library_comes_with_what_is_known_of_it(monkeypatch, tmp_path):
         "hand": [],
         "even": [],
         "late": [],
+        "tune": [],
         "attack": 5,
         "cents": [],
     }
@@ -611,6 +613,7 @@ def test_a_drum_is_not_out_of_tune_and_a_flute_is(monkeypatch):
     known |= {"lasts": [10.0, 5.0, 2.0, 10.0], "still": [False, True, False, False]}
     known |= {"even": [(0, 101, 0, 49, [0.0, 2.0]), (101, 128, 0, 49, [0.0, -3.0])]}
     known |= {"late": [(0, 128, 0, 40, [-10, 0, 85])]}
+    known |= {"tune": [(0, 128, 0, 49, [0, 0])]}
     for cents, said, unsaid in (
         ([-53, 761, -1189, -1840], "a pitch of its own", "OUT OF TUNE"),
         (
@@ -643,6 +646,7 @@ def test_an_audition_says_who_the_ear_takes_it_for(monkeypatch):
         "hand": [],
         "even": [],
         "late": [],
+        "tune": [],
     }
     monkeypatch.setattr(audition, "facts", lambda _: known)
     monkeypatch.setattr(audition, "render", render)
