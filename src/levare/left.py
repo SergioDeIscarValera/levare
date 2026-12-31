@@ -83,6 +83,7 @@ class Left:
     rounds: list[list[float]] = field(default_factory=list)  # what the master took back
     press: Press = field(default_factory=Press)
     turns: dict[str, str] = field(default_factory=dict)  # which recording each note was
+    stands: dict[str, float] = field(default_factory=dict)  # the snare over the rest, in dB
 
     def write(self, folder: Path) -> None:
         (folder / NOTE).write_text(json.dumps(asdict(self), indent=1) + "\n")

@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **`drums:` says how far the snare and the kick stand over all the rest where they strike**, and with `--hold` how far they did before. `strokes` listens to the master and hardly moved when a snare went from 1 dB over the rest to 7, so an agent that was asked for more punch had it at the first render and went on for four more.
+- **The page of changes has another recipe for drums that hit harder**: two digits up, and who holds steps back at each stroke and keeps its place between them. On the same rock it gives 6 dB more, and 4 without the step back.
 - `give(..., joined=True)` is for a bow in place of a wind: each note lasts until the next one, but where there is a rest.
 - `hold:` no longer names the bar before a section that changed, when only its last tenth of a second did.
 

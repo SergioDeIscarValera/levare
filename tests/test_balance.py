@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from scipy import signal
 
-from levare import balance, engine
+from levare import balance, engine, session
 from levare.engine import RATE, Sfz
 from levare.loudness import loudness
 from levare.mix import Channel, Desk, Duck, Master, mixdown
@@ -286,3 +286,28 @@ def test_two_that_never_sound_at_once_take_no_fader_to_infinity() -> None:
     parts[0, :, :50] = parts[1, :, 50:] = 1e15
     found, _ = balance.solved(parts, np.array([5.0, 9.0]))
     assert np.isfinite(found).all()
+
+
+def test_how_far_the_drums_stand_over_the_rest_where_they_strike(band: dict[str, Table]) -> None:
+    snare = hiss(2000, 5000, seed=9)
+    at = np.arange(snare.shape[1]) / RATE
+    snare = (snare * np.exp(-(at % 1) / 0.03)).astype(np.float32)
+    parts = {name: balance.excites(some) for name, some in band.items()}
+    over = [
+        balance.stands(parts | {"snare": balance.excites(snare * much)}, ["snare"], 2000, 5000)
+        for much in (1, 2)
+    ]
+    assert over[1] - over[0] == pytest.approx(6, abs=0.3)
+    assert np.isnan(balance.stands({"snare": parts["hats"]}, ["snare"], 2000, 5000))
+    assert np.isnan(balance.stands(parts, ["snare"], 2000, 5000))
+
+
+def test_a_run_says_how_far_the_drums_stand_and_did() -> None:
+    at = np.arange(16 * RATE) / RATE
+    stroke = (hiss(2000, 5000) * np.exp(-(at % 1) / 0.03)).astype(np.float32)
+    parts = {"snare": stroke, "snare rock": stroke, "guitar": hiss(1000, 6000, seed=5)}
+    stirs = {name: balance.excites(some) for name, some in parts.items()}
+    now, said = session._drums(stirs, {})
+    assert list(now) == ["snare"] and said == f"the snare {now['snare']:.1f} dB"
+    assert session._drums(stirs, {"snare": 1.0})[1] == f"{said}, and 1.0 before"
+    assert session._drums({"guitar": stirs["guitar"]}, {}) == ({}, "")
