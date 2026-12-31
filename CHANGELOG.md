@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.75.0 (2026-12-31)
+
 **Seven more changes, asked in everyday words, made again by an agent with the skill alone.** Two came out right at the first render. What made the other five take two to five is mended here.
 
 - **`hold:` names who changed**, from the stems of the piece that is held: `Bars that changed: 23 (+3.5 LU) by violin +2.5 LU; 55-56 (-2.6 LU) by bow -5.2 LU, bass out`. A part with another sound is told in every bar where it plays, though it is under the rest. Before, somebody had to compare the stems one by one.
