@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.77.1 (2026-12-31)
+
 - **With `--hold`, who is told to step back further stays back.** In a piece that was also made shorter, a part that lost 1 dB or more to a deeper `Duck` was taken for one that a cut had left softer, and its fader gave it back: a second guitar came out 1.5 dB louder between the strokes of the snare.
 - **`hold:` says who comes out of the desk louder or softer than they did, and how many do not**: `kick, snare, toms +4.0; organ -1.6 (-3.0 in solo); the other 4 as loud as they were`. An agent had to write a program that compared the stems to know it. What moved as much all along is no longer told again in each bar.
 - The recipe for drums that hit harder leaves the tune as it was: only the loudest of who holds steps back.
