@@ -506,6 +506,8 @@ class Song:
     end: float = 0.0  # the beat the music ends on, before its tail
     # (beat, beats) where nothing at all is heard, not even a tail.
     silences: list[tuple[float, float]] = field(default_factory=list, kw_only=True)
+    # (beat, beats) that were opened there since it was written, or taken out when they are under 0.
+    sewn: list[tuple[float, float]] = field(default_factory=list, kw_only=True)
     # The clock as it was worked out last: from which tempo, where each step begins, and the
     # seconds before it. It is asked for every note, and in a rubato it has hundreds of steps.
     _clock: tuple[Any, ...] = field(default=(None,), init=False, repr=False, compare=False)
@@ -524,6 +526,17 @@ class Song:
     def bar(self, number: float) -> float:
         """The first beat of a bar, counted from 1."""
         return (number - 1) * self.beats_per_bar
+
+    def before(self, beat: float) -> float | None:
+        """Where what is now on a beat was before the piece was made shorter or longer. None if it
+        is new."""
+        for at, beats in reversed(self.sewn):
+            if beat < at - 1e-6:
+                continue
+            if beat < at + beats - 1e-6:
+                return None
+            beat -= beats
+        return beat
 
     def form(self, *sections: tuple[str, int]) -> dict[str, int]:
         """Lays the sections out by their bars and returns the first beat of each."""
