@@ -308,6 +308,7 @@ def test_a_run_says_how_far_the_drums_stand_and_did() -> None:
     parts = {"snare": stroke, "snare rock": stroke, "guitar": hiss(1000, 6000, seed=5)}
     stirs = {name: balance.excites(some) for name, some in parts.items()}
     now, said = session._drums(stirs, {})
-    assert list(now) == ["snare"] and said == f"the snare {now['snare']:.1f} dB"
+    assert list(now) == ["snare"]
+    assert said == f"the snare {now['snare']:.1f} dB"
     assert session._drums(stirs, {"snare": 1.0})[1] == f"{said}, and 1.0 before"
     assert session._drums({"guitar": stirs["guitar"]}, {}) == ({}, "")
