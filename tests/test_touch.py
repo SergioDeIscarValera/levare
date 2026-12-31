@@ -196,8 +196,8 @@ def test_a_note_speaks_when_it_is_nearly_as_loud_as_it_will_be():
 
 
 def test_every_key_is_heard_in_each_of_its_turns(monkeypatch, tmp_path):
-    """Twelve keys of two recordings that take turns, one 6 dB under the other, and the fifth key
-    speaks a tenth of a second late."""
+    """Twelve keys of two recordings that take turns, one 6 dB under the other and 15 cents over
+    its note, and the fifth key speaks a tenth of a second late."""
     path = tmp_path / "horn.sfz"
     path.write_text(
         "<group> lokey=60 hikey=71 seq_length=2\n"
@@ -221,7 +221,8 @@ def test_every_key_is_heard_in_each_of_its_turns(monkeypatch, tmp_path):
             wait = 0.1 if note.pitch == 64 else 0.0
             t = np.arange(round((note.length - wait) * RATE)) / RATE
             at = round((note.start + wait) * RATE)
-            out[:, at : at + len(t)] = np.sin(2 * np.pi * 440 * t) / 10 / (1 + turn % 2)
+            hz = 440 * 2 ** ((note.pitch - 69 + 0.15 * (turn % 2)) / 12)
+            out[:, at : at + len(t)] = np.sin(2 * np.pi * hz * t) / 10 / (1 + turn % 2)
         return Heard(out)
 
     monkeypatch.setattr(audition, "render", render)
@@ -234,7 +235,80 @@ def test_every_key_is_heard_in_each_of_its_turns(monkeypatch, tmp_path):
     assert np.subtract(other[-1], one[-1]) == pytest.approx(6, abs=0.3)
     ((*_, late),) = found["late"]
     assert late == pytest.approx([100 if key == 64 else 0 for key in range(60, 72)], abs=6)
-    assert audition.keys(Sfz(str(path)), [None, None, 2]) == {"even": [], "late": []}
+    assert [row[2] for row in found["tune"]] == [0, 1, 2]
+    assert found["tune"][1][-1] == [0] * 12
+    assert found["tune"][2][-1] == pytest.approx([-11] * 12, abs=1)
+    nothing = {"even": [], "late": [], "tune": []}
+    assert audition.keys(Sfz(str(path)), [None, None, 2]) == nothing
+
+
+def test_how_far_from_its_note_a_sound_is():
+    t = np.arange(RATE) / RATE
+
+    def string(hz, partials=6, sharp=0.0, **_):
+        """Its overtones a little wide, as those of a real one."""
+        return sum(
+            np.sin(2 * np.pi * hz * 2 ** (sharp / 1200) * n * (1 + 2e-5 * n * n) * t) / n
+            for n in range(1, partials + 1)
+        ) * np.exp(-2 * t)
+
+    noise = np.random.default_rng(1).normal(0, 1, len(t))
+    for key in (31, 45, 69, 90):
+        hz = 440 * 2 ** ((key - 69) / 12)
+        for sharp in (-23, 0, 14):
+            heard = audition.out_of_tune(string(hz, sharp=sharp) + noise * 1e-3, key)
+            assert heard == pytest.approx(sharp, abs=1.5)
+    turns = 0.4 / 12 * np.log(2) * 440 / 5.5 * np.sin(2 * np.pi * 5.5 * t)  # 40 cents to each side
+    assert audition.out_of_tune(np.sin(2 * np.pi * 440 * t + turns), 69) == pytest.approx(0, abs=2)
+    bell = sum(np.sin(2 * np.pi * 440 * many * t) for many in (1, 1.52, 2.07, 2.95))
+    assert np.isnan(audition.out_of_tune(bell, 69))
+    assert np.isnan(audition.out_of_tune(noise, 69))
+
+
+def test_a_key_is_brought_near_its_note_and_no_further():
+    keys = range(60, 84)
+    whole = np.full((1, 1, 24), 16.0)
+    whole[..., 5], whole[..., 6], whole[..., 9] = -25, np.nan, 3
+    (((usual, turn),)) = touch.untuned(keys, whole)
+    assert list(usual) == list(turn)
+    assert usual[0] == -12  # an orchestra that tunes high
+    assert usual[5] == 21
+    assert usual[6] == 21  # as the one beside it, that may be the same recording
+    assert usual[9] == 0
+    whole[..., :12] = np.nan
+    assert not touch.untuned(keys, whole).any()  # half of it has no note: it was meant so
+
+
+def test_a_piano_is_wide_on_purpose():
+    keys = np.arange(21, 109)
+    wide = np.where(keys < 52, 0.25 * (keys - 52), 0.6 * np.clip(keys - 72, 0, None))
+    assert not touch.untuned(keys, wide[None, None]).any()
+    organ = touch.untuned(keys, wide[None, None], still=True)
+    assert np.abs(wide + organ[0, 0])[keys <= touch.TOP].max() < touch.CLOSE + 2
+
+
+def test_a_recording_has_one_tuning_wherever_it_is_played(tmp_path):
+    path = tmp_path / "horn.sfz"
+    path.write_text(
+        "<region> sample=a.wav lokey=40 hikey=41 xfout_lovel=60 xfout_hivel=70\n"
+        "<region> sample=b.wav lokey=40 hikey=41 xfin_lovel=60 xfin_hivel=70\n"
+    )
+    even = [(0, 65, 0, 40, [1.0, 0.0]), (65, 128, 0, 40, [2.0, 0.0])]
+    tune = [(0, 65, 0, 40, [-12, 0]), (65, 128, 0, 40, [20, 0])]
+    text = touch.evened(path, {None: []}, tmp_path / "held", even, tune).read_text()
+    curves = {
+        one.body.split()[0].split("=")[1]: one.body
+        for one in sections(text)
+        if one.header == "curve"
+    }
+    for one in (one for one in sections(text) if one.header == "region"):
+        cents = {"a.wav": -0.12, "b.wav": 0.2}[one.said["sample"].rpartition("/")[2]]
+        assert f"v040={cents:.5f}" in curves[one.said["pitch_curvecc133"]]
+        assert one.said["pitch_oncc133"] == "100"
+    plain = touch.evened(path, {None: []}, tmp_path / "held", even)
+    assert "pitch" not in plain.read_text()
+    assert plain == touch.evened(path, {None: []}, tmp_path / "held", even, [(0, 128, 0, 40, [0])])
+    assert touch.evened(path, {None: []}, tmp_path / "held", (), tune[:1]) != path
 
 
 def test_who_drew_lots_takes_turns():

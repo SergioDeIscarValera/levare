@@ -56,7 +56,7 @@ def main(work: Path) -> None:
         jobs = [
             pool.submit(learnt, name, work, known.get(name, {}))
             for name in names
-            if "late" not in known.get(name, {})
+            if "tune" not in known.get(name, {})
         ]
         for job in as_completed(jobs):
             name, found, took = job.result()
