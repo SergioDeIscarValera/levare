@@ -17,7 +17,7 @@ from levare.score import Song
 from levare.touch import LAW
 
 DOC = Path(__file__).parents[1] / "plugin" / "skills" / "levare" / "references" / "sounds.md"
-PIECES = ("kick", "snare", "sidestick", "tom_low")  # what does not ring into the next stroke
+PIECES = ("kick", "snare", "sidestick", "tom_low", "clap")  # nothing rings into the next one
 NOTES, EACH = 48, 2
 FAR = 3.0  # dB, as the root of the mean square
 
