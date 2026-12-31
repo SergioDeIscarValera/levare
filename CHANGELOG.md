@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.72.0 (2026-12-31)
+
 **A rock guitar has an amplifier of its own.** The one there was is of metal, and whoever wrote a rock had to turn it down by guess, into a speaker that a program had worked out and that let all the highs by.
 
 - **`fx.crunch(gain, mid, bright, tight)`**: two valves one after the other and a real speaker. It takes whole chords, from a guitar that only breaks up, at 8, to a lead that sings, at 32. `heavy.guitars` goes through it with `g.channels(gain=24, amp=fx.crunch)`.
