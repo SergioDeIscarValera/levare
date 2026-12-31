@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.77.3 (2026-12-31)
+
 - **With `--hold`, a stroke or two go up with the digit of their part.** In a section where a kick strikes once there is not enough of it to say how loud it is, and it stayed where it was while the others went up 4 dB.
 - `hold:` tells apart who has another digit, another sound, and other effects or another place. An organ whose Leslie turns two bars sooner was told as another sound.
 - The page of changes says which warnings are of the whole piece and not of the change.
