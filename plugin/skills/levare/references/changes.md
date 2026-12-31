@@ -22,17 +22,17 @@ They like the piece and want one thing otherwise. This page is enough: the score
 | Higher, lower, in A minor | `transpose(song, -3)`: drums stay, and what falls out of an instrument goes an octave back. If `hold:` names somebody in a few bars, another recording or its own filters did it, and `ride` in its channel evens them |
 | Shorter, half the solo, a verse less | `at = cut(song, at["solo"] + 8, 16)`: from which beat, how many beats, in whole bars |
 | Longer | `at = widen(song, "bridge", ("sax solo", 8), ("answer", 4))` opens empty bars before a section. Write something new there out of the same motif: another who sings, another half of the harmony, fewer players. The same again is not longer, it is twice. What you write there breathes alone: `breathe(song, "sax", only=(at["sax solo"], at["answer"]))` |
-| Exactly one minute | `Master(length=60)`, and `cut`, the last bars first, until the form fits. `length:` says where the last note falls and at which bpm it would end with the video: two or three more or less nobody tells |
+| Exactly one minute, to end with the video | `cut`, the last bars first, then `fit(song, 60)`, and `Master(length=60)`. `fit` ends the piece there by a tempo that nobody tells from the old one, with time for the last note to ring, or says how many bars are still too many. `length:` says where that note falls |
 | It takes long to start | who keeps the time, from the second bar and as in the verse, with less in it, and a fill into the first section |
 | Everything stops before the chorus | `stop(song, at["chorus"] - 2, 2, silence=True)`: nothing at all is heard, pedal, rooms and dust too. Nor what was rising into the chorus, a reversed chord, a sweep: let it end where the silence begins |
 | A guitar that answers | a track of its own in the rests of who sings. If `heard` says that it has its digit it is there: do not lift it twice |
 | It ends too soon, too slow | `song.ritard(at["end"], song.end, to=0.7)`, to the last beat that is heard, for after it the tempo comes back. Or a last chord that is short and dry |
 
 ```python
-from levare.alter import cut, transpose, widen
+from levare.alter import cut, fit, transpose, widen
 ```
 
-These three go after the last note and after `breathe`, `bow` and `hands`, and before the desk: they move what was played, each note with its hand. If the form is written again in their place, every hand plays it otherwise. `stop` goes there too. What the desk asks of `at`, a sweep, a fade, a `ride`, takes the `at` that they return.
+These go after the last note and after `breathe`, `bow` and `hands`, and before the desk: they move what was played, each note with its hand. If the form is written again in their place, every hand plays it otherwise. `stop` goes there too. What the desk asks of `at`, a sweep, a fade, a `ride`, takes the `at` that they return.
 
 After a cut, a compressor or an amplifier may leave a part louder or softer, for its loudest note is gone: the run puts it back and says so, `as loud as they were`. Where you wrote other notes it says `some come otherwise: clean -1.8 dB`, and if that was not what you wanted `ride=[(0, 1.8)]` in its channel mends it.
 

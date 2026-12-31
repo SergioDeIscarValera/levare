@@ -118,3 +118,30 @@ def test_some_sections_that_follow_each_other_are_asked_for_by_name():
     assert page.place(song, ["solo", "bridge"]) == (3, 8)
     with pytest.raises(LevareError, match="no section called"):
         page.place(song, ["solo", "chorus"])
+
+
+def test_a_bar_knows_where_it_was_before_the_cuts():
+    song = piece()
+    alter.cut(song, 24, 4)
+    alter.cut(song, 12, 8)
+    alter.widen(song, "bridge", ("new", 2))
+    # 0 1 2 5 | new new | 7
+    assert [song.before(4 * bar) for bar in range(7)] == [0, 4, 8, 20, None, None, 28]
+
+
+def test_a_piece_ends_with_its_film_by_a_tempo_that_nobody_tells():
+    song = piece()  # 16 s, and the last note begins at 14
+    song.tempo = [(16, 100)]
+    ends = song.seconds(song.end)
+    assert alter.fit(song, ends * 1.03) == pytest.approx(120 / 1.03)
+    assert song.seconds(song.end) == pytest.approx(ends * 1.03)
+    assert song.tempo[0][1] == pytest.approx(100 / 1.03)
+    # A last note that comes too late to ring brings the end nearer.
+    song = piece()
+    song.tracks["tune"].note(31, 60, 1, 80)
+    alter.fit(song, 16.5)
+    assert song.seconds(31) == pytest.approx(16.5 - alter.RINGS)
+    with pytest.raises(LevareError, match="`cut` about 1 bars"):
+        alter.fit(piece(), 14)
+    with pytest.raises(LevareError, match="`widen` it by about 2 bars"):
+        alter.fit(piece(), 20)

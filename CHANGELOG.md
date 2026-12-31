@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **`fit(song, 60)` ends a piece with its film**: after the cuts, by a tempo that nobody tells from the old one, with time for the last note to ring. If it would take more than a twentieth, it says how many bars to cut or to open. It is known before anything is played.
+- **`hold:` knows where each bar was before a `cut` or a `widen`**: a section that lost its first bars was laid over them, and told as changed.
+- An ending that the length of the piece cuts is no longer a warning.
+
 ## 0.75.0 (2026-12-31)
 
 **Seven more changes, asked in everyday words, made again by an agent with the skill alone.** Two came out right at the first render. What made the other five take two to five is mended here.

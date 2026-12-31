@@ -140,10 +140,9 @@ def _near_the_end(master: Audio) -> tuple[int, int]:
 
 
 def _let_go(ending: ear.Finding) -> ear.Finding:
-    """An ending that is cut short by the length that the piece was given."""
-    said = ending.said.partition(": cut short")[0]
-    also = "a bar less, or a little quicker, gives the last chord its time"
-    return replace(ending, said=f"{said}: `length` lets go of it there, and {also}")
+    """An ending that is cut short by the length that the piece was given: it was asked for."""
+    said = ending.said.partition(",")[0]
+    return ear.Finding("ok", "ending", f"{said}: `length` lets go of it there")
 
 
 def _watched(film: Film | None, song: Song) -> list[ear.Finding]:

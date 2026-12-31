@@ -171,7 +171,7 @@ class Left:
         if name not in (self.sections or [""]):
             return None, 1.0
         at = self.sections.index(name) if name else 0
-        slower = 1.0
+        slower, moved = 1.0, 0.0
         if self.beats and (long := self.beats[at + 1] - self.beats[at]) > 0:
             was = (self.starts[at + 1] - self.starts[at]) / long
             slower = (
@@ -180,7 +180,12 @@ class Left:
                 / (song.seconds(edges[i + 1][1]) - song.seconds(start))
             )
             slower = 1.0 if abs(slower - 1) < SAME_PACE else slower
-        found = self.starts[at] + (now - song.seconds(start)) * slower
+            # Of a section that lost its first bars, or some in its middle.
+            if abs(song.end - sum(by for _, by in song.sewn) - self.beats[-1]) < 0.01:
+                if (old := song.before(beat)) is None:
+                    return None, 1.0
+                moved = (old - self.beats[at] - (beat - start)) * was
+        found = self.starts[at] + (now - song.seconds(start)) * slower + moved
         return (found if found < self.starts[at + 1] - 0.01 else None), slower
 
     def _stood(self, name: str, i: int, sounds: Sequence[float | None]) -> float | None:

@@ -14,6 +14,8 @@ from levare.sfz import sounding
 from levare.taste import key
 
 NEAR = 0.02  # beats: what is this close begins at the same time
+RINGS = 1.4  # seconds that a last note has to die away
+TELLS = 0.05  # of a tempo: further than that, whoever likes the piece hears that it is another one
 
 
 def cut(song: Song, beat: float, beats: float) -> dict[str, float]:
@@ -63,6 +65,7 @@ def cut(song: Song, beat: float, beats: float) -> dict[str, float]:
         if start < beat - NEAR or stop > end + NEAR
     ]
     song.end -= beats
+    song.sewn.append((beat, -beats))
     return dict(song.sections)
 
 
@@ -104,7 +107,27 @@ def widen(song: Song, before: str, *sections: tuple[str, int]) -> dict[str, floa
         *((name, start + more) for name, start in song.sections if start >= at - NEAR),
     ]
     song.end += more
+    song.sewn.append((at, more))
     return dict(song.sections)
+
+
+def fit(song: Song, seconds: float, rings: float = RINGS) -> float:
+    """Makes it end with a film of so many seconds, by a tempo that nobody tells from the one it
+    had: its form ends there at the latest, and its last note is that long before, for it to ring.
+    Returns the bpm. If it would take more than that, it says how many bars to `cut` or to `widen`.
+    """
+    last = max((n.start for one in song.tracks.values() for n in one.notes), default=0.0)
+    many = max(song.seconds(song.end) / seconds, song.seconds(last) / (seconds - rings))
+    if abs(many - 1) > TELLS:
+        bars = abs(1 - 1 / many) * song.end / song.beats_per_bar
+        raise LevareError(
+            f"to end at {seconds:g} s it would go at {song.bpm * many:.1f} bpm, and that is another"
+            f" piece: {'`cut`' if many > 1 else '`widen` it by'} about {max(1, round(bars))} bars"
+            " first"
+        )
+    song.bpm *= many
+    song.tempo = [(beat, bpm * many) for beat, bpm in song.tempo]
+    return song.bpm
 
 
 def transpose(song: Song, semitones: int) -> dict[str, int]:

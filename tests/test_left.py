@@ -7,6 +7,7 @@ import pytest
 import soundfile
 
 from levare import files, fx, left, mix
+from levare.alter import cut
 from levare.engine import RATE, Sfz
 from levare.loudness import loudness
 from levare.mix import Channel, Desk, Duck, Master, mixdown
@@ -214,6 +215,17 @@ def test_the_bars_that_changed(tmp_path):
     short.sections = [("three", 0)]
     said = left.changed(short, old, audio[:, HALF:], was)
     assert said == "Bars 1-2 changed"
+
+
+def test_a_section_that_lost_its_first_bar_is_laid_over_what_is_left_of_it(tmp_path):
+    song, old = tune("a"), tmp_path / "a.wav"
+    audio = tone(300, 0.05)
+    audio[:, HALF : HALF + 4 * RATE] *= 2  # the third bar, that goes
+    files.save(old, audio, "PCM_24")
+    was = left.Left(["one", "two"], [0, 8, 16], [0, 8, 16])
+    cut(song, 8, 4)
+    now = np.hstack([audio[:, :HALF], audio[:, HALF + 4 * RATE :]])
+    assert left.changed(song, old, now, was) == "All of it sounds as it did"
 
 
 def test_another_sound_is_told_where_it_plays_though_it_is_under_the_rest(tmp_path):
