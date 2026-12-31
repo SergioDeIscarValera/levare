@@ -204,6 +204,13 @@ def test_a_drum_goes_under_another_with_the_same_strokes():
     assert [n.start for n in under.notes] == [n.start for n in over.notes]
     assert {n.pitch for n in under.notes} == {KITS["rock"][1]["snare"], KITS["rock"][1]["rimshot"]}
     assert all(u.velocity < o.velocity for u, o in zip(under.notes, over.notes, strict=True))
+    # What is written afterwards has both, and a drum that is doubled no more has one.
+    drums.hit("snare", 8)
+    drums.hit("kick", 8)
+    assert [n.start for n in under.notes] == [n.start for n in over.notes]
+    del song.tracks["snare_rock"]
+    drums.hit("snare", 9)
+    assert len(over.notes) == len(under.notes) + 1
     with pytest.raises(LevareError, match="no snare of tin: kick, snare"):
         drums.layer("snare", "tin")
     with pytest.raises(AttributeError, match="nobody has played the toms"):
@@ -227,6 +234,8 @@ def test_a_drum_from_anywhere_is_a_piece_of_the_kit(tmp_path):
     assert [(n.start, n.pitch) for n in slap.notes] == [(0.5, 36), (1.5, 36)]
     assert slap.notes[0].velocity < drums.snare.notes[0].velocity
     assert drums.layer("snare", "rock").notes[0].pitch == KITS["rock"][1]["snare"]
+    drums.hit("snare", 4)
+    assert [t.notes[-1].start for t in (slap, song.tracks["snare_rock"])] == [4, 4]
     assert [kit(track) for track in (drums.kick, slap)] == [{31: "kick"}, {36: "snare"}]
     (tmp_path / "song.mid").write_bytes(midi.whole(song))
     struck = {n.pitch for t in midi.read(tmp_path / "song.mid").tracks.values() for n in t.notes}

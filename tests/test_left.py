@@ -484,7 +484,10 @@ def test_a_part_that_a_cut_mixsofter_goes_back_to_where_it_was():
     was, now = one([0, 8, 16], -20.0, -10.0), one([0, 8, 12], -21.5, -11.5)
     was.put_back(now)
     assert (now.channels["a"].level, now.channels["b"].level) == (-1.5, -3)
-    assert was.slipped(now) == "as loud as they were, for what they lost: a +1.5 dB"
+    assert (
+        was.slipped(now)
+        == "up or down to be as loud as they were, for the cut moved them: a +1.5 dB"
+    )
     # The same form with other notes: whoever wrote them softer wanted them softer.
     now = one([0, 8, 16], -21.5, -11.5)
     was.put_back(now)

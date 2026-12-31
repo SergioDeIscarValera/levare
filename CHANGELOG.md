@@ -4,6 +4,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **A drum that is doubled stays doubled.** `drums.layer("snare", "rock")` took the strokes that were written until then, and a fill that was written below it had one drum where the rest of the piece has two. What the kit plays later is now on both.
+- `hold:` says in other words that a fader went up or down because a cut had moved the part.
+
 ## 0.77.1 (2026-12-31)
 
 - **With `--hold`, who is told to step back further stays back.** In a piece that was also made shorter, a part that lost 1 dB or more to a deeper `Duck` was taken for one that a cut had left softer, and its fader gave it back: a second guitar came out 1.5 dB louder between the strokes of the snare.
