@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+**Every key is in tune.** The recordings of a library are made on different days, and some of them are a quarter of a semitone off: the short notes of a clarinet were 30 hundredths under its long ones in the same phrase, a xylophone was 16 high from end to end, the low reeds of an accordion 25 low. Now each recording of each instrument is brought to 4 hundredths of its note, as its loudness already was.
+
+- 119 of the 307 instruments with a scale had a key that is put right by ten hundredths or more, and 94 are not touched at all: the good piano, the vibraphones and whatever was in tune already.
+- It is learnt for the whole library, and for an instrument of your own the first time that it plays. A bell, or whatever has no clear note, is let be, and so is a track with `tuned=False`.
+- `levare audition` says how far it was.
+
 ## 0.70.1 (2026-12-31)
 
 - The loops of long notes were kept for ever: 1.6 GB after two weeks of use, over the 3 that the setup says. Those of an instrument that nobody has played for a month go, and come back when somebody plays it.

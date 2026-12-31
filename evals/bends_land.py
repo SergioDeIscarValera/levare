@@ -24,6 +24,11 @@ HELD = 0.6  # seconds, on each side of the bend
 FALL, LONG = 12.0, 0.8  # semitones that it falls on the way that is measured, and seconds
 
 
+def nearest(bent: float, far: float) -> float:
+    """The last synth sounds in two octaves, and the meter takes now one and now the other."""
+    return bent - 12 * np.sign(bent - far) if abs(far) < 12 and abs(bent - far) > 11 else bent
+
+
 def main() -> bool:
     song, good = Song("bends", 60), True
     for name, (kind, note) in PLAYERS.items():
@@ -42,18 +47,15 @@ def main() -> bool:
                 fundamental(one[round(at * RATE) : round((at + 0.35) * RATE)]) or 1.0
                 for at in (0.2, HELD + 0.2)
             )
-            bent = 12 * np.log2(b / a)
-            # The last synth sounds in two octaves, and the meter takes now one and now the other.
-            if abs(far) < 12 and abs(bent - far) > 11:
-                bent -= 12 * np.sign(bent - far)
-            said.append(bent)
+            said.append(nearest(12 * np.log2(b / a), far))
         fine = all(abs(s - far) < 0.25 for s, far in zip(said, BENDS, strict=True))
         one = np.asarray(takes[f"{name} falls"]).mean(0)
         start, *way = (
             fundamental(one[round((at - 0.03) * RATE) : round((at + 0.03) * RATE)]) or 1.0
             for at in (0.15, *(0.2 + LONG * np.array(PLACES)))
         )
-        off = [12 * np.log2(hz / start) + FALL * at for at, hz in zip(PLACES, way, strict=True)]
+        fell = [(12 * np.log2(hz / start), -FALL * at) for at, hz in zip(PLACES, way, strict=True)]
+        off = [nearest(bent, far) - far for bent, far in fell]
         worst = max(off, key=abs)
         fine &= abs(worst) < 0.8
         good &= fine

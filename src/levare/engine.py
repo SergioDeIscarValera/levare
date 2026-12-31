@@ -384,7 +384,7 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
     from levare.audition import hand, holds, keys, learn, pieces
 
     if isinstance(instrument, Sfz) and instrument.known:
-        return {"octave": 0, "attack": 0, "hand": [], "even": [], "late": []}
+        return {"octave": 0, "attack": 0, "hand": [], "even": [], "late": [], "tune": []}
 
     # Without its transposition, which an audition would take for a wrong octave and undo.
     tuned = instrument.tuned
@@ -405,14 +405,14 @@ def facts(instrument: Instrument, struck: Collection[int] = ()) -> dict[str, Any
         old = old | holds(plain, old["keys"])
     if tuned and "hand" not in old:
         old = old | {"hand": hand(plain, old["keys"])}
-    if tuned and "late" not in old:
-        old = old | keys(plain, old["cents"])
+    if tuned and "tune" not in old:
+        old = keys(plain, old["cents"], any(old["still"]), old["octave"]) | old
     heard = old.get("pieces", {})
     if isinstance(plain, Sfz) and (fresh := [n for n in struck if str(n) not in heard]):
         old = old | {"pieces": heard | pieces(plain, fresh)}
     if old != already:
         _learnt(key, old)
-    return old if tuned else old | {"octave": 0, "hand": [], "even": [], "late": []}
+    return old if tuned else old | {"octave": 0, "hand": [], "even": [], "late": [], "tune": []}
 
 
 def pitched(track: Track) -> bool:
@@ -493,7 +493,8 @@ def played_from(song: Song, track: Track, kind: Instrument) -> Path:
         struck = sorted({note.pitch + kind.transpose for note in track.notes})
         found = facts(kind, struck)["pieces"]
         hands = {key: found[str(key)] for key in struck}
-    return evened(path, hands, CACHE.parent / "held", known.get("even", ()))
+    asked = known.get("even", ()), known.get("tune", ())
+    return evened(path, hands, CACHE.parent / "held", *asked)
 
 
 def unending(kind: Instrument) -> Path | None:
