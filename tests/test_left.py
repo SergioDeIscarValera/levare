@@ -96,12 +96,19 @@ def test_another_sound_or_digit_moves_that_one(tmp_path):
     held = mixdown(song, DESK, louder, was=was)
     # As loud as the one that it takes the place of.
     assert apart(first, held, 1) < -60
-    assert was.told(song, DESK) == "2 parts stand where they were; other sound or digit: tune"
+    assert was.told(song, DESK) == "2 parts stand where they were; another sound: tune"
     desk = replace(DESK, channels=DESK.channels | {"tune": Channel(heard=5, sends={"room": -6})})
     softer = mixdown(tune(*TAKES), desk, TAKES, was=was)
     now, before = softer.left.channels, first.left.channels
     assert now["low"] == before["low"]
     assert now["tune"].level < before["tune"].level - 2
+    assert was.told(tune(*TAKES), desk) == "2 parts stand where they were; another digit: tune"
+    desk = replace(
+        DESK, channels=DESK.channels | {"tune": Channel(heard=8, pan=0.5, sends={"room": -6})}
+    )
+    assert (
+        was.told(tune(*TAKES), desk) == "2 parts stand where they were; other effects or pan: tune"
+    )
 
 
 def test_another_digit_in_a_section_leaves_the_fader_of_who_rests(tmp_path):
@@ -115,6 +122,19 @@ def test_another_digit_in_a_section_leaves_the_fader_of_who_rests(tmp_path):
     now, then = ([one.level + ride for ride in one.rides] for one in (held, before))
     assert now[0] == pytest.approx(then[0])
     assert now[1] == pytest.approx(then[1] + 2, abs=0.2)
+
+
+def test_a_stroke_or_two_go_with_the_digit_of_the_others(tmp_path):
+    few = tone(700, 0.08, first=0)
+    few[:, RATE : RATE + RATE // 5] = tone(700, 0.08)[:, : RATE // 5]
+    takes = TAKES | {"tune": few}
+    first = mixdown(tune(*TAKES), DESK, takes)
+    assert first.left.channels["tune"].sounds[0] is None
+    desk = replace(DESK, channels=DESK.channels | {"tune": Channel(heard=9)})
+    held = mixdown(tune(*TAKES), desk, takes, was=again(first, tmp_path)).left.channels["tune"]
+    before = first.left.channels["tune"]
+    now, then = ([one.level + ride for ride in one.rides] for one in (held, before))
+    assert now == pytest.approx([one + 2 for one in then], abs=0.2)
 
 
 def test_who_takes_the_place_of_another_is_as_loud_as_it_was(tmp_path):
