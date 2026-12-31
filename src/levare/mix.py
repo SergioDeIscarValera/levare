@@ -13,7 +13,7 @@ from levare import aim
 from levare.again import at_once
 from levare.aim import BASS, BODY, CENTRES, EMPTY, Aim, bands, shaped, smoothed, spread
 from levare.aside import aside
-from levare.balance import Balance, Wish, balanced, excites, looks, sounded
+from levare.balance import Balance, Wish, balanced, excites, looks, sounded, toned
 from levare.dsp import Audio, bent, each, halves, sounding, tops, traced
 from levare.dynamics import compressor, held, limiter
 from levare.engine import RATE
@@ -588,7 +588,7 @@ def mixdown(
         balance = balanced(song, stirs, wishes) if wishes else None
         sounds = sounded(song, stirs)
         if balance and was:
-            balance = was.balance(balance, wishes, sounds)
+            balance = was.balance(balance, wishes, sounds, toned(song, stirs, was.press.tone))
         if balance:
             fixed = [name for name in balance.rides if desk.channels[name].still]
             balance.rides |= {name: [0.0] * len(balance.rides[name]) for name in fixed}
@@ -649,6 +649,9 @@ def mixdown(
         left.rounds.append(miss)
         total = wound(_ridden(total, 1, _scenes(miss, song)))
         made, left.press = pressed(total, desk.master, song, press)
+    if balance:
+        for name, tones in toned(song, stirs, left.press.tone).items():
+            left.channels[name].toned = tones
     made = wound(_ridden(made, 1, *silences)) if silences else made
     end = _last_sound(made)
     if desk.master.length:
