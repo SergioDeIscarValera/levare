@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.72.1 (2026-12-31)
+
 - **`run` and `feel` broke in 0.72.0 on any piece whose lead goes through a filter**, as `fx.low_cut`: what looks for a guitar that holds still asked each effect for its name, and a filter has none.
 - A rock on other chords than those of its page no longer sends its guitars under their lowest string.
 
