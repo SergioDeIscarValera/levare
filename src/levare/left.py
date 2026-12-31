@@ -37,6 +37,7 @@ SAME = 0.001  # of how loud a bar is, that it may be off and still be the same: 
 CLOSE, TONE = 0.4, 1.5
 KEYED = 3.0  # times those two, for a bar in another key, that has other recordings all along
 SLIPS = 1.0  # dB that a part may come out louder or softer of its own effects, before it is told
+EARLY = 0.12  # seconds before a bar that what is new in it may already be heard
 SAME_PACE = 0.002  # of a tempo, that a section may be off for its steps and be at the same one
 UNDER = 20  # dB under the loudest part of some bars: who is lower did not make them otherwise
 MANY = 8  # bars of a stretch that are enough to know who changed in it
@@ -410,7 +411,7 @@ def changed(
     runs: list[list[int]] = []
     before: dict[int, Audio | None] = {}
     lay: dict[int, tuple[float, float]] = {}  # where each bar was, and how many times as long
-    alike, paced = 0, False
+    alike, paced, begun = 0, False, set[int]()
     keys = _keys_apart(left.key, song.key) if left else 0
     # Who was not there, or plays another sound, is new wherever it plays, however little it adds
     # to what is heard.
@@ -441,6 +442,16 @@ def changed(
             runs[-1][1] = bar
         else:
             runs.append([bar, bar])
+            some = max(1, now.shape[1] - round(EARLY * RATE))
+            if was is not None and bar not in fresh:
+                its = was[:, : round(some * was.shape[1] / now.shape[1])]
+                if _alike(its, now[:, :some], keys, slower):
+                    begun.add(bar)
+    # What changes in a bar is asked for a moment before it.
+    for run in runs:
+        if run[0] in begun and run[1] > run[0]:
+            run[0] += 1
+            alike += 1
     if not runs and not alike:
         return "All of it sounds as it did"
     said, whose = [], []

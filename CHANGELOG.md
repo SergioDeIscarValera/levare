@@ -4,6 +4,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- `give(..., joined=True)` is for a bow in place of a wind: each note lasts until the next one, but where there is a rest.
+- `hold:` no longer names the bar before a section that changed, when only its last tenth of a second did.
+
 ## 0.76.1 (2026-12-31)
 
 - **An `arc` may go on naming a section that `cut` took out.** The run stopped and asked for its name to be deleted.
