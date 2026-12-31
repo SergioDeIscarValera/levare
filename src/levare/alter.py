@@ -60,11 +60,13 @@ def cut(song: Song, beat: float, beats: float) -> dict[str, float]:
         if not beat - NEAR <= at < end - NEAR
     ]
     ends = [at for _, at in song.sections[1:]] + [song.end]
+    were = {name for name, _ in song.sections}
     song.sections = [
         (name, start if start < beat else max(beat, start - beats))
         for (name, start), stop in zip(song.sections, ends, strict=True)
         if start < beat - NEAR or stop > end + NEAR
     ]
+    song.gone |= were - {name for name, _ in song.sections}
     song.end -= beats
     song.sewn.append((beat, -beats))
     return dict(song.sections)

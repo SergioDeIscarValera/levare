@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.76.1 (2026-12-31)
+
+- **An `arc` may go on naming a section that `cut` took out.** The run stopped and asked for its name to be deleted.
+- **With `--hold`, who takes the place of another is as loud as it was out of the master**, and not only before it. The tone of a master took 1.3 dB more from a horn than from the viola that came in its place, and the viola came out that much louder. Now they are 0.2 apart.
+- `length:` says `fit(song, 60)` when the piece is over before its film, and nothing more when it ends with it.
+
 ## 0.76.0 (2026-12-31)
 
 **What nobody asked to change stays closer to what it was.** Three pieces were changed once more by an agent with the skill alone, and none came out right at the first render: they took 2, 6 and 7. In two of them the notes that nobody had touched came out by other recordings, or with another strength, and the agent went after them. That is mended here, with a tempo for the third one.

@@ -12,7 +12,7 @@ where every wish is met or missed by the same amount.
 """
 
 from collections import Counter
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
@@ -20,6 +20,7 @@ from typing import Any
 import numpy as np
 import scipy
 
+from levare.aim import CENTRES as THIRDS
 from levare.dsp import Audio, spectra
 from levare.engine import RATE, pitched
 from levare.loudness import WEIGHTING, stirred
@@ -185,6 +186,24 @@ def sounded(song: Song, parts: Mapping[str, Table]) -> dict[str, list[float | No
             for one, on in zip(loud, there, strict=True)
         ]
     return out
+
+
+def toned(
+    song: Song, parts: Mapping[str, Table], tone: Sequence[Any]
+) -> dict[str, list[float | None]]:
+    """How much louder each part comes out in each section through the tone of a master, in dB. One
+    that takes out the lows takes more from a horn than from a viola that is as loud."""
+    if not len(tone):
+        return {}
+    middle = tone[0] if np.ndim(tone) == 2 else tone
+    curve = np.interp(np.log2(CENTRES), np.log2(THIRDS), middle)
+    gains = (10 ** (curve / 10)).astype(np.float32)[:, None]
+    before, after = sounded(song, parts), sounded(song, {n: p * gains for n, p in parts.items()})
+    return {
+        name: [None if a is None or b is None else b - a
+               for a, b in zip(before[name], after[name], strict=True)]
+        for name in parts
+    }  # fmt: skip
 
 
 def heard(song: Song, parts: Mapping[str, Table]) -> dict[str, list[int]]:
