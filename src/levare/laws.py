@@ -188,6 +188,21 @@ class OnChord(Law):
         )
 
 
+class Arrives(Law):
+    """Where a chord comes in, a note of it."""
+
+    def _new(self, frame: Frame) -> list[int]:
+        before = [None, *frame.chords[:-1]]
+        return [i for i, now in enumerate(frame.chords) if now and now != before[i]]
+
+    def bind(self, frame: Frame) -> None:
+        for i in self._new(frame):
+            frame.forbid(i, ~np.isin(frame.choices[i] % 12, list(frame.tones(i))))
+
+    def kept(self, frame: Frame, notes: Sequence[int]) -> bool:
+        return all(notes[i] % 12 in frame.tones(i) for i in self._new(frame))
+
+
 @dataclass(frozen=True, repr=False)
 class Leaps(Law):
     """No jump over so many semitones, and after one over `back` a step the other way."""

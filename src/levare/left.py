@@ -38,6 +38,8 @@ CLOSE, TONE = 0.4, 1.5
 KEYED = 3.0  # times those two, for a bar in another key, that has other recordings all along
 SLIPS = 1.0  # dB that a part may come out louder or softer of its own effects, before it is told
 SAME_PACE = 0.002  # of a tempo, that a section may be off for its steps and be at the same one
+UNDER = 20  # dB under the loudest part of some bars: who is lower did not make them otherwise
+MANY = 8  # bars of a stretch that are enough to know who changed in it
 DEEP = 30  # dB under the loudest third of an octave: what is lower says nothing of the tone
 
 
@@ -125,6 +127,11 @@ class Left:
                 for there, old, ride in zip(at, was.rides, new.rides[name], strict=True)
             ]
         return Balance(levels, rides, new.over, new.front)
+
+    def played(self, name: str, instrument: object) -> bool:
+        """Whether a part was there, and with that sound."""
+        was = self.channels.get(name)
+        return was is not None and was.kind.startswith(f"{instrument!r} ")
 
     def formed(self, names: Sequence[str]) -> "Left | None":
         """The same for a piece of another form: each section as the one of its name was, and
@@ -361,28 +368,39 @@ def of_master(how: "Master", bare: bool = False) -> str:
     return repr((how.lufs, how.ceiling, how.genre, how.match, how.drive, how.like, chain))
 
 
-def changed(song: Song, old: Path, new: Audio, left: Left | None = None) -> str:
-    """Which bars of the piece are not as they were in the file that it had, and how much louder
-    or quieter they came out. What was `left` with that file says where each section was in it."""
+def changed(
+    song: Song,
+    old: Path,
+    new: Audio,
+    left: Left | None = None,
+    stems: Mapping[str, Audio] | None = None,
+) -> str:
+    """Which bars of the piece are not as they were in the file that it had, how much louder or
+    quieter they came out, and by whom, if its `stems` are there. What was `left` with that file
+    says where each section was in it."""
     if not old.is_file():
         return ""
     last = max(1, int(np.ceil(song.end / song.beats_per_bar)))
     edges = [song.seconds(song.bar(bar)) for bar in range(1, last + 2)]
     runs: list[list[int]] = []
     before: dict[int, Audio | None] = {}
+    lay: dict[int, tuple[float, float]] = {}  # where each bar was, and how many times as long
     alike, paced = 0, False
     keys = _keys_apart(left.key, song.key) if left else 0
-    # Who was not there is new wherever it plays, however little it adds to what is heard.
+    # Who was not there, or plays another sound, is new wherever it plays, however little it adds
+    # to what is heard.
     fresh = {
         int((note.start + 0.02) // song.beats_per_bar) + 1
         for name, track in song.tracks.items()
-        if left and left.channels and name not in left.channels
+        if left and left.channels and not left.played(name, track.instrument)
         for note in track.notes
     }
     for bar, (a, b) in enumerate(itertools.pairwise(edges), 1):
         at, slower = left.then(song, song.bar(bar)) if left else (a, 1.0)
         paced |= slower != 1
         was = None if at is None else files.stretch(old, at, (b - a) * slower)
+        if at is not None:
+            lay[bar] = at, slower
         before[bar], now = was, _part(new, a, b)
         if (
             was is not None
@@ -400,15 +418,20 @@ def changed(song: Song, old: Path, new: Audio, left: Left | None = None) -> str:
             runs.append([bar, bar])
     if not runs and not alike:
         return "All of it sounds as it did"
-    said = []
+    said, whose = [], []
     for first, final in runs:
         name = f"{first}" if first == final else f"{first}-{final}"
-        there = [some for bar in range(first, final + 1) if (some := before[bar]) is not None]
+        there_are = range(first, final + 1)
+        there = [some for bar in there_are if (some := before[bar]) is not None]
         if len(there) <= final - first:  # some of it was nowhere
             said.append(name)
+            whose.append("")
             continue
         by = _level(_part(new, edges[first - 1], edges[final])) - _level(np.hstack(there))
-        said.append(f"{name} ({by:+.1f} LU)" if np.isfinite(by) else name)
+        who = _who(stems, old, [(edges[bar - 1], edges[bar], *lay[bar]) for bar in there_are])
+        loud = f"{by:+.1f} LU" if np.isfinite(by) and abs(by) >= 0.05 else ""
+        said.append(f"{name} ({loud})" if loud else name)
+        whose.append(who)
     same = last - alike - sum(final - first + 1 for first, final in runs)
     rest = f"the other {same + alike} of {last}" if runs else f"all {last}"
     if not same + alike:
@@ -422,8 +445,51 @@ def changed(song: Song, old: Path, new: Audio, left: Left | None = None) -> str:
         rest += " sound as they did, and no wave is the same"
     else:
         rest += f" sound as they did, {same} of them to the sample"
-    moved = f"Bars {', '.join(said)} changed" if runs else "No bar changed"
+    if len(set(whose)) > 1:  # who is the same in all of them is said once
+        each = [f"{one} by {who}" if who else one for one, who in zip(said, whose, strict=True)]
+        moved = f"Bars that changed: {'; '.join(each)}"
+    else:
+        moved = f"Bars {', '.join(said)} changed" if runs else "No bar changed"
+        moved += f" ({whose[0]})" if any(whose) else ""
     return ", and ".join(filter(None, (moved, rest)))
+
+
+def _who(
+    stems: Mapping[str, Audio] | None, old: Path, places: list[tuple[float, float, float, float]]
+) -> str:
+    """The parts that made some bars other than they were, the ones that count most first. Each
+    place is where a bar begins and ends, where it did, and how many times as long it was."""
+    folder = old.parent / "stems"
+    if not stems or not folder.is_dir():
+        return ""
+    some = places[:: -(-len(places) // MANY)]
+    was, now = dict[str, float](), dict[str, float]()
+    for name in {*stems, *(file.stem for file in folder.glob("*.flac"))}:
+        if name.startswith("return-"):
+            continue
+        file = folder / f"{name}.flac"
+        was[name] = now[name] = 0.0
+        for a, b, at, slower in some:
+            if file.is_file():
+                was[name] += _power(files.stretch(file, at, (b - a) * slower)) * slower
+            if name in stems:
+                now[name] += _power(_part(stems[name], a, b) / 32767)
+    top = max([*was.values(), *now.values()], default=0.0) * 10 ** (-UNDER / 10)
+    moved = []
+    for name in was:
+        one, other = was[name], now[name]
+        if max(one, other) <= top:
+            continue
+        by = 10 * np.log10(max(other, 1e-12) / max(one, 1e-12))
+        if abs(by) >= SLIPS:
+            how = "in" if one <= top / 100 else "out" if other <= top / 100 else f"{by:+.1f} LU"
+            moved.append((abs(other - one), f"{name} {how}"))
+    names = [said for _, said in sorted(moved, reverse=True)]
+    return ", ".join(names[:3] + [f"and {len(names) - 3} more"] * (len(names) > 3))
+
+
+def _power(audio: Audio) -> float:
+    return float(10 ** (_level(audio) / 10))
 
 
 def _level(audio: Audio) -> float:

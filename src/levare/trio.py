@@ -17,7 +17,7 @@ import numpy as np
 from levare import taste
 from levare.clay import Line, changes, mould, root
 from levare.errors import LevareError
-from levare.laws import Law, Repeats
+from levare.laws import Arrives, Law, Repeats
 from levare.score import CHORDS, Track, pitch
 from levare.taste import Key
 
@@ -45,13 +45,14 @@ def walk(
     low: str | int = "E1",
     high: str | int = "G3",
     skips: float = 2,
-    laws: tuple[Law, ...] = (Repeats(2),),
+    laws: tuple[Law, ...] = (Repeats(2), Arrives()),
     heat: float = 0.6,
     seed: int = 0,
     beats: int = 4,
 ) -> Line:
     """A bass that walks through those chords, a note on each beat, as double bass players do: the
-    root when a chord arrives, and a way to the next one. After the last chord it goes to the first.
+    root when a chord arrives, or another note of it, and a way to the next one. After the last
+    chord it goes to the first.
 
     `skips` are the light notes between two beats, for every eight bars. It is a line of `mould` in
     the style "walk", so it can be asked `again` with a change, for `others` and for `why`."""

@@ -1,8 +1,9 @@
 """The desk: levels in LU, sends, buses, ducking and a master that lands on its loudness."""
 
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from importlib import import_module
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ from levare.tape import Tape, between, flowing, whole, wound
 REFERENCE = -20.0  # LUFS a channel at level 0 plays at, before the master
 BUS, RETURN = "bus ", "return-"  # before their names, that may be the ones of a part
 SHUTS, OPENS = 0.01, 0.005  # seconds that a silence takes to come and to go: no click
+SOON = 0.05  # beats: a fader that moves at once
 LET_GO = 0.5  # seconds: what still rings at the end of a master with a length
 NEAR, ROUNDS = 0.5, 3  # LU that a section may be off its arc, and how many times it is put right
 
@@ -190,7 +192,7 @@ def _scenes(levels: Iterable[Move], song: Song) -> Curve:
     points = []
     for (_, start), end, level in zip(song.sections, ends, levels, strict=True):
         first, last = _both(level)
-        soon, late = (min(song.leads, beats) for beats in (0.05, 0.1))
+        soon, late = (min(song.leads, beats) for beats in (SOON, 0.1))
         points += [(start - soon if start else 0, first), (end - late, last)]
     return _curve(points, song)
 
@@ -204,11 +206,14 @@ def _moved(level: Move, by: float) -> Move:
     return first + by, last + by
 
 
-def _steps(rides: list[float], song: Song) -> Curve:
+def _steps(rides: list[float], song: Song, was: Collection[str] = ()) -> Curve:
     """A fader that gets to its place in each section during the last beat of the one before, or
-    at once where they are pieces apart."""
+    at once where they are pieces apart. A section that `was` there, in a mix that is held, stays
+    as it was to its end, whatever new one is written after it."""
     starts = [start for _, start in song.sections] or [0.0]
-    ends = [start - song.leads for start in starts[1:]] + [song.end]
+    old = [name in was for name, _ in song.sections]
+    soon = [min(song.leads, SOON) if a and not b else song.leads for a, b in pairwise(old)]
+    ends = [start - by for start, by in zip(starts[1:], soon, strict=True)] + [song.end]
     places = zip(starts, ends, rides, strict=True)
     return _curve([(b, ride) for a, z, ride in places for b in (a, max(a, z))], song)
 
@@ -408,7 +413,10 @@ def _held(moves: list[Move], arc: list[tuple[float, float]], was: Left) -> list[
     if arc == was.arc:
         return [*was.moves]
     here = [i for i, pair in enumerate(was.moves) if not np.isnan(pair[0])]
-    more = _asked([arc[i] for i in here]) - _asked([was.arc[i] for i in here])
+    now, then = [arc[i] for i in here], [was.arc[i] for i in here]
+    more = np.mean(now, 1) - np.mean(then, 1)
+    if np.all(np.abs(more) > 1e-6):  # it was written again, and what counts is the shape
+        more = _asked(now) - _asked(then)
     out = {
         i: _moved(arc[i], sum(was.moves[i]) / 2 + float(by) - sum(arc[i]) / 2)
         for i, by in zip(here, more, strict=True)
@@ -436,6 +444,7 @@ def mixdown(
     take: Callable[[str], Audio] = getattr(takes, "tape", takes.__getitem__)
     taped = hasattr(takes, "tape")
     names, starts = [name for name, _ in song.sections], [at for _, at in song.sections] or [0.0]
+    there = was.sections if was else []
     was = was.formed(names) if was else None
     kinds = {name: of_channel(song, name, channel) for name, channel in desk.channels.items()}
     bares = {name: of_channel(song, name, one, True) for name, one in desk.channels.items()}
@@ -598,7 +607,7 @@ def mixdown(
         for name, part in ready.items():
             rides = [] if desk.channels[name].still else [*arc]
             if balance:
-                rides.append(_steps(balance.rides[name], song))
+                rides.append(_steps(balance.rides[name], song, there))
                 if desk.channels[name].ride:
                     rides.append(_curve(desk.channels[name].ride, song))
             part.faders.append((db(balance.levels[name]) if balance else 1, rides))

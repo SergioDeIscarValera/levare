@@ -223,3 +223,17 @@ def test_shakes_may_be_a_little():
         return max(b for _, b in played(shakes=shakes).tracks["lead"].bends)
 
     assert wide(0.4) == pytest.approx(0.4 * wide(True))
+
+
+def test_only_what_was_written_afterwards_breathes():
+    def melody():
+        song = Song("x", 100)
+        song.track("lead", None).line(0, "C4:1 E4:1 G4:1 C5:1 | " * 4, 80)
+        return song
+
+    song = melody()
+    breathe(song, "lead", only=(8, 16))
+    lead, flat = song.tracks["lead"].notes, melody().tracks["lead"].notes
+    assert lead[:8] == flat[:8]
+    assert [n.velocity for n in lead[8:]] != [n.velocity for n in flat[8:]]
+    breathe(song, "lead", only=(40, 50))  # nobody plays there
