@@ -1,0 +1,43 @@
+name: Mac
+
+# The README, to the letter, on a Mac with nothing on it, and all the tests as well, that nobody else
+# runs there. Every month, and when what speaks to the system changes. GitHub has few of these
+# computers and gives up after a quarter of an hour in the queue: that says nothing of the code.
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - .github/workflows/mac.yml
+      - src/levare/install.py
+      - src/levare/still.py
+      - src/levare/system.py
+      - src/levare/together.py
+  schedule:
+    - cron: "17 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  on-a-mac:
+    name: From nothing to a piece on a Mac
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - run: brew install -q uv ffmpeg
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: uv tool install ".[synths]"
+      - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: levare setup first
+      - run: levare run evals/from_nothing.py
+      - run: uv sync --locked --extra synths
+      - run: uv run --no-sync python evals/same_twice.py
+      - run: LEVARE_HOME=/tmp/nothing uv run --no-sync pytest

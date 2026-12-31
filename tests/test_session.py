@@ -340,7 +340,8 @@ def test_a_guitar_that_holds_as_still_as_a_key_is_told() -> None:
     song = Song("still", 120)
     lead = song.track("lead", Sfz("x")).line(0, "E4:2 G4:2 A4:2 B4:2 | " * 2 + "E4:.5 G4:.5", 90)
     song.track("chords", Sfz("x")).strums(0, [["E2", "B2"]] * 4, "D...", 90)
-    clean, loud = Desk({n: Channel() for n in song.tracks}), partial(Channel, fx=[fx.crunch(28)])
+    clean = Desk({name: Channel(fx=[fx.low_cut(90), fx.saturate(4)]) for name in song.tracks})
+    loud = partial(Channel, fx=[fx.low_cut(90), fx.crunch(28)])
     desk = Desk({name: loud() for name in song.tracks})
     both = ("lead", "chords")
     assert session._stiff(song, clean, both) == []
