@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.73.0 (2026-12-31)
+
 **A snare that is a drum.** The one that the page of rock asked for is all from 1 to 4 kHz, with little body: in front of a band it is nearer to a clap than to a drum.
 
 - **Four snares that go into any kit**: `Drums(song, "rock", {"snare": "aluminium"})`, or `maple`, `piccolo` and `deep`, each with its side stick, and the first with rimshots. They are of Frankensnare, by Karoryfer Samples, in the public domain, with its three microphones in one file and brought to the same moment: 30 MB, that `levare setup snares` brings. Beside those of seven published rocks, the aluminium one has their body and dies away as they do.
