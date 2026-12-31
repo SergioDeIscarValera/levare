@@ -7,6 +7,7 @@ import pytest
 import soundfile
 
 from levare import files, fx, left, mix
+from levare.alter import cut
 from levare.engine import RATE, Sfz
 from levare.loudness import loudness
 from levare.mix import Channel, Desk, Duck, Master, mixdown
@@ -101,6 +102,19 @@ def test_another_sound_or_digit_moves_that_one(tmp_path):
     now, before = softer.left.channels, first.left.channels
     assert now["low"] == before["low"]
     assert now["tune"].level < before["tune"].level - 2
+
+
+def test_another_digit_in_a_section_leaves_the_fader_of_who_rests(tmp_path):
+    takes = TAKES | {"tune": tone(700, 0.08, first=0)}
+    first = mixdown(tune(*TAKES), DESK, takes)
+    was = again(first, tmp_path)
+    wish = {"": 8, "two": 9}
+    desk = replace(DESK, channels=DESK.channels | {"tune": Channel(heard=wish)})
+    held = mixdown(tune(*TAKES), desk, takes, was=was).left.channels["tune"]
+    before = first.left.channels["tune"]
+    now, then = ([one.level + ride for ride in one.rides] for one in (held, before))
+    assert now[0] == pytest.approx(then[0])
+    assert now[1] == pytest.approx(then[1] + 2, abs=0.2)
 
 
 def test_who_takes_the_place_of_another_is_as_loud_as_it_was(tmp_path):
@@ -214,6 +228,17 @@ def test_the_bars_that_changed(tmp_path):
     short.sections = [("three", 0)]
     said = left.changed(short, old, audio[:, HALF:], was)
     assert said == "Bars 1-2 changed"
+
+
+def test_a_section_that_lost_its_first_bar_is_laid_over_what_is_left_of_it(tmp_path):
+    song, old = tune("a"), tmp_path / "a.wav"
+    audio = tone(300, 0.05)
+    audio[:, HALF : HALF + 4 * RATE] *= 2  # the third bar, that goes
+    files.save(old, audio, "PCM_24")
+    was = left.Left(["one", "two"], [0, 8, 16], [0, 8, 16])
+    cut(song, 8, 4)
+    now = np.hstack([audio[:, :HALF], audio[:, HALF + 4 * RATE :]])
+    assert left.changed(song, old, now, was) == "All of it sounds as it did"
 
 
 def test_another_sound_is_told_where_it_plays_though_it_is_under_the_rest(tmp_path):

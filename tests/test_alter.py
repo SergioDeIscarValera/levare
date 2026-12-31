@@ -5,7 +5,7 @@ import pytest
 from levare import alter, engine, page
 from levare.engine import Sfz, Surge
 from levare.errors import LevareError
-from levare.score import PEDAL, Song
+from levare.score import PEDAL, VOLUME, Song
 
 
 def piece():
@@ -118,3 +118,56 @@ def test_some_sections_that_follow_each_other_are_asked_for_by_name():
     assert page.place(song, ["solo", "bridge"]) == (3, 8)
     with pytest.raises(LevareError, match="no section called"):
         page.place(song, ["solo", "chorus"])
+
+
+def test_a_bar_knows_where_it_was_before_the_cuts():
+    song = piece()
+    alter.cut(song, 24, 4)
+    alter.cut(song, 12, 8)
+    alter.widen(song, "bridge", ("new", 2))
+    # 0 1 2 5 | new new | 7
+    assert [song.before(4 * bar) for bar in range(7)] == [0, 4, 8, 20, None, None, 28]
+
+
+def test_a_piece_ends_with_its_film_by_a_tempo_that_nobody_tells():
+    song = piece()  # 16 s, and the last note begins at 14
+    song.tempo = [(16, 100)]
+    ends = song.seconds(song.end)
+    assert alter.fit(song, ends * 1.03) == pytest.approx(120 / 1.03)
+    assert song.seconds(song.end) == pytest.approx(ends * 1.03)
+    assert song.tempo[0][1] == pytest.approx(100 / 1.03)
+    # A last note that comes too late to ring brings the end nearer.
+    song = piece()
+    song.tracks["tune"].note(31, 60, 1, 80)
+    alter.fit(song, 16.5)
+    assert song.seconds(31) == pytest.approx(16.5 - alter.RINGS)
+    with pytest.raises(LevareError, match="`cut` about 1 bars"):
+        alter.fit(piece(), 14)
+    with pytest.raises(LevareError, match="`widen` it by about 2 bars"):
+        alter.fit(piece(), 20)
+
+
+def test_what_a_part_plays_for_some_bars_is_given_to_another():
+    song = piece()
+    song.track("viola", Surge("Lead"))
+    tune = song.tracks["tune"]
+    tune.controls += [(4, PEDAL, 127), (5, VOLUME, 40), (12, VOLUME, 100)]
+    tune.bends += [(6, 0.5)]
+    before = [(n.start, n.pitch, n.velocity, n.shift) for n in tune.notes]
+    assert alter.give(song, "tune", "viola", 4, 12) == 2
+    left, given = (
+        [(n.start, n.pitch, n.velocity, n.shift) for n in song.tracks[name].notes]
+        for name in ("tune", "viola")
+    )
+    assert given == before[1:3]
+    assert left == before[:1] + before[3:]
+    # With its foot and its volume, that are let go where it ends.
+    viola = song.tracks["viola"]
+    assert viola.controls == [(4, PEDAL, 127), (5, VOLUME, 40), (12, PEDAL, 0), (12, VOLUME, 100)]
+    assert viola.bends == [(6, 0.5), (12, 0.0)]
+    assert alter.give(song, "tune", "", 0, 4) == 1
+    assert starts(song)[0] == (12, 63)
+    with pytest.raises(LevareError, match="its bars are 4-8"):
+        alter.give(song, "tune", "viola", 0, 12)
+    with pytest.raises(LevareError, match="no track called horn: there are tune, viola"):
+        alter.give(song, "tune", "horn", 12, 16)

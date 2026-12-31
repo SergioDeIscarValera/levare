@@ -80,6 +80,7 @@ class Left:
     moves: list[tuple[float, float]] = field(default_factory=list)  # as it came to be
     rounds: list[list[float]] = field(default_factory=list)  # what the master took back
     press: Press = field(default_factory=Press)
+    turns: dict[str, str] = field(default_factory=dict)  # which recording each note was
 
     def write(self, folder: Path) -> None:
         (folder / NOTE).write_text(json.dumps(asdict(self), indent=1) + "\n")
@@ -115,8 +116,12 @@ class Left:
                     if loud is not None:
                         at[i] = min(loud - (sounds[name][i] or 0.0), MOST)
                 levels[name] = float(at[here].mean()) if here else float(at.mean())
+                # Where it rests, what rings of it goes by the fader that was there.
+                rest = self._all(name, many) if name in self.channels else [np.nan] * many
                 rides[name] = [
-                    float(at[i]) - levels[name] if i in here else 0.0 for i in range(many)
+                    float(at[i] if i in here else np.nan_to_num(rest[i], nan=levels[name]))
+                    - levels[name]
+                    for i in range(many)
                 ]
                 continue
             was = self.channels[name]
@@ -171,7 +176,7 @@ class Left:
         if name not in (self.sections or [""]):
             return None, 1.0
         at = self.sections.index(name) if name else 0
-        slower = 1.0
+        slower, moved = 1.0, 0.0
         if self.beats and (long := self.beats[at + 1] - self.beats[at]) > 0:
             was = (self.starts[at + 1] - self.starts[at]) / long
             slower = (
@@ -180,7 +185,12 @@ class Left:
                 / (song.seconds(edges[i + 1][1]) - song.seconds(start))
             )
             slower = 1.0 if abs(slower - 1) < SAME_PACE else slower
-        found = self.starts[at] + (now - song.seconds(start)) * slower
+            # Of a section that lost its first bars, or some in its middle.
+            if abs(song.end - sum(by for _, by in song.sewn) - self.beats[-1]) < 0.01:
+                if (old := song.before(beat)) is None:
+                    return None, 1.0
+                moved = (old - self.beats[at] - (beat - start)) * was
+        found = self.starts[at] + (now - song.seconds(start)) * slower + moved
         return (found if found < self.starts[at + 1] - 0.01 else None), slower
 
     def _stood(self, name: str, i: int, sounds: Sequence[float | None]) -> float | None:
