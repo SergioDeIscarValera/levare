@@ -195,12 +195,12 @@ def _run(said: argparse.Namespace) -> None:
 
 def _named(song: Path) -> set[str]:
     """The libraries that are not here, of the instruments that a song file names."""
-    from levare.drums import KITS
+    from levare.drums import ALL
     from levare.engine import SOUNDS, find
 
     text, gone = song.read_text() if song.is_file() else "", set[str]()
     asked = re.findall(r'(?:Drums\([^)"]*|:\s*)"([\w-]+)"', text)  # a kit, or a piece of another
-    kits = [KITS[kit][0].name for kit in asked if kit in KITS]
+    kits = [ALL[kit][0].name for kit in asked if kit in ALL]
     for name in (*re.findall(r'Sfz\(\s*"([^"]+)"', text), *kits):
         try:
             find(name, SOUNDS, ".sfz")

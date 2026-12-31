@@ -34,9 +34,9 @@ class Piece:
 
 def _called(instrument: object) -> str:
     """An instrument as `find` says it, without its folders. A kit is one, whatever it plays."""
-    from levare.drums import KITS
+    from levare.drums import ALL
 
-    if kits := [name for name, (sound, _) in KITS.items() if sound == instrument]:
+    if kits := [name for name, (sound, _) in ALL.items() if sound == instrument]:
         return f'Drums "{kits[0]}"'
     with suppress(LevareError):
         if isinstance(instrument, Sfz) and not instrument.pressed:

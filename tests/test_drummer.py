@@ -1,10 +1,11 @@
 """A human drummer who plays what is written, from performances made up here."""
 
 import mido
+import numpy as np
 import pytest
 
 from levare import drummer, midi
-from levare.drums import GM, KITS, Drums, grooves, kit
+from levare.drums import GM, KITS, PARTS, Drums, grooves, kit
 from levare.engine import Surge
 from levare.errors import LevareError
 from levare.score import Song
@@ -94,6 +95,25 @@ def test_the_hands_are_those_of_the_drummer():
     # 20 ticks of 480 are 21 ms at this speed, and what is late is drawn a little nearer.
     assert {round(n.shift) for n in song.tracks["snare"].notes} == {19}
     assert {round(n.shift) for n in song.tracks["kick"].notes} == {0}
+
+
+def test_what_a_drummer_hurries_is_gone_and_each_hand_keeps_its_place():
+    beat = np.repeat(np.arange(32) / 2, 2)
+    piece = np.tile([KICK, HAT], 32)
+    hurry = 25 * np.sin(beat / 4)  # ahead for some bars and behind for others
+    late = np.where(piece == HAT, 8.0, 0.0) + hurry
+    out = drummer.steady(beat, piece, late, np.full(64, 90.0))
+    hats, kicks = out[piece == HAT], out[piece == KICK]
+    assert np.ptp(kicks) < np.ptp(late) / 5
+    assert hats - kicks == pytest.approx(np.full(32, 8), abs=1)
+    # A stroke that falls where the rest of its hand does not is the drummer's own, and stays.
+    late = np.zeros(64)
+    late[20] = 12
+    assert drummer.steady(beat, piece, late, np.full(64, 90.0))[20] > 8
+    # The toms of a fill go with the rest.
+    piece = np.where(beat >= 14, TOM, KICK)
+    late = np.where(piece == TOM, -25.0, 0.0)
+    assert np.abs(drummer.steady(beat, piece, late, np.full(64, 90.0))).max() < 12
 
 
 def test_a_drummer_stands_as_near_to_the_beat_as_is_asked():
@@ -271,6 +291,21 @@ def test_a_kit_without_a_clap_borrows_it():
     assert Drums(song, "jazz", {"clap": "808"}).kits["clap"] == KITS["808"]
     with pytest.raises(LevareError, match="no clap of jazz"):
         drums.layer("clap", "jazz")
+
+
+def test_a_snare_and_some_people_go_into_any_kit():
+    song = Song("t", 132)
+    drums = Drums(song, "rock", {"snare": "aluminium", "clap": "people"})
+    drums.steps(0, kick="X...", snare="..X.", rimshot="...X", sidestick="X...", clap="..X.")
+    assert drums.snare.instrument == PARTS["aluminium"][0]
+    assert drums.clap.instrument == PARTS["people"][0]
+    assert drums.kick.instrument == KITS["rock"][0]
+    assert kit(drums.snare) == {38: "snare", 40: "rimshot", 37: "sidestick"}
+    assert len(drums.layer("snare", "deep").notes) == 3
+    with pytest.raises(LevareError, match=r'maple is a snare and no kit: .*{"snare": "maple"}'):
+        Drums(song, "maple")
+    with pytest.raises(LevareError, match="people has no snare: it has clap"):
+        Drums(song, "rock", {"snare": "people"})
 
 
 def test_what_only_one_kit_has():

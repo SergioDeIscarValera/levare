@@ -16,7 +16,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 from levare import engine, tonewheel
-from levare.drums import KITS
+from levare.drums import ALL
 from levare.engine import LEARNT, SOUNDS, Sfz, facts, instruments, signed
 from levare.sfz import inspect
 from levare.sounds import ROOT
@@ -29,7 +29,7 @@ def learnt(name: str, work: Path, old: dict[str, object]) -> tuple[str, dict[str
     engine.CATALOGUE = work / str(os.getpid()) / "catalogue.json"
     engine.CACHE.mkdir(parents=True, exist_ok=True)
     engine.CATALOGUE.write_text(json.dumps({name: old} if old else {}))
-    kit = path in {sound.path for sound, _ in KITS.values()}
+    kit = path in {sound.path for sound, _ in ALL.values()}
     struck = sorted(inspect(path)["keys"]) if kit else ()
     try:
         facts(Sfz(name.removeprefix("sounds/"), tuned=not kit), struck)

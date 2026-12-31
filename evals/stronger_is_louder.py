@@ -10,14 +10,14 @@ from pathlib import Path
 
 import numpy as np
 
-from levare.drums import KITS
+from levare.drums import ALL
 from levare.engine import RATE, Sfz, facts, render
 from levare.loudness import loudness
 from levare.score import Song
 from levare.touch import LAW
 
 DOC = Path(__file__).parents[1] / "plugin" / "skills" / "levare" / "references" / "sounds.md"
-PIECES = ("kick", "snare", "sidestick", "tom_low")  # what does not ring into the next stroke
+PIECES = ("kick", "snare", "sidestick", "tom_low", "clap")  # nothing rings into the next one
 NOTES, EACH = 48, 2
 FAR = 3.0  # dB, as the root of the mean square
 
@@ -55,7 +55,9 @@ def off(kind: Sfz, keys: list[int], raw: bool) -> tuple[float, int]:
 def main() -> int:
     failed = 0
     parts = [(kind, facts(kind)["keys"], facts(kind)["octave"]) for kind in named()]
-    parts += [(kit, [keys[name] for name in PIECES], 0) for kit, keys in KITS.values()]
+    parts += [
+        (kit, [keys[name] for name in PIECES if name in keys], 0) for kit, keys in ALL.values()
+    ]
     for kind, keys, octave in parts:
         before, _ = off(kind, keys, True)
         now, mute = off(kind, [key - octave for key in keys], False)

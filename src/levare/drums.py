@@ -53,6 +53,23 @@ KITS = {
         MACHINE | {"rimshot": 40, "snare_tight": 40},
     ),
 }
+PARTS = {  # one drum and no kit, to put in one: {"snare": "aluminium"}
+    "aluminium": (
+        Sfz("Aluminium Snare.sfz", tuned=False),
+        {"snare": 38, "rimshot": 40, "sidestick": 37},
+    ),
+    "maple": (
+        Sfz("Maple Snare.sfz", tuned=False),
+        {"snare": 38, "rimshot": 38, "sidestick": 37, "snare_tight": 41},
+    ),
+    "piccolo": (
+        Sfz("Piccolo Snare.sfz", tuned=False),
+        {"snare": 38, "rimshot": 38, "sidestick": 37},
+    ),
+    "deep": (Sfz("Deep Snare.sfz", tuned=False), {"snare": 38, "rimshot": 38, "sidestick": 37}),
+    "people": (Sfz("People Clap.sfz", tuned=False), {"clap": 39}),
+}
+ALL = KITS | PARTS
 LENT = {"percussion": "jazz-full", "clap": "909"}  # whose the kits play that have none
 GROUPS = {
     "kick": ("kick",),
@@ -68,7 +85,7 @@ def kit(track: Track) -> dict[int, str]:
     """The piece that each key plays, if it is a part of a drum kit."""
     if track.piece:
         return dict.fromkeys((note.pitch for note in track.notes), track.piece)
-    for sound, keys in KITS.values():
+    for sound, keys in ALL.values():
         if track.instrument == sound:
             return {key: piece for piece, key in reversed(keys.items())}
     return {}
@@ -107,12 +124,20 @@ class Drums:
                 self.own[part] = _struck(whose)
             else:
                 raise LevareError(f"a kit has no {part}: there are {', '.join(GM)}")
-        if wrong := {*parts.values()} - {*KITS}:
-            raise LevareError(f"no kit called {', '.join(wrong)}: there are {', '.join(KITS)}")
+        if kit in PARTS:
+            part = next(g for g, pieces in GROUPS.items() if {*pieces} & {*PARTS[kit][1]})
+            raise LevareError(
+                f'{kit} is a {part} and no kit: Drums(song, "rock", {{"{part}": "{kit}"}})'
+            )
+        if wrong := {*parts.values()} - {*ALL}:
+            raise LevareError(f"no kit called {', '.join(wrong)}: there are {', '.join(ALL)}")
+        for part, whose in parts.items():
+            if whose in PARTS and not {*GROUPS.get(part, ())} & {*PARTS[whose][1]}:
+                raise LevareError(f"{whose} has no {part}: it has {', '.join(PARTS[whose][1])}")
         for part, piece in (("percussion", "shaker"), ("clap", "clap")):
             if part not in (swap or {}) and piece not in KITS[kit][1]:
                 parts[part] = LENT[part]
-        self.kits = {part: KITS[whose] for part, whose in parts.items()}
+        self.kits = {part: ALL[whose] for part, whose in parts.items()}
 
     def __getattr__(self, name: str) -> Track:
         """`drums.kick` is the track of the kick, once something is played on it."""
@@ -194,9 +219,9 @@ class Drums:
             track.piece = own.piece or GROUPS.get(part, (part,))[0]
             track.notes = [_as_hard(note, key, gain) for note in own.notes]
             return track
-        if not KITS.get(other, (None, {}))[1].keys() & {*GROUPS.get(part, ())}:
-            raise LevareError(f"no {part} of {other}: {', '.join(GROUPS)}, of {', '.join(KITS)}")
-        (sound, keys), pieces = KITS[other], kit(own)
+        if not ALL.get(other, (None, {}))[1].keys() & {*GROUPS.get(part, ())}:
+            raise LevareError(f"no {part} of {other}: {', '.join(GROUPS)}, of {', '.join(ALL)}")
+        (sound, keys), pieces = ALL[other], kit(own)
         track = self.song.track(
             name or f"{self.prefix}{part}_{other}", sound, own.late, own.swing, own.grid
         )

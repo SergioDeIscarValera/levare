@@ -10,7 +10,7 @@ from pathlib import Path
 
 from levare import cast
 from levare.audition import chordal, taken_for
-from levare.drums import KITS
+from levare.drums import ALL
 from levare.engine import Instrument, RenderError, Sfz, Surge, facts
 
 DOC = Path(__file__).parents[1] / "plugin" / "skills" / "levare" / "references" / "sounds.md"
@@ -32,7 +32,7 @@ def main() -> int:
         for n, loose in re.findall(r'Sfz\("([^".]+(?:\.sfz)?)"(, tuned=False)?', text)
     ]
     named += [Surge(n) for n in re.findall(r'Surge\("([^".]+)"', text)]
-    named += [sound for sound, _ in KITS.values()]
+    named += [sound for sound, _ in ALL.values()]
     failed = 0
     for instrument in named:
         try:

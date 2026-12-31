@@ -13,7 +13,7 @@ from levare.score import Song, pitch
 
 song = Song("Low sun", 124, "E minor")
 at = song.form(("riff", 4), ("chorus", 4), ("end", 2))
-drums = Drums(song, "rock", {"snare": "vintage"})
+drums = Drums(song, "rock", {"snare": "aluminium"})
 bass = song.track("bass", Sfz("05-darkblack_pluck"), late=2)
 left = song.track("left", Sfz("04-green_twang", fingers=6), late=3)
 right = song.track("right", Sfz("emily_clean", fingers=6), late=5)
@@ -55,9 +55,7 @@ desk = Desk(
         "kick": Channel(
             heard=8, fx=[fx.shelf_low(70, 3), fx.bell(350, -4), fx.shelf_high(3000, 5)]
         ),
-        "snare": Channel(
-            heard=9, fx=[fx.bell(200, 2), fx.shelf_high(5000, 3)], sends={"room": -10}
-        ),
+        "snare": Channel(heard=9, fx=[fx.shelf_high(2500, 5)], sends={"room": -7}),
         "cymbals": Channel(heard=4, sends={"room": -14}),
         "hats": Channel(heard=4, pan=0.25),
         "toms": Channel(heard=7, sends={"room": -10}),
