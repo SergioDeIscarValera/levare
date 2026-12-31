@@ -24,7 +24,10 @@ song.track("pad", Surge("MKS-70 Warm Pad", set=(("a_filter_1_cutoff", 0.6),))).n
     0, ["C3", "G3"], 16, 70
 )
 desk = Desk(
-    channels={"piano": Channel(-4, sends={"tank": -14}), "pad": Channel(-12)},
+    channels={
+        "piano": Channel(-4, fx=[fx.low_cut(40), fx.compress(-18, 2)], sends={"tank": -14}),
+        "pad": Channel(-12),
+    },
     returns={"tank": [fx.space("spring")]},
     master=Master(lufs=-16, genre="jazz"),
 )

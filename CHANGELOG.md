@@ -4,6 +4,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **`run` and `feel` broke in 0.72.0 on any piece whose lead goes through a filter**, as `fx.low_cut`: what looks for a guitar that holds still asked each effect for its name, and a filter has none.
+- A rock on other chords than those of its page no longer sends its guitars under their lowest string.
+
 ## 0.72.0 (2026-12-31)
 
 **A rock guitar has an amplifier of its own.** The one there was is of metal, and whoever wrote a rock had to turn it down by guess, into a speaker that a program had worked out and that let all the highs by.

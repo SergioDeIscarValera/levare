@@ -248,7 +248,7 @@ def _stiff(song: Song, desk: Desk, lead: str | Sequence[str]) -> list[ear.Findin
     for name in feel.leads(lead):
         track, channel = song.tracks[name], desk.channels[name]
         chain = [*channel.fx, *(desk.buses[channel.bus].fx if channel.bus in desk.buses else [])]
-        if not any(effect.__qualname__.split(".")[0] in AMPS for effect in chain):
+        if not any(getattr(one, "__qualname__", "").split(".")[0] in AMPS for one in chain):
             continue
         together = Counter(round(note.start, 2) for note in track.notes)
         held = [

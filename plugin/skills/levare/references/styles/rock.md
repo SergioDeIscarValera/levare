@@ -25,7 +25,7 @@ TURN = [(0, "E", 0.45), (0.5, "E", 0.45), (1.5, "G", 0.9), (2.5, "Bb", 0.45), (3
 for bar in range(4):
     for off, root, long in TURN if bar % 2 else RIFF:
         beat, low = at["riff"] + 4 * bar + off, pitch(root + "2")
-        low -= 12 * (low >= 52)
+        low += 12 * (low < 40) - 12 * (low >= 52)
         for track in (left, right) if bar > 1 else (left,):  # the other side is the news
             track.strum(beat, [low, low + 7, low + 12], long, 108, ms=5)
         bass.note(beat, low - 12 if low >= 40 else low, long, 106)
@@ -85,10 +85,10 @@ desk = Desk(
 
 ## What it is made of
 
-- **The riff** has two bars, few notes, and holes where the snare falls. It leans on an open string, E, A or D, and hardly changes.
+- **The riff** has two bars, few notes, and holes where the snare falls. It leans on an open string, hardly changing.
 - **Hard or merry.** Fifths with no third over E, G, A and D are hard. I V vi IV in whole major chords, thirds in parallel and a tune over E5 are a pop song.
 - **Who comes in** is the form: one guitar, then the other side.
-- **Two guitars** are two instruments, amplifiers and hands, hard to each side. In a bus they are one part: 7, each at 5.
+- **Two guitars** are two instruments, amplifiers and hands, hard to each side. Each at 5, their row in the table says 7.
 - **A lead** is a visitor, around the fourth octave: it bends into its long notes and shakes them, and is no louder than the guitars.
 - **The drums** are at 8 or 9, a digit less under a lead: `strokes` from 7 up.
 
