@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+**On a Mac without a container.** `levare setup` builds the sampler and brings the synth there as it does on Linux, for Apple's processors and for Intel's. With three cores of an Apple processor it went from nothing to a piece in a minute and a half. Every month a Mac with nothing on it does what the README says, plays the same scores twice to the bit, and passes all the tests.
+
 ## 0.70.1 (2026-12-31)
 
 - The loops of long notes were kept for ever: 1.6 GB after two weeks of use, over the 3 that the setup says. Those of an instrument that nobody has played for a month go, and come back when somebody plays it.

@@ -13,7 +13,7 @@ With Docker or Podman there, put the script [`levare`](https://raw.githubusercon
 
 ## On Linux or macOS, on Intel or ARM
 
-With [uv](https://docs.astral.sh/uv/), git, a C++ compiler and ffmpeg. On a Mac: `xcode-select --install` and `brew install uv ffmpeg`.
+With [uv](https://docs.astral.sh/uv/), git, a C++ compiler and ffmpeg. On a Mac: `xcode-select --install` and `brew install uv ffmpeg`, and on Intel `uv tool install --python 3.13`, the last one that the host of the synth is built for there.
 
 ```bash
 uv tool install "levare[synths] @ git+https://github.com/SergioDeIscarValera/levare"

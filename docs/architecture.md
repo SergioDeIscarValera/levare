@@ -279,7 +279,7 @@ An equalizer worked out by the same model was built and thrown away. Moving ever
 - **Two parts on one library can differ by its version.** The cache looks at the date of the SFZ and not at its samples.
 - **The genre curves are slopes, not targets.** `match` moves the tone at most 3 dB towards them.
 - **Linux and macOS, on Intel or ARM.** Windows uses the container: there a process cannot be born from another with all that it knows, which is how each part is mixed. What the two ask of their system in different words is in `system.py`, the clock that stands still in `still.py`, and the plugin in `install.py`.
-- **On Linux on ARM the synth is another version.** Its authors built none for Linux there before Surge XT 1.4.2, and everywhere else it is 1.3.4. The patches are the same files, and each of them leaves as loud and as bright, by less than 1 dB, with the chances of its oscillators drawn otherwise. What is sampled is the same as on x86_64 but for its last bit.
+- **On Linux on ARM the synth is another version.** Its authors built none for Linux there before Surge XT 1.4.2, and everywhere else it is 1.3.4. The patches are the same files, and each of them leaves as loud and as bright, by less than 1 dB, with the chances of its oscillators drawn otherwise. On a Mac it is the same version and they are drawn otherwise too: a pad was as loud to 0.01 dB, and another wave. What is sampled is the same everywhere but for its last bit.
 
 ## The voice
 

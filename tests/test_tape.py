@@ -90,7 +90,7 @@ def test_a_flow_is_heard_once_and_its_silences_too(part):
 def test_a_take_is_read_where_the_player_left_it(tmp_path, part):
     path, skip = tmp_path / "take.wav", 700
     soundfile.write(path, part.T, RATE, subtype="FLOAT")
-    subprocess.run(["cp", "--sparse=always", path, tmp_path / "holes.wav"], check=True)
+    engine._hollow(path, tmp_path / "holes.wav")
     wanted = np.concatenate([part[:, skip:], np.zeros((2, 5000), np.float32)], axis=1)
     for name in ("take.wav", "holes.wav"):
         take = Take(tmp_path / name, skip, wanted.shape[1])

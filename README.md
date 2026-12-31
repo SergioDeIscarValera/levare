@@ -82,7 +82,7 @@ levare setup
 
 Nothing stays running: each command has a container of its own, that ends with it. It sees the folder you are in and the files you name, and no network but to download.
 
-**On Linux or on a Mac, without one.** You need [uv](https://docs.astral.sh/uv/), git, a C++ compiler and ffmpeg. On Debian and Ubuntu, `sudo apt install git g++ ffmpeg`. On a Mac, `xcode-select --install` and, with [Homebrew](https://brew.sh/), `brew install uv ffmpeg`.
+**On Linux or on a Mac, without one.** You need [uv](https://docs.astral.sh/uv/), git, a C++ compiler and ffmpeg. On Debian and Ubuntu, `sudo apt install git g++ ffmpeg`. On a Mac, `xcode-select --install` and, with [Homebrew](https://brew.sh/), `brew install uv ffmpeg`; if its processor is Intel, say `uv tool install --python 3.13` below.
 
 ```bash
 uv tool install "levare[synths] @ git+https://github.com/SergioDeIscarValera/levare"
