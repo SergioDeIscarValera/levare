@@ -46,7 +46,7 @@ A letter for each bar: the same letter is the same rhythm, so `Echo` can answer 
 | `Peak(bar)` | the highest note sounds once, there |
 | `Leaps(most=12, back=7)` | no wider jump, and after one over `back` a step the other way |
 | `OnChord(1, 3)` | notes of the chord on those beats |
-| `Repeats(2)`, `InKey()` | no longer runs of a note; no stranger |
+| `Repeats(2)`, `InKey()`, `Arrives()` | no longer runs of a note; no stranger; a note of each chord where it comes in |
 | `Resolves()` | what is not of the chord nor of the key is short, and goes on by a step to what is. For solos |
 | `Against(line, crossing=, strict=)` | goes with another line: no clash, no parallels, its own side |
 | `Canon(8, steps=0)` | goes with itself 8 beats later: `moved(tune, key, steps, later=8)` is the second voice, 7 steps for an octave |
