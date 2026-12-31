@@ -2,6 +2,7 @@
 twice, once to each side. Two people that play the same are wide; a copy moved to a side is not."""
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from levare import fx
@@ -55,14 +56,21 @@ class Guitars:
                 raise LevareError(f"a bar of {at} sixteenths and not of 16: {before.strip()}")
         return struck
 
-    def channels(self, heard: Wish = 7, gain: float = 45, room: float = -22) -> dict[str, Channel]:
+    def channels(
+        self,
+        heard: Wish = 7,
+        gain: float = 45,
+        room: float = -22,
+        amp: Callable[..., fx.Effect] = fx.high_gain,
+    ) -> dict[str, Channel]:
         """Their place in the mix, for the `channels` of a `Desk`: hard to each side, each through
-        an amplifier of its own, with a little of the return that is called `room`."""
+        an amplifier of its own, with a little of the return that is called `room`. For a rock
+        and not a metal, `gain=24, amp=fx.crunch`."""
         return {
             track.name: Channel(
                 heard=heard,
                 pan=-0.9 if side == "L" else 0.9,
-                fx=[fx.high_gain(gain, bright=BRIGHT[side])],
+                fx=[amp(gain, bright=BRIGHT[side])],
                 sends={"room": room},
             )
             for pair in (self.muted, self.open)

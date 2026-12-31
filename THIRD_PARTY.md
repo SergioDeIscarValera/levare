@@ -58,6 +58,8 @@ How finely `src/levare/hum.py` listens was set on half of [vocadito](https://zen
 
 `src/levare/data/guitarists.npz` holds the strokes of 180 accompaniments, twelve or sixteen bars each, out of [GuitarSet](https://zenodo.org/records/3371780), by Qingyang Xi, Rachel Bittner, Johan Pauwels, Xuzhou Ye and Juan Pablo Bello, CC BY 4.0: the string, the fret, the time and the strength of each note, brought to a grid of 96 parts of a beat, and none of the sound.
 
+`src/levare/data/speaker.npz`, two curves of 208 numbers, says how loud each pitch comes out of a guitar speaker. It was measured in [EG-IPT](https://zenodo.org/records/15205644), a guitar recorded straight and before its speaker at once, by Marco Fiorini, Nicolas Brochec, Joakim Borg and Riccardo Pasini, CC BY 4.0. No sound of it is here, and no impulse response: the filter is worked out from the curves.
+
 The numbers of `src/levare/breath.py`, how players lean on a line, come from the same solos and from the melodies of POP909.
 
 ## Sounds

@@ -103,6 +103,18 @@ def test_long_notes_shake_after_a_while_and_stop():
     assert bends[-1][1] == 0
 
 
+def test_a_note_that_is_bent_into_shakes_once_it_is_there():
+    song = Song("bent", 60)
+    track = song.track("lead", None).line(0, "E4:2 G4:2 A4:2", 90)
+    track.scoop(0, by=-2, over=0.3).bend((4.5, 0), (5, -2), (5.9, -2), (5.95, 0))
+    drawn = set(track.bends)
+    breathe(song, "lead", shakes=True)
+    shaken = [beat for beat, _ in set(track.bends) - drawn]
+    assert min(shaken) > 0.4  # after it has arrived
+    assert any(beat < 2 for beat in shaken)
+    assert any(2 < beat < 4 for beat in shaken)
+
+
 def test_what_is_not_there():
     song = played()
     with pytest.raises(LevareError, match="no track called lute: there are lead"):

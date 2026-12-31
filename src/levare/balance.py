@@ -338,7 +338,9 @@ def _crowds(names: list[str], how: Balance) -> list[str]:
     if any(len(how.front[i]) > 2 for i in full):
         out += (
             f". There is room for two, and {AHEAD} or more is asked for by "
-            + ", ".join(f"{who}{f' in {n}' * (len(full) > 1)}" for who, n in asks.most_common())
+            + ", ".join(
+                f"{who}{f' ({n} of them)' * (len(full) > 1)}" for who, n in asks.most_common()
+            )
             + ": who doubles a line can ask for 4"
         )
     out += (
