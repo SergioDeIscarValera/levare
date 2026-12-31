@@ -431,6 +431,6 @@ def test_a_piece_of_a_given_length_says_where_its_notes_end():
     assert said.said.endswith(f"and the form ends at {ends:.1f}")
     loose = replace(desk, master=replace(desk.master, length=ends * 1.25))
     (said,) = session._lasts(song, loose)
-    assert said.said.endswith(f"At {song.bpm / 1.25:.1f} bpm it would end with them")
+    assert said.said.endswith(f"`fit(song, {ends * 1.25:g})`, of `levare.alter`, ends them with it")
     cut = ear.Finding("warn", "ending", "gone 0.8 s after it was last full: cut short. Or fade")
     assert "`length` lets go of it there" in session._let_go(cut).said

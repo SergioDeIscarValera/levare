@@ -157,7 +157,8 @@ class Desk:
             ("channels", {*self.pushed, *pushing}, self.channels),
         ]
         for what, asked, there in named:
-            if lost := asked - set(there):
+            # An arc may go on naming what a cut took out.
+            if lost := asked - set(there) - (song.gone if what == "sections" else set()):
                 return f"no such {what}: {', '.join(sorted(lost))}. There are {[*there]}"
         return ""
 
