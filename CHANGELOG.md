@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.77.2 (2026-12-31)
+
 - **A drum that is doubled stays doubled.** `drums.layer("snare", "rock")` took the strokes that were written until then, and a fill that was written below it had one drum where the rest of the piece has two. What the kit plays later is now on both.
 - `hold:` says in other words that a fader went up or down because a cut had moved the part.
 
