@@ -351,7 +351,7 @@ class Left:
                 some.append(f"{name} {moved if some is back else much:+.1f} dB")
         said = {
             "out of their own effects some come otherwise": still,
-            "as loud as they were, for what they lost": back,
+            "up or down to be as loud as they were, for the cut moved them": back,
         }
         return "; ".join(f"{what}: {', '.join(names)}" for what, names in said.items() if names)
 
