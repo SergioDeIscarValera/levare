@@ -24,6 +24,20 @@ from levare.tape import File
 PAGE = 4096  # bytes: what begins in one of its own is in nobody's way
 
 
+class Gate:
+    """It lets by as many as it was opened for, and the others wait: a pipe with a byte for each."""
+
+    def __init__(self, many: int = 0) -> None:
+        self._out, self._in = (File(number) for number in os.pipe())
+        self.open(many)
+
+    def open(self, many: int = 1) -> None:
+        os.write(self._in.number, bytes(many))
+
+    def enter(self) -> None:
+        os.read(self._out.number, 1)
+
+
 class Together:
     """`many` processes with some bytes of room for what they share. With one there is nothing to
     share, and all is as if this were not here."""
@@ -34,8 +48,7 @@ class Together:
             self._room = np.frombuffer(mmap.mmap(-1, room), np.uint8)
             # The blocks that somebody has begun, and those who found no more of them.
             self._count = np.frombuffer(mmap.mmap(-1, PAGE), np.int64)
-            self._key = File(os.eventfd(1, os.EFD_SEMAPHORE))
-            self._gates = [File(os.eventfd(0, os.EFD_SEMAPHORE)) for _ in range(2)]
+            self._key, self._gates = Gate(1), [Gate(), Gate()]
 
     def empty(self, *shape: int, dtype: Any = np.float32) -> Any:
         """An array that all of them see, until the end of the `passing` that it was made in."""
@@ -67,17 +80,17 @@ class Together:
             work(at, min(at + step, places))
         self._inside = False
         # Two gates, by turns: who runs ahead cannot take the way of one that is still at the last.
-        gate, self._turn = self._gates[self._turn].number, 1 - self._turn
+        gate, self._turn = self._gates[self._turn], 1 - self._turn
         if self._more(1) < self.many - 1:
-            os.eventfd_read(gate)
+            gate.enter()
         else:
             self._count[:2] = 0
-            os.eventfd_write(gate, self.many - 1)
+            gate.open(self.many - 1)
 
     def _more(self, which: int) -> int:
         """How many there were, and one more from now on."""
-        os.eventfd_read(self._key.number)
+        self._key.enter()
         before = int(self._count[which])
         self._count[which] = before + 1
-        os.eventfd_write(self._key.number, 1)
+        self._key.open()
         return before

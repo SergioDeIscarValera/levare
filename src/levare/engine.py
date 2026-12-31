@@ -29,6 +29,7 @@ from levare.score import NAMES, PEDAL, Events, Song, Track
 from levare.sfz import GONE, damped, forget, inspect, plays, ranges, restruck, sounding
 from levare.sounds import HOME, ROOT, AwayError, Say, lacking
 from levare.still import stopped
+from levare.system import MAC
 from levare.wheel import bent, slid, turned
 
 if TYPE_CHECKING:  # to name an instrument takes no arithmetic, and numpy is slow to load
@@ -300,10 +301,24 @@ def _take(
             raise RenderError(f"it came out at {take.samplerate} Hz")
         if max(abs(block).max() for block in take.blocks(1 << 16, dtype="float32")) < 1e-4:
             raise SilentError(f"{kind.name} is silent")
-    # Most of a take is silence, and written as a hole it takes no room on the disk.
     whole = fresh.with_suffix(".whole")
-    subprocess.run(["cp", "--sparse=always", fresh, whole], stdin=subprocess.DEVNULL, check=True)
+    _hollow(fresh, whole)
     whole.rename(kept)
+
+
+def _hollow(take: Path, copy: Path) -> None:
+    """Most of a take is silence, and written as a hole it takes no room on the disk."""
+    if not MAC:
+        command = ["cp", "--sparse=always", str(take), str(copy)]
+        subprocess.run(command, stdin=subprocess.DEVNULL, check=True)
+        return
+    with take.open("rb") as whole, copy.open("wb") as out:
+        while block := whole.read(1 << 16):
+            if block.count(0) == len(block):
+                out.seek(len(block), os.SEEK_CUR)
+            else:
+                out.write(block)
+        out.truncate()
 
 
 def claimed(take: Path) -> bool:
