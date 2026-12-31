@@ -9,12 +9,13 @@ from typing import Any
 
 from levare.engine import Sfz, facts
 from levare.errors import LevareError
-from levare.score import PEDAL, Song, Track, spelled
+from levare.score import PEDAL, VOLUME, Song, Track, ranged, spelled
 from levare.sfz import sounding
 from levare.taste import key
 
 NEAR = 0.02  # beats: what is this close begins at the same time
 RINGS = 1.4  # seconds that a last note has to die away
+RESTS = {PEDAL: 0, VOLUME: 100}  # where a foot and a volume are when nobody moves them
 TELLS = 0.05  # of a tempo: further than that, whoever likes the piece hears that it is another one
 
 
@@ -109,6 +110,35 @@ def widen(song: Song, before: str, *sections: tuple[str, int]) -> dict[str, floa
     song.end += more
     song.sewn.append((at, more))
     return dict(song.sections)
+
+
+def give(song: Song, old: str, new: str, start: float, end: float) -> int:
+    """What a part plays from one beat to another is for another track, "" for nobody: a viola in
+    place of the horn at the beginning, and the horn of the end as it was. Each note goes as it was
+    played, with its strength and its breath. Returns how many."""
+    if wrong := [name for name in (old, new) if name and name not in song.tracks]:
+        raise LevareError(f"no track called {wrong[0]}: there are {', '.join(song.tracks)}")
+    here, there = song.tracks[old], song.tracks[new] if new else Track("", None)
+
+    def goes(beat: float) -> bool:
+        return start - NEAR <= beat < end - NEAR
+
+    given = [note for note in here.notes if goes(note.start)]
+    if not given:
+        plays = ranged(sorted({int(note.start // song.beats_per_bar) + 1 for note in here.notes}))
+        raise LevareError(f"{old} plays nothing there: its bars are {plays}")
+    here.notes = [note for note in here.notes if not goes(note.start)]
+    there.notes += given
+    # The old one keeps its foot and its wheel, that what rang before goes by.
+    moved = [one for one in sorted(here.controls) if goes(one[0])]
+    bent = [one for one in sorted(here.bends) if goes(one[0])]
+    left = {number: value for _, number, value in moved}
+    after = [
+        (end, number, rest) for number, rest in RESTS.items() if left.get(number, rest) != rest
+    ]
+    there.controls += moved + after
+    there.bends += bent + ([(end, 0.0)] if bent and bent[-1][1] else [])
+    return len(given)
 
 
 def fit(song: Song, seconds: float, rings: float = RINGS) -> float:

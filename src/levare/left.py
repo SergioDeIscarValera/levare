@@ -80,6 +80,7 @@ class Left:
     moves: list[tuple[float, float]] = field(default_factory=list)  # as it came to be
     rounds: list[list[float]] = field(default_factory=list)  # what the master took back
     press: Press = field(default_factory=Press)
+    turns: dict[str, str] = field(default_factory=dict)  # which recording each note was
 
     def write(self, folder: Path) -> None:
         (folder / NOTE).write_text(json.dumps(asdict(self), indent=1) + "\n")
@@ -115,8 +116,12 @@ class Left:
                     if loud is not None:
                         at[i] = min(loud - (sounds[name][i] or 0.0), MOST)
                 levels[name] = float(at[here].mean()) if here else float(at.mean())
+                # Where it rests, what rings of it goes by the fader that was there.
+                rest = self._all(name, many) if name in self.channels else [np.nan] * many
                 rides[name] = [
-                    float(at[i]) - levels[name] if i in here else 0.0 for i in range(many)
+                    float(at[i] if i in here else np.nan_to_num(rest[i], nan=levels[name]))
+                    - levels[name]
+                    for i in range(many)
                 ]
                 continue
             was = self.channels[name]

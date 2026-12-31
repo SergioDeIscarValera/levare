@@ -34,7 +34,9 @@ from levare.aside import HANDS, aside
 from levare.cues import TOLD, Apart, Cue, Moved, apart, cut, listed, packed, table, written
 from levare.dsp import Audio, each, let_go, settled, spectra
 from levare.engine import (
+    CACHE,
     INSIDE,
+    LEAD_IN,
     RATE,
     RECORDS,
     Job,
@@ -62,6 +64,7 @@ from levare.rounds import ALIKE, Round, Seam, rounded, seam
 from levare.score import NAMES, PEDAL, Song, Track
 from levare.sounds import HOME, MANIFEST, stale
 from levare.tape import Tape, between, flowing
+from levare.turns import Turns
 
 WHOLE = False  # whether a run says all of it each time
 # Whether what has not changed since the last run stays where it was, or in which folder that is.
@@ -513,11 +516,26 @@ class _Told(io.TextIOBase):
         self.screen.flush()
 
 
+def _turns(song: Song, was: left.Left | None) -> Turns:
+    """Which of its recordings each note is to be, by the piece that is held."""
+    folder = CACHE.parent / "held"
+    if not was:
+        return Turns(folder)
+
+    def then(at: float) -> float | None:
+        found, _ = was.then(song, song.beat(max(0.0, at - LEAD_IN)))
+        return None if found is None else found + LEAD_IN
+
+    same = {name for name, part in song.tracks.items() if was.played(name, part.instrument)}
+    return Turns(folder, {name: some for name, some in was.turns.items() if name in same}, then)
+
+
 def _begun(
-    song: Song, clock: Song, desk: Desk, lead: str | Sequence[str]
-) -> tuple[dict[str, Job], list[ear.Finding], list[str]]:
-    """What is to be played, what the instruments lack for it and who has to be named. Meanwhile
-    this process loads the filters, which takes as long, and those who mix are born with them."""
+    song: Song, clock: Song, desk: Desk, lead: str | Sequence[str], turns: Turns
+) -> tuple[dict[str, Job], list[ear.Finding], list[str], dict[str, str]]:
+    """What is to be played, what the instruments lack for it, who has to be named and which of
+    its recordings each note is, to be written beside the piece. Meanwhile this process loads the
+    filters, which takes as long, and those who mix are born with them."""
 
     def work(what: str) -> Any:
         if what == "filters":
@@ -526,10 +544,10 @@ def _begun(
             *_stale(song), *_too_long(song), *_unanswered(song), *_again(song), *_hands(song),
             *_stiff(song, desk, lead), *_late(song), *_unheard(song),
         ]  # fmt: skip
-        return asked(clock), told, to_credit(song)
+        return asked(clock, turns=turns), told, to_credit(song), turns.now
 
-    jobs, lacks, named = dict(aside(work, ["filters", "score"], here=["filters"]))["score"]
-    return jobs, lacks, named
+    done: Any = dict(aside(work, ["filters", "score"], here=["filters"]))["score"]
+    return cast("tuple[dict[str, Job], list[ear.Finding], list[str], dict[str, str]]", done)
 
 
 def _produced(
@@ -548,7 +566,7 @@ def _produced(
         said = f"say which piece: {some}" if some else "run it once as it was, and then change it"
         raise LevareError(f"nothing to hold in {held}: {said}")
     begun, clock = time.monotonic(), apart(song) if cues else song
-    asks, lacks, named = _begun(song, clock, desk, lead)
+    asks, lacks, named, turns = _begun(song, clock, desk, lead, _turns(song, was))
     takes = render(clock, jobs=asks)
     played = time.monotonic()
 
@@ -595,6 +613,7 @@ def _produced(
         empty.append(_stayed(was, mixed.left, clock, desk, before, master, alone))
     files.save(path, master, "PCM_24")
     if mixed.left:
+        mixed.left.turns = turns
         mixed.left.write(folder)
     stirs = {part: mixed.taken[part]["stirs"] for part in desk.channels}
     heard = {part: mixed.taken[part]["heard"] for part in desk.channels}

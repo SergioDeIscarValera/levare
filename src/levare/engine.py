@@ -36,6 +36,7 @@ if TYPE_CHECKING:  # to name an instrument takes no arithmetic, and numpy is slo
     from levare.dsp import Audio
     from levare.tape import Take
     from levare.touch import Hand, Row
+    from levare.turns import Turns
 
 RATE = 48_000
 SOUNDS = HOME
@@ -661,8 +662,9 @@ def _meet(song: Song) -> None:
             list(pool.map(facts, new))
 
 
-def asked(song: Song, raw: bool = False) -> dict[str, Job]:
-    """What each player is to be asked for, and where the take is kept."""
+def asked(song: Song, raw: bool = False, turns: "Turns | None" = None) -> dict[str, Job]:
+    """What each player is to be asked for, and where the take is kept. With the `turns` of the
+    piece that this one comes from, its notes are by the recordings that they were by."""
     jobs = {}
     if not raw:
         _meet(song)
@@ -695,6 +697,8 @@ def asked(song: Song, raw: bool = False) -> dict[str, Job]:
             more = beside(cast("Sfz", kind), cast("Sfz", both[1].instrument))
             path = joined(files[0], files[1], more, CACHE.parent / "held")
             told = together(events[0], events[1])
+        if turns and isinstance(kind, Sfz):
+            path, told = turns.taken(name, path, told)
         first = []
         if isinstance(kind, Sfz):
             first = [mido.Message("control_change", control=c, value=v) for c, v in kind.controls]

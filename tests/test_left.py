@@ -104,6 +104,19 @@ def test_another_sound_or_digit_moves_that_one(tmp_path):
     assert now["tune"].level < before["tune"].level - 2
 
 
+def test_another_digit_in_a_section_leaves_the_fader_of_who_rests(tmp_path):
+    takes = TAKES | {"tune": tone(700, 0.08, first=0)}
+    first = mixdown(tune(*TAKES), DESK, takes)
+    was = again(first, tmp_path)
+    wish = {"": 8, "two": 9}
+    desk = replace(DESK, channels=DESK.channels | {"tune": Channel(heard=wish)})
+    held = mixdown(tune(*TAKES), desk, takes, was=was).left.channels["tune"]
+    before = first.left.channels["tune"]
+    now, then = ([one.level + ride for ride in one.rides] for one in (held, before))
+    assert now[0] == pytest.approx(then[0])
+    assert now[1] == pytest.approx(then[1] + 2, abs=0.2)
+
+
 def test_who_takes_the_place_of_another_is_as_loud_as_it_was(tmp_path):
     first = mixdown(tune(*TAKES), DESK, TAKES)
     was = again(first, tmp_path)

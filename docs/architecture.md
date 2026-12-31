@@ -70,6 +70,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `fx.py`, `dynamics.py` | the effects, all functions of `(audio, song)` |
 | `mix.py` | channels, sends, buses, ducks, scenes and the master |
 | `left.py` | where a mix left its faders, for the next one to hold them: a change moves only what it changes |
+| `turns.py` | which of its recordings each note was, for the next one to be the same |
 | `aim.py`, `genres.py` | what a master goes towards and is measured against: a genre, or a file |
 | `files.py` | any audio file, as samples and as a meter reads it |
 | `mp3.py` | the master as an MP3 that stays under its ceiling |
@@ -78,7 +79,7 @@ score.py ──► engine.py ──► mix.py ──► session.py ──► WAV
 | `picture.py`, `sheet.py` | the picture, and the sheet it is drawn on |
 | `rounds.py` | a piece that goes round for ever, and where one turn is sewn to the next |
 | `excerpt.py` | some bars and some parts of a song, played as if they were all of it |
-| `alter.py` | a finished score made shorter, longer or in another key, with each hand as it played |
+| `alter.py` | a finished score made shorter, longer or in another key, or some bars of a part given to another, with each hand as it played |
 | `cues.py` | short pieces that share a song: each waits for the one before, and is cut where nothing is left of it |
 | `session.py` | `produce`: all of it, in order |
 | `sounds.py`, `install.py`, `data/` | the pinned downloads, in the order of what is most used, and `levare setup` |
@@ -182,6 +183,8 @@ Two people wrote down the 40 voices of vocadito, and they agree in 74 % of the n
 **Each player is a process of its own.** sfizz and Surge XT are called as programs, with a MIDI file in and a WAV out. A plugin that crashes loses its take and nothing else.
 
 **The same score is the same sound, to the bit.** sfizz repeats itself. Surge XT draws its chances from the hour of the day, so a pad came out as another one each time, some tenths of a decibel up or down, and nobody could say what a change had changed. Now the hour that it is told is a number made of its own score: `still.py` stands in front of the clock of the system for that process alone. Two parts that play almost the same get two hours, or they would sound as one.
+
+**A change changes nothing else.** A sampler goes round the recordings of a key note by note, so a stroke taken out of the first bar gave another recording to every one that came after it. Nobody tells one from the other, but four agents of ten that changed a piece found no bar the same, and played it again and again to know why, or wrote what was new in a second track. So a run leaves beside the mix when each note was struck, 5 KB for thirty parts, and with `--hold` `turns.py` finds each of them in the new score, also after a cut or in new bars. The counting of sfizz is simple: a region moves on with each note of its keys. So what each one was is worked out, the file is written again with a control in the place of the count, and the player is told the turn before each note. A new note takes one that is neither the last nor the next. In a jazz made twice as long, the bass of the last minute was as far from the old one as another performance, and now it is 38 dB under it. What a library leaves to chance inside a note, and the count of a player that nobody holds, stay as they were.
 
 **The code is MIT, so nothing GPL is imported.** The effects are written here with numpy and scipy, from published formulas. Surge XT needs a plugin host, `pedalboard`, which is GPL-3: it is an optional extra, only `surge.py` loads it, and only when run as a separate program. A test fails if any module imports it.
 

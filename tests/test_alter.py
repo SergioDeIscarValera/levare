@@ -5,7 +5,7 @@ import pytest
 from levare import alter, engine, page
 from levare.engine import Sfz, Surge
 from levare.errors import LevareError
-from levare.score import PEDAL, Song
+from levare.score import PEDAL, VOLUME, Song
 
 
 def piece():
@@ -145,3 +145,29 @@ def test_a_piece_ends_with_its_film_by_a_tempo_that_nobody_tells():
         alter.fit(piece(), 14)
     with pytest.raises(LevareError, match="`widen` it by about 2 bars"):
         alter.fit(piece(), 20)
+
+
+def test_what_a_part_plays_for_some_bars_is_given_to_another():
+    song = piece()
+    song.track("viola", Surge("Lead"))
+    tune = song.tracks["tune"]
+    tune.controls += [(4, PEDAL, 127), (5, VOLUME, 40), (12, VOLUME, 100)]
+    tune.bends += [(6, 0.5)]
+    before = [(n.start, n.pitch, n.velocity, n.shift) for n in tune.notes]
+    assert alter.give(song, "tune", "viola", 4, 12) == 2
+    left, given = (
+        [(n.start, n.pitch, n.velocity, n.shift) for n in song.tracks[name].notes]
+        for name in ("tune", "viola")
+    )
+    assert given == before[1:3]
+    assert left == before[:1] + before[3:]
+    # With its foot and its volume, that are let go where it ends.
+    viola = song.tracks["viola"]
+    assert viola.controls == [(4, PEDAL, 127), (5, VOLUME, 40), (12, PEDAL, 0), (12, VOLUME, 100)]
+    assert viola.bends == [(6, 0.5), (12, 0.0)]
+    assert alter.give(song, "tune", "", 0, 4) == 1
+    assert starts(song)[0] == (12, 63)
+    with pytest.raises(LevareError, match="its bars are 4-8"):
+        alter.give(song, "tune", "viola", 0, 12)
+    with pytest.raises(LevareError, match="no track called horn: there are tune, viola"):
+        alter.give(song, "tune", "horn", 12, 16)
