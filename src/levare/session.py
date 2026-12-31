@@ -120,6 +120,8 @@ def _halved(stem: Any, here: slice, some: Audio) -> Audio:
 
 
 RINGS = 0.003  # of the full scale, -50 dB: what is under it had died away by itself
+# Who strikes, by the names of the parts, and between which frequencies it has to be heard.
+STRUCK = ("snare", "snares?|claps?", 2000, 5000), ("kick", "kicks?", 40, 110)
 EMPTY = 0.5  # seconds that a piece may be over before its length is
 SEEN = 0.07  # seconds: further from a cut than this, what begins is not with it
 
@@ -136,6 +138,21 @@ def _lasts(song: Song, desk: Desk) -> list[ear.Finding]:
     if long - max(last + alter.RINGS, ends) > EMPTY:
         said += f". `fit(song, {long:g})`, of `levare.alter`, ends them with it"
     return [ear.Finding("ok", "length", said)]
+
+
+def _drums(stirs: Mapping[str, Any], was: Mapping[str, float]) -> tuple[dict[str, float], str]:
+    """How far the snare and the kick stand over all the rest where they strike, and whether they
+    did in the piece that is held. `strokes` hears the master, and there a snare that stood 4 dB
+    more moved it by half of one."""
+    now, said = dict[str, float](), list[str]()
+    for name, words, low, high in STRUCK:
+        who = [part for part in stirs if own.says(part, words)]
+        if not who or not np.isfinite(over := balance.stands(stirs, who, low, high)):
+            continue
+        now[name] = round(over, 1)
+        before = f", and {was[name]:.1f} before" if name in was else ""
+        said.append(f"the {name} {over:.1f} dB{before}")
+    return now, "; ".join(said)
 
 
 def _near_the_end(master: Audio) -> tuple[int, int]:
@@ -614,10 +631,11 @@ def _produced(
         alone = {part: some["stem"] for part, some in mixed.taken.items() if stems}
         empty.append(_stayed(was, mixed.left, clock, desk, before, master, alone))
     files.save(path, master, "PCM_24")
-    if mixed.left:
-        mixed.left.turns = turns
-        mixed.left.write(folder)
     stirs = {part: mixed.taken[part]["stirs"] for part in desk.channels}
+    strikes, drums = _drums(stirs, was.stands if was else {})
+    if mixed.left:
+        mixed.left.turns, mixed.left.stands = turns, strikes
+        mixed.left.write(folder)
     heard = {part: mixed.taken[part]["heard"] for part in desk.channels}
     tune = [note for part in feel.leads(lead) for note in song.tracks[part].notes]
     jobs: dict[str, Callable[[], Any]] = {
@@ -699,6 +717,8 @@ def _produced(
         found += ear.goodbye(master, song)
     wrong = balance.complaints(clock, stirs, mixed.balance) + balance.jumps(clock, stirs)
     found += [ear.Finding("warn", "balance", said) for said in wrong]
+    if drums:
+        found.append(ear.Finding("ok", "drums", f"over all the rest, where they strike: {drums}"))
     if joined:
         found = [f for f in found if f.check != "ending"] + [_sewn(joined)]
     if short:

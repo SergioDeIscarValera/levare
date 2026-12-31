@@ -322,6 +322,23 @@ def jumps(song: Song, parts: Mapping[str, Table]) -> list[str]:
     return out
 
 
+def stands(parts: Mapping[str, Table], who: Collection[str], low: float, high: float) -> float:
+    """How far some parts, taken together, stand over all the rest between two frequencies in the
+    moments when they strike, in dB: in the middle one of their strokes. NaN if they have few, or
+    nobody else is there."""
+    band = (low <= CENTRES) & (high >= CENTRES)
+    looks = next(iter(parts.values())).shape[1]
+    own, rest = np.zeros(looks), np.zeros(looks)
+    for name, part in parts.items():
+        (own if name in who else rest)[:] += part[band].sum(0)
+    inner = own[1:-1]
+    struck = (inner > own[:-2]) & (inner >= own[2:]) & (inner > own.max(initial=0) / 8)
+    at = np.flatnonzero(struck) + 1
+    if len(at) < FEW or not rest.any():
+        return float("nan")
+    return float(np.median(10 * np.log10(own[at] / (rest[at] + 1e-20))))
+
+
 def filled(weighs: Mapping[str, Table], lead: Collection[str], much: float) -> str:
     """Why a piece moves no more than so `much`, from what each part carries at each look: who
     sounds through the holes that the rest leave, but for the `lead`, that is there to sing over

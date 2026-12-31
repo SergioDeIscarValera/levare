@@ -64,7 +64,7 @@ Melodies with holes, laws, canons, harmonies and voices (`levare.clay`, `levare.
 
 ## A piece that is written, otherwise (`levare.alter`)
 After all the notes, `breathe` and `hands`, and before the desk. Each note goes with the hand that played it:
-- `at = cut(song, beat, beats)` takes whole bars out, `at = widen(song, "bridge", ("solo", 8))` opens empty ones before a section, `""` for the end, and `transpose(song, -3)` takes it to another key. `give(song, "horn", "viola", beat, beat)` hands over what a part plays between two beats, `""` for nobody, and `fit(song, 60)` ends it with a film. [changes.md](changes.md) says when
+- `at = cut(song, beat, beats)` takes whole bars out, `at = widen(song, "bridge", ("solo", 8))` opens empty ones before a section, `""` for the end, and `transpose(song, -3)` takes it to another key. `give(song, "horn", "viola", beat, beat)` hands over what a part plays between two beats, `""` for nobody, `joined=True` for a bow in place of a wind, and `fit(song, 60)` ends it with a film. [changes.md](changes.md) says when
 
 ## The band (`levare.band`)
 A hand on all the parts, once they are written and before `breathe`:
