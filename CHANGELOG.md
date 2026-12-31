@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.74.0 (2026-12-31)
+
 **A change comes out right the first time more often.** Three pieces were changed again by an agent with the skill alone, for what somebody asked in their own words. Two were right at the first render, where they had taken 3 and 4, in a third of the time and with a fifth fewer tokens, and what the third one had to mend by hand is mended here.
 
 - **After a cut, who came out softer goes back by itself.** A compressor goes by the loudest note of a part, and with that note gone the part came out 1.5 dB lower. With `--hold`, in a piece made shorter or longer, it is put back, and the run says so.
