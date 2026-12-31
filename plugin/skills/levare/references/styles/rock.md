@@ -61,8 +61,12 @@ desk = Desk(
         "bass": Channel(
             heard=7, fx=[fx.compress(-20, 3, 12, 120), fx.saturate(5, 0.4), fx.width(0)]
         ),
-        "left": Channel(heard=7, pan=-0.85, fx=[fx.crunch(22, mid=2), fx.low_cut(90)]),
-        "right": Channel(heard=7, pan=0.85, fx=[fx.crunch(26, mid=1, bright=1), fx.low_cut(90)]),
+        "left": Channel(
+            heard=5, pan=-0.85, fx=[fx.crunch(22, mid=2), fx.low_cut(90)], bus="guitars"
+        ),
+        "right": Channel(
+            heard=5, pan=0.85, fx=[fx.crunch(26, mid=1, bright=1), fx.low_cut(90)], bus="guitars"
+        ),
         "lead": Channel(heard=7, fx=[fx.crunch(28, mid=4, bright=-3)], sends={"room": -9}),
     },
     {"room": [fx.space("Nice Drum Room", 8, 200, 9000)]},
@@ -71,18 +75,18 @@ desk = Desk(
         "right": Duck("snare", 3, 110),
         "bass": Duck("kick", 2, 90),
     },
-    buses={"drums": Bus([fx.compress(-9, 2, 30, 90)])},
+    buses={"drums": Bus([fx.compress(-9, 2, 30, 90)]), "guitars": Bus()},
     master=Master(-13, genre="rock"),
 )
 ```
 
 ## What it is made of
 
-- **The riff** has two bars, few notes, and holes where the snare falls. It leans on an open string, E, A or D, and goes a third or a semitone off it. It hardly changes: the tension is in who plays it.
-- **Who comes in** is the form. One guitar, then the other side. Eight bars of drums and bass alone, or with no bass. The drums do not leave.
-- **Two guitars** are two instruments, amplifiers and hands, hard to each side: fifths in the riff, whole chords in the chorus.
-- **The bass** has the roots with the kick, and is nearly as loud as the guitars.
-- **The drums** are at 8 or 9 from first to last, the snare over all of it: `strokes` from 7 up.
+- **The riff** has two bars, few notes, and holes where the snare falls. It leans on an open string, E, A or D, and goes a third or a semitone off it. It hardly changes.
+- **Who comes in** is the form. One guitar, then the other side. Eight bars of drums and bass alone. The drums do not leave.
+- **Two guitars** are two instruments, amplifiers and hands, hard to each side: fifths in the riff, whole chords in the chorus. In a bus they count as one part, `guitars, all 2`: 7, each at 5.
+- **The bass** has the roots with the kick, nearly as loud.
+- **The drums** are at 8 or 9 from first to last, a digit less under a lead: `strokes` from 7 up.
 
 ## The amplifier
 
@@ -90,7 +94,7 @@ desk = Desk(
 
 ## What spoils it
 
-- **The guitars behind.** One lost to another with them at 3 in `heard` and the lead at 7. They need 5.
+- **The guitars behind.** One lost to another with them at 3 and the lead at 7.
 - A tune from the first bar to the last.
 - `fx.high_gain`, of metal, turned down, or `fx.amp`, whose speaker lets the highs by.
 - An organ or a pad all through: it fills the holes.

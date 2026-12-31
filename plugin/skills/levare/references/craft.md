@@ -27,7 +27,7 @@
 - The moment that a listener remembers of a piece may be a way back in: four bars with no drums, and then the whole band plays the fill together, the snare and the toms down in sixteenths while the keys go up, a crash on the one and the loop at its full weight. Give each piece one of those, made of its own parts. A fill of the drummer alone is not it.
 - The first bars say where the one is and what the piece is. A long note alone over a beat that nobody has understood yet sounds odd.
 - What hooks in the first bars stays when the drop comes. A piece that began with a thin brushed break worked up to second 16, where the break left and a washed hit of snare, crash and open hat came in on every first and third beat, strident. With the break kept to the end, no such hit, and the weight put in the bass, the kick and the chords, the same piece was approved.
-- Write the way out, as you wrote the way in. Two beats that played on whole for two bars more, a hit, and nothing, both ended too abruptly: one was gone in 1 s, and the other let its last chord ring for 3.5. Of a hundred songs half take nearly 4 s or more to leave after their last full moment. Take the drums out four bars before, then the bass, and let what named the piece say it once more alone; or ring the last chord for two bars, which a string that is plucked does by itself, and who blows or bows only with an `fx.swell` that goes down or a `fade` at its end; or `fade` over eight. `ending` and `goodbye` warn in `levare run`. A stop dead is for who asked for one.
+- Write the way out, as you wrote the way in. Two beats that played on whole for two bars more, a hit, and nothing, both ended too abruptly: one was gone in 1 s, and the other let its last chord ring for 3.5. Of a hundred songs half take nearly 4 s or more to leave after their last full moment. Take the drums out four bars before, then the bass, and let what named the piece say it once more alone; or ring the last chord for two bars, which a string that is plucked does by itself (through distortion write three, or a fade), and who blows or bows only with an `fx.swell` that goes down or a `fade` at its end; or `fade` over eight. `ending` and `goodbye` warn in `levare run`. A stop dead is for who asked for one.
 - A base with nobody singing over it has nothing to cover an edge. Listen for what is bright, washed and always the same: once in a section it is an accent, twice in a bar it tires.
 
 ## Playing
@@ -50,7 +50,7 @@
 ## Mixing: say how much each part is heard
 `Channel(heard=9)`. The digits are what matters, not the decibels, and Levare finds the faders:
 
-| Part | Rock, pop, film | House, techno | Disco | Hip hop | Jazz, chamber |
+| Part | Pop, film | House, techno | Disco | Hip hop | Jazz, chamber |
 | --- | --- | --- | --- | --- | --- |
 | Lead or solo | 9 | 7 | 7 | 7, and 5 under a voice | 9 |
 | Bass | 7 | 8 | 7 | 8 | 7 to 8 |
@@ -63,6 +63,7 @@
 | Brass, percussion, toms | 4 to 5 | 6 | 3 to 6 | 4 | 4 |
 | Pads, strings behind | 2 to 3 | 6 | 2 | 3 | 4 |
 
+- Rock has its riff in front, and its own digits in its [page](styles/rock.md).
 - `levare run` ends with a table, `heard`: the digit of each part in each section, as it came out, and its fader. Read it as you would listen: who is in front, who is lost, who never lets the lead through. A bus with several parts has a row at the end, as if it were one: six horns in unison are a 9, and each of them a 4.
 - **What people dance to stands in front of who holds.** `strokes` in the run says by how many dB the snare and the claps stand over what goes on around them: from 8 to 14 in half of the published pieces, and 5 at least behind a wall of guitars. In seven of ten pieces that somebody turned down beside a published one, it was less than two thirds of what that one had; in none of the eight approved. Do not turn the drums up alone: strings, horns, guitar and keys go one or two digits down in the chorus, that is where they bury them.
 - A sub alone in its octave needs little: 3 or 4 is a wall. Look at `bands` in the run, that says by how many decibels it is over a record of its genre.

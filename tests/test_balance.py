@@ -208,7 +208,7 @@ def test_a_crowd_in_many_sections_is_said_once() -> None:
     how = balance.Balance({}, {}, [-2.0, 0.0, -3.0], front)
     (said,) = balance._crowds(["riff", "verse", "solo"], how)
     assert "in riff, solo all are 2 to 3 digits under their wish" in said
-    assert "kick in 2, snare in 2, lead in 2" in said
+    assert "kick (2 of them), snare (2 of them), lead (2 of them)" in said
 
 
 def test_no_fader_goes_over_the_ceiling(song: Song, stirs: dict[str, Table]) -> None:

@@ -92,7 +92,7 @@ One stroke of each, at 112. A kit takes any part from another, and `drums.layer(
 | `rock` | 75 Hz, the only one with something under 60, short | body at 216 Hz and no crack: 2 % over 1.5 kHz, gone in 0.1 s |
 | `jazz` | 84 Hz, round, all of it from 60 to 120, long | between both, short |
 
-For a snare that hits, the vintage one with the rock one under it; for a kick that does, the rock one with the vintage one over it.
+For a snare that hits, the vintage one with the rock one under it, `d.layer("snare", "rock", gain=0.6)`, in its track `snare_rock` and a digit or two under; for a kick that does, the rock one with the vintage one over it.
 
 ## By how it sounds
 
