@@ -5,7 +5,8 @@ They like the piece and want one thing otherwise. This page is enough: the score
 1. Copy the score to `NAME-2.py`, let it leave in another folder, `out-2`, and change it there.
 2. `levare run NAME-2.py --hold out`, the folder of the one that they like. What you did not touch stays where it was: faders, arc, returns, master, and to the sample if the bars are the same. Each try begins from what they like, and not from the last try. Without `--hold` everybody finds a new place.
 3. Read `hold:` in what it says. `Bars 33-36 (+0.5 LU) changed` are to be the bars that they spoke of, or all where you changed all. `out of the desk` says who came out louder or softer all along, and how many did not: with it nobody has to compare the stems. A bar names only who did otherwise in it: `guitar in`, `horn out`, `violin +2.5 LU`. The others `sound as they did`. A note that was there is by the recording that it was, whatever comes or goes around it: no part has to be split in two for that.
-4. Tell them what changed, at which second, and that the rest is as it was. Once it does what they asked, stop: a second change that nobody asked for spoils the first.
+4. `balance`, `dynamics` and `strokes` judge all of the piece. What they said of it before the change, or say because of what was asked for, is not yours to mend.
+5. Tell them what changed, at which second, and that the rest is as it was. Once it does what they asked, stop: a second change that nobody asked for spoils the first.
 
 ## What they say, and what to write
 
@@ -21,7 +22,7 @@ They like the piece and want one thing otherwise. This page is enough: the score
 | Faster, slower | the bpm of `Song` |
 | Higher, lower, in A minor | `transpose(song, -3)`: drums stay, and what falls out of an instrument goes an octave back. If `hold:` names somebody in a few bars, another recording or its own filters did it, and `ride` in its channel evens them |
 | Shorter, half the solo, a verse less | `at = cut(song, at["solo"] + 8, 16)`: from which beat, how many beats, in whole bars |
-| Longer | `at = widen(song, "bridge", ("sax solo", 8), ("answer", 4))` opens empty bars before a section. Write something new there out of the same motif: another who sings, another half of the harmony, fewer players. The same again is not longer, it is twice. What you write there breathes alone: `breathe(song, "sax", only=(at["sax solo"], at["answer"]))` |
+| Longer | `at = widen(song, "bridge", ("sax solo", 8), ("answer", 4))` opens empty bars before a section. Write something new there out of the same motif: another who sings, another half of the harmony, fewer players. The same again is not longer, it is twice. [api.md](api.md) has the players: `walk`, `comp`, `drums.play`. What you write there breathes alone: `breathe(song, "sax", only=(at["sax solo"], at["answer"]))` |
 | Exactly one minute, to end with the video | `cut`, the last bars first, then `fit(song, 60)`, and `Master(length=60)`. `fit` ends the piece there by a tempo that nobody tells from the old one, with time for the last note to ring, or says how many bars are still too many. `length:` says where that note falls |
 | It takes long to start | who keeps the time, from the second bar and as in the verse, with less in it, and a fill into the first section |
 | Everything stops before the chorus | `stop(song, at["chorus"] - 2, 2, silence=True)`: nothing at all is heard, pedal, rooms and dust too. Nor what was rising into the chorus, a reversed chord, a sweep: let it end where the silence begins |

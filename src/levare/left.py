@@ -128,8 +128,9 @@ class Left:
                         more = (tones[name][i] or 0.0) if tones else 0.0
                         at[i] = min(loud - (sounds[name][i] or 0.0) - more, MOST)
                 levels[name] = float(at[here].mean()) if here else float(at.mean())
-                # Where it rests, what rings of it goes by the fader that was there.
-                rest = self._all(name, many) if name in self.channels else [np.nan] * many
+                # Where it rests, what rings of it goes by the fader that was there, and so does a
+                # stroke or two that are too few to say how loud it is, up or down with its digit.
+                rest = self._rested(name, wishes[name], many)
                 rides[name] = [
                     float(at[i] if i in here else np.nan_to_num(rest[i], nan=levels[name]))
                     - levels[name]
@@ -244,6 +245,15 @@ class Left:
             who = min(free, key=lambda one: abs(far(one)))
             stood = free.pop(who)
         return None if stood is None else stood + STEP * far(who)
+
+    def _rested(self, name: str, wish: Wish, many: int) -> list[float]:
+        """The fader of a part where it was, a step up or down for each digit that it was given."""
+        if name not in self.channels:
+            return [np.nan] * many
+        was = self.channels[name].wish
+        some = self.sections or [""] * many
+        steps = [0.0 if was is None else wished(wish, at) - wished(was, at) for at in some]
+        return [one + STEP * by for one, by in zip(self._all(name, many), steps, strict=True)]
 
     def _all(self, name: str, many: int) -> list[float]:
         was = self.channels[name]
@@ -370,13 +380,15 @@ class Left:
             and kinds[name] != self.channels[name].kind
             and self.as_loud(name, kinds[name], of_channel(song, name, desk.channels[name], True))
         ]
-        other = [
+        sound = [name for name in both if not self.played(name, _plays(song, name))]
+        effects = [
             name
             for name in both
-            if name in moved or (name not in filtered and kinds[name] != self.channels[name].kind)
+            if name not in sound + filtered and kinds[name] != self.channels[name].kind
         ]
         some = {
-            "new": new, "gone": gone, "other sound or digit": other,
+            "new": new, "gone": gone, "another digit": moved, "another sound": sound,
+            "other effects or pan": effects,
             "other filters, and the fader where it was": filtered,
             "step back otherwise": [name for name in both if self.ducked(name, pushes_of(desk))],
             "new sections": [name for name in names if name not in self.sections],
@@ -391,7 +403,7 @@ class Left:
                 else ("another master, that finds its tone and its gain again")
             )
             said = "; ".join(filter(None, (said, master)))
-        held = len(kinds) - len(new) - len(other)
+        held = len({*both} - {*moved, *sound, *effects})
         return f"{held} parts stand where they were" + (f"; {said}" if said else "")
 
 
@@ -442,8 +454,11 @@ def _kind(*what: Any) -> str:
 def of_channel(song: Song, name: str, channel: "Channel", bare: bool = False) -> str:
     """What plays in a channel and through what, whatever it plays and wherever its fader is. When
     `bare`, without its filters."""
-    plays = song.tracks[name].instrument if name in song.tracks else None
-    return f"{plays!r} {channel.pan:g} {_kind(*_through(channel.fx, bare))}"
+    return f"{_plays(song, name)!r} {channel.pan:g} {_kind(*_through(channel.fx, bare))}"
+
+
+def _plays(song: Song, name: str) -> object:
+    return song.tracks[name].instrument if name in song.tracks else None
 
 
 def _through(chain: Sequence[Any], bare: bool) -> list[Any]:
