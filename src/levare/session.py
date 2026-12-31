@@ -622,8 +622,8 @@ def _produced(
                 old.unlink()
 
         def scores() -> None:
-            for part, track in song.tracks.items():
-                (folder / "midi" / f"{part}.mid").write_bytes(song.alone(track))
+            for part in song.tracks:
+                (folder / "midi" / f"{part}.mid").write_bytes(whole(song, part))
             (folder / f"{name}.mid").write_bytes(whole(song))
 
         jobs["midi"] = scores

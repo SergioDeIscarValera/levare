@@ -131,6 +131,21 @@ def test_a_section_that_leans_into_a_chord_has_its_notes() -> None:
         harmony([(one, -12), two], 0, "D5:1", "Gm")
 
 
+def test_a_section_that_comes_in_before_the_bar_keeps_its_chords_on_it() -> None:
+    song = Song("horns", 120)
+    on, off = ([song.track(f"{n}{i}", Sfz(n)) for i in range(2)] for n in "ab")
+    chords = "D | A | E | A"
+    harmony(on, 8, "F#5:3.5 E5:1! C#5:3 E5:4 E5:3.5 A5:1", chords)
+    harmony(off, 8, "D5:.5 F#5:3.5 E5:1! C#5:3 E5:4 E5:3.5 A5:1", chords, slide=[4], pickup=0.5)
+    for one, other in zip(on, off, strict=True):
+        assert other.notes[0].start == 7.5
+        slid = other.notes.pop(1)  # it comes from under the next one
+        assert slid.pitch == other.notes[1].pitch - 1
+        assert [n.pitch for n in one.notes[1:]] == [n.pitch for n in other.notes[1:]]
+        assert [n.start for n in one.notes[1:]] == [n.start for n in other.notes[1:]]
+    assert off[1].notes[0].pitch % 12 in {key % 12 for key in chord("D")}
+
+
 def test_a_note_falls_off_its_end_and_the_next_one_is_in_tune() -> None:
     song = Song("horns", 120)
     horn = song.track("1", Sfz("1")).line(0, "D5:2 -:1 C5:1")

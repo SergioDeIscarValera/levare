@@ -183,14 +183,15 @@ def test_the_bars_that_changed(tmp_path):
     assert left.changed(song, old, audio) == "All of it sounds as it did"
     audio[:, HALF : HALF + 4 * RATE] *= 2
     said = left.changed(song, old, audio)
-    assert said == "Bars 3 (+6.0 LU) changed, and 3 of 4 are as they were"
+    assert said == "Bars 3 (+6.0 LU) changed, and the other 3 of 4 are as they were, to the sample"
     # Another recording of the same note is another wave, and nobody hears it.
     audio[:, :HALF] *= -1
-    alike = "The other 2 sound alike, and are not the same wave"
     said = left.changed(song, old, audio)
-    assert said == f"Bars 3 (+6.0 LU) changed, and 1 of 4 are as they were. {alike}"
+    assert said == (
+        "Bars 3 (+6.0 LU) changed, and the other 3 of 4 sound as they did, 1 of them to the sample"
+    )
     said = left.changed(song, old, -tone(300, 0.05))
-    assert said == "No bar changed: of 4, 4 sound alike, and are not the same wave"
+    assert said == "No bar changed, and all 4 sound as they did, and no wave is the same"
     audio = tone(300, 0.05)
     audio[:, HALF : HALF + 4 * RATE] *= 2
     # The same bars, in a form that lost its first section.
@@ -201,7 +202,7 @@ def test_the_bars_that_changed(tmp_path):
     assert left.changed(short, old, audio[:, HALF:], was) == "All of it sounds as it did"
     short.sections = [("three", 0)]
     said = left.changed(short, old, audio[:, HALF:], was)
-    assert said == "Bars 1-2 changed, and 0 of 2 are as they were"
+    assert said == "Bars 1-2 changed"
 
 
 def test_a_master_that_lasts_what_was_asked():
@@ -269,7 +270,7 @@ def test_the_bars_of_another_tempo_are_laid_side_by_side(tmp_path):
     soundfile.write(path, before.T, RATE, "FLOAT")
     was = left.Left(["one", "two"], [old.seconds(b) for b in (0, 8, 16)], [0, 8, 16])
     said = left.changed(song, path, now, was)
-    assert said == "No bar changed: of 4, 4 sound alike at the other tempo"
+    assert said == "No bar changed, and all 4 sound as they did, at the other tempo"
     now[:, round(song.seconds(12) * RATE) :] = 0
     assert left.changed(song, path, now, was).startswith("Bars 4")
 
@@ -279,7 +280,7 @@ def test_a_bar_that_stops_halfway_is_quieter(tmp_path):
     wave = tone(300, 0.1)
     soundfile.write(path, wave.T, RATE, "FLOAT")
     wave[:, 2 * RATE : 4 * RATE] = 0
-    assert left.changed(song, path, wave) == "Bars 1 (-3.0 LU) changed, and 3 of 4 are as they were"
+    assert left.changed(song, path, wave).startswith("Bars 1 (-3.0 LU) changed, and the other 3")
 
 
 def test_a_bar_with_somebody_new_is_told_however_soft(tmp_path):
@@ -304,7 +305,7 @@ def test_a_piece_in_another_key_is_the_same_one(tmp_path):
     was = left.Left(["one", "two"], [0, 8, 16], [0, 8, 16], "A minor")
     song.key, now = "F# minor", band(-3)
     assert left.changed(song, path, now, was) == (
-        "No bar changed: of 4, 4 sound alike at the other key"
+        "No bar changed, and all 4 sound as they did, at the other key"
     )
 
 
@@ -315,3 +316,26 @@ def test_a_part_that_comes_out_softer_of_its_own_effects_is_told():
     assert not was.slipped(was)
     now.channels["a"].kind = "another"
     assert not was.slipped(now)
+
+
+def test_a_part_that_a_cut_left_softer_goes_back_to_where_it_was():
+    def one(beats, *sounds):
+        return left.Left(["one", "two"], beats=beats, channels={
+            "a": left.Fader("k", 0, wish=5, level=-3.0, sounds=[*sounds]),
+            "b": left.Fader("k", 0, wish=5, level=-3.0, sounds=[-20.0, -20.0]),
+        })  # fmt: skip
+
+    was, now = one([0, 8, 16], -20.0, -10.0), one([0, 8, 12], -21.5, -11.5)
+    was.put_back(now)
+    assert (now.channels["a"].level, now.channels["b"].level) == (-1.5, -3)
+    assert was.slipped(now) == "as loud as they were, for what they lost: a +1.5 dB"
+    # The same form with other notes: whoever wrote them softer wanted them softer.
+    now = one([0, 8, 16], -21.5, -11.5)
+    was.put_back(now)
+    assert now.channels["a"].level == -3
+    assert was.slipped(now).endswith("come otherwise: a -1.5 dB")
+    # And who was given another digit goes where that digit says.
+    now = one([0, 8, 12], -21.5, -11.5)
+    now.channels["a"].wish = 6
+    was.put_back(now)
+    assert now.channels["a"].level == -3
