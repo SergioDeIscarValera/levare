@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+- **A section that comes in before the bar**: `harmony(..., pickup=0.5)`, and `brass` too. The line begins half a beat before and its chords stay where they are, so that who sings under the tune is no longer in the chord of the next half beat.
+
 ## 0.73.0 (2026-12-31)
 
 **A snare that is a drum.** The one that the page of rock asked for is all from 1 to 4 kHz, with little body: in front of a band it is nearer to a clap than to a drum.
