@@ -122,18 +122,21 @@ def harmony(
     gate: float | None = None,
     slide: Sequence[float] = (),
     up: int = 0,
+    pickup: float = 0,
 ) -> None:
     """A tune for a section, of horns or of whoever moves as one: the first track plays the line and
     each of the next the nearest note of the chord that is a third or more under the one before. A
     pair, `(trombone, -12)`, plays the tune itself so many semitones away, and who comes after it is
     under that. The chord that a note leans into is the one that counts. Into the beats of `slide`,
     counted from the first of the line, all of them come from a semitone under: the note before is
-    the same chord down there. The tune and its chords go `up` so many semitones, or down."""
+    the same chord down there. The tune and its chords go `up` so many semitones, or down. With a
+    `pickup` the line comes in so many beats before `beat`, where the first of its chords is."""
     if not tracks or isinstance(tracks[0], tuple):
         raise LevareError("the first of a section has the tune as it is written: name its track")
     lead, said = tracks[0], changes(chords)
     old = {id(n) for n in lead.notes}
-    lead.line(beat, line, velocity, gate, up=up)
+    begins = beat - pickup
+    lead.line(begins, line, velocity, gate, up=up)
     for note in [n for n in lead.notes if id(n) not in old]:
         steps = _under(note, note.start - beat, said, up)
         key = note.pitch
@@ -146,8 +149,8 @@ def harmony(
             track.note(note.start, key, note.length, note.velocity - 4)
     for track in (each[0] if isinstance(each, tuple) else each for each in tracks):
         for at in slide:
-            here = next((n for n in track.notes if _at(n, beat + at)), None)
-            before = [n for n in track.notes if beat - NEAR <= n.start < beat + at - NEAR]
+            here = next((n for n in track.notes if _at(n, begins + at)), None)
+            before = [n for n in track.notes if begins - NEAR <= n.start < begins + at - NEAR]
             if not here or not before:
                 raise LevareError(f"{track.name} has no two notes to slide with into beat {at:g}")
             last = max(before, key=lambda n: n.start)
@@ -163,11 +166,12 @@ def brass(
     velocity: float = 104,
     slide: Sequence[float] = (),
     up: int = 0,
+    pickup: float = 0,
 ) -> None:
     """The shout of a big band: the trumpets play a tune close together, as in `harmony`, and the
     trombones say the same chord an octave under it, from the top down."""
     old = {id(n) for track in high for n in track.notes}
-    harmony(high, beat, line, chords, velocity, slide=slide, up=up)
+    harmony(high, beat, line, chords, velocity, slide=slide, up=up, pickup=pickup)
     over: dict[float, list[Note]] = {}
     for note in (n for track in high for n in track.notes if id(n) not in old):
         over.setdefault(note.start, []).append(note)

@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the versi
 
 ## Unreleased
 
+## 0.74.0 (2026-12-31)
+
+**A change comes out right the first time more often.** Three pieces were changed again by an agent with the skill alone, for what somebody asked in their own words. Two were right at the first render, where they had taken 3 and 4, in a third of the time and with a fifth fewer tokens, and what the third one had to mend by hand is mended here.
+
+- **After a cut, who came out softer goes back by itself.** A compressor goes by the loudest note of a part, and with that note gone the part came out 1.5 dB lower. With `--hold`, in a piece made shorter or longer, it is put back, and the run says so.
+- **`hold:` says plainly what became of the other bars**: `the other 45 of 54 sound as they did, at the other tempo`. At another tempo it no longer takes for a change that the same strokes in less time are louder.
+- **`midi/` has each part over the bars and the tempo of the piece**, and not in seconds: it falls on the grid of any other program.
+- The page of changes says that a silence before a chorus takes with it what was rising into it.
+- **A section that comes in before the bar**: `harmony(..., pickup=0.5)`, and `brass` too. The line begins half a beat before and its chords stay where they are, so that who sings under the tune is no longer in the chord of the next half beat.
+
 ## 0.73.0 (2026-12-31)
 
 **A snare that is a drum.** The one that the page of rock asked for is all from 1 to 4 kHz, with little body: in front of a band it is nearer to a clap than to a drum.

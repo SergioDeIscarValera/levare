@@ -585,6 +585,9 @@ def mixdown(
             for name, one in left.channels.items():
                 one.level, one.rides = balance.levels[name], balance.rides[name]
                 one.sounds = sounds[name]
+            if was:
+                was.put_back(left)
+                balance.levels |= {name: one.level for name, one in left.channels.items()}
         arc = []
         if desk.arc:
             left.arc = [_both(desk.arc[name]) for name in names]

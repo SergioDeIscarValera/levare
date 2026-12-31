@@ -126,8 +126,8 @@ def test_a_wide_bend_goes_out_and_comes_back(tmp_path) -> None:
     ]
     assert asked == [[], [101, 100, 6], []]
     for part, controls in (("lead", [101, 100, 6]), ("pad", [])):
-        alone = mido.MidiFile(file=io.BytesIO(song.alone(song.tracks[part])))
-        assert [m.control for m in alone.tracks[0] if m.type == "control_change"] == controls
+        alone = mido.MidiFile(file=io.BytesIO(midi.whole(song, part)))
+        assert [m.control for m in alone.tracks[1] if m.type == "control_change"] == controls
 
 
 def test_a_file_whose_wheel_goes_four_octaves_is_read_as_it_sounds(tmp_path) -> None:

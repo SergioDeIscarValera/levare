@@ -188,8 +188,9 @@ def loose(song: Song) -> bool:
     return len(starts) > 40 and off > 0.17
 
 
-def whole(song: Song) -> bytes:
-    """All the parts in one file, each with its feel, over the bars, the tempo and the sections."""
+def whole(song: Song, *only: str) -> bytes:
+    """All the parts in one file, or `only` some, each with its feel, over the bars, the tempo and
+    the sections."""
     file = mido.MidiFile(type=1, ticks_per_beat=TICKS)
     lead: list[tuple[float, Any]] = [
         (0, mido.MetaMessage("track_name", name=song.title)),
@@ -206,6 +207,8 @@ def whole(song: Song) -> bytes:
     file.tracks.append(_lane(lead))
     channels = [channel for channel in range(16) if channel != DRUMS]
     for number, (part, track) in enumerate(song.tracks.items()):
+        if only and part not in only:
+            continue
         pieces = kit(track)
         channel = DRUMS if pieces else channels[number % len(channels)]
         events: list[tuple[float, Any]] = [(0, mido.MetaMessage("track_name", name=part))]
